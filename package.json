@@ -9,7 +9,7 @@
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "env -u DATABASE_URL OSPO_DB=memory tsx --test --test-concurrency=1 tests/workflow.test.ts tests/permissions.test.ts tests/csv-import.test.ts tests/demo-mode.test.ts"
+    "test": "env -u DATABASE_URL OSPO_DB=memory tsx --test --test-concurrency=1 tests/workflow.test.ts tests/permissions.test.ts tests/csv-import.test.ts tests/demo-mode.test.ts tests/deploy-guards.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.14",

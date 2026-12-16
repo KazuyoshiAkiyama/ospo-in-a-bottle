@@ -1,0 +1,87 @@
+#cloud-config
+timezone: Asia/Tokyo
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - ca-certificates
+  - curl
+  - age
+  - parted
+  - e2fsprogs
+  - python3
+write_files:
+  - path: /usr/local/sbin/ospo-mount-data.sh
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      set -eu
+      DISK=/dev/disk/azure/scsi1/lun0
+      MNT=/srv/ospo
+      i=0
+      while [ ! -b "$DISK" ] && [ "$i" -lt 30 ]; do
+        i=$((i + 1))
+        sleep 2
+      done
+      if [ ! -b "$DISK" ]; then
+        echo "data disk was not attached" >&2
+        exit 1
+      fi
+      if ! blkid -t LABEL=ospo-data >/dev/null 2>&1; then
+        if ! blkid "$DISK" >/dev/null 2>&1; then
+          parted -s "$DISK" mklabel gpt mkpart primary ext4 1MiB 100%
+          udevadm settle || true
+          sleep 2
+        fi
+        part=$(lsblk -nrpo NAME,TYPE "$DISK" | awk '$2=="part" { print $1; exit }')
+        if [ -z "$part" ]; then
+          echo "data disk partition was not created" >&2
+          exit 1
+        fi
+        if ! blkid "$part" >/dev/null 2>&1; then
+          mkfs.ext4 -F -L ospo-data "$part"
+        fi
+      fi
+      mkdir -p "$MNT"
+      if ! grep -q 'LABEL=ospo-data[[:space:]]' /etc/fstab; then
+        printf '%s\n' 'LABEL=ospo-data /srv/ospo ext4 defaults,nofail 0 2' >> /etc/fstab
+      fi
+      if ! mountpoint -q "$MNT"; then
+        mount "$MNT"
+      fi
+      mountpoint -q "$MNT"
+      mkdir -p "$MNT/postgres" "$MNT/attachments" "$MNT/backup" "$MNT/caddy/data" "$MNT/caddy/config" "$MNT/wal" "$MNT/src"
+      chown 70:70 "$MNT/postgres" "$MNT/wal"
+      chown 1000:1000 "$MNT/attachments"
+      chmod 750 "$MNT/postgres" "$MNT/wal" "$MNT/attachments" "$MNT/backup"
+  - path: /etc/systemd/system/ospo-backup.service
+    permissions: "0644"
+    content: |
+      ${indent(6, backup_service)}
+  - path: /etc/systemd/system/ospo-backup.timer
+    permissions: "0644"
+    content: |
+      ${indent(6, backup_timer)}
+  - path: /etc/systemd/system/ospo-backup-prune.service
+    permissions: "0644"
+    content: |
+      ${indent(6, prune_service)}
+  - path: /etc/systemd/system/ospo-backup-prune.timer
+    permissions: "0644"
+    content: |
+      ${indent(6, prune_timer)}
+  - path: /etc/systemd/system/ospo-wal.service
+    permissions: "0644"
+    content: |
+      ${indent(6, wal_service)}
+  - path: /etc/systemd/system/ospo-wal.timer
+    permissions: "0644"
+    content: |
+      ${indent(6, wal_timer)}
+runcmd:
+  - /usr/local/sbin/ospo-mount-data.sh
+  - systemctl enable --now docker.service
+  - bash -c "curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash"
+  - usermod -aG docker ospo
+  - systemctl daemon-reload
+  - systemctl enable ospo-backup.timer ospo-backup-prune.timer ospo-wal.timer

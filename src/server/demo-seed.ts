@@ -2,13 +2,29 @@ import { randomUUID } from "node:crypto";
 import { appendAudit } from "./audit";
 import { createManualAmount } from "./amounts";
 import { createApplication, getApplication, saveApplication, transitionApplication } from "./applications";
-import { loadForm, loadWorkflow } from "./config";
+import { loadAuthFile, loadForm, loadWorkflow } from "./config";
 import { sql, withTransaction } from "./db";
+import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
 import { getSettings } from "./settings";
 import { actorOf, insertDemoUsers } from "./users";
 
+export function demoSeedEnabledFor(flag: string | undefined, provider: "dev" | "oidc"): boolean {
+  const value = (flag ?? "").trim().toLowerCase();
+  if (value === "false" || value === "0" || value === "off") return false;
+  if (provider === "oidc") return false;
+  return true;
+}
+
+export function demoSeedEnabled(): boolean {
+  return demoSeedEnabledFor(process.env.OSPO_SEED_DEMO, loadAuthFile().provider);
+}
+
 export async function seedDemoIfEmpty(): Promise<void> {
+  if (!demoSeedEnabled()) {
+    await bootstrapAdminIfEmpty();
+    return;
+  }
   const existing = await sql<{ n: number }>("select count(*)::int as n from users");
   if (Number(existing[0]?.n ?? 0) > 0) return;
   await sql("select pg_advisory_lock(481516234)").catch(() => undefined);
@@ -17,6 +33,32 @@ export async function seedDemoIfEmpty(): Promise<void> {
     if (Number(again[0]?.n ?? 0) > 0) return;
     await insertDemoUsers();
     await seedShowcase();
+  } finally {
+    await sql("select pg_advisory_unlock(481516234)").catch(() => undefined);
+  }
+}
+
+async function userCount(): Promise<number> {
+  const rows = await sql<{ n: number }>("select count(*)::int as n from users");
+  return Number(rows[0]?.n ?? 0);
+}
+
+async function bootstrapAdminIfEmpty(): Promise<void> {
+  const email = (process.env.OSPO_BOOTSTRAP_ADMIN_EMAIL ?? "").trim().toLowerCase();
+  if (!email) return;
+  if (!email.includes("@")) throw new AppError("OSPO_BOOTSTRAP_ADMIN_EMAIL が不正です", 500, "bootstrap");
+  if ((await userCount()) > 0) return;
+  const name = (process.env.OSPO_BOOTSTRAP_ADMIN_NAME ?? "").trim() || email;
+  await sql("select pg_advisory_lock(481516234)").catch(() => undefined);
+  try {
+    if ((await userCount()) > 0) return;
+    const id = randomUUID();
+    await sql(
+      `insert into users (id, email, name, role, department, password_hash)
+       values ($1, $2, $3, 'admin', '', null)`,
+      [id, email, name],
+    );
+    await sql("insert into user_roles (user_id, role) values ($1, 'admin')", [id]);
   } finally {
     await sql("select pg_advisory_unlock(481516234)").catch(() => undefined);
   }

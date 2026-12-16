@@ -1,0 +1,90 @@
+name: ospo
+
+services:
+  db:
+    image: postgres:${POSTGRES_TAG}
+    environment:
+      POSTGRES_USER: ospo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: ospo
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=3600
+      - -c
+      - archive_command=test ! -f /var/lib/postgresql/wal/%f && cp %p /var/lib/postgresql/wal/%f
+    volumes:
+      - /srv/ospo/postgres:/var/lib/postgresql/data
+      - /srv/ospo/wal:/var/lib/postgresql/wal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ospo -d ospo"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: ${DB_MEMORY}
+    restart: unless-stopped
+
+  app:
+    image: ${APP_IMAGE}:${APP_TAG}
+    environment:
+      DATABASE_URL: postgres://ospo:${POSTGRES_PASSWORD:-}@db:5432/ospo
+      APP_BASE_URL: https://${SITE_ADDRESS}
+      COOKIE_SECURE: "true"
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OSPO_DEMO_MODE: "false"
+      OSPO_SEED_DEMO: "false"
+      OSPO_BOOTSTRAP_ADMIN_EMAIL: ${OSPO_BOOTSTRAP_ADMIN_EMAIL:-}
+      OSPO_BOOTSTRAP_ADMIN_NAME: ${OSPO_BOOTSTRAP_ADMIN_NAME:-}
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    volumes:
+      - ./config/auth.prod.yaml:/app/config/auth.yaml:ro
+      - ./config/settings.prod.yaml:/app/config/settings.yaml:ro
+      - /srv/ospo/attachments:/data/attachments
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${APP_MEMORY}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:${CADDY_TAG}
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/ospo/caddy/data:/data
+      - /srv/ospo/caddy/config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: ${CADDY_MEMORY}
+    restart: unless-stopped

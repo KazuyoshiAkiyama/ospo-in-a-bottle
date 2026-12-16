@@ -1,0 +1,10 @@
+[Unit]
+Description=OSPO weekly backup prune at 03:40 JST on Sunday
+
+[Timer]
+OnCalendar=Sun *-*-* 03:40:00
+Persistent=true
+Unit=ospo-backup-prune.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,8 @@
+# 初回起動時だけデータベースにコピーされます。
+# 本番の compose は OSPO_DEMO_MODE=false も渡すので、画面でオンにしてもプロセスはオフのままです。
+retentionYears: 5
+fiscalYearStartMonth: 4
+requireManagerApproval: true
+requireLegalForPublication: true
+contributionSimpleRoute: true
+demoMode: false

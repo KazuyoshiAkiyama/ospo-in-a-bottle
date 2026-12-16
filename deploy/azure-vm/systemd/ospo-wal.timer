@@ -1,0 +1,10 @@
+[Unit]
+Description=OSPO hourly WAL upload
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=ospo-wal.service
+
+[Install]
+WantedBy=timers.target

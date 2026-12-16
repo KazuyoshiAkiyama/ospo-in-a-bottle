@@ -54,10 +54,17 @@ export function loadSettingsFile(): SettingsFile {
     requireManagerApproval: raw.requireManagerApproval !== false,
     requireLegalForPublication: raw.requireLegalForPublication !== false,
     contributionSimpleRoute: raw.contributionSimpleRoute !== false,
-    demoMode: raw.demoMode !== false,
+    demoMode: resolveDemoMode(raw.demoMode !== false),
   };
   validateSettings(settings);
   return settings;
+}
+
+export function resolveDemoMode(fallback: boolean): boolean {
+  const raw = (process.env.OSPO_DEMO_MODE ?? "").trim().toLowerCase();
+  if (raw === "false" || raw === "0" || raw === "off") return false;
+  if (raw === "true" || raw === "1" || raw === "on") return true;
+  return fallback;
 }
 
 export function validateSettings(input: SettingsFile): void {

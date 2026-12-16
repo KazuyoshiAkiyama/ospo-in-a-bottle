@@ -18,7 +18,7 @@ docker compose up --build
 
 ## デモの入り方
 
-初期状態はデモモードです。画面に「デモモード」と出ます。ログイン画面で名前を選ぶと、そのロールで入れます。画面上部のボタンでいつでも切り替えられ、申請から承認までを一人で進められます。自分の申請を自分で判断したときは、止めずに警告だけ出します。
+初期状態はデモモードです。画面に「デモモード」と出ます。ログイン画面で名前を選ぶと、そのロールで入れます。画面上部のボタンでいつでも切り替えられ、申請から承認までを一人で進められます。自分の申請を自分で判断したときは、止めずに警告だけ出します。Azure VM の本番 profile ではデモモードを切り、このデモデータは入れません。
 
 本番では設定のデモモードをオフにします。ロールの切替は消え、各人は利用者に割り当てたロールだけを持ちます。管理者は設定画面で複数のロールを割り当てられます。申請者は、ほかのロールを持っていても、自分の申請を承認できません。
 
@@ -80,7 +80,7 @@ npm install
 npm test
 ```
 
-ワークフローの遷移、差戻しと再申請、権限、古いロックでの二重承認、デモモードを切ったときのロールと自己承認の拒否、CSVのエラーと重複を見ています。
+ワークフローの遷移、差戻しと再申請、権限、古いロックでの二重承認、デモモードを切ったときのロールと自己承認の拒否、CSVのエラーと重複、本番用のデモ無効と Cookie の Secure を見ています。
 
 ## 構成
 
@@ -89,4 +89,64 @@ npm test
 | app | 画面とAPIを一つのプロセスで配信 |
 | db | PostgreSQL 16 |
 
-Redis、オブジェクトストレージ、メッセージブローカー、Keycloak、ワーカーは使いません。セッションも監査ログも金額も PostgreSQL にあります。
+Redis、オブジェクトストレージ、メッセージブローカー、Keycloak、ワーカーは使いません。セッションも監査ログも金額も PostgreSQL にあります。Azure VM の本番 profile だけ、この 2 つに小さな Caddy を足します。
+
+## Azure VM への本番デプロイ
+
+1 台の Ubuntu 24.04 VM で動かします。コンテナは app、PostgreSQL、Caddy の 3 つです。Valkey、SeaweedFS、Keycloak、ワーカー、監視一式は入れません。定義は `deploy/azure-vm/` です。
+
+本番では次のようになります。
+
+- 認証は OIDC です。`provider: oidc` のあいだは、issuer が空でも開発用の名前ログインには戻りません。
+- `OSPO_DEMO_MODE=false` でデモモードはオフです。設定画面でオンにしても、この環境変数が優先されます。
+- `OSPO_SEED_DEMO=false` と OIDC では、空のデータベースにデモの利用者と申請を入れません。
+- `APP_BASE_URL` が `https://` のときは、Cookie に Secure が付きます。compose は `COOKIE_SECURE=true` も渡します。
+- 年度アーカイブの不変期間は `deploy/azure-vm/terraform/retention.tf` の `retention_days` だけに書いてあります。`terraform output retention_days` で確認します。アプリの保持年数（`config/settings.yaml` の 5 年）とは別です。
+
+### 手順
+
+1. `deploy/azure-vm/terraform/terraform.tfvars.example` を `terraform.tfvars` にコピーし、サブスクリプション、SSH 公開鍵、管理元 CIDR を入れます。`vm_size` の既定は `Standard_D4s_v5` です。`Standard_D2s_v5` も指定できます。それ以外は変数の validation で拒否されます。`admin_source_cidrs` が空なら SSH の 22 番は開きません。Bastion は `enable_bastion = true` のときだけ足します。
+2. `terraform init` と `terraform apply` を `deploy/azure-vm/terraform` で実行します。backend はこのリポジトリに書いていません。データディスクは `/srv/ospo` にマウントされ、PostgreSQL、添付、バックアップ作業、Caddy、WAL のディレクトリが作られます。
+3. VM に入り、リポジトリを `/srv/ospo/src` に置きます。`deploy/azure-vm/.env.prod.example` を `.env.prod` にコピーし、イメージのタグ、データベースのパスワード、`OIDC_CLIENT_SECRET`、`terraform output` のストレージアカウント名とマネージド ID を入れます。`APP_TAG` に `latest` は使えません。パスワードに `@` `:` `/` `#` `?` が含まれるときは、`.env.prod` の `POSTGRES_PASSWORD` にパーセントエンコードした値を入れてください。compose はその値を接続 URL に埋め込みます。
+4. `deploy/azure-vm/config/auth.prod.yaml` の issuer と clientId を IdP の値にします。シークレットは環境変数のままです。
+5. `deploy/azure-vm` で `make install-systemd` と `make up` を実行します。アプリはレジストリの固定タグを引きます。ホストの 3000 番と 5432 番は公開しません。外に出るのは Caddy の 80 と 443 だけです。80 は HTTPS への転送と証明書の取得に使います。
+
+最初の管理者は、空のデータベースで起動するときに `OSPO_BOOTSTRAP_ADMIN_EMAIL`（と任意の `OSPO_BOOTSTRAP_ADMIN_NAME`）があれば、そのメールの管理者だけを作ります。申請は作りません。未設定なら誰も作らないので、データベースに次を入れてからログインします。OIDC のメールアドレスと一致している必要があります。
+
+```sql
+insert into users (id, email, name, role, department)
+values (gen_random_uuid(), 'you@example.com', '管理者', 'admin', '');
+insert into user_roles (user_id, role)
+select id, 'admin' from users where lower(email) = lower('you@example.com');
+```
+
+### バックアップとリストア
+
+タイマーの時刻は VM のローカル時刻です。cloud-init がタイムゾーンを Asia/Tokyo にするので、毎日 02:30 と日曜 03:40 は日本時間です。Ubuntu 24.04 の systemd にはタイマーの `Timezone=` がないため、ユニットファイルには書いていません。`scripts/backup.sh daily` は `pg_dump` のカスタム形式と、添付ディレクトリの tar を、マネージド ID で backup コンテナーの `daily/<日付>/` に送り、チェックサムと成功時刻を残します。`BACKUP_AGE_RECIPIENT` があるときだけ age で暗号化します。世代は日次、日曜の週次、毎月 1 日の月次で、`.env.prod` の世代数を超えたものを日曜 03:40 に消します。仮置きは 14、8、12 です。データディレクトリは一般ユーザーから読めないので、`make backup`、`make restore`、`make restore-drill` は sudo で動きます。
+
+WAL は PostgreSQL が `/srv/ospo/wal` に出し、毎時 Blob の `wal/` に送ります。送れたローカルファイルは消し、7 日より古い残りも消します。`make restore` は論理ダンプを戻すので、この WAL は適用しません。復旧時点を 1 時間以内にしたいときは、Recovery Services の VM バックアップ（仮置きの日次保持）を戻したうえで、Blob の WAL を `/srv/ospo/wal` に置いて PostgreSQL の `restore_command` から読みます。
+
+`make restore DATE=YYYY-MM-DD` は日付の確認入力のあと、app を止めてデータベースを作り直し、`pg_restore` します。添付は退避してから置き換えます。その後 app を起動し、`/api/health` を確かめます。`make restore-drill DATE=YYYY-MM-DD` は本番を止めず、別ディレクトリの一時 PostgreSQL に戻して、applications、application_versions、audit_events、amounts、users の件数を比べ、秒数を `/srv/ospo/backup/restore-drill.log` に残します。
+
+### 不変ポリシーのロック
+
+年度コンテナー `archive-fyYYYY` の不変ポリシーは、ロックしない状態で作ります。Terraform の `locked` は false のままで、あとからロックしても apply では戻しません。ロックは戻せないので、期間を確認してから手動で行います。
+
+```bash
+az storage container immutability-policy lock \
+  --auth-mode login \
+  --account-name "<storage_account_name>" \
+  --container-name archive-fy2026
+```
+
+年度アーカイブの zip を作る機能は、まだアプリにありません。コンテナーだけ用意しています。ストレージアカウントは匿名の Blob アクセスを拒否します。VM がマネージド ID でアップロードできるよう、パブリックエンドポイント自体は残しています。プライベートエンドポイントは付けていません。SSH は `admin_source_cidrs` が空なら開きません。Bastion は既定で作りません。Azure の契約、Keycloak、SeaweedFS、Valkey、監視スタックは対象外です。
+
+### 静的な確認
+
+`deploy/azure-vm` で `make validate` を実行します。terraform fmt と validate、compose config（app と db に ports がないこと）、shellcheck、Caddyfile の validate、systemd-analyze verify です。実在のサブスクリプションには繋がないので、VM を作ったあとに次を見てください。
+
+- `make up` のあと `https://<ホスト>/api/health` が 200 になり、証明書が自動で付くこと
+- 外から届くのが 443 と 80 だけで、3000 と 5432 は届かず、22 は管理元 CIDR だけであること
+- HSTS が付き、`Server` ヘッダーが出ないこと
+- OIDC でログインでき、開発用の名前ログインが出ず、セッション Cookie が Secure であること
+- `make backup` が Blob の `daily/<日付>/` を書き、`make restore-drill` の件数が一致すること

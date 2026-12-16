@@ -1,0 +1,8 @@
+# 本番。issuer と clientId を IdP の値に書き換えてから起動する。
+# provider が oidc のあいだは、値が空でも開発用の名前ログインには戻らない。
+provider: oidc
+oidc:
+  issuer: "https://login.example.com/your-tenant/v2.0"
+  clientId: "00000000-0000-0000-0000-000000000000"
+  clientSecretEnv: OIDC_CLIENT_SECRET
+  scopes: openid profile email

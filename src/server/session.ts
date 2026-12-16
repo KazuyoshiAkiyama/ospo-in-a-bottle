@@ -7,11 +7,20 @@ import type { Actor, AuthMode } from "./types";
 import { findUserByEmail, findUserById, actorFromRow, findOrCreateAccount, DEMO_USERS, insertDemoUsers } from "./users";
 import { getSettings } from "./settings";
 
-export function resolveAuthMode(): AuthMode {
-  if ((process.env.CURSOR_APP_ID ?? "").trim() !== "") return "cursor";
-  const file = loadAuthFile();
-  if (file.provider === "oidc" && file.oidc.issuer && file.oidc.clientId) return "oidc";
+export function authModeFrom(input: { cursorAppId?: string; provider: "dev" | "oidc" }): AuthMode {
+  if ((input.cursorAppId ?? "").trim() !== "") return "cursor";
+  if (input.provider === "oidc") return "oidc";
   return "dev";
+}
+
+export function resolveAuthMode(): AuthMode {
+  return authModeFrom({ cursorAppId: process.env.CURSOR_APP_ID, provider: loadAuthFile().provider });
+}
+
+export function cookieSecureFromEnv(env: Record<string, string | undefined> = process.env): boolean {
+  const base = (env.APP_BASE_URL ?? "").trim().toLowerCase();
+  if (base.startsWith("https://")) return true;
+  return env.COOKIE_SECURE === "true";
 }
 
 export function readCookie(request: Request, name: string): string | null {
@@ -32,7 +41,7 @@ export function sessionCookie(id: string): { name: string; value: string; option
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      secure: process.env.COOKIE_SECURE === "true",
+      secure: cookieSecureFromEnv(),
       maxAge: 60 * 60 * 24 * 14,
     },
   };

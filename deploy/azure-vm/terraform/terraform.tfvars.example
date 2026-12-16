@@ -1,0 +1,12 @@
+subscription_id          = "00000000-0000-0000-0000-000000000000"
+prefix                   = "ospo"
+environment              = "prod"
+location                 = "japaneast"
+vm_size                  = "Standard_D4s_v5"
+admin_ssh_public_key     = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyReplaceBeforeApply ospo"
+admin_source_cidrs       = ["203.0.113.10/32"]
+enable_bastion           = false
+data_disk_size_gb        = 256
+archive_fiscal_years     = [2026]
+enable_vm_backup         = true
+vm_backup_retention_days = 14

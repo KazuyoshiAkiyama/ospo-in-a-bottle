@@ -6,3 +6,6 @@ tests
 *.log
 .env
 .env.*
+.terraform
+*.tfstate
+*.tfstate.*

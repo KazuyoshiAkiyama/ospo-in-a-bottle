@@ -1,5 +1,5 @@
 import { sql } from "./db";
-import { loadSettingsFile, validateSettings } from "./config";
+import { loadSettingsFile, resolveDemoMode, validateSettings } from "./config";
 import type { AppType, Policy, StoredSettings } from "./types";
 
 type SettingsRow = {
@@ -18,7 +18,7 @@ function mapSettings(row: SettingsRow): StoredSettings {
     requireManagerApproval: Boolean(row.require_manager_approval),
     requireLegalForPublication: Boolean(row.require_legal_for_publication),
     contributionSimpleRoute: Boolean(row.contribution_simple_route),
-    demoMode: row.demo_mode !== false,
+    demoMode: resolveDemoMode(row.demo_mode !== false),
   };
 }
 
@@ -35,7 +35,7 @@ export async function ensureDefaultSettings(): Promise<void> {
       defaults.requireManagerApproval,
       defaults.requireLegalForPublication,
       defaults.contributionSimpleRoute,
-      defaults.demoMode,
+      resolveDemoMode(defaults.demoMode),
     ],
   );
 }
@@ -47,6 +47,7 @@ export async function getSettings(): Promise<StoredSettings> {
 }
 
 export async function updateSettings(next: StoredSettings): Promise<StoredSettings> {
+  next = { ...next, demoMode: resolveDemoMode(next.demoMode) };
   validateSettings(next);
   await sql(
     `update settings set

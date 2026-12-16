@@ -1,0 +1,10 @@
+[Unit]
+Description=OSPO daily backup at 02:30 JST
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+Unit=ospo-backup.service
+
+[Install]
+WantedBy=timers.target

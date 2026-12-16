@@ -1,0 +1,10 @@
+[Unit]
+Description=OSPO daily database and attachment backup
+Wants=docker.service network-online.target
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=-/srv/ospo/src
+ExecStart=/bin/bash /srv/ospo/src/scripts/backup.sh daily
+TimeoutStartSec=3h
