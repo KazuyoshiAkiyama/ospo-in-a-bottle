@@ -27,9 +27,9 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
       </a>
       <header className="top">
         <Link className="brand" href="/">
-          <span className="seal">ひら</span>
+          <span className="seal">OS</span>
           <span>
-            <strong>ひらく</strong>
+            <strong>OSPO in a Bottle</strong>
             <span>オープンソース窓口</span>
           </span>
         </Link>

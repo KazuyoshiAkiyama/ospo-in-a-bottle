@@ -6,7 +6,7 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "ひらく",
+  title: "OSPO in a Bottle",
   description: "オープンソースの申請と承認",
   robots: { index: false, follow: false },
 };

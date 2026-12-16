@@ -1,5 +1,5 @@
 {
-  "name": "ospo-portal",
+  "name": "ospo-in-a-bottle",
   "private": true,
   "engines": {
     "node": ">=22"

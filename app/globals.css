@@ -91,7 +91,7 @@ button { cursor: pointer; }
   font-size: 18px;
   letter-spacing: 0.04em;
 }
-.brand strong { display: block; font-family: var(--serif); font-size: 26px; font-weight: 600; letter-spacing: 0.08em; line-height: 1; }
+.brand strong { display: block; font-family: var(--serif); font-size: 22px; font-weight: 600; letter-spacing: 0.01em; line-height: 1.2; }
 .brand .seal { color: #fff; font-size: 18px; }
 .brand strong { color: var(--ink); }
 .brand span span { color: var(--muted); font-size: 13px; }

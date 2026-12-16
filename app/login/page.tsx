@@ -13,7 +13,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     return (
       <div className="login-wrap">
         <section className="login-card">
-          <h1>ひらく</h1>
+          <h1>OSPO in a Bottle</h1>
           <p>サインイン情報を確認できません。</p>
         </section>
       </div>
@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     return (
       <div className="login-wrap">
         <section className="login-card stack">
-          <h1>ひらく</h1>
+          <h1>OSPO in a Bottle</h1>
           <p>会社のアカウントで入ります。</p>
           {query.error ? <p className="error">ログインできませんでした</p> : null}
           <a className="btn primary" href="/api/auth/oidc/start">
@@ -46,7 +46,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <div className="login-wrap">
       <section className="login-card">
         <p className="eyebrow">ローカルデモ</p>
-        <h1>ひらく</h1>
+        <h1>OSPO in a Bottle</h1>
         <p className="lede">名前を選ぶと、そのロールで入れます。</p>
         <LoginPanel people={people} failed={query.error === "1"} />
       </section>
