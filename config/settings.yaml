@@ -21,3 +21,7 @@ prereview:
   qualificationManagerConsent: true
   fastRouteEnabled: true
   spotCheckRate: 0.1
+events:
+  managerApproval: true
+  legalDefault: false
+  requireLegalForSponsorship: false

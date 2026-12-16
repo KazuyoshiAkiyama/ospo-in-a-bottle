@@ -53,6 +53,7 @@ type AppRow = {
   updated_at: unknown;
   renewed_from: string | null;
   source_ticket_id: string | null;
+  event_id: string | null;
   applicant_name: string;
   manager_name: string;
 };
@@ -105,6 +106,7 @@ export type ApplicationDetail = {
   updatedAt: string;
   renewedFrom: string | null;
   sourceTicketId: string | null;
+  eventId: string | null;
   training: { state: string; label: string; guideUrl: string };
 };
 
@@ -124,10 +126,26 @@ export async function planApplicationDraft(input: {
   renewedFrom?: string | null;
   applicant?: Actor;
   sourceTicketId?: string | null;
+  eventId?: string | null;
 }): Promise<{ id: string; settings: StoredSettings; write: (tx: Queryable) => Promise<void> }> {
   assertWritable(input.actor);
-  if (input.type !== "contribution" && input.type !== "publication") {
+  if (
+    input.type !== "contribution" &&
+    input.type !== "publication" &&
+    input.type !== "event_attendance" &&
+    input.type !== "event_talk" &&
+    input.type !== "sponsorship"
+  ) {
     throw new AppError("申請種別が不正です", 400, "validation");
+  }
+  if (input.eventId) {
+    const linked = await sql<{ status: string; fiscal_year: number }>(
+      "select status, fiscal_year from events where id = $1",
+      [input.eventId],
+    );
+    const event = linked[0];
+    if (!event || event.status !== "published") throw new AppError("公開中のイベントだけ申請できます", 400, "validation");
+    if (Number(event.fiscal_year) !== input.fiscalYear) throw new AppError("イベントの年度と申請の年度が違います", 400, "validation");
   }
   const applicant = input.applicant ?? input.actor;
   const onBehalf = applicant.id !== input.actor.id;
@@ -154,8 +172,8 @@ export async function planApplicationDraft(input: {
       await tx.query(
         `insert into applications (
           id, type, title, applicant_id, manager_id, fiscal_year, status, current_version, lock_version,
-          policy, workflow_snapshot, form_snapshot, renewed_from, source_ticket_id
-        ) values ($1,$2,$3,$4,$5,$6,'draft',1,1,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11)`,
+          policy, workflow_snapshot, form_snapshot, renewed_from, source_ticket_id, event_id
+        ) values ($1,$2,$3,$4,$5,$6,'draft',1,1,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12)`,
         [
           id,
           input.type,
@@ -168,6 +186,7 @@ export async function planApplicationDraft(input: {
           JSON.stringify(form),
           input.renewedFrom ?? null,
           input.sourceTicketId ?? null,
+          input.eventId ?? null,
         ],
       );
       await tx.query(
@@ -197,6 +216,7 @@ export async function createApplication(input: {
   renewedFrom?: string | null;
   applicant?: Actor;
   sourceTicketId?: string | null;
+  eventId?: string | null;
   tx?: Queryable;
 }): Promise<{ id: string }> {
   const plan = await planApplicationDraft(input);
@@ -297,7 +317,13 @@ export async function listApplications(actor: Actor, filters: Filters = {}): Pro
     params.push(filters.status);
     where.push(`a.status = $${params.length}`);
   }
-  if (filters.type === "contribution" || filters.type === "publication") {
+  if (
+    filters.type === "contribution" ||
+    filters.type === "publication" ||
+    filters.type === "event_attendance" ||
+    filters.type === "event_talk" ||
+    filters.type === "sponsorship"
+  ) {
     params.push(filters.type);
     where.push(`a.type = $${params.length}`);
   }
@@ -340,7 +366,7 @@ export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
 
 export async function listInProgress(actor: Actor): Promise<ApplicationListItem[]> {
   return queryList(
-    `a.applicant_id = $1 and a.status in ('manager_review', 'ospo_review', 'legal_review')`,
+    `a.applicant_id = $1 and a.status in ('manager_review', 'ospo_review', 'legal_review', 'approved')`,
     [actor.id],
   );
 }
@@ -431,6 +457,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     updatedAt: asIso(row.updated_at),
     renewedFrom: row.renewed_from,
     sourceTicketId: row.source_ticket_id,
+    eventId: row.event_id,
     training: await describeTraining(
       { query: (text, params) => sql(text, params ?? []) },
       {
@@ -513,12 +540,13 @@ async function transitionInTx(
       [randomUUID(), nextVersion, input.actor.id, comment, row.id, row.current_version],
     );
   }
+  const nextPolicy = input.action === "to_legal" ? { ...policy, legalRequired: true } : policy;
   const updated = await tx.query<{ status: AppStatus }>(
     `update applications
-     set status = $1, current_version = $2, lock_version = lock_version + 1, updated_at = now()
+     set status = $1, current_version = $2, lock_version = lock_version + 1, updated_at = now(), policy = $6::jsonb
      where id = $3 and lock_version = $4 and status = $5
      returning status`,
-    [transition.to, nextVersion, row.id, row.lock_version, row.status],
+    [transition.to, nextVersion, row.id, row.lock_version, row.status, JSON.stringify(nextPolicy)],
   );
   if (!updated[0]) conflict();
   await appendAudit(tx, {
@@ -544,6 +572,7 @@ function noticeFor(row: AppRow, to: string, title: string): NotifyEvent | null {
   if (to === "manager_review") return { userId: row.manager_id, title: "承認のお願い", body: title, href };
   if (to === "ospo_review") return { role: "ospo", title: "OSPO審査のお願い", body: title, href };
   if (to === "legal_review") return { role: "legal", title: "法務審査のお願い", body: title, href };
+  if (to === "approved") return { userId: row.applicant_id, title: "申請が承認されました", body: title, href };
   if (to === "returned") return { userId: row.applicant_id, title: "申請が差し戻されました", body: title, href };
   if (to === "completed") return { userId: row.applicant_id, title: "申請が完了しました", body: title, href };
   if (to === "rejected") return { userId: row.applicant_id, title: "申請は却下されました", body: title, href };
@@ -639,6 +668,8 @@ function actionButton(action: WorkflowAction): string {
   if (action === "submit") return "申請する";
   if (action === "approve") return "承認する";
   if (action === "send_back") return "差戻す";
+  if (action === "to_legal") return "法務へ回す";
+  if (action === "report") return "事後報告を記録する";
   return "却下する";
 }
 

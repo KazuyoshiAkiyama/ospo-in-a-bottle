@@ -1,0 +1,26 @@
+{
+  "id": "event_attendance",
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["title", "eventName", "purpose"],
+    "properties": {
+      "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "eventName": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "eventUrl": { "type": "string", "maxLength": 300 },
+      "startsOn": { "type": "string", "maxLength": 10 },
+      "purpose": { "type": "string", "minLength": 1, "maxLength": 4000 }
+    }
+  },
+  "ui": {
+    "order": ["title", "eventName", "eventUrl", "startsOn", "purpose"],
+    "fields": {
+      "title": { "label": "件名", "widget": "text" },
+      "eventName": { "label": "イベント名", "widget": "text" },
+      "eventUrl": { "label": "URL", "widget": "text" },
+      "startsOn": { "label": "開催日", "widget": "text" },
+      "purpose": { "label": "参加の目的", "widget": "textarea" }
+    }
+  }
+}

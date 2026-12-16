@@ -12,6 +12,7 @@ export const STATUS_LABEL: Record<string, string> = {
   manager_review: "上長確認中",
   ospo_review: "OSPO審査中",
   legal_review: "法務審査中",
+  approved: "承認済み",
   completed: "完了",
   rejected: "却下",
 };
@@ -19,6 +20,9 @@ export const STATUS_LABEL: Record<string, string> = {
 export const TYPE_LABEL: Record<string, string> = {
   contribution: "貢献申請",
   publication: "公開申請",
+  event_attendance: "参加申請",
+  event_talk: "登壇申請",
+  sponsorship: "スポンサー・展示",
 };
 
 export const ACTION_LABEL: Record<string, string> = {
@@ -28,6 +32,8 @@ export const ACTION_LABEL: Record<string, string> = {
   approve: "承認",
   send_back: "差戻し",
   reject: "却下",
+  to_legal: "法務へ回す",
+  report: "事後報告",
   import: "CSV取込",
   manual_amount: "金額の手入力",
   settings: "設定変更",

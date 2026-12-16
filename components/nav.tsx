@@ -12,6 +12,7 @@ export function Nav({ roles }: { roles: string[] }) {
     ["/qualifications", "資格"],
     ["/contribution-notes", "届け出"],
     ["/tickets", "問い合わせ"],
+    ["/events", "イベント"],
     ["/amounts", "金額"],
   ];
   if (roles.includes("ospo") || roles.includes("admin")) items.push(["/training", "研修"]);

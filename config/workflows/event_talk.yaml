@@ -1,0 +1,95 @@
+id: event_talk
+version: 1
+applicationType: event_talk
+form: event_talk.json
+transitions:
+  - from: draft
+    action: submit
+    to: manager_review
+    guard: managerRequired
+    roles: [applicant, admin]
+  - from: returned
+    action: submit
+    to: manager_review
+    guard: managerRequired
+    roles: [applicant, admin]
+  - from: draft
+    action: submit
+    to: ospo_review
+    guard: managerSkipped
+    roles: [applicant, admin]
+  - from: returned
+    action: submit
+    to: ospo_review
+    guard: managerSkipped
+    roles: [applicant, admin]
+  - from: manager_review
+    action: approve
+    to: ospo_review
+    guard: always
+    roles: [manager, admin]
+  - from: manager_review
+    action: send_back
+    to: returned
+    guard: always
+    roles: [manager, admin]
+    comment: required
+    newVersion: true
+  - from: manager_review
+    action: reject
+    to: rejected
+    guard: always
+    roles: [manager, admin]
+    comment: required
+  - from: ospo_review
+    action: approve
+    to: legal_review
+    guard: legalRequired
+    roles: [ospo, admin]
+  - from: ospo_review
+    action: approve
+    to: approved
+    guard: legalSkipped
+    roles: [ospo, admin]
+  - from: ospo_review
+    action: to_legal
+    to: legal_review
+    guard: always
+    roles: [ospo, admin]
+  - from: ospo_review
+    action: send_back
+    to: returned
+    guard: always
+    roles: [ospo, admin]
+    comment: required
+    newVersion: true
+  - from: ospo_review
+    action: reject
+    to: rejected
+    guard: always
+    roles: [ospo, admin]
+    comment: required
+  - from: legal_review
+    action: approve
+    to: approved
+    guard: always
+    roles: [legal, admin]
+  - from: legal_review
+    action: send_back
+    to: returned
+    guard: always
+    roles: [legal, admin]
+    comment: required
+    newVersion: true
+  - from: legal_review
+    action: reject
+    to: rejected
+    guard: always
+    roles: [legal, admin]
+    comment: required
+  - from: approved
+    action: report
+    to: completed
+    guard: always
+    roles: [applicant, admin]
+    comment: required

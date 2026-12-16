@@ -1,5 +1,5 @@
 import { appendAudit } from "@/src/server/audit";
-import { educationFrom, prereviewFrom } from "@/src/server/config";
+import { educationFrom, eventsFrom, prereviewFrom } from "@/src/server/config";
 import { withTransaction } from "@/src/server/db";
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
@@ -33,6 +33,11 @@ export async function PATCH(request: Request) {
         fastRouteEnabled?: boolean;
         spotCheckRate?: number;
       };
+      events?: {
+        managerApproval?: boolean;
+        legalDefault?: boolean;
+        requireLegalForSponsorship?: boolean;
+      };
     } | null;
     const before = await getSettings();
     const saved = await updateSettings({
@@ -61,6 +66,13 @@ export async function PATCH(request: Request) {
             spotCheckRate: body.prereview.spotCheckRate === undefined ? before.prereview.spotCheckRate : Number(body.prereview.spotCheckRate),
           })
         : before.prereview,
+      events: body?.events
+        ? eventsFrom({
+            managerApproval: body.events.managerApproval === true,
+            legalDefault: body.events.legalDefault === true,
+            requireLegalForSponsorship: body.events.requireLegalForSponsorship === true,
+          })
+        : before.events,
     });
     await withTransaction((tx) =>
       appendAudit(tx, {

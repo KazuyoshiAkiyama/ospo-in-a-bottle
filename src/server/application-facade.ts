@@ -29,7 +29,7 @@ export type TicketDraftResult = {
   write: (tx: Queryable) => Promise<void>;
 };
 
-const APP_TARGETS = new Set<AppType>(["contribution", "publication"]);
+const APP_TARGETS = new Set<AppType>(["contribution", "publication", "event_attendance", "event_talk", "sponsorship"]);
 
 export async function createDraftFromTicket(dto: TicketDraftRequest): Promise<TicketDraftResult> {
   if (dto.contractVersion !== "1") throw new AppError("変換の版が違います", 400, "validation");
@@ -58,16 +58,26 @@ export async function createDraftFromTicket(dto: TicketDraftRequest): Promise<Ti
           description: summary,
           purpose: "問い合わせから作成した下書きです。",
         }
-      : {
-          title,
-          projectName: title,
-          repositoryUrl: repo,
-          license: "MIT",
-          description: summary,
-          purpose: summary,
-          containsCompanyCode: false,
-          thirdPartyCode: "dependency",
-        };
+      : type === "publication"
+        ? {
+            title,
+            projectName: title,
+            repositoryUrl: repo,
+            license: "MIT",
+            description: summary,
+            purpose: summary,
+            containsCompanyCode: false,
+            thirdPartyCode: "dependency",
+          }
+        : {
+            title,
+            eventName: title,
+            eventUrl: repo,
+            purpose: summary,
+            talkTitle: title,
+            abstract: summary,
+            kind: "sponsor",
+          };
     const plan = await planApplicationDraft({
       actor: dto.requestedBy,
       applicant,

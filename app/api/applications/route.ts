@@ -13,8 +13,15 @@ export async function POST(request: Request) {
       fiscalYear?: number;
       data?: unknown;
       submit?: boolean;
+      eventId?: string;
     } | null;
-    if (body?.type !== "contribution" && body?.type !== "publication") {
+    if (
+      body?.type !== "contribution" &&
+      body?.type !== "publication" &&
+      body?.type !== "event_attendance" &&
+      body?.type !== "event_talk" &&
+      body?.type !== "sponsorship"
+    ) {
       throw new AppError("申請種別が不正です", 400, "validation");
     }
     const created = await createApplication({
@@ -23,6 +30,7 @@ export async function POST(request: Request) {
       fiscalYear: Number(body.fiscalYear),
       data: body.data,
       submit: body.submit === true,
+      eventId: body.eventId,
     });
     return json(created);
   });

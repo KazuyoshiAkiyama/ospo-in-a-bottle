@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { AppError } from "./errors";
-import type { AppType, EducationSettings, FormSnapshot, Guard, PrereviewSettings, RoleToken, WorkflowAction } from "./types";
+import type { AppType, EducationSettings, EventSettings, FormSnapshot, Guard, PrereviewSettings, RoleToken, WorkflowAction } from "./types";
 
 export type SettingsFile = {
   retentionYears: number;
@@ -13,6 +13,7 @@ export type SettingsFile = {
   demoMode: boolean;
   education: EducationSettings;
   prereview: PrereviewSettings;
+  events: EventSettings;
 };
 
 export type AuthFile = {
@@ -59,6 +60,7 @@ export function loadSettingsFile(): SettingsFile {
     demoMode: resolveDemoMode(raw.demoMode !== false),
     education: educationFrom(raw.education),
     prereview: prereviewFrom(raw.prereview),
+    events: eventsFrom(raw.events),
   };
   validateSettings(settings);
   return settings;
@@ -83,6 +85,14 @@ export function prereviewFrom(raw: Partial<PrereviewSettings> | undefined): Prer
     qualificationManagerConsent: raw?.qualificationManagerConsent !== false,
     fastRouteEnabled: raw?.fastRouteEnabled !== false,
     spotCheckRate: rate,
+  };
+}
+
+export function eventsFrom(raw: Partial<EventSettings> | undefined): EventSettings {
+  return {
+    managerApproval: raw?.managerApproval !== false,
+    legalDefault: raw?.legalDefault === true,
+    requireLegalForSponsorship: raw?.requireLegalForSponsorship === true,
   };
 }
 
@@ -145,7 +155,8 @@ export function loadPluginsFile(): { notifier: string } {
   return { notifier: String(raw.notifier ?? "log") };
 }
 
-const ACTIONS = new Set(["submit", "approve", "send_back", "reject"]);
+const ACTIONS = new Set(["submit", "approve", "send_back", "reject", "to_legal", "report"]);
+const WORKFLOW_TYPES = new Set(["contribution", "publication", "qualification", "event_attendance", "event_talk", "sponsorship"]);
 const GUARDS = new Set([
   "always",
   "managerRequired",
@@ -172,7 +183,8 @@ export function loadAllWorkflows(): WorkflowFile[] {
 
 function parseWorkflow(raw: unknown): WorkflowFile {
   const value = raw as Partial<WorkflowFile> & { transitions?: Partial<TransitionDef>[] };
-  if (value.applicationType !== "contribution" && value.applicationType !== "publication" && value.applicationType !== "qualification") {
+  const applicationType = String(value.applicationType);
+  if (!WORKFLOW_TYPES.has(applicationType)) {
     throw new AppError("ワークフローの申請種別が不正です", 500, "workflow");
   }
   const transitions = (value.transitions ?? []).map((item) => {
@@ -196,7 +208,7 @@ function parseWorkflow(raw: unknown): WorkflowFile {
   return {
     id: String(value.id),
     version: Number(value.version ?? 1),
-    applicationType: value.applicationType,
+    applicationType: applicationType as AppType | "qualification",
     label: String(value.label ?? value.applicationType),
     form: String(value.form),
     transitions,

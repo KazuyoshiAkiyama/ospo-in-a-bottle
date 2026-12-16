@@ -46,6 +46,7 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
         training_records,
         application_versions,
         applications,
+        events,
         amounts,
         amount_imports,
         viewer_actors,

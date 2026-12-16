@@ -1,14 +1,15 @@
 export type Role = "developer" | "manager" | "ospo" | "legal" | "admin";
-export type AppType = "contribution" | "publication";
+export type AppType = "contribution" | "publication" | "event_attendance" | "event_talk" | "sponsorship";
 export type AppStatus =
   | "draft"
   | "returned"
   | "manager_review"
   | "ospo_review"
   | "legal_review"
+  | "approved"
   | "completed"
   | "rejected";
-export type WorkflowAction = "submit" | "approve" | "send_back" | "reject";
+export type WorkflowAction = "submit" | "approve" | "send_back" | "reject" | "to_legal" | "report";
 export type Guard =
   | "always"
   | "managerRequired"
@@ -36,6 +37,7 @@ export type Actor = {
 export type Policy = {
   managerRequired: boolean;
   legalRequired: boolean;
+  closesByReport?: boolean;
 };
 
 export type FieldWidget = "text" | "textarea" | "number" | "select" | "date" | "checkbox";
@@ -81,6 +83,12 @@ export type PrereviewSettings = {
   spotCheckRate: number;
 };
 
+export type EventSettings = {
+  managerApproval: boolean;
+  legalDefault: boolean;
+  requireLegalForSponsorship: boolean;
+};
+
 export type StoredSettings = {
   retentionYears: number;
   fiscalYearStartMonth: number;
@@ -90,4 +98,5 @@ export type StoredSettings = {
   demoMode: boolean;
   education: EducationSettings;
   prereview: PrereviewSettings;
+  events: EventSettings;
 };

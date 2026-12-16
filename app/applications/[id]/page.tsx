@@ -61,6 +61,11 @@ export default async function ApplicationPage({
             </>
           ) : null}
         </p>
+        {detail.eventId ? (
+          <p className="muted">
+            対象のイベント: <Link href={`/events/${detail.eventId}`}>イベントを開く</Link>
+          </p>
+        ) : null}
         {detail.sourceTicketId ? (
           <p className="muted">
             元の問い合わせ: <Link href={`/tickets/${detail.sourceTicketId}`}>チケットを開く</Link>

@@ -21,6 +21,7 @@ export async function resetDb(): Promise<void> {
       training_records,
       application_versions,
       applications,
+      events,
       amounts,
       amount_imports,
       viewer_actors,

@@ -76,7 +76,7 @@ test("同じ変換を繰り返しても下書きは増えない", async () => {
 test("無効な変換先では状態が変わらない", async () => {
   const ticket = await openedTicket();
   await assert.rejects(
-    () => convertTicket({ actor: actorOf("sato"), ticketId: ticket.id, targetWorkflow: "event_attendance" }),
+    () => convertTicket({ actor: actorOf("sato"), ticketId: ticket.id, targetWorkflow: "not_enabled" }),
     (error: unknown) => error instanceof AppError && error.status === 400 && error.code === "target_disabled",
   );
   const rows = await sql<{ status: string }>("select status from tickets where id = $1", [ticket.id]);

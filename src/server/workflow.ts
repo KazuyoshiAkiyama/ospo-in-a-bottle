@@ -55,7 +55,7 @@ function roleMatches(actor: Actor, application: ApplicationRef, role: Transition
 export const SELF_APPROVAL_WARNING = "デモモードのため、自分の申請を判断しました。";
 
 export function selfApproval(actor: Actor, application: ApplicationRef, action: WorkflowAction, demoMode: boolean): "ok" | "warn" | "block" {
-  if (action === "submit" || actor.id !== application.applicantId) return "ok";
+  if (action === "submit" || action === "report" || actor.id !== application.applicantId) return "ok";
   return demoMode ? "warn" : "block";
 }
 
@@ -70,6 +70,7 @@ const ORDER: { key: AppStatus | "start"; label: string }[] = [
   { key: "manager_review", label: "上長" },
   { key: "ospo_review", label: "OSPO" },
   { key: "legal_review", label: "法務" },
+  { key: "approved", label: "承認" },
   { key: "completed", label: "完了" },
 ];
 
@@ -77,6 +78,7 @@ export function routeSteps(status: AppStatus, policy: Policy): RouteStep[] {
   const visible = ORDER.filter((step) => {
     if (step.key === "manager_review") return policy.managerRequired;
     if (step.key === "legal_review") return policy.legalRequired;
+    if (step.key === "approved") return policy.closesByReport === true;
     return true;
   });
   const rank = (key: string) => {
@@ -84,7 +86,8 @@ export function routeSteps(status: AppStatus, policy: Policy): RouteStep[] {
     if (key === "manager_review") return 1;
     if (key === "ospo_review") return 2;
     if (key === "legal_review") return 3;
-    if (key === "completed") return 4;
+    if (key === "approved") return 4;
+    if (key === "completed") return policy.closesByReport ? 5 : 4;
     return -1;
   };
   const currentRank = rank(status);
@@ -105,6 +108,7 @@ export function routeSummary(policy: Policy): string {
   if (policy.managerRequired) parts.push("上長");
   parts.push("OSPO");
   if (policy.legalRequired) parts.push("法務");
+  if (policy.closesByReport) parts.push("承認");
   parts.push("完了");
   return parts.join(" → ");
 }

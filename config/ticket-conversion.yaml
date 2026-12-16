@@ -17,6 +17,6 @@ targets:
   contributor_qualification:
     enabled: true
   event_attendance:
-    enabled: false
+    enabled: true
   sponsorship:
-    enabled: false
+    enabled: true

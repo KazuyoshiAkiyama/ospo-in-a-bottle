@@ -1,0 +1,26 @@
+{
+  "id": "event_talk",
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["title", "eventName", "talkTitle", "abstract"],
+    "properties": {
+      "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "eventName": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "eventUrl": { "type": "string", "maxLength": 300 },
+      "talkTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "abstract": { "type": "string", "minLength": 1, "maxLength": 4000 }
+    }
+  },
+  "ui": {
+    "order": ["title", "eventName", "eventUrl", "talkTitle", "abstract"],
+    "fields": {
+      "title": { "label": "件名", "widget": "text" },
+      "eventName": { "label": "イベント名", "widget": "text" },
+      "eventUrl": { "label": "URL", "widget": "text" },
+      "talkTitle": { "label": "発表タイトル", "widget": "text" },
+      "abstract": { "label": "概要", "widget": "textarea" }
+    }
+  }
+}

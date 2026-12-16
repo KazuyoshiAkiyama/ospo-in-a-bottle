@@ -25,6 +25,11 @@ type Settings = {
     fastRouteEnabled: boolean;
     spotCheckRate: number;
   };
+  events: {
+    managerApproval: boolean;
+    legalDefault: boolean;
+    requireLegalForSponsorship: boolean;
+  };
 };
 
 export function SettingsForm({ initial }: { initial: Settings }) {
@@ -214,6 +219,30 @@ export function SettingsForm({ initial }: { initial: Settings }) {
           onChange={(event) => setValue({ ...value, prereview: { ...value.prereview, spotCheckRate: Number(event.target.value) } })}
         />
       </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.events.managerApproval}
+          onChange={(event) => setValue({ ...value, events: { ...value.events, managerApproval: event.target.checked } })}
+        />
+        イベント申請は上長の承認が必要
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.events.legalDefault}
+          onChange={(event) => setValue({ ...value, events: { ...value.events, legalDefault: event.target.checked } })}
+        />
+        イベント申請は最初から法務審査が必要
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.events.requireLegalForSponsorship}
+          onChange={(event) => setValue({ ...value, events: { ...value.events, requireLegalForSponsorship: event.target.checked } })}
+        />
+        スポンサーと展示は法務審査が必要
+      </label>
       {message ? <p className={message.startsWith("保存しました") ? "muted" : "error"}>{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>
         保存する

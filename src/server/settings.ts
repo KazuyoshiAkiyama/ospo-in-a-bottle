@@ -1,6 +1,6 @@
 import { sql } from "./db";
-import { educationFrom, loadSettingsFile, prereviewFrom, resolveDemoMode, validateSettings } from "./config";
-import type { AppType, EducationSettings, Policy, PrereviewSettings, StoredSettings } from "./types";
+import { educationFrom, eventsFrom, loadSettingsFile, prereviewFrom, resolveDemoMode, validateSettings } from "./config";
+import type { AppType, EducationSettings, EventSettings, Policy, PrereviewSettings, StoredSettings } from "./types";
 
 type SettingsRow = {
   retention_years: number;
@@ -12,10 +12,10 @@ type SettingsRow = {
   extra: unknown;
 };
 
-function readExtra(value: unknown): { education?: Partial<EducationSettings>; prereview?: Partial<PrereviewSettings> } {
+function readExtra(value: unknown): { education?: Partial<EducationSettings>; prereview?: Partial<PrereviewSettings>; events?: Partial<EventSettings> } {
   const parsed = typeof value === "string" ? JSON.parse(value) : value;
   if (!parsed || typeof parsed !== "object") return {};
-  return parsed as { education?: Partial<EducationSettings>; prereview?: Partial<PrereviewSettings> };
+  return parsed as { education?: Partial<EducationSettings>; prereview?: Partial<PrereviewSettings>; events?: Partial<EventSettings> };
 }
 
 function mapSettings(row: SettingsRow): StoredSettings {
@@ -29,6 +29,7 @@ function mapSettings(row: SettingsRow): StoredSettings {
     demoMode: resolveDemoMode(row.demo_mode !== false),
     education: educationFrom(extra.education),
     prereview: prereviewFrom(extra.prereview),
+    events: eventsFrom(extra.events),
   };
 }
 
@@ -46,7 +47,7 @@ export async function ensureDefaultSettings(): Promise<void> {
       defaults.requireLegalForPublication,
       defaults.contributionSimpleRoute,
       resolveDemoMode(defaults.demoMode),
-      JSON.stringify({ education: defaults.education, prereview: defaults.prereview }),
+      JSON.stringify({ education: defaults.education, prereview: defaults.prereview, events: defaults.events }),
     ],
   );
 }
@@ -78,13 +79,20 @@ export async function updateSettings(next: StoredSettings): Promise<StoredSettin
       next.requireLegalForPublication,
       next.contributionSimpleRoute,
       next.demoMode,
-      JSON.stringify({ education: next.education, prereview: next.prereview }),
+      JSON.stringify({ education: next.education, prereview: next.prereview, events: next.events }),
     ],
   );
   return getSettings();
 }
 
 export function policyFor(type: AppType, settings: StoredSettings): Policy {
+  if (type === "event_attendance" || type === "event_talk" || type === "sponsorship") {
+    return {
+      managerRequired: settings.events.managerApproval,
+      legalRequired: settings.events.legalDefault || (type === "sponsorship" && settings.events.requireLegalForSponsorship),
+      closesByReport: true,
+    };
+  }
   return {
     managerRequired: settings.requireManagerApproval,
     legalRequired: type === "publication" ? settings.requireLegalForPublication : !settings.contributionSimpleRoute,

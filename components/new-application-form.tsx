@@ -11,15 +11,19 @@ export function NewApplicationForm({
   years,
   defaultYear,
   route,
+  eventId,
+  initial,
 }: {
-  type: "contribution" | "publication";
+  type: "contribution" | "publication" | "event_attendance" | "event_talk" | "sponsorship";
   ui: FormView;
   years: number[];
   defaultYear: number;
   route: string;
+  eventId?: string;
+  initial?: Record<string, string>;
 }) {
   const router = useRouter();
-  const [values, setValues] = useState(() => defaultValues(ui));
+  const [values, setValues] = useState(() => ({ ...defaultValues(ui), ...initial }));
   const [fiscalYear, setFiscalYear] = useState(defaultYear);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
@@ -32,7 +36,7 @@ export function NewApplicationForm({
     const response = await fetch("/api/applications", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ type, fiscalYear, data: toPayload(ui, values), submit }),
+      body: JSON.stringify({ type, fiscalYear, data: toPayload(ui, values), submit, eventId }),
     });
     const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string; fields?: Record<string, string> };
     setPending(false);
