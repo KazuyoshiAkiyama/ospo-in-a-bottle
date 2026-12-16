@@ -14,11 +14,11 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   const settings = await getSettings();
   const windowInfo = fiscalWindow(settings);
   const people =
-    actor.authMode === "oidc"
-      ? []
-      : (await listActiveUsers())
+    settings.demoMode && actor.authMode !== "oidc"
+      ? (await listActiveUsers())
           .map((user) => ({ id: user.id, role: user.role }))
-          .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
+          .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+      : [];
 
   return (
     <div className="shell">
@@ -35,6 +35,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
         </Link>
         <div className="top-side">
           <span className="year-chip">{fiscalYearLabel(windowInfo.current)}</span>
+          {settings.demoMode ? <span className="demo-badge">デモモード</span> : null}
           {people.length > 0 ? <RoleSwitch people={people} currentId={actor.id} /> : null}
           <div className="who">
             <b>{actor.name}</b>

@@ -5,3 +5,5 @@ requireManagerApproval: true
 requireLegalForPublication: true
 # true のとき、貢献申請は OSPO の承認で完了します（法務審査なし）。
 contributionSimpleRoute: true
+# true のとき、ロール切替と「デモモード」表示を出します。本番では false。
+demoMode: true

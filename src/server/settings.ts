@@ -8,6 +8,7 @@ type SettingsRow = {
   require_manager_approval: boolean;
   require_legal_for_publication: boolean;
   contribution_simple_route: boolean;
+  demo_mode: boolean;
 };
 
 function mapSettings(row: SettingsRow): StoredSettings {
@@ -17,6 +18,7 @@ function mapSettings(row: SettingsRow): StoredSettings {
     requireManagerApproval: Boolean(row.require_manager_approval),
     requireLegalForPublication: Boolean(row.require_legal_for_publication),
     contributionSimpleRoute: Boolean(row.contribution_simple_route),
+    demoMode: row.demo_mode !== false,
   };
 }
 
@@ -24,8 +26,8 @@ export async function ensureDefaultSettings(): Promise<void> {
   const defaults = loadSettingsFile();
   await sql(
     `insert into settings (
-      id, retention_years, fiscal_year_start_month, require_manager_approval, require_legal_for_publication, contribution_simple_route
-    ) values (1, $1, $2, $3, $4, $5)
+      id, retention_years, fiscal_year_start_month, require_manager_approval, require_legal_for_publication, contribution_simple_route, demo_mode
+    ) values (1, $1, $2, $3, $4, $5, $6)
     on conflict (id) do nothing`,
     [
       defaults.retentionYears,
@@ -33,6 +35,7 @@ export async function ensureDefaultSettings(): Promise<void> {
       defaults.requireManagerApproval,
       defaults.requireLegalForPublication,
       defaults.contributionSimpleRoute,
+      defaults.demoMode,
     ],
   );
 }
@@ -52,6 +55,7 @@ export async function updateSettings(next: StoredSettings): Promise<StoredSettin
       require_manager_approval = $3,
       require_legal_for_publication = $4,
       contribution_simple_route = $5,
+      demo_mode = $6,
       updated_at = now()
     where id = 1`,
     [
@@ -60,6 +64,7 @@ export async function updateSettings(next: StoredSettings): Promise<StoredSettin
       next.requireManagerApproval,
       next.requireLegalForPublication,
       next.contributionSimpleRoute,
+      next.demoMode,
     ],
   );
   return getSettings();

@@ -18,6 +18,7 @@ export type Actor = {
   email: string;
   name: string;
   role: Role;
+  roles: Role[];
   department: string;
   managerId: string | null;
   viewerSub: string | null;
@@ -62,4 +63,5 @@ export type StoredSettings = {
   requireManagerApproval: boolean;
   requireLegalForPublication: boolean;
   contributionSimpleRoute: boolean;
+  demoMode: boolean;
 };

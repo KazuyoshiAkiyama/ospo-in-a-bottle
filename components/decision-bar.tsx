@@ -25,13 +25,14 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action, comment, lockVersion }),
     });
-    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    const body = (await response.json().catch(() => ({}))) as { error?: string; warning?: string };
     setPending(false);
     if (!response.ok) {
       setMessage(body.error ?? "操作できませんでした");
       return;
     }
     setComment("");
+    if (body.warning) setMessage(body.warning);
     router.refresh();
   }
 
@@ -42,7 +43,7 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
         <label htmlFor="comment">{needsComment ? "コメント（差戻しと却下は必須）" : "コメント（任意）"}</label>
         <textarea id="comment" value={comment} maxLength={1000} onChange={(event) => setComment(event.target.value)} />
       </div>
-      {message ? <p className="error">{message}</p> : null}
+      {message ? <p className={message.startsWith("デモモード") ? "banner" : "error"}>{message}</p> : null}
       <div className="decision">
         {actions.map((item) => (
           <button

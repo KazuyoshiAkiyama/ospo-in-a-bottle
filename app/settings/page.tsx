@@ -1,15 +1,28 @@
+import { RoleAssign } from "@/components/role-assign";
 import { SettingsForm } from "@/components/settings-form";
 import { verifyAuditChain } from "@/src/server/audit";
 import { fiscalWindow } from "@/src/server/fiscal";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
+import { listActiveUsers, loadRoles } from "@/src/server/users";
+import { hasRole } from "@/src/server/workflow";
 import { fiscalYearLabel } from "@/src/shared/format";
 
 export default async function SettingsPage() {
   const actor = await requireActor();
   const settings = await getSettings();
   const windowInfo = fiscalWindow(settings);
-  const chain = actor.role === "admin" ? await verifyAuditChain() : null;
+  const admin = hasRole(actor, "admin");
+  const chain = admin ? await verifyAuditChain() : null;
+  const people = admin
+    ? await Promise.all(
+        (await listActiveUsers()).map(async (user) => ({
+          id: user.id,
+          name: user.name,
+          roles: await loadRoles(user.id, user.role),
+        })),
+      )
+    : [];
   return (
     <>
       <h1>設定</h1>
@@ -18,7 +31,7 @@ export default async function SettingsPage() {
         {fiscalYearLabel(windowInfo.newestLocked)}以前は残したまま参照のみです。
       </p>
       <div className="grid-2" style={{ marginTop: 16 }}>
-        {actor.role === "admin" ? (
+        {admin ? (
           <SettingsForm initial={settings} />
         ) : (
           <section className="card">
@@ -34,6 +47,8 @@ export default async function SettingsPage() {
               <dd>{settings.requireLegalForPublication ? "必須" : "省略できる"}</dd>
               <dt>貢献申請</dt>
               <dd>{settings.contributionSimpleRoute ? "OSPOの承認で完了" : "法務審査あり"}</dd>
+              <dt>デモモード</dt>
+              <dd>{settings.demoMode ? "オン" : "オフ"}</dd>
             </dl>
           </section>
         )}
@@ -50,6 +65,7 @@ export default async function SettingsPage() {
           {chain ? <p>{chain.ok ? `監査ログは連続しています（${chain.count}件）` : "監査ログの連鎖が壊れています"}</p> : null}
         </section>
       </div>
+      {admin ? <RoleAssign people={people} /> : null}
     </>
   );
 }

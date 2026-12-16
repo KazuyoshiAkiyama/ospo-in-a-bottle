@@ -22,7 +22,14 @@ export async function actorFromRequest(request: Request): Promise<Actor | Respon
   await ensureBootstrapped();
   if (resolveAuthMode() === "cursor") {
     const { getIdentity } = (await import("../../cursor/identity.js")) as {
-      getIdentity: (input: unknown) => Promise<{ verified?: boolean; kind?: string; sub?: string; stage?: string }>;
+      getIdentity: (input: unknown) => Promise<{
+        verified?: boolean;
+        kind?: string;
+        sub?: string;
+        stage?: string;
+        email?: string;
+        name?: string;
+      }>;
     };
     const identity = await getIdentity(request);
     if (!identity?.verified) return json({ error: "サインインが必要です", code: "unauthorized" }, 401);
@@ -30,6 +37,8 @@ export async function actorFromRequest(request: Request): Promise<Actor | Respon
     return actorForViewer({
       sub: String(identity.sub),
       stage: identity.stage === "preview" ? "preview" : "production",
+      email: identity.email,
+      name: identity.name,
     });
   }
   const sessionId = readCookie(request, "ospo_session");

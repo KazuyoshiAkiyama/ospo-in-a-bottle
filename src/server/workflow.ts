@@ -1,6 +1,6 @@
 import type { TransitionDef, WorkflowFile } from "./config";
 import { AppError } from "./errors";
-import type { Actor, AppStatus, Policy, WorkflowAction } from "./types";
+import type { Actor, AppStatus, Policy, Role, WorkflowAction } from "./types";
 
 export function guardMatches(guard: TransitionDef["guard"], policy: Policy): boolean {
   if (guard === "always") return true;
@@ -32,24 +32,29 @@ export function availableTransitions(workflow: WorkflowFile, status: string, pol
 
 type ApplicationRef = { applicantId: string; managerId: string };
 
+export function hasRole(actor: Actor, role: Role): boolean {
+  const roles = actor.roles?.length ? actor.roles : [actor.role];
+  return roles.includes(role);
+}
+
 export function actorAllows(actor: Actor, application: ApplicationRef, transition: TransitionDef): boolean {
   return transition.roles.some((role) => roleMatches(actor, application, role));
 }
 
 function roleMatches(actor: Actor, application: ApplicationRef, role: TransitionDef["roles"][number]): boolean {
-  if (role === "admin") return actor.role === "admin";
+  if (role === "admin") return hasRole(actor, "admin");
   if (role === "applicant") return actor.id === application.applicantId;
-  if (role === "manager") return actor.role === "manager" && actor.id === application.managerId;
-  if (role === "ospo") return actor.role === "ospo";
-  if (role === "legal") return actor.role === "legal";
+  if (role === "manager") return hasRole(actor, "manager") && actor.id === application.managerId;
+  if (role === "ospo") return hasRole(actor, "ospo");
+  if (role === "legal") return hasRole(actor, "legal");
   return false;
 }
 
-export function assertNotSelfApproval(actor: Actor, application: ApplicationRef, action: WorkflowAction): void {
-  if (action === "submit") return;
-  if (actor.id === application.applicantId && actor.role !== "admin") {
-    throw new AppError("自分の申請は承認できません", 403, "forbidden");
-  }
+export const SELF_APPROVAL_WARNING = "デモモードのため、自分の申請を判断しました。";
+
+export function selfApproval(actor: Actor, application: ApplicationRef, action: WorkflowAction, demoMode: boolean): "ok" | "warn" | "block" {
+  if (action === "submit" || actor.id !== application.applicantId) return "ok";
+  return demoMode ? "warn" : "block";
 }
 
 export type RouteStep = {

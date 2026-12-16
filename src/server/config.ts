@@ -10,6 +10,7 @@ export type SettingsFile = {
   requireManagerApproval: boolean;
   requireLegalForPublication: boolean;
   contributionSimpleRoute: boolean;
+  demoMode: boolean;
 };
 
 export type AuthFile = {
@@ -53,6 +54,7 @@ export function loadSettingsFile(): SettingsFile {
     requireManagerApproval: raw.requireManagerApproval !== false,
     requireLegalForPublication: raw.requireLegalForPublication !== false,
     contributionSimpleRoute: raw.contributionSimpleRoute !== false,
+    demoMode: raw.demoMode !== false,
   };
   validateSettings(settings);
   return settings;

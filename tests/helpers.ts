@@ -19,6 +19,7 @@ export async function resetDb(): Promise<void> {
       viewer_actors,
       sessions,
       oidc_states,
+      user_roles,
       users
     restart identity cascade
   `);

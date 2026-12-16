@@ -9,6 +9,7 @@ type Settings = {
   requireManagerApproval: boolean;
   requireLegalForPublication: boolean;
   contributionSimpleRoute: boolean;
+  demoMode: boolean;
 };
 
 export function SettingsForm({ initial }: { initial: Settings }) {
@@ -32,7 +33,7 @@ export function SettingsForm({ initial }: { initial: Settings }) {
       setMessage(body.error ?? "保存できませんでした");
       return;
     }
-    setMessage("保存しました。新しい申請から反映されます。");
+    setMessage("保存しました。デモモードはすぐに反映されます。経路の変更は新しい申請から反映されます。");
     router.refresh();
   }
 
@@ -86,6 +87,14 @@ export function SettingsForm({ initial }: { initial: Settings }) {
           onChange={(event) => setValue({ ...value, contributionSimpleRoute: event.target.checked })}
         />
         貢献申請は OSPO の承認で完了する
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.demoMode}
+          onChange={(event) => setValue({ ...value, demoMode: event.target.checked })}
+        />
+        デモモード（ロールを切り替えて一連の流れを進める）
       </label>
       {message ? <p className={message.startsWith("保存しました") ? "muted" : "error"}>{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>

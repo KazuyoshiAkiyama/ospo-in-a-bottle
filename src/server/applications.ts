@@ -13,18 +13,20 @@ import type { Actor, AppStatus, AppType, FormSnapshot, Policy, StoredSettings, W
 import { defaultManagerId } from "./users";
 import {
   actorAllows,
-  assertNotSelfApproval,
   availableTransitions,
   findTransition,
+  hasRole,
   routeSteps,
   routeSummary,
+  selfApproval,
+  SELF_APPROVAL_WARNING,
   type RouteStep,
 } from "./workflow";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function canCreate(actor: Actor): boolean {
-  return actor.role === "developer" || actor.role === "admin";
+  return hasRole(actor, "developer") || hasRole(actor, "admin");
 }
 
 export function assertWritable(actor: Actor): void {
@@ -230,14 +232,14 @@ export async function transitionApplication(input: {
   action: WorkflowAction;
   comment?: string;
   lockVersion: number;
-}): Promise<{ status: AppStatus }> {
+}): Promise<{ status: AppStatus; warning: string | null }> {
   assertWritable(input.actor);
   const settings = await getSettings();
   const outcome = await withTransaction(async (tx) =>
     transitionInTx(tx, { ...input, settings }),
   );
   if (outcome.notice) await safeNotify(outcome.notice);
-  return { status: outcome.status };
+  return { status: outcome.status, warning: outcome.warning };
 }
 
 export async function listApplications(actor: Actor, filters: Filters = {}): Promise<ApplicationListItem[]> {
@@ -272,17 +274,20 @@ export async function listApplications(actor: Actor, filters: Filters = {}): Pro
 
 export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
   const params: unknown[] = [];
-  let where = "false";
-  if (actor.role === "developer") {
+  const parts: string[] = [];
+  if (hasRole(actor, "developer")) {
     params.push(actor.id);
-    where = `a.applicant_id = $1 and a.status in ('draft', 'returned')`;
-  } else if (actor.role === "manager") {
+    parts.push(`a.applicant_id = $${params.length} and a.status in ('draft', 'returned')`);
+  }
+  if (hasRole(actor, "manager")) {
     params.push(actor.id);
-    where = `a.manager_id = $1 and a.status = 'manager_review'`;
-  } else if (actor.role === "ospo") where = `a.status = 'ospo_review'`;
-  else if (actor.role === "legal") where = `a.status = 'legal_review'`;
-  else where = `a.status in ('manager_review', 'ospo_review', 'legal_review')`;
-  return queryList(where, params);
+    parts.push(`a.manager_id = $${params.length} and a.status = 'manager_review'`);
+  }
+  if (hasRole(actor, "ospo")) parts.push(`a.status = 'ospo_review'`);
+  if (hasRole(actor, "legal")) parts.push(`a.status = 'legal_review'`);
+  if (hasRole(actor, "admin")) parts.push(`a.status in ('manager_review', 'ospo_review', 'legal_review')`);
+  if (parts.length === 0) return [];
+  return queryList(parts.map((part) => `(${part})`).join(" or "), params);
 }
 
 export async function listInProgress(actor: Actor): Promise<ApplicationListItem[]> {
@@ -322,7 +327,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     ? []
     : availableTransitions(workflow, row.status, policy)
         .filter((item) => actorAllows(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item))
-        .filter((item) => item.action === "submit" || actor.role === "admin" || actor.id !== row.applicant_id)
+        .filter((item) => item.action === "submit" || settings.demoMode || actor.id !== row.applicant_id)
         .map((item) => ({ action: item.action, label: actionButton(item.action), comment: item.comment }));
   const history = await sql<{ id: string; action: string; comment: string; actor_name: string | null; created_at: unknown }>(
     `select e.id, e.action, e.comment, u.name as actor_name, e.created_at
@@ -389,7 +394,7 @@ async function transitionInTx(
     lockVersion: number;
     settings: StoredSettings;
   },
-): Promise<{ notice: NotifyEvent | null; status: AppStatus }> {
+): Promise<{ notice: NotifyEvent | null; status: AppStatus; warning: string | null }> {
   const row = await lockRow(tx, input.applicationId);
   if (Number(row.lock_version) !== input.lockVersion) conflict();
   assertYearOpen(Number(row.fiscal_year), input.settings);
@@ -398,7 +403,8 @@ async function transitionInTx(
   const transition = findTransition(workflow, row.status, input.action, policy);
   const ref = { applicantId: row.applicant_id, managerId: row.manager_id };
   if (!actorAllows(input.actor, ref, transition)) throw new AppError("この操作をする権限がありません", 403, "forbidden");
-  assertNotSelfApproval(input.actor, ref, input.action);
+  const duty = selfApproval(input.actor, ref, input.action, input.settings.demoMode);
+  if (duty === "block") throw new AppError("自分の申請は承認できません", 403, "forbidden");
   const comment = (input.comment ?? "").trim();
   if (transition.comment === "required" && comment.length === 0) {
     throw new AppError("コメントを記入してください", 400, "comment_required");
@@ -437,11 +443,12 @@ async function transitionInTx(
     fromStatus: row.status,
     toStatus: transition.to,
     comment,
-    payload: { version: nextVersion },
+    payload: { version: nextVersion, selfApproval: duty },
   });
   return {
     status: transition.to as AppStatus,
     notice: noticeFor(row, transition.to, row.title),
+    warning: duty === "warn" ? SELF_APPROVAL_WARNING : null,
   };
 }
 
@@ -495,17 +502,21 @@ function conflict(): never {
 }
 
 function canView(actor: Actor, row: { applicant_id: string; manager_id: string }): boolean {
-  if (actor.role === "ospo" || actor.role === "legal" || actor.role === "admin") return true;
-  if (actor.role === "developer") return actor.id === row.applicant_id;
-  return actor.id === row.applicant_id || actor.id === row.manager_id;
+  if (hasRole(actor, "ospo") || hasRole(actor, "legal") || hasRole(actor, "admin")) return true;
+  if (hasRole(actor, "developer") && actor.id === row.applicant_id) return true;
+  if (hasRole(actor, "manager") && (actor.id === row.applicant_id || actor.id === row.manager_id)) return true;
+  return false;
 }
 
 function scopeClause(actor: Actor, params: unknown[]): string {
-  if (actor.role === "ospo" || actor.role === "legal" || actor.role === "admin") return "true";
+  if (hasRole(actor, "ospo") || hasRole(actor, "legal") || hasRole(actor, "admin")) return "true";
   params.push(actor.id);
   const mark = `$${params.length}`;
-  if (actor.role === "developer") return `a.applicant_id = ${mark}`;
-  return `(a.applicant_id = ${mark} or a.manager_id = ${mark})`;
+  const parts: string[] = [];
+  if (hasRole(actor, "developer")) parts.push(`a.applicant_id = ${mark}`);
+  if (hasRole(actor, "manager")) parts.push(`a.applicant_id = ${mark} or a.manager_id = ${mark}`);
+  if (parts.length === 0) return "false";
+  return parts.map((part) => `(${part})`).join(" or ");
 }
 
 function detailSelect(): string {

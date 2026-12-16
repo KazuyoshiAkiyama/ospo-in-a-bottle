@@ -9,13 +9,14 @@ export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
   return withActor(request, async (actor) => {
-    if (actor.role !== "admin") throw new AppError("設定を変えられるのは管理者です", 403, "forbidden");
+    if (!actor.roles.includes("admin")) throw new AppError("設定を変えられるのは管理者です", 403, "forbidden");
     const body = (await request.json().catch(() => null)) as {
       retentionYears?: number;
       fiscalYearStartMonth?: number;
       requireManagerApproval?: boolean;
       requireLegalForPublication?: boolean;
       contributionSimpleRoute?: boolean;
+      demoMode?: boolean;
     } | null;
     const before = await getSettings();
     const saved = await updateSettings({
@@ -24,6 +25,7 @@ export async function PATCH(request: Request) {
       requireManagerApproval: body?.requireManagerApproval === true,
       requireLegalForPublication: body?.requireLegalForPublication === true,
       contributionSimpleRoute: body?.contributionSimpleRoute === true,
+      demoMode: body?.demoMode === true,
     });
     await withTransaction((tx) =>
       appendAudit(tx, {

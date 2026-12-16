@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { loadAuthFile } from "../../server/config";
 import { asIso, sql } from "../../server/db";
 import { AppError } from "../../server/errors";
-import { findUserByEmail, toActor } from "../../server/users";
+import { findUserByEmail, actorFromRow } from "../../server/users";
 import type { Actor } from "../../server/types";
 
 export function oidcEnabled(): boolean {
@@ -71,7 +71,7 @@ export async function finishOidc(input: { state: string; code: string; baseUrl: 
   if (!email) throw new AppError("OIDC からメールアドレスを取得できません", 502, "oidc_profile");
   const user = await findUserByEmail(email);
   if (!user) throw new AppError("このメールアドレスは登録されていません", 403, "forbidden");
-  return toActor(user, { authMode: "oidc" });
+  return actorFromRow(user, { authMode: "oidc" });
 }
 
 function configured() {

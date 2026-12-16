@@ -4,7 +4,8 @@ import { AppError } from "./errors";
 import { loadAuthFile } from "./config";
 import { verifyPassword } from "./passwords";
 import type { Actor, AuthMode } from "./types";
-import { findUserByEmail, findUserById, toActor, DEMO_USERS, insertDemoUsers } from "./users";
+import { findUserByEmail, findUserById, actorFromRow, findOrCreateAccount, DEMO_USERS, insertDemoUsers } from "./users";
+import { getSettings } from "./settings";
 
 export function resolveAuthMode(): AuthMode {
   if ((process.env.CURSOR_APP_ID ?? "").trim() !== "") return "cursor";
@@ -59,7 +60,7 @@ export async function actorFromSession(sessionId: string): Promise<Actor | null>
   const user = await findUserById(row.user_id);
   if (!user) return null;
   const mode = resolveAuthMode();
-  return toActor(user, { authMode: mode === "cursor" ? "dev" : mode });
+  return actorFromRow(user, { authMode: mode === "cursor" ? "dev" : mode });
 }
 
 export async function loginWithPassword(email: string, password: string): Promise<Actor> {
@@ -68,18 +69,30 @@ export async function loginWithPassword(email: string, password: string): Promis
   if (!user || !verifyPassword(password, user.password_hash)) {
     throw new AppError("メールアドレスまたはパスワードが違います", 401, "login");
   }
-  return toActor(user, { authMode: "dev" });
+  return actorFromRow(user, { authMode: "dev" });
 }
 
 export async function loginDemo(userId: string): Promise<Actor> {
   if (resolveAuthMode() !== "dev") throw new AppError("デモログインは無効です", 404, "not_found");
   const user = await findUserById(userId);
   if (!user) throw new AppError("ユーザーが見つかりません", 404, "not_found");
-  return toActor(user, { authMode: "dev" });
+  return actorFromRow(user, { authMode: "dev" });
 }
 
-export async function actorForViewer(viewer: { sub: string; stage: "production" | "preview" }): Promise<Actor> {
+export async function actorForViewer(viewer: {
+  sub: string;
+  stage: "production" | "preview";
+  email?: string;
+  name?: string;
+}): Promise<Actor> {
   await insertDemoUsers();
+  const settings = await getSettings();
+  if (!settings.demoMode) {
+    const email = viewer.email?.trim() ?? "";
+    if (!email) throw new AppError("サインイン情報にメールアドレスがありません", 403, "forbidden");
+    const account = await findOrCreateAccount(email, viewer.name ?? "");
+    return actorFromRow(account, { authMode: "cursor", viewerSub: viewer.sub, stage: viewer.stage });
+  }
   const key = viewerKey(viewer.sub, viewer.stage);
   const existing = await sql<{ user_id: string }>("select user_id from viewer_actors where viewer_sub = $1", [key]);
   let userId = existing[0]?.user_id;
@@ -92,11 +105,14 @@ export async function actorForViewer(viewer: { sub: string; stage: "production" 
   }
   const user = await findUserById(userId);
   if (!user) throw new AppError("ユーザーが見つかりません", 500, "user");
-  return toActor(user, { authMode: "cursor", viewerSub: viewer.sub, stage: viewer.stage });
+  return actorFromRow(user, { authMode: "cursor", viewerSub: viewer.sub, stage: viewer.stage });
 }
 
 export async function actAs(actor: Actor, userId: string, sessionId: string | null): Promise<void> {
-  if (actor.authMode === "oidc") throw new AppError("この環境ではロールを切り替えられません", 403, "forbidden");
+  const settings = await getSettings();
+  if (!settings.demoMode || actor.authMode === "oidc") {
+    throw new AppError("この環境ではロールを切り替えられません", 403, "forbidden");
+  }
   const user = await findUserById(userId);
   if (!user) throw new AppError("ユーザーが見つかりません", 404, "not_found");
   if (actor.authMode === "cursor") {

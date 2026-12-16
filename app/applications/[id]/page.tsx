@@ -63,6 +63,9 @@ export default async function ApplicationPage({
           <p className="banner">版{detail.viewingVersion}を表示しています。最新は版{detail.currentVersion}です。</p>
         ) : null}
         {detail.status === "returned" && returned?.comment ? <p className="banner">差戻し: {returned.comment}</p> : null}
+        {settings.demoMode && actor.id === detail.applicant.id && review.length > 0 ? (
+          <p className="banner">デモモードです。自分の申請でも判断できます。</p>
+        ) : null}
         {review.length > 0 ? <DecisionBar key={`${detail.lockVersion}-${detail.status}`} id={detail.id} lockVersion={detail.lockVersion} actions={review} /> : null}
         {detail.versions.length > 1 ? (
           <div className="versions" aria-label="版">

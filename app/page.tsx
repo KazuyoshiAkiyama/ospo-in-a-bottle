@@ -3,11 +3,13 @@ import { Badge } from "@/components/badge";
 import { canCreate, listInbox, listInProgress } from "@/src/server/applications";
 import { listNotices } from "@/src/server/notices";
 import { requireActor } from "@/src/server/page-actor";
+import { getSettings } from "@/src/server/settings";
 import { formatDateTime, fiscalYearLabel } from "@/src/shared/format";
 import { ROLE_LABEL } from "@/src/shared/labels";
 
 export default async function HomePage() {
   const actor = await requireActor();
+  const settings = await getSettings();
   const [inbox, progress, notices] = await Promise.all([
     listInbox(actor),
     listInProgress(actor),
@@ -18,7 +20,7 @@ export default async function HomePage() {
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">{ROLE_LABEL[actor.role]}</p>
+          <p className="eyebrow">{actor.roles.map((role) => ROLE_LABEL[role]).join(" · ")}</p>
           <h1>{actor.name}さん</h1>
         </div>
         {canCreate(actor) ? (
@@ -27,8 +29,8 @@ export default async function HomePage() {
           </Link>
         ) : null}
       </div>
-      {actor.authMode !== "oidc" ? (
-        <p className="lede">右上のロールを切り替えると、申請から承認までを一人で進められます。</p>
+      {settings.demoMode && actor.authMode !== "oidc" ? (
+        <p className="lede">画面上部のロールを切り替えると、申請から承認までを一人で進められます。</p>
       ) : null}
       <div className="grid-2" style={{ marginTop: 20 }}>
         <section className="stack">

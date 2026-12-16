@@ -1,6 +1,12 @@
-import { sql } from "./db";
+import { randomUUID } from "node:crypto";
+import { appendAudit } from "./audit";
+import { sql, withTransaction } from "./db";
+import { AppError } from "./errors";
 import { devLoginPassword, hashPassword } from "./passwords";
 import type { Actor, AuthMode, Role } from "./types";
+import { hasRole } from "./workflow";
+
+const ROLE_ORDER: Role[] = ["developer", "manager", "ospo", "legal", "admin"];
 
 export const DEMO_USERS = {
   tanaka: {
@@ -77,40 +83,106 @@ export async function insertDemoUsers(): Promise<void> {
        on conflict (id) do nothing`,
       [user.id, user.email, user.name, user.role, user.department, managerId, hash],
     );
+    await sql(
+      `insert into user_roles (user_id, role) values ($1, $2) on conflict do nothing`,
+      [user.id, user.role],
+    );
   }
+}
+
+export async function loadRoles(userId: string, fallback: Role): Promise<Role[]> {
+  const rows = await sql<{ role: Role }>("select role from user_roles where user_id = $1", [userId]);
+  const roles = rows.map((row) => row.role).filter((role) => ROLE_ORDER.includes(role));
+  return roles.length > 0 ? ROLE_ORDER.filter((role) => roles.includes(role)) : [fallback];
 }
 
 export function actorOf(key: DemoUserKey, extra: Partial<Actor> = {}): Actor {
   const user = DEMO_USERS[key];
+  const role = extra.role ?? user.role;
   return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    department: user.department,
-    managerId: user.manager ? DEMO_USERS[user.manager].id : null,
-    viewerSub: null,
-    stage: "production",
-    authMode: "dev",
-    ...extra,
+    id: extra.id ?? user.id,
+    email: extra.email ?? user.email,
+    name: extra.name ?? user.name,
+    role,
+    roles: extra.roles ?? [role],
+    department: extra.department ?? user.department,
+    managerId: extra.managerId === undefined ? (user.manager ? DEMO_USERS[user.manager].id : null) : extra.managerId,
+    viewerSub: extra.viewerSub ?? null,
+    stage: extra.stage ?? "production",
+    authMode: extra.authMode ?? "dev",
   };
 }
 
 export function toActor(
   row: Pick<UserRow, "id" | "email" | "name" | "role" | "department" | "manager_id">,
-  extra: { viewerSub?: string | null; stage?: Actor["stage"]; authMode: AuthMode },
+  extra: { viewerSub?: string | null; stage?: Actor["stage"]; authMode: AuthMode; roles?: Role[] },
 ): Actor {
+  const roles = extra.roles?.length ? extra.roles : [row.role];
   return {
     id: row.id,
     email: row.email,
     name: row.name,
     role: row.role,
+    roles,
     department: row.department,
     managerId: row.manager_id,
     viewerSub: extra.viewerSub ?? null,
     stage: extra.stage ?? "production",
     authMode: extra.authMode,
   };
+}
+
+export async function actorFromRow(
+  row: UserRow,
+  extra: { viewerSub?: string | null; stage?: Actor["stage"]; authMode: AuthMode },
+): Promise<Actor> {
+  return toActor(row, { ...extra, roles: await loadRoles(row.id, row.role) });
+}
+
+export async function setUserRoles(actor: Actor, userId: string, roles: Role[]): Promise<Role[]> {
+  if (actor.stage === "preview") {
+    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
+  }
+  if (!hasRole(actor, "admin")) throw new AppError("ロールを変えられるのは管理者です", 403, "forbidden");
+  const unique = ROLE_ORDER.filter((role) => roles.includes(role));
+  if (unique.length === 0) throw new AppError("ロールを1つ以上選んでください", 400, "validation");
+  if (actor.id === userId && !unique.includes("admin")) {
+    throw new AppError("自分の管理者ロールは外せません", 400, "validation");
+  }
+  const user = await findUserById(userId);
+  if (!user) throw new AppError("ユーザーが見つかりません", 404, "not_found");
+  const primary = unique.includes(user.role) ? user.role : unique[0];
+  await withTransaction(async (tx) => {
+    await tx.query("delete from user_roles where user_id = $1", [userId]);
+    for (const role of unique) {
+      await tx.query("insert into user_roles (user_id, role) values ($1, $2)", [userId, role]);
+    }
+    await tx.query("update users set role = $1 where id = $2", [primary, userId]);
+    await appendAudit(tx, {
+      entityType: "user",
+      entityId: userId,
+      actorUserId: actor.id,
+      viewerSub: actor.viewerSub,
+      action: "roles",
+      payload: { roles: unique },
+    });
+  });
+  return unique;
+}
+
+export async function findOrCreateAccount(email: string, name: string): Promise<UserRow> {
+  const existing = await findUserByEmail(email);
+  if (existing) return existing;
+  const id = randomUUID();
+  const display = name.trim() || email;
+  await sql(
+    `insert into users (id, email, name, role, department, password_hash) values ($1, $2, $3, 'developer', '', null)`,
+    [id, email.trim(), display],
+  );
+  await sql("insert into user_roles (user_id, role) values ($1, 'developer')", [id]);
+  const created = await findUserById(id);
+  if (!created) throw new AppError("ユーザーを作成できませんでした", 500, "user");
+  return created;
 }
 
 export async function findUserById(id: string): Promise<UserRow | null> {
@@ -129,7 +201,13 @@ export async function listActiveUsers(): Promise<UserRow[]> {
 
 export async function defaultManagerId(): Promise<string> {
   const rows = await sql<{ id: string }>(
-    "select id from users where role = 'manager' and active = true order by name limit 1",
+    `select u.id from users u
+     where u.active = true
+       and (
+         exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'manager')
+         or (u.role = 'manager' and not exists (select 1 from user_roles r where r.user_id = u.id))
+       )
+     order by u.name limit 1`,
   );
   if (!rows[0]) throw new Error("manager missing");
   return rows[0].id;

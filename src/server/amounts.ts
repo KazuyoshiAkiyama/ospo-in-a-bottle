@@ -8,6 +8,7 @@ import { isFiscalYearLocked } from "./fiscal";
 import { getSettings } from "./settings";
 import { assertWritable } from "./applications";
 import type { Actor } from "./types";
+import { hasRole } from "./workflow";
 
 export type AmountItem = {
   id: string;
@@ -38,7 +39,7 @@ const MAX_BYTES = 1_000_000;
 const MAX_ROWS = 5000;
 
 export function canWriteAmounts(actor: Actor): boolean {
-  return actor.role === "ospo" || actor.role === "admin";
+  return hasRole(actor, "ospo") || hasRole(actor, "admin");
 }
 
 export async function listAmounts(filters: { fiscalYear?: number; category?: string; q?: string }): Promise<{ items: AmountItem[]; totalJpy: number }> {
