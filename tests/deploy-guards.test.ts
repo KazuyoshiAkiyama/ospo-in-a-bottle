@@ -39,6 +39,7 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
         notifications,
         audit_events,
         contribution_notifications,
+        tickets,
         qualifications,
         projects,
         domain_events,

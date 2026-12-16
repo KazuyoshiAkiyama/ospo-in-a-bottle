@@ -52,6 +52,7 @@ type AppRow = {
   created_at: unknown;
   updated_at: unknown;
   renewed_from: string | null;
+  source_ticket_id: string | null;
   applicant_name: string;
   manager_name: string;
 };
@@ -103,6 +104,7 @@ export type ApplicationDetail = {
   createdAt: string;
   updatedAt: string;
   renewedFrom: string | null;
+  sourceTicketId: string | null;
   training: { state: string; label: string; guideUrl: string };
 };
 
@@ -114,16 +116,15 @@ type Filters = {
   q?: string;
 };
 
-export async function createApplication(input: {
+export async function planApplicationDraft(input: {
   actor: Actor;
   type: AppType;
   fiscalYear: number;
   data: unknown;
-  submit: boolean;
   renewedFrom?: string | null;
   applicant?: Actor;
-  tx?: Queryable;
-}): Promise<{ id: string }> {
+  sourceTicketId?: string | null;
+}): Promise<{ id: string; settings: StoredSettings; write: (tx: Queryable) => Promise<void> }> {
   assertWritable(input.actor);
   if (input.type !== "contribution" && input.type !== "publication") {
     throw new AppError("申請種別が不正です", 400, "validation");
@@ -143,61 +144,86 @@ export async function createApplication(input: {
   const workflow = loadWorkflow(input.type);
   const form = loadForm(workflow.form);
   const data = normalizeFormData(form, input.data);
-  if (input.submit) validateForSubmit(form, data);
   const policy = policyFor(input.type, settings);
   const managerId = applicant.managerId ?? (await defaultManagerId());
   const id = randomUUID();
-  const run = async (tx: Queryable) => {
-    await tx.query(
-      `insert into applications (
-        id, type, title, applicant_id, manager_id, fiscal_year, status, current_version, lock_version,
-        policy, workflow_snapshot, form_snapshot, renewed_from
-      ) values ($1,$2,$3,$4,$5,$6,'draft',1,1,$7::jsonb,$8::jsonb,$9::jsonb,$10)`,
-      [
-        id,
-        input.type,
-        titleFrom(data),
-        applicant.id,
-        managerId,
-        input.fiscalYear,
-        JSON.stringify(policy),
-        JSON.stringify(workflow),
-        JSON.stringify(form),
-        input.renewedFrom ?? null,
-      ],
-    );
-    await tx.query(
-      `insert into application_versions (id, application_id, version_number, data, created_by, reason)
-       values ($1,$2,1,$3::jsonb,$4,'initial')`,
-      [randomUUID(), id, JSON.stringify(data), applicant.id],
-    );
-    await appendAudit(tx, {
-      entityType: "application",
-      entityId: id,
-      actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
-      action: "create",
-      toStatus: "draft",
-      payload: { type: input.type, fiscalYear: input.fiscalYear, renewedFrom: input.renewedFrom ?? null },
-    });
+  return {
+    id,
+    settings,
+    write: async (tx) => {
+      await tx.query(
+        `insert into applications (
+          id, type, title, applicant_id, manager_id, fiscal_year, status, current_version, lock_version,
+          policy, workflow_snapshot, form_snapshot, renewed_from, source_ticket_id
+        ) values ($1,$2,$3,$4,$5,$6,'draft',1,1,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11)`,
+        [
+          id,
+          input.type,
+          titleFrom(data),
+          applicant.id,
+          managerId,
+          input.fiscalYear,
+          JSON.stringify(policy),
+          JSON.stringify(workflow),
+          JSON.stringify(form),
+          input.renewedFrom ?? null,
+          input.sourceTicketId ?? null,
+        ],
+      );
+      await tx.query(
+        `insert into application_versions (id, application_id, version_number, data, created_by, reason)
+         values ($1,$2,1,$3::jsonb,$4,'initial')`,
+        [randomUUID(), id, JSON.stringify(data), applicant.id],
+      );
+      await appendAudit(tx, {
+        entityType: "application",
+        entityId: id,
+        actorUserId: input.actor.id,
+        viewerSub: input.actor.viewerSub,
+        action: "create",
+        toStatus: "draft",
+        payload: { type: input.type, fiscalYear: input.fiscalYear, renewedFrom: input.renewedFrom ?? null, sourceTicketId: input.sourceTicketId ?? null },
+      });
+    },
+  };
+}
+
+export async function createApplication(input: {
+  actor: Actor;
+  type: AppType;
+  fiscalYear: number;
+  data: unknown;
+  submit: boolean;
+  renewedFrom?: string | null;
+  applicant?: Actor;
+  sourceTicketId?: string | null;
+  tx?: Queryable;
+}): Promise<{ id: string }> {
+  const plan = await planApplicationDraft(input);
+  if (input.submit) {
+    const workflow = loadWorkflow(input.type);
+    const form = loadForm(workflow.form);
+    validateForSubmit(form, normalizeFormData(form, input.data));
+  }
+  if (input.tx) {
+    if (input.submit) throw new AppError("同じ処理の中では下書きだけ作成できます", 500, "internal");
+    await plan.write(input.tx);
+    return { id: plan.id };
+  }
+  const outcome = await withTransaction(async (tx) => {
+    await plan.write(tx);
     if (!input.submit) return null;
     return transitionInTx(tx, {
       actor: input.actor,
-      applicationId: id,
+      applicationId: plan.id,
       action: "submit",
       comment: "",
       lockVersion: 1,
-      settings,
+      settings: plan.settings,
     });
-  };
-  if (input.tx) {
-    if (input.submit) throw new AppError("同じ処理の中では下書きだけ作成できます", 500, "internal");
-    await run(input.tx);
-    return { id };
-  }
-  const outcome = await withTransaction(run);
+  });
   if (outcome?.notice) await safeNotify(outcome.notice);
-  return { id };
+  return { id: plan.id };
 }
 
 export async function saveApplication(input: {
@@ -404,6 +430,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     createdAt: asIso(row.created_at),
     updatedAt: asIso(row.updated_at),
     renewedFrom: row.renewed_from,
+    sourceTicketId: row.source_ticket_id,
     training: await describeTraining(
       { query: (text, params) => sql(text, params ?? []) },
       {

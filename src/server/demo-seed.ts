@@ -36,6 +36,8 @@ export async function seedDemoIfEmpty(): Promise<void> {
     await seedDemoTraining();
     const { seedDemoPrereview } = await import("./prereview");
     await seedDemoPrereview();
+    const { seedDemoTicket } = await import("./tickets");
+    await seedDemoTicket();
     await seedShowcase();
   } finally {
     await sql("select pg_advisory_unlock(481516234)").catch(() => undefined);

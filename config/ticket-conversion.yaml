@@ -1,0 +1,22 @@
+contractVersion: "1"
+targets:
+  contribution:
+    enabled: true
+    map:
+      projectName: title
+      repositoryUrl: related_repo_url
+      description: summary
+  publication:
+    enabled: true
+    map:
+      projectName: title
+      repositoryUrl: related_repo_url
+      purpose: summary
+  project_review:
+    enabled: true
+  contributor_qualification:
+    enabled: true
+  event_attendance:
+    enabled: false
+  sponsorship:
+    enabled: false

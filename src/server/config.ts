@@ -129,6 +129,17 @@ export function loadAuthFile(): AuthFile {
   };
 }
 
+export type TicketConversionFile = {
+  contractVersion: string;
+  targets: Record<string, { enabled: boolean; map?: Record<string, string> }>;
+};
+
+export function loadTicketConversion(): TicketConversionFile {
+  const raw = parse(readConfig("ticket-conversion.yaml")) as Partial<TicketConversionFile>;
+  const targets = raw.targets ?? {};
+  return { contractVersion: String(raw.contractVersion ?? ""), targets };
+}
+
 export function loadPluginsFile(): { notifier: string } {
   const raw = parse(readConfig("plugins.yaml")) as { notifier?: string };
   return { notifier: String(raw.notifier ?? "log") };

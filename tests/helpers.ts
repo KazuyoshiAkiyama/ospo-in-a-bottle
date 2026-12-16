@@ -14,6 +14,7 @@ export async function resetDb(): Promise<void> {
       notifications,
       audit_events,
       contribution_notifications,
+      tickets,
       qualifications,
       projects,
       domain_events,

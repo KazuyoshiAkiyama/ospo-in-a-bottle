@@ -61,6 +61,11 @@ export default async function ApplicationPage({
             </>
           ) : null}
         </p>
+        {detail.sourceTicketId ? (
+          <p className="muted">
+            元の問い合わせ: <Link href={`/tickets/${detail.sourceTicketId}`}>チケットを開く</Link>
+          </p>
+        ) : null}
         {detail.renewedFrom ? (
           <p className="muted">
             再申請元: <Link href={`/applications/${detail.renewedFrom}`}>元の申請</Link>
