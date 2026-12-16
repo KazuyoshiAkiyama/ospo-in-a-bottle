@@ -1,0 +1,24 @@
+import { readyDatabase } from "./db";
+import { seedDemoIfEmpty } from "./demo-seed";
+import { ensureDefaultSettings } from "./settings";
+
+let started: Promise<void> | null = null;
+
+function building(): boolean {
+  return process.env.npm_lifecycle_event === "build" || process.env.NEXT_PHASE === "phase-production-build";
+}
+
+export function ensureBootstrapped(): Promise<void> {
+  if (building()) return Promise.resolve();
+  started ??= bootstrap().catch((error: unknown) => {
+    started = null;
+    throw error;
+  });
+  return started;
+}
+
+async function bootstrap(): Promise<void> {
+  await readyDatabase();
+  await ensureDefaultSettings();
+  await seedDemoIfEmpty();
+}

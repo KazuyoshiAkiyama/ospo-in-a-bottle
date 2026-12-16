@@ -1,0 +1,32 @@
+{
+  "name": "ospo-portal",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/migrate.mjs",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "env -u DATABASE_URL OSPO_DB=memory tsx --test --test-concurrency=1 tests/workflow.test.ts tests/permissions.test.ts tests/csv-import.test.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "ajv": "^8.17.1",
+    "next": "^15.5.7",
+    "pg": "^8.16.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "server-only": "^0.0.1",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.15.4",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3"
+  }
+}

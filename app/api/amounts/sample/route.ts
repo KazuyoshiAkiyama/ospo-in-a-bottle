@@ -1,0 +1,21 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { withActor } from "@/src/server/http";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export async function GET(request: Request) {
+  return withActor(request, async () => {
+    const kind = new URL(request.url).searchParams.get("kind");
+    const name = kind === "errors" ? "sponsor-amounts-errors.csv" : "sponsor-amounts.csv";
+    const bytes = await readFile(path.join(process.cwd(), "samples", name));
+    return new Response(bytes, {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="${name}"`,
+        "cache-control": "private, no-store",
+      },
+    });
+  });
+}

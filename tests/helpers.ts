@@ -1,0 +1,62 @@
+import { loadSettingsFile } from "../src/server/config";
+import { readyDatabase, sql } from "../src/server/db";
+import { currentFiscalYear } from "../src/server/fiscal";
+import { ensureDefaultSettings, getSettings, updateSettings } from "../src/server/settings";
+import { actorOf, insertDemoUsers } from "../src/server/users";
+
+export { actorOf };
+
+export async function resetDb(): Promise<void> {
+  await readyDatabase();
+  await sql(`
+    truncate table
+      notifications,
+      audit_events,
+      application_versions,
+      applications,
+      amounts,
+      amount_imports,
+      viewer_actors,
+      sessions,
+      oidc_states,
+      users
+    restart identity cascade
+  `);
+  await sql("update audit_chain set last_hash = 'GENESIS' where id = 1");
+  await ensureDefaultSettings();
+  await updateSettings(loadSettingsFile());
+  await insertDemoUsers();
+}
+
+export async function fiscalYearNow(): Promise<number> {
+  const settings = await getSettings();
+  return currentFiscalYear(new Date(), settings.fiscalYearStartMonth);
+}
+
+export function publication(overrides: Record<string, unknown> = {}) {
+  return {
+    title: "社内CLIの公開",
+    projectName: "desk-cli",
+    repositoryUrl: "https://example.com/desk-cli",
+    license: "MIT",
+    description: "社名の出ない部分だけを公開します。",
+    purpose: "同じ作業の繰り返しを減らすためです。",
+    containsCompanyCode: true,
+    thirdPartyCode: "dependency",
+    plannedDate: "2026-12-01",
+    ...overrides,
+  };
+}
+
+export function contribution(overrides: Record<string, unknown> = {}) {
+  return {
+    title: "不具合修正を上流へ出す",
+    projectName: "queue-js",
+    repositoryUrl: "https://example.com/queue-js",
+    contributionType: "bugfix",
+    description: "接続断のときに短く再試行するパッチです。",
+    purpose: "夜間バッチの手戻りを減らすためです。",
+    estimatedHours: 4,
+    ...overrides,
+  };
+}

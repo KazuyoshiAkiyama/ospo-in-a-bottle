@@ -1,0 +1,550 @@
+import { randomUUID } from "node:crypto";
+import { ACTION_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
+import { safeNotify } from "../plugins";
+import type { NotifyEvent } from "../plugins/types";
+import { appendAudit } from "./audit";
+import { loadForm, loadWorkflow, type WorkflowFile } from "./config";
+import { asIso, sql, withTransaction, type Queryable } from "./db";
+import { AppError } from "./errors";
+import { isFiscalYearLocked } from "./fiscal";
+import { diffData, displayValue, normalizeFormData, titleFrom, validateForSubmit } from "./forms";
+import { getSettings, policyFor } from "./settings";
+import type { Actor, AppStatus, AppType, FormSnapshot, Policy, StoredSettings, WorkflowAction } from "./types";
+import { defaultManagerId } from "./users";
+import {
+  actorAllows,
+  assertNotSelfApproval,
+  availableTransitions,
+  findTransition,
+  routeSteps,
+  routeSummary,
+  type RouteStep,
+} from "./workflow";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function canCreate(actor: Actor): boolean {
+  return actor.role === "developer" || actor.role === "admin";
+}
+
+export function assertWritable(actor: Actor): void {
+  if (actor.stage === "preview") {
+    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
+  }
+}
+
+type AppRow = {
+  id: string;
+  type: AppType;
+  title: string;
+  applicant_id: string;
+  manager_id: string;
+  fiscal_year: number;
+  status: AppStatus;
+  current_version: number;
+  lock_version: number;
+  policy: Policy | string;
+  workflow_snapshot: WorkflowFile | string;
+  form_snapshot: FormSnapshot | string;
+  created_at: unknown;
+  updated_at: unknown;
+  applicant_name: string;
+  manager_name: string;
+};
+
+export type ApplicationListItem = {
+  id: string;
+  title: string;
+  type: AppType;
+  typeLabel: string;
+  status: AppStatus;
+  statusLabel: string;
+  fiscalYear: number;
+  applicantName: string;
+  updatedAt: string;
+};
+
+export type ApplicationDetail = {
+  id: string;
+  type: AppType;
+  typeLabel: string;
+  title: string;
+  status: AppStatus;
+  statusLabel: string;
+  fiscalYear: number;
+  fiscalYearLocked: boolean;
+  lockVersion: number;
+  currentVersion: number;
+  viewingVersion: number;
+  applicant: { id: string; name: string };
+  manager: { id: string; name: string };
+  policy: Policy;
+  route: string;
+  steps: RouteStep[];
+  form: FormSnapshot;
+  data: Record<string, unknown>;
+  fields: { key: string; label: string; value: string; help?: string }[];
+  diff: { field: string; label: string; before: string; after: string }[];
+  versions: { number: number; reason: string; comment: string; createdAt: string }[];
+  actions: { action: WorkflowAction; label: string; comment: "required" | "optional" }[];
+  canEdit: boolean;
+  history: {
+    id: string;
+    action: string;
+    label: string;
+    comment: string;
+    actorName: string;
+    createdAt: string;
+  }[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+type Filters = {
+  status?: string;
+  type?: string;
+  applicantId?: string;
+  fiscalYear?: number;
+  q?: string;
+};
+
+export async function createApplication(input: {
+  actor: Actor;
+  type: AppType;
+  fiscalYear: number;
+  data: unknown;
+  submit: boolean;
+}): Promise<{ id: string }> {
+  assertWritable(input.actor);
+  if (!canCreate(input.actor)) throw new AppError("申請を作成できるのは申請者と管理者です", 403, "forbidden");
+  if (input.type !== "contribution" && input.type !== "publication") {
+    throw new AppError("申請種別が不正です", 400, "validation");
+  }
+  if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");
+  const settings = await getSettings();
+  assertYearOpen(input.fiscalYear, settings);
+  const workflow = loadWorkflow(input.type);
+  const form = loadForm(workflow.form);
+  const data = normalizeFormData(form, input.data);
+  if (input.submit) validateForSubmit(form, data);
+  const policy = policyFor(input.type, settings);
+  const managerId = input.actor.managerId ?? (await defaultManagerId());
+  const id = randomUUID();
+  const outcome = await withTransaction(async (tx) => {
+    await tx.query(
+      `insert into applications (
+        id, type, title, applicant_id, manager_id, fiscal_year, status, current_version, lock_version,
+        policy, workflow_snapshot, form_snapshot
+      ) values ($1,$2,$3,$4,$5,$6,'draft',1,1,$7::jsonb,$8::jsonb,$9::jsonb)`,
+      [
+        id,
+        input.type,
+        titleFrom(data),
+        input.actor.id,
+        managerId,
+        input.fiscalYear,
+        JSON.stringify(policy),
+        JSON.stringify(workflow),
+        JSON.stringify(form),
+      ],
+    );
+    await tx.query(
+      `insert into application_versions (id, application_id, version_number, data, created_by, reason)
+       values ($1,$2,1,$3::jsonb,$4,'initial')`,
+      [randomUUID(), id, JSON.stringify(data), input.actor.id],
+    );
+    await appendAudit(tx, {
+      entityType: "application",
+      entityId: id,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: "create",
+      toStatus: "draft",
+      payload: { type: input.type, fiscalYear: input.fiscalYear },
+    });
+    if (!input.submit) return null;
+    return transitionInTx(tx, {
+      actor: input.actor,
+      applicationId: id,
+      action: "submit",
+      comment: "",
+      lockVersion: 1,
+      settings,
+    });
+  });
+  if (outcome?.notice) await safeNotify(outcome.notice);
+  return { id };
+}
+
+export async function saveApplication(input: {
+  actor: Actor;
+  applicationId: string;
+  fiscalYear: number;
+  data: unknown;
+  lockVersion: number;
+}): Promise<{ lockVersion: number }> {
+  assertWritable(input.actor);
+  if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");
+  const settings = await getSettings();
+  const saved = await withTransaction(async (tx) => {
+    const row = await lockRow(tx, input.applicationId);
+    if (row.applicant_id !== input.actor.id) throw new AppError("この申請を編集する権限がありません", 403, "forbidden");
+    if (row.status !== "draft" && row.status !== "returned") {
+      throw new AppError("この状態では編集できません", 409, "invalid_transition");
+    }
+    if (Number(row.lock_version) !== input.lockVersion) conflict();
+    assertYearOpen(Number(row.fiscal_year), settings);
+    assertYearOpen(input.fiscalYear, settings);
+    const form = parseJson<FormSnapshot>(row.form_snapshot);
+    const data = normalizeFormData(form, input.data);
+    const updated = await tx.query<{ lock_version: number }>(
+      `update applications
+       set title = $1, fiscal_year = $2, lock_version = lock_version + 1, updated_at = now()
+       where id = $3 and lock_version = $4
+       returning lock_version`,
+      [titleFrom(data), input.fiscalYear, row.id, row.lock_version],
+    );
+    if (!updated[0]) conflict();
+    await tx.query(
+      `update application_versions set data = $1::jsonb where application_id = $2 and version_number = $3`,
+      [JSON.stringify(data), row.id, row.current_version],
+    );
+    await appendAudit(tx, {
+      entityType: "application",
+      entityId: row.id,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: "save",
+      fromStatus: row.status,
+      toStatus: row.status,
+      payload: { fiscalYear: input.fiscalYear, version: Number(row.current_version) },
+    });
+    return Number(updated[0].lock_version);
+  });
+  return { lockVersion: saved };
+}
+
+export async function transitionApplication(input: {
+  actor: Actor;
+  applicationId: string;
+  action: WorkflowAction;
+  comment?: string;
+  lockVersion: number;
+}): Promise<{ status: AppStatus }> {
+  assertWritable(input.actor);
+  const settings = await getSettings();
+  const outcome = await withTransaction(async (tx) =>
+    transitionInTx(tx, { ...input, settings }),
+  );
+  if (outcome.notice) await safeNotify(outcome.notice);
+  return { status: outcome.status };
+}
+
+export async function listApplications(actor: Actor, filters: Filters = {}): Promise<ApplicationListItem[]> {
+  const params: unknown[] = [];
+  const where = [scopeClause(actor, params)];
+  if (filters.status && filters.status in STATUS_LABEL) {
+    params.push(filters.status);
+    where.push(`a.status = $${params.length}`);
+  }
+  if (filters.type === "contribution" || filters.type === "publication") {
+    params.push(filters.type);
+    where.push(`a.type = $${params.length}`);
+  }
+  if (filters.applicantId && UUID_RE.test(filters.applicantId)) {
+    params.push(filters.applicantId);
+    where.push(`a.applicant_id = $${params.length}`);
+  }
+  if (filters.fiscalYear && Number.isInteger(filters.fiscalYear)) {
+    params.push(filters.fiscalYear);
+    where.push(`a.fiscal_year = $${params.length}`);
+  }
+  const keyword = filters.q?.trim();
+  if (keyword) {
+    params.push(`%${keyword.replace(/[\\%_]/g, (char) => `\\${char}`)}%`);
+    const mark = `$${params.length}`;
+    where.push(
+      `(a.title ilike ${mark} escape '\\' or au.name ilike ${mark} escape '\\' or v.data::text ilike ${mark} escape '\\')`,
+    );
+  }
+  return queryList(where.join(" and "), params);
+}
+
+export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
+  const params: unknown[] = [];
+  let where = "false";
+  if (actor.role === "developer") {
+    params.push(actor.id);
+    where = `a.applicant_id = $1 and a.status in ('draft', 'returned')`;
+  } else if (actor.role === "manager") {
+    params.push(actor.id);
+    where = `a.manager_id = $1 and a.status = 'manager_review'`;
+  } else if (actor.role === "ospo") where = `a.status = 'ospo_review'`;
+  else if (actor.role === "legal") where = `a.status = 'legal_review'`;
+  else where = `a.status in ('manager_review', 'ospo_review', 'legal_review')`;
+  return queryList(where, params);
+}
+
+export async function listInProgress(actor: Actor): Promise<ApplicationListItem[]> {
+  return queryList(
+    `a.applicant_id = $1 and a.status in ('manager_review', 'ospo_review', 'legal_review')`,
+    [actor.id],
+  );
+}
+
+export async function getApplication(actor: Actor, id: string, version?: number): Promise<ApplicationDetail> {
+  if (!UUID_RE.test(id)) throw new AppError("申請が見つかりません", 404, "not_found");
+  const rows = await sql<AppRow>(
+    `${detailSelect()} where a.id = $1`,
+    [id],
+  );
+  const row = rows[0];
+  if (!row) throw new AppError("申請が見つかりません", 404, "not_found");
+  if (!canView(actor, row)) throw new AppError("この申請を見る権限がありません", 403, "forbidden");
+  const settings = await getSettings();
+  const form = parseJson<FormSnapshot>(row.form_snapshot);
+  const policy = parseJson<Policy>(row.policy);
+  const workflow = parseJson<WorkflowFile>(row.workflow_snapshot);
+  const versions = await sql<{ version_number: number; data: unknown; reason: string; comment: string; created_at: unknown }>(
+    `select version_number, data, reason, comment, created_at
+     from application_versions where application_id = $1 order by version_number`,
+    [id],
+  );
+  const viewing = version && versions.some((item) => Number(item.version_number) === version) ? version : Number(row.current_version);
+  const current = versions.find((item) => Number(item.version_number) === viewing);
+  if (!current) throw new AppError("申請が見つかりません", 404, "not_found");
+  const data = parseJson<Record<string, unknown>>(current.data);
+  const previous = versions.find((item) => Number(item.version_number) === viewing - 1);
+  const diff = previous ? diffData(form, parseJson<Record<string, unknown>>(previous.data), data) : [];
+  const locked = isFiscalYearLocked(Number(row.fiscal_year), settings);
+  const onCurrent = viewing === Number(row.current_version);
+  const actions = !onCurrent || locked
+    ? []
+    : availableTransitions(workflow, row.status, policy)
+        .filter((item) => actorAllows(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item))
+        .filter((item) => item.action === "submit" || actor.role === "admin" || actor.id !== row.applicant_id)
+        .map((item) => ({ action: item.action, label: actionButton(item.action), comment: item.comment }));
+  const history = await sql<{ id: string; action: string; comment: string; actor_name: string | null; created_at: unknown }>(
+    `select e.id, e.action, e.comment, u.name as actor_name, e.created_at
+     from audit_events e
+     left join users u on u.id = e.actor_user_id
+     where e.entity_type = 'application' and e.entity_id = $1
+     order by e.seq asc`,
+    [id],
+  );
+  return {
+    id: row.id,
+    type: row.type,
+    typeLabel: TYPE_LABEL[row.type],
+    title: row.title,
+    status: row.status,
+    statusLabel: STATUS_LABEL[row.status],
+    fiscalYear: Number(row.fiscal_year),
+    fiscalYearLocked: locked,
+    lockVersion: Number(row.lock_version),
+    currentVersion: Number(row.current_version),
+    viewingVersion: viewing,
+    applicant: { id: row.applicant_id, name: row.applicant_name },
+    manager: { id: row.manager_id, name: row.manager_name },
+    policy,
+    route: routeSummary(policy),
+    steps: routeSteps(row.status, policy),
+    form,
+    data,
+    fields: form.ui.order.map((key) => ({
+      key,
+      label: form.ui.fields[key]?.label ?? key,
+      value: displayValue(form, key, data[key]),
+      help: form.ui.fields[key]?.help,
+    })),
+    diff,
+    versions: versions.map((item) => ({
+      number: Number(item.version_number),
+      reason: item.reason,
+      comment: item.comment,
+      createdAt: asIso(item.created_at),
+    })),
+    actions,
+    canEdit: onCurrent && !locked && row.applicant_id === actor.id && (row.status === "draft" || row.status === "returned"),
+    history: history.map((item) => ({
+      id: item.id,
+      action: item.action,
+      label: ACTION_LABEL[item.action] ?? item.action,
+      comment: item.comment,
+      actorName: item.actor_name ?? "—",
+      createdAt: asIso(item.created_at),
+    })),
+    createdAt: asIso(row.created_at),
+    updatedAt: asIso(row.updated_at),
+  };
+}
+
+async function transitionInTx(
+  tx: Queryable,
+  input: {
+    actor: Actor;
+    applicationId: string;
+    action: WorkflowAction;
+    comment?: string;
+    lockVersion: number;
+    settings: StoredSettings;
+  },
+): Promise<{ notice: NotifyEvent | null; status: AppStatus }> {
+  const row = await lockRow(tx, input.applicationId);
+  if (Number(row.lock_version) !== input.lockVersion) conflict();
+  assertYearOpen(Number(row.fiscal_year), input.settings);
+  const policy = parseJson<Policy>(row.policy);
+  const workflow = parseJson<WorkflowFile>(row.workflow_snapshot);
+  const transition = findTransition(workflow, row.status, input.action, policy);
+  const ref = { applicantId: row.applicant_id, managerId: row.manager_id };
+  if (!actorAllows(input.actor, ref, transition)) throw new AppError("この操作をする権限がありません", 403, "forbidden");
+  assertNotSelfApproval(input.actor, ref, input.action);
+  const comment = (input.comment ?? "").trim();
+  if (transition.comment === "required" && comment.length === 0) {
+    throw new AppError("コメントを記入してください", 400, "comment_required");
+  }
+  if (comment.length > 1000) throw new AppError("コメントが長すぎます", 400, "validation");
+  if (input.action === "submit") {
+    const form = parseJson<FormSnapshot>(row.form_snapshot);
+    const data = await versionData(tx, row.id, Number(row.current_version));
+    validateForSubmit(form, data);
+  }
+  let nextVersion = Number(row.current_version);
+  if (transition.newVersion) {
+    nextVersion += 1;
+    await tx.query(
+      `insert into application_versions (id, application_id, version_number, data, created_by, reason, comment)
+       select $1, application_id, $2, data, $3, 'send_back', $4
+       from application_versions
+       where application_id = $5 and version_number = $6`,
+      [randomUUID(), nextVersion, input.actor.id, comment, row.id, row.current_version],
+    );
+  }
+  const updated = await tx.query<{ status: AppStatus }>(
+    `update applications
+     set status = $1, current_version = $2, lock_version = lock_version + 1, updated_at = now()
+     where id = $3 and lock_version = $4 and status = $5
+     returning status`,
+    [transition.to, nextVersion, row.id, row.lock_version, row.status],
+  );
+  if (!updated[0]) conflict();
+  await appendAudit(tx, {
+    entityType: "application",
+    entityId: row.id,
+    actorUserId: input.actor.id,
+    viewerSub: input.actor.viewerSub,
+    action: input.action,
+    fromStatus: row.status,
+    toStatus: transition.to,
+    comment,
+    payload: { version: nextVersion },
+  });
+  return {
+    status: transition.to as AppStatus,
+    notice: noticeFor(row, transition.to, row.title),
+  };
+}
+
+function noticeFor(row: AppRow, to: string, title: string): NotifyEvent | null {
+  const href = `/applications/${row.id}`;
+  if (to === "manager_review") return { userId: row.manager_id, title: "承認のお願い", body: title, href };
+  if (to === "ospo_review") return { role: "ospo", title: "OSPO審査のお願い", body: title, href };
+  if (to === "legal_review") return { role: "legal", title: "法務審査のお願い", body: title, href };
+  if (to === "returned") return { userId: row.applicant_id, title: "申請が差し戻されました", body: title, href };
+  if (to === "completed") return { userId: row.applicant_id, title: "申請が完了しました", body: title, href };
+  if (to === "rejected") return { userId: row.applicant_id, title: "申請は却下されました", body: title, href };
+  return null;
+}
+
+async function lockRow(tx: Queryable, id: string): Promise<AppRow> {
+  if (!UUID_RE.test(id)) throw new AppError("申請が見つかりません", 404, "not_found");
+  const rows = await tx.query<AppRow>(
+    `update applications as a set lock_version = a.lock_version
+     where a.id = $1
+     returning a.*`,
+    [id],
+  );
+  const row = rows[0];
+  if (!row) throw new AppError("申請が見つかりません", 404, "not_found");
+  const names = await tx.query<{ applicant_name: string; manager_name: string }>(
+    `select au.name as applicant_name, mu.name as manager_name
+     from users au, users mu
+     where au.id = $1 and mu.id = $2`,
+    [row.applicant_id, row.manager_id],
+  );
+  return { ...row, applicant_name: names[0]?.applicant_name ?? "", manager_name: names[0]?.manager_name ?? "" };
+}
+
+async function versionData(tx: Queryable, id: string, version: number): Promise<Record<string, unknown>> {
+  const rows = await tx.query<{ data: unknown }>(
+    `select data from application_versions where application_id = $1 and version_number = $2`,
+    [id, version],
+  );
+  if (!rows[0]) throw new AppError("申請が見つかりません", 404, "not_found");
+  return parseJson<Record<string, unknown>>(rows[0].data);
+}
+
+function assertYearOpen(fiscalYear: number, settings: StoredSettings): void {
+  if (isFiscalYearLocked(fiscalYear, settings)) {
+    throw new AppError(`${fiscalYear}年度は参照のみです`, 403, "fiscal_year_locked");
+  }
+}
+
+function conflict(): never {
+  throw new AppError("この申請はすでに更新されています。最新の内容を確認してください", 409, "conflict");
+}
+
+function canView(actor: Actor, row: { applicant_id: string; manager_id: string }): boolean {
+  if (actor.role === "ospo" || actor.role === "legal" || actor.role === "admin") return true;
+  if (actor.role === "developer") return actor.id === row.applicant_id;
+  return actor.id === row.applicant_id || actor.id === row.manager_id;
+}
+
+function scopeClause(actor: Actor, params: unknown[]): string {
+  if (actor.role === "ospo" || actor.role === "legal" || actor.role === "admin") return "true";
+  params.push(actor.id);
+  const mark = `$${params.length}`;
+  if (actor.role === "developer") return `a.applicant_id = ${mark}`;
+  return `(a.applicant_id = ${mark} or a.manager_id = ${mark})`;
+}
+
+function detailSelect(): string {
+  return `select a.*, au.name as applicant_name, mu.name as manager_name
+    from applications a
+    join users au on au.id = a.applicant_id
+    join users mu on mu.id = a.manager_id`;
+}
+
+async function queryList(where: string, params: unknown[]): Promise<ApplicationListItem[]> {
+  const rows = await sql<AppRow>(
+    `${detailSelect()}
+     left join application_versions v on v.application_id = a.id and v.version_number = a.current_version
+     where ${where}
+     order by a.updated_at desc
+     limit 200`,
+    params,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    type: row.type,
+    typeLabel: TYPE_LABEL[row.type] ?? row.type,
+    status: row.status,
+    statusLabel: STATUS_LABEL[row.status] ?? row.status,
+    fiscalYear: Number(row.fiscal_year),
+    applicantName: row.applicant_name,
+    updatedAt: asIso(row.updated_at),
+  }));
+}
+
+function actionButton(action: WorkflowAction): string {
+  if (action === "submit") return "申請する";
+  if (action === "approve") return "承認する";
+  if (action === "send_back") return "差戻す";
+  return "却下する";
+}
+
+function parseJson<T>(value: unknown): T {
+  if (typeof value === "string") return JSON.parse(value) as T;
+  return value as T;
+}

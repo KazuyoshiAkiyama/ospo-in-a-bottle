@@ -1,0 +1,68 @@
+{
+  "id": "publication",
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["title", "projectName", "license", "description", "purpose", "containsCompanyCode", "thirdPartyCode"],
+    "properties": {
+      "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "projectName": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "repositoryUrl": { "type": "string", "maxLength": 300 },
+      "license": {
+        "type": "string",
+        "enum": ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "other"]
+      },
+      "description": { "type": "string", "minLength": 1, "maxLength": 4000 },
+      "purpose": { "type": "string", "minLength": 1, "maxLength": 4000 },
+      "containsCompanyCode": { "type": "boolean" },
+      "thirdPartyCode": {
+        "type": "string",
+        "enum": ["none", "dependency", "vendored"]
+      },
+      "plannedDate": { "type": "string", "maxLength": 10 }
+    }
+  },
+  "ui": {
+    "order": [
+      "title",
+      "projectName",
+      "repositoryUrl",
+      "license",
+      "plannedDate",
+      "description",
+      "purpose",
+      "containsCompanyCode",
+      "thirdPartyCode"
+    ],
+    "fields": {
+      "title": { "label": "件名", "widget": "text", "placeholder": "例: 社内CLIの公開" },
+      "projectName": { "label": "プロジェクト名", "widget": "text" },
+      "repositoryUrl": { "label": "公開予定URL", "widget": "text", "placeholder": "https://" },
+      "license": {
+        "label": "ライセンス",
+        "widget": "select",
+        "options": [
+          { "value": "MIT", "label": "MIT" },
+          { "value": "Apache-2.0", "label": "Apache-2.0" },
+          { "value": "BSD-3-Clause", "label": "BSD-3-Clause" },
+          { "value": "ISC", "label": "ISC" },
+          { "value": "other", "label": "その他（法務に相談）" }
+        ]
+      },
+      "plannedDate": { "label": "公開予定日", "widget": "date" },
+      "description": { "label": "概要", "widget": "textarea", "placeholder": "何を公開するか" },
+      "purpose": { "label": "公開の目的", "widget": "textarea", "placeholder": "誰の何が楽になるか" },
+      "containsCompanyCode": { "label": "自社のコードを含む", "widget": "checkbox" },
+      "thirdPartyCode": {
+        "label": "第三者のコード",
+        "widget": "select",
+        "options": [
+          { "value": "none", "label": "含まない" },
+          { "value": "dependency", "label": "依存関係のみ" },
+          { "value": "vendored", "label": "同梱している" }
+        ]
+      }
+    }
+  }
+}

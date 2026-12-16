@@ -1,0 +1,65 @@
+export type Role = "developer" | "manager" | "ospo" | "legal" | "admin";
+export type AppType = "contribution" | "publication";
+export type AppStatus =
+  | "draft"
+  | "returned"
+  | "manager_review"
+  | "ospo_review"
+  | "legal_review"
+  | "completed"
+  | "rejected";
+export type WorkflowAction = "submit" | "approve" | "send_back" | "reject";
+export type Guard = "always" | "managerRequired" | "managerSkipped" | "legalRequired" | "legalSkipped";
+export type RoleToken = "applicant" | "manager" | "ospo" | "legal" | "admin";
+export type AuthMode = "dev" | "oidc" | "cursor";
+
+export type Actor = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  department: string;
+  managerId: string | null;
+  viewerSub: string | null;
+  stage: "production" | "preview";
+  authMode: AuthMode;
+};
+
+export type Policy = {
+  managerRequired: boolean;
+  legalRequired: boolean;
+};
+
+export type FieldWidget = "text" | "textarea" | "number" | "select" | "date" | "checkbox";
+
+export type FormSnapshot = {
+  id: string;
+  version: number;
+  schema: {
+    type: "object";
+    additionalProperties?: boolean;
+    required?: string[];
+    properties: Record<string, { type?: string; enum?: string[]; minimum?: number; maximum?: number; minLength?: number; maxLength?: number }>;
+  };
+  ui: {
+    order: string[];
+    fields: Record<
+      string,
+      {
+        label: string;
+        widget: FieldWidget;
+        placeholder?: string;
+        help?: string;
+        options?: { value: string; label: string }[];
+      }
+    >;
+  };
+};
+
+export type StoredSettings = {
+  retentionYears: number;
+  fiscalYearStartMonth: number;
+  requireManagerApproval: boolean;
+  requireLegalForPublication: boolean;
+  contributionSimpleRoute: boolean;
+};

@@ -1,0 +1,103 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { DynamicForm, toPayload, type FormView } from "@/components/dynamic-form";
+import { fiscalYearLabel } from "@/src/shared/format";
+
+export function ApplicationEditor({
+  id,
+  ui,
+  initial,
+  fiscalYear,
+  years,
+  lockVersion,
+  canSubmit,
+}: {
+  id: string;
+  ui: FormView;
+  initial: Record<string, string | boolean>;
+  fiscalYear: number;
+  years: number[];
+  lockVersion: number;
+  canSubmit: boolean;
+}) {
+  const router = useRouter();
+  const [values, setValues] = useState(initial);
+  const [year, setYear] = useState(fiscalYear);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function save(submit: boolean) {
+    setPending(true);
+    setMessage("");
+    setErrors({});
+    const saved = await fetch(`/api/applications/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ fiscalYear: year, data: toPayload(ui, values), lockVersion }),
+    });
+    const body = (await saved.json().catch(() => ({}))) as { lockVersion?: number; error?: string; fields?: Record<string, string> };
+    if (!saved.ok || !body.lockVersion) {
+      setPending(false);
+      setErrors(body.fields ?? {});
+      setMessage(body.error ?? "保存できませんでした");
+      return;
+    }
+    if (!submit) {
+      setPending(false);
+      router.refresh();
+      return;
+    }
+    const submitted = await fetch(`/api/applications/${id}/transition`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "submit", comment: "", lockVersion: body.lockVersion }),
+    });
+    const submittedBody = (await submitted.json().catch(() => ({}))) as { error?: string; fields?: Record<string, string> };
+    setPending(false);
+    if (!submitted.ok) {
+      setErrors(submittedBody.fields ?? {});
+      setMessage(submittedBody.error ?? "申請できませんでした");
+      router.refresh();
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <form
+      className="card stack editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(true);
+      }}
+    >
+      <h2>内容</h2>
+      <div className="field">
+        <label htmlFor="fiscalYear">年度</label>
+        <select id="fiscalYear" value={year} onChange={(event) => setYear(Number(event.target.value))}>
+          {years.includes(year) ? null : <option value={year}>{fiscalYearLabel(year)}</option>}
+          {years.map((item) => (
+            <option key={item} value={item}>
+              {fiscalYearLabel(item)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))} />
+      {message ? <p className="error">{message}</p> : null}
+      <div className="form-actions">
+        <button className="btn" type="button" disabled={pending} onClick={() => void save(false)}>
+          下書き保存
+        </button>
+        {canSubmit ? (
+          <button className="btn primary" type="submit" disabled={pending}>
+            申請する
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}

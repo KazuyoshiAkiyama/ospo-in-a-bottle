@@ -1,0 +1,24 @@
+import { saveApplication } from "@/src/server/applications";
+import { json, withActor } from "@/src/server/http";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  const { id } = await context.params;
+  return withActor(request, async (actor) => {
+    const body = (await request.json().catch(() => null)) as {
+      fiscalYear?: number;
+      data?: unknown;
+      lockVersion?: number;
+    } | null;
+    const saved = await saveApplication({
+      actor,
+      applicationId: id,
+      fiscalYear: Number(body?.fiscalYear),
+      data: body?.data,
+      lockVersion: Number(body?.lockVersion),
+    });
+    return json(saved);
+  });
+}

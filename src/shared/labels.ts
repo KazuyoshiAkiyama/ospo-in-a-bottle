@@ -1,0 +1,41 @@
+export const ROLE_LABEL: Record<string, string> = {
+  developer: "申請者",
+  manager: "上長",
+  ospo: "OSPO",
+  legal: "法務",
+  admin: "管理者",
+};
+
+export const STATUS_LABEL: Record<string, string> = {
+  draft: "下書き",
+  returned: "差戻し",
+  manager_review: "上長確認中",
+  ospo_review: "OSPO審査中",
+  legal_review: "法務審査中",
+  completed: "完了",
+  rejected: "却下",
+};
+
+export const TYPE_LABEL: Record<string, string> = {
+  contribution: "貢献申請",
+  publication: "公開申請",
+};
+
+export const ACTION_LABEL: Record<string, string> = {
+  create: "下書きを作成",
+  save: "内容を保存",
+  submit: "申請",
+  approve: "承認",
+  send_back: "差戻し",
+  reject: "却下",
+  import: "CSV取込",
+  manual_amount: "金額の手入力",
+  settings: "設定変更",
+};
+
+export const CATEGORY_LABEL: Record<string, string> = {
+  sponsor: "協賛",
+  exhibit: "展示",
+};
+
+export const STEP_LABEL = ["申請", "上長", "OSPO", "法務", "完了"] as const;

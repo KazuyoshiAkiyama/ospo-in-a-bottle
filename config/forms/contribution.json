@@ -1,0 +1,50 @@
+{
+  "id": "contribution",
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["title", "projectName", "contributionType", "description", "purpose"],
+    "properties": {
+      "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "projectName": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "repositoryUrl": { "type": "string", "maxLength": 300 },
+      "contributionType": {
+        "type": "string",
+        "enum": ["bugfix", "feature", "docs", "other"]
+      },
+      "description": { "type": "string", "minLength": 1, "maxLength": 4000 },
+      "purpose": { "type": "string", "minLength": 1, "maxLength": 4000 },
+      "estimatedHours": { "type": "integer", "minimum": 0, "maximum": 1000 }
+    }
+  },
+  "ui": {
+    "order": [
+      "title",
+      "projectName",
+      "repositoryUrl",
+      "contributionType",
+      "estimatedHours",
+      "description",
+      "purpose"
+    ],
+    "fields": {
+      "title": { "label": "件名", "widget": "text", "placeholder": "例: READMEの誤記を直す" },
+      "projectName": { "label": "プロジェクト名", "widget": "text", "placeholder": "例: example-cli" },
+      "repositoryUrl": { "label": "リポジトリURL", "widget": "text", "placeholder": "https://" },
+      "contributionType": {
+        "label": "貢献の種類",
+        "widget": "select",
+        "options": [
+          { "value": "bugfix", "label": "不具合修正" },
+          { "value": "feature", "label": "機能追加" },
+          { "value": "docs", "label": "ドキュメント" },
+          { "value": "other", "label": "その他" }
+        ]
+      },
+      "estimatedHours": { "label": "想定時間", "widget": "number", "placeholder": "時間", "help": "空欄でも申請できます" },
+      "description": { "label": "内容", "widget": "textarea", "placeholder": "何を出すかを短く" },
+      "purpose": { "label": "業務上の理由", "widget": "textarea", "placeholder": "なぜ今それが必要か" }
+    }
+  }
+}

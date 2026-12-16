@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { beforeEach, test } from "node:test";
+import { createManualAmount } from "../src/server/amounts";
+import { createApplication, getApplication, listApplications, transitionApplication } from "../src/server/applications";
+import { sql } from "../src/server/db";
+import { AppError } from "../src/server/errors";
+import { loginWithPassword } from "../src/server/session";
+import { hashPassword } from "../src/server/passwords";
+import { actorOf, contribution, fiscalYearNow, publication, resetDb } from "./helpers";
+
+beforeEach(async () => {
+  await resetDb();
+});
+
+test("申請者は他人の申請を見えず、承認もできない", async () => {
+  const year = await fiscalYearNow();
+  const otherId = randomUUID();
+  await sql(
+    `insert into users (id, email, name, role, department) values ($1, 'other@example.com', '他の開発者', 'developer', '開発部')`,
+    [otherId],
+  );
+  const { id } = await createApplication({
+    actor: actorOf("tanaka"),
+    type: "publication",
+    fiscalYear: year,
+    data: publication(),
+    submit: true,
+  });
+  const other = { ...actorOf("tanaka"), id: otherId, email: "other@example.com", name: "他の開発者" };
+  const visible = await listApplications(other);
+  assert.equal(visible.length, 0);
+  await assert.rejects(
+    () => getApplication(other, id),
+    (error: unknown) => error instanceof AppError && error.code === "forbidden",
+  );
+  const detail = await getApplication(actorOf("tanaka"), id);
+  await assert.rejects(
+    () =>
+      transitionApplication({
+        actor: actorOf("tanaka"),
+        applicationId: id,
+        action: "approve",
+        lockVersion: detail.lockVersion,
+      }),
+    (error: unknown) => error instanceof AppError && error.code === "forbidden",
+  );
+});
+
+test("担当でない上長と、前の段階の OSPO は承認できない", async () => {
+  const year = await fiscalYearNow();
+  const { id } = await createApplication({
+    actor: actorOf("tanaka"),
+    type: "publication",
+    fiscalYear: year,
+    data: publication(),
+    submit: true,
+  });
+  const detail = await getApplication(actorOf("suzuki"), id);
+  const otherManager = randomUUID();
+  await sql(
+    `insert into users (id, email, name, role, department) values ($1, 'boss@example.com', '別の上長', 'manager', '開発部')`,
+    [otherManager],
+  );
+  await assert.rejects(
+    () =>
+      transitionApplication({
+        actor: { ...actorOf("suzuki"), id: otherManager, email: "boss@example.com", name: "別の上長" },
+        applicationId: id,
+        action: "approve",
+        lockVersion: detail.lockVersion,
+      }),
+    (error: unknown) => error instanceof AppError && error.code === "forbidden",
+  );
+  await assert.rejects(
+    () =>
+      transitionApplication({
+        actor: actorOf("sato"),
+        applicationId: id,
+        action: "approve",
+        lockVersion: detail.lockVersion,
+      }),
+    (error: unknown) => error instanceof AppError && error.code === "forbidden",
+  );
+  await transitionApplication({
+    actor: actorOf("yamada"),
+    applicationId: id,
+    action: "approve",
+    lockVersion: detail.lockVersion,
+    comment: "管理者が代理で承認",
+  });
+  assert.equal((await getApplication(actorOf("sato"), id)).status, "ospo_review");
+});
+
+test("金額の登録は OSPO と管理者だけができる", async () => {
+  const year = await fiscalYearNow();
+  await assert.rejects(
+    () =>
+      createManualAmount(actorOf("tanaka"), {
+        fiscalYear: year,
+        category: "sponsor",
+        title: "勉強会",
+        amountJpy: 1000,
+        occurredOn: `${year}-05-01`,
+      }),
+    (error: unknown) => error instanceof AppError && error.code === "forbidden",
+  );
+  const created = await createManualAmount(actorOf("sato"), {
+    fiscalYear: year,
+    category: "exhibit",
+    title: "展示",
+    amountJpy: 2000,
+    occurredOn: `${year}-05-02`,
+  });
+  assert.ok(created.id);
+});
+
+test("プレビューでは変更できない", async () => {
+  const year = await fiscalYearNow();
+  const { id } = await createApplication({
+    actor: actorOf("tanaka"),
+    type: "contribution",
+    fiscalYear: year,
+    data: contribution(),
+    submit: true,
+  });
+  const detail = await getApplication(actorOf("suzuki"), id);
+  await assert.rejects(
+    () =>
+      transitionApplication({
+        actor: { ...actorOf("suzuki"), stage: "preview" },
+        applicationId: id,
+        action: "approve",
+        lockVersion: detail.lockVersion,
+      }),
+    (error: unknown) => error instanceof AppError && error.code === "preview_readonly",
+  );
+  assert.equal((await getApplication(actorOf("suzuki"), id)).status, "manager_review");
+});
+
+test("デモ利用者はパスワードで入れる", async () => {
+  const actor = await loginWithPassword("tanaka@example.com", "demo");
+  assert.equal(actor.role, "developer");
+  assert.equal(actor.name, "田中 美咲");
+  await assert.rejects(
+    () => loginWithPassword("tanaka@example.com", "wrong"),
+    (error: unknown) => error instanceof AppError && error.code === "login",
+  );
+  assert.equal(hashPassword("demo", 1024).startsWith("scrypt$"), true);
+});

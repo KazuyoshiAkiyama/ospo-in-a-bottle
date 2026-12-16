@@ -1,0 +1,9 @@
+# dev: ローカル用のワンクリックログイン（docker compose の初期値）
+# oidc: 下の issuer と clientId を入れると、汎用 OIDC に切り替わります。
+# 公開先が Grok Build のときは、このファイルよりサインインが優先されます。
+provider: dev
+oidc:
+  issuer: ""
+  clientId: ""
+  clientSecretEnv: OIDC_CLIENT_SECRET
+  scopes: openid profile email

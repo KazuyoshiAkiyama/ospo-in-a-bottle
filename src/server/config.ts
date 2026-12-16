@@ -1,0 +1,181 @@
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { parse } from "yaml";
+import { AppError } from "./errors";
+import type { AppType, FormSnapshot, Guard, RoleToken, WorkflowAction } from "./types";
+
+export type SettingsFile = {
+  retentionYears: number;
+  fiscalYearStartMonth: number;
+  requireManagerApproval: boolean;
+  requireLegalForPublication: boolean;
+  contributionSimpleRoute: boolean;
+};
+
+export type AuthFile = {
+  provider: "dev" | "oidc";
+  oidc: {
+    issuer: string;
+    clientId: string;
+    clientSecretEnv: string;
+    scopes: string;
+  };
+};
+
+export type TransitionDef = {
+  from: string;
+  action: WorkflowAction;
+  to: string;
+  roles: RoleToken[];
+  guard: Guard;
+  comment: "required" | "optional";
+  newVersion: boolean;
+};
+
+export type WorkflowFile = {
+  id: string;
+  version: number;
+  applicationType: AppType;
+  label: string;
+  form: string;
+  transitions: TransitionDef[];
+};
+
+function readConfig(relativePath: string): string {
+  return readFileSync(path.join(process.cwd(), "config", relativePath), "utf8");
+}
+
+export function loadSettingsFile(): SettingsFile {
+  const raw = parse(readConfig("settings.yaml")) as Partial<SettingsFile>;
+  const settings = {
+    retentionYears: Number(raw.retentionYears ?? 5),
+    fiscalYearStartMonth: Number(raw.fiscalYearStartMonth ?? 4),
+    requireManagerApproval: raw.requireManagerApproval !== false,
+    requireLegalForPublication: raw.requireLegalForPublication !== false,
+    contributionSimpleRoute: raw.contributionSimpleRoute !== false,
+  };
+  validateSettings(settings);
+  return settings;
+}
+
+export function validateSettings(input: SettingsFile): void {
+  if (!Number.isInteger(input.retentionYears) || input.retentionYears < 1 || input.retentionYears > 30) {
+    throw new AppError("保持年数は1から30です", 400, "settings");
+  }
+  if (!Number.isInteger(input.fiscalYearStartMonth) || input.fiscalYearStartMonth < 1 || input.fiscalYearStartMonth > 12) {
+    throw new AppError("年度の開始月は1から12です", 400, "settings");
+  }
+}
+
+export function loadAuthFile(): AuthFile {
+  const raw = parse(readConfig("auth.yaml")) as Partial<AuthFile> & { oidc?: Partial<AuthFile["oidc"]> };
+  const provider = raw.provider === "oidc" ? "oidc" : "dev";
+  return {
+    provider,
+    oidc: {
+      issuer: String(raw.oidc?.issuer ?? "").trim(),
+      clientId: String(raw.oidc?.clientId ?? "").trim(),
+      clientSecretEnv: String(raw.oidc?.clientSecretEnv ?? "OIDC_CLIENT_SECRET").trim(),
+      scopes: String(raw.oidc?.scopes ?? "openid profile email").trim(),
+    },
+  };
+}
+
+export function loadPluginsFile(): { notifier: string } {
+  const raw = parse(readConfig("plugins.yaml")) as { notifier?: string };
+  return { notifier: String(raw.notifier ?? "log") };
+}
+
+const ACTIONS = new Set(["submit", "approve", "send_back", "reject"]);
+const GUARDS = new Set(["always", "managerRequired", "managerSkipped", "legalRequired", "legalSkipped"]);
+const ROLES = new Set(["applicant", "manager", "ospo", "legal", "admin"]);
+
+export function loadWorkflow(type: AppType): WorkflowFile {
+  const workflows = loadAllWorkflows();
+  const found = workflows.find((workflow) => workflow.applicationType === type);
+  if (!found) throw new AppError("申請種別の定義がありません", 500, "workflow_missing");
+  return found;
+}
+
+export function loadAllWorkflows(): WorkflowFile[] {
+  const dir = path.join(process.cwd(), "config", "workflows");
+  const files = readdirSync(dir).filter((file) => file.endsWith(".yaml") || file.endsWith(".yml")).sort();
+  return files.map((file) => parseWorkflow(parse(readFileSync(path.join(dir, file), "utf8"))));
+}
+
+function parseWorkflow(raw: unknown): WorkflowFile {
+  const value = raw as Partial<WorkflowFile> & { transitions?: Partial<TransitionDef>[] };
+  if (value.applicationType !== "contribution" && value.applicationType !== "publication") {
+    throw new AppError("ワークフローの申請種別が不正です", 500, "workflow");
+  }
+  const transitions = (value.transitions ?? []).map((item) => {
+    if (!ACTIONS.has(String(item.action)) || !GUARDS.has(String(item.guard))) {
+      throw new AppError("ワークフローの遷移定義が不正です", 500, "workflow");
+    }
+    const roles = (item.roles ?? []).map(String);
+    if (roles.length === 0 || roles.some((role) => !ROLES.has(role))) {
+      throw new AppError("ワークフローのロール定義が不正です", 500, "workflow");
+    }
+    return {
+      from: String(item.from),
+      action: item.action as WorkflowAction,
+      to: String(item.to),
+      roles: roles as RoleToken[],
+      guard: item.guard as Guard,
+      comment: item.comment === "required" ? "required" : "optional",
+      newVersion: Boolean(item.newVersion),
+    } satisfies TransitionDef;
+  });
+  return {
+    id: String(value.id),
+    version: Number(value.version ?? 1),
+    applicationType: value.applicationType,
+    label: String(value.label ?? value.applicationType),
+    form: String(value.form),
+    transitions,
+  };
+}
+
+export function loadForm(fileName: string): FormSnapshot {
+  const safeName = path.basename(fileName);
+  const raw = JSON.parse(readFileSync(path.join(process.cwd(), "config", "forms", safeName), "utf8")) as FormSnapshot;
+  if (!raw.schema || !raw.ui?.order || !raw.ui.fields) {
+    throw new AppError("フォーム定義が不正です", 500, "form");
+  }
+  return raw;
+}
+
+export type ImportProfile = {
+  id: string;
+  label: string;
+  columns: Record<string, { header: string[]; required: boolean }>;
+  categoryMap: Record<string, "sponsor" | "exhibit">;
+};
+
+const AMOUNT_FIELDS = ["fiscal_year", "category", "title", "counterparty", "amount_jpy", "occurred_on", "reference_no", "note"];
+
+export function loadImportProfile(): ImportProfile {
+  const raw = parse(readFileSync(path.join(process.cwd(), "config", "import-profiles", "default.yaml"), "utf8")) as {
+    id?: string;
+    label?: string;
+    columns?: Record<string, { header?: string[]; required?: boolean }>;
+    categoryMap?: Record<string, string>;
+  };
+  const columns: ImportProfile["columns"] = {};
+  for (const field of AMOUNT_FIELDS) {
+    const column = raw.columns?.[field];
+    const header = (column?.header ?? []).map((item) => String(item).trim()).filter(Boolean);
+    if (header.length === 0) throw new AppError(`取込定義に ${field} がありません`, 500, "import_profile");
+    columns[field] = { header, required: Boolean(column?.required) };
+  }
+  const categoryMap: ImportProfile["categoryMap"] = {};
+  for (const [key, value] of Object.entries(raw.categoryMap ?? {})) {
+    if (value === "sponsor" || value === "exhibit") categoryMap[key.trim().toLowerCase()] = value;
+  }
+  return {
+    id: String(raw.id ?? "default"),
+    label: String(raw.label ?? "標準"),
+    columns,
+    categoryMap,
+  };
+}

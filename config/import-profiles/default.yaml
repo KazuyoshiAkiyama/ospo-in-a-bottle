@@ -1,0 +1,34 @@
+id: accounting-default
+label: 会計標準
+columns:
+  fiscal_year:
+    header: [年度, fiscal_year, fy]
+    required: true
+  category:
+    header: [区分, category]
+    required: true
+  title:
+    header: [件名, title]
+    required: true
+  counterparty:
+    header: [相手先, counterparty]
+    required: false
+  amount_jpy:
+    header: [金額, amount_jpy, amount]
+    required: true
+  occurred_on:
+    header: [発生日, occurred_on, date]
+    required: true
+  reference_no:
+    header: [伝票番号, reference_no]
+    required: false
+  note:
+    header: [備考, note]
+    required: false
+categoryMap:
+  協賛: sponsor
+  スポンサー: sponsor
+  sponsor: sponsor
+  展示: exhibit
+  出展: exhibit
+  exhibit: exhibit

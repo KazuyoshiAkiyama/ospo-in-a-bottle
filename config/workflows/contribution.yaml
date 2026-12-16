@@ -1,0 +1,93 @@
+id: contribution
+version: 1
+applicationType: contribution
+label: 貢献申請
+form: contribution.json
+transitions:
+  - from: draft
+    action: submit
+    to: manager_review
+    roles: [applicant, admin]
+    guard: managerRequired
+    comment: optional
+  - from: draft
+    action: submit
+    to: ospo_review
+    roles: [applicant, admin]
+    guard: managerSkipped
+    comment: optional
+  - from: returned
+    action: submit
+    to: manager_review
+    roles: [applicant, admin]
+    guard: managerRequired
+    comment: optional
+  - from: returned
+    action: submit
+    to: ospo_review
+    roles: [applicant, admin]
+    guard: managerSkipped
+    comment: optional
+  - from: manager_review
+    action: approve
+    to: ospo_review
+    roles: [manager, admin]
+    guard: always
+    comment: optional
+  - from: manager_review
+    action: send_back
+    to: returned
+    roles: [manager, admin]
+    guard: always
+    comment: required
+    newVersion: true
+  - from: manager_review
+    action: reject
+    to: rejected
+    roles: [manager, admin]
+    guard: always
+    comment: required
+  - from: ospo_review
+    action: approve
+    to: legal_review
+    roles: [ospo, admin]
+    guard: legalRequired
+    comment: optional
+  - from: ospo_review
+    action: approve
+    to: completed
+    roles: [ospo, admin]
+    guard: legalSkipped
+    comment: optional
+  - from: ospo_review
+    action: send_back
+    to: returned
+    roles: [ospo, admin]
+    guard: always
+    comment: required
+    newVersion: true
+  - from: ospo_review
+    action: reject
+    to: rejected
+    roles: [ospo, admin]
+    guard: always
+    comment: required
+  - from: legal_review
+    action: approve
+    to: completed
+    roles: [legal, admin]
+    guard: always
+    comment: optional
+  - from: legal_review
+    action: send_back
+    to: returned
+    roles: [legal, admin]
+    guard: always
+    comment: required
+    newVersion: true
+  - from: legal_review
+    action: reject
+    to: rejected
+    roles: [legal, admin]
+    guard: always
+    comment: required

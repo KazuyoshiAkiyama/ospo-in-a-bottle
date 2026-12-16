@@ -1,0 +1,7 @@
+# 初回起動時だけデータベースにコピーされます。以降の変更は管理画面が優先します。
+retentionYears: 5
+fiscalYearStartMonth: 4
+requireManagerApproval: true
+requireLegalForPublication: true
+# true のとき、貢献申請は OSPO の承認で完了します（法務審査なし）。
+contributionSimpleRoute: true

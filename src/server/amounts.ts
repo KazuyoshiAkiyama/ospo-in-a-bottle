@@ -1,0 +1,285 @@
+import { randomUUID } from "node:crypto";
+import { appendAudit } from "./audit";
+import { loadImportProfile } from "./config";
+import { parseAmountCsv, sha256, type CsvError } from "./csv";
+import { asIso, asNumber, asText, sql, withTransaction } from "./db";
+import { AppError, DuplicateImportError } from "./errors";
+import { isFiscalYearLocked } from "./fiscal";
+import { getSettings } from "./settings";
+import { assertWritable } from "./applications";
+import type { Actor } from "./types";
+
+export type AmountItem = {
+  id: string;
+  fiscalYear: number;
+  category: "sponsor" | "exhibit";
+  title: string;
+  counterparty: string;
+  amountJpy: number;
+  occurredOn: string;
+  referenceNo: string;
+  note: string;
+  sourceKind: "manual" | "csv";
+  sourceLabel: string;
+  importedAt: string;
+};
+
+export type ImportBatch = {
+  id: string;
+  filename: string;
+  rowCount: number;
+  mode: string;
+  status: string;
+  confirmReason: string;
+  importedAt: string;
+};
+
+const MAX_BYTES = 1_000_000;
+const MAX_ROWS = 5000;
+
+export function canWriteAmounts(actor: Actor): boolean {
+  return actor.role === "ospo" || actor.role === "admin";
+}
+
+export async function listAmounts(filters: { fiscalYear?: number; category?: string; q?: string }): Promise<{ items: AmountItem[]; totalJpy: number }> {
+  const params: unknown[] = [];
+  const where = ["replaced_at is null"];
+  if (filters.fiscalYear && Number.isInteger(filters.fiscalYear)) {
+    params.push(filters.fiscalYear);
+    where.push(`fiscal_year = $${params.length}`);
+  }
+  if (filters.category === "sponsor" || filters.category === "exhibit") {
+    params.push(filters.category);
+    where.push(`category = $${params.length}`);
+  }
+  const keyword = filters.q?.trim();
+  if (keyword) {
+    params.push(`%${keyword.replace(/[\\%_]/g, (char) => `\\${char}`)}%`);
+    const mark = `$${params.length}`;
+    where.push(`(title ilike ${mark} escape '\\' or counterparty ilike ${mark} escape '\\' or reference_no ilike ${mark} escape '\\')`);
+  }
+  const rows = await sql<Record<string, unknown>>(
+    `select id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on::text as occurred_on,
+            reference_no, note, source_kind, source_label, imported_at
+     from amounts
+     where ${where.join(" and ")}
+     order by occurred_on desc, created_at desc
+     limit 500`,
+    params,
+  );
+  const items = rows.map(mapAmount);
+  return { items, totalJpy: items.reduce((sum, item) => sum + item.amountJpy, 0) };
+}
+
+export async function listImports(): Promise<ImportBatch[]> {
+  const rows = await sql<Record<string, unknown>>(
+    `select id, filename, row_count, mode, status, confirm_reason, imported_at
+     from amount_imports order by imported_at desc limit 20`,
+  );
+  return rows.map((row) => ({
+    id: String(row.id),
+    filename: String(row.filename),
+    rowCount: Number(row.row_count),
+    mode: String(row.mode),
+    status: String(row.status),
+    confirmReason: String(row.confirm_reason ?? ""),
+    importedAt: asIso(row.imported_at),
+  }));
+}
+
+export async function createManualAmount(actor: Actor, input: {
+  fiscalYear: number;
+  category: string;
+  title: string;
+  counterparty?: string;
+  amountJpy: number;
+  occurredOn: string;
+  referenceNo?: string;
+  note?: string;
+}): Promise<{ id: string }> {
+  assertWritable(actor);
+  if (!canWriteAmounts(actor)) throw new AppError("金額を登録できるのは OSPO と管理者です", 403, "forbidden");
+  const settings = await getSettings();
+  const row = normalizeManual(input, settings);
+  const id = randomUUID();
+  const importedAt = new Date().toISOString();
+  await withTransaction(async (tx) => {
+    await tx.query(
+      `insert into amounts (
+        id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on, reference_no, note,
+        source_kind, source_label, imported_at, created_by
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'manual','手入力',$10,$11)`,
+      [id, row.fiscalYear, row.category, row.title, row.counterparty, row.amountJpy, row.occurredOn, row.referenceNo, row.note, importedAt, actor.id],
+    );
+    await appendAudit(tx, {
+      entityType: "amount",
+      entityId: id,
+      actorUserId: actor.id,
+      viewerSub: actor.viewerSub,
+      action: "manual_amount",
+      payload: { fiscalYear: row.fiscalYear, amountJpy: row.amountJpy, title: row.title },
+    });
+  });
+  return { id };
+}
+
+export async function importAmounts(input: {
+  actor: Actor;
+  filename: string;
+  bytes: Uint8Array;
+  confirm: boolean;
+  mode: "add" | "replace";
+  reason: string;
+}): Promise<{ id: string; rowCount: number; replaced: number }> {
+  assertWritable(input.actor);
+  if (!canWriteAmounts(input.actor)) throw new AppError("CSVを取り込めるのは OSPO と管理者です", 403, "forbidden");
+  if (input.bytes.byteLength === 0) throw new AppError("ファイルが空です", 400, "csv_empty");
+  if (input.bytes.byteLength > MAX_BYTES) throw new AppError("ファイルが大きすぎます（1MBまで）", 400, "file_too_large");
+  const profile = loadImportProfile();
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(input.bytes);
+  const parsed = parseAmountCsv(text, profile);
+  const settings = await getSettings();
+  const errors: CsvError[] = [...parsed.errors];
+  if (parsed.errors.length === 0) {
+    for (const row of parsed.rows) {
+      if (isFiscalYearLocked(row.fiscalYear, settings)) {
+        errors.push({ row: row.line, message: `${row.fiscalYear}年度は参照のみのため取り込めません` });
+      }
+    }
+  }
+  if (errors.length > 0) {
+    throw new AppError("ファイルにエラーがあるため、1件も取り込みませんでした", 400, "csv_invalid", { errors: errors.slice(0, 100) });
+  }
+  if (parsed.rows.length === 0) throw new AppError("データ行がありません", 400, "csv_empty");
+  if (parsed.rows.length > MAX_ROWS) throw new AppError(`行数が多すぎます（${MAX_ROWS}行まで）`, 400, "file_too_large");
+  const hash = sha256(input.bytes);
+  const filename = safeFilename(input.filename);
+  const reason = input.reason.trim();
+  const importedAt = new Date().toISOString();
+  return withTransaction(async (tx) => {
+    const existing = await tx.query<{ id: string; filename: string; imported_at: unknown; row_count: number }>(
+      `select id, filename, imported_at, row_count
+       from amount_imports
+       where content_hash = $1 and status = 'committed'
+       order by imported_at desc`,
+      [hash],
+    );
+    if (existing.length > 0 && !input.confirm) {
+      const previous = existing[0];
+      throw new DuplicateImportError({
+        id: previous.id,
+        filename: previous.filename,
+        importedAt: asIso(previous.imported_at),
+        rowCount: Number(previous.row_count),
+      });
+    }
+    if (existing.length > 0 && reason.length === 0) {
+      throw new AppError("同じファイルを再度取り込む理由を記入してください", 400, "reason_required");
+    }
+    if (reason.length > 500) throw new AppError("理由が長すぎます", 400, "validation");
+    const mode = existing.length > 0 && input.mode === "replace" ? "replace" : "add";
+    const replacedIds = mode === "replace" ? existing.map((item) => item.id) : [];
+    for (const previousId of replacedIds) {
+      await tx.query(`update amounts set replaced_at = $1 where import_id = $2 and replaced_at is null`, [importedAt, previousId]);
+      await tx.query(`update amount_imports set status = 'replaced' where id = $1`, [previousId]);
+    }
+    const importId = randomUUID();
+    await tx.query(
+      `insert into amount_imports (id, filename, content_hash, profile_id, mode, confirm_reason, row_count, imported_by, imported_at, status)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'committed')`,
+      [importId, filename, hash, profile.id, mode, reason, parsed.rows.length, input.actor.id, importedAt],
+    );
+    for (const row of parsed.rows) {
+      await tx.query(
+        `insert into amounts (
+          id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on, reference_no, note,
+          source_kind, source_label, import_id, imported_at, created_by
+        ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'csv',$10,$11,$12,$13)`,
+        [
+          randomUUID(),
+          row.fiscalYear,
+          row.category,
+          row.title,
+          row.counterparty,
+          row.amountJpy,
+          row.occurredOn,
+          row.referenceNo,
+          row.note,
+          filename,
+          importId,
+          importedAt,
+          input.actor.id,
+        ],
+      );
+    }
+    await appendAudit(tx, {
+      entityType: "amount_import",
+      entityId: importId,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: "import",
+      comment: reason,
+      payload: { filename, hash, rowCount: parsed.rows.length, mode, replacedIds },
+    });
+    return { id: importId, rowCount: parsed.rows.length, replaced: replacedIds.length };
+  });
+}
+
+function normalizeManual(
+  input: {
+    fiscalYear: number;
+    category: string;
+    title: string;
+    counterparty?: string;
+    amountJpy: number;
+    occurredOn: string;
+    referenceNo?: string;
+    note?: string;
+  },
+  settings: Awaited<ReturnType<typeof getSettings>>,
+) {
+  if (!Number.isInteger(input.fiscalYear) || input.fiscalYear < 2000 || input.fiscalYear > 2100) {
+    throw new AppError("年度が不正です", 400, "validation");
+  }
+  if (isFiscalYearLocked(input.fiscalYear, settings)) {
+    throw new AppError(`${input.fiscalYear}年度は参照のみです`, 403, "fiscal_year_locked");
+  }
+  if (input.category !== "sponsor" && input.category !== "exhibit") throw new AppError("区分を選んでください", 400, "validation");
+  const title = input.title.trim();
+  if (!title || title.length > 200) throw new AppError("件名を入力してください", 400, "validation");
+  if (!Number.isSafeInteger(input.amountJpy) || input.amountJpy < 0) throw new AppError("金額が不正です", 400, "validation");
+  const occurredOn = input.occurredOn.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(occurredOn)) throw new AppError("発生日が不正です", 400, "validation");
+  return {
+    fiscalYear: input.fiscalYear,
+    category: input.category,
+    title,
+    counterparty: (input.counterparty ?? "").trim().slice(0, 200),
+    amountJpy: input.amountJpy,
+    occurredOn,
+    referenceNo: (input.referenceNo ?? "").trim().slice(0, 80),
+    note: (input.note ?? "").trim().slice(0, 500),
+  };
+}
+
+function mapAmount(row: Record<string, unknown>): AmountItem {
+  return {
+    id: String(row.id),
+    fiscalYear: Number(row.fiscal_year),
+    category: row.category === "exhibit" ? "exhibit" : "sponsor",
+    title: String(row.title),
+    counterparty: String(row.counterparty ?? ""),
+    amountJpy: asNumber(row.amount_jpy),
+    occurredOn: asText(row.occurred_on),
+    referenceNo: String(row.reference_no ?? ""),
+    note: String(row.note ?? ""),
+    sourceKind: row.source_kind === "csv" ? "csv" : "manual",
+    sourceLabel: String(row.source_label),
+    importedAt: asIso(row.imported_at),
+  };
+}
+
+function safeFilename(name: string): string {
+  const base = name.split(/[/\\]/).pop()?.replace(/[\u0000-\u001f]/g, "").trim() ?? "";
+  return (base || "import.csv").slice(0, 180);
+}
