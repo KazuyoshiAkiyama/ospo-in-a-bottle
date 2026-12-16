@@ -8,6 +8,8 @@ export function guardMatches(guard: TransitionDef["guard"], policy: Policy): boo
   if (guard === "managerSkipped") return !policy.managerRequired;
   if (guard === "legalRequired") return policy.legalRequired;
   if (guard === "legalSkipped") return !policy.legalRequired;
+  if (guard === "qualificationManagerRequired") return policy.managerRequired;
+  if (guard === "qualificationManagerSkipped") return !policy.managerRequired;
   return false;
 }
 

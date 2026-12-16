@@ -1,5 +1,5 @@
 import { appendAudit } from "@/src/server/audit";
-import { educationFrom } from "@/src/server/config";
+import { educationFrom, prereviewFrom } from "@/src/server/config";
 import { withTransaction } from "@/src/server/db";
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
@@ -26,6 +26,13 @@ export async function PATCH(request: Request) {
         validityMonths?: number;
         guideUrl?: string;
       };
+      prereview?: {
+        projectValidityMonths?: number;
+        qualificationValidityMonths?: number;
+        qualificationManagerConsent?: boolean;
+        fastRouteEnabled?: boolean;
+        spotCheckRate?: number;
+      };
     } | null;
     const before = await getSettings();
     const saved = await updateSettings({
@@ -45,6 +52,15 @@ export async function PATCH(request: Request) {
             guideUrl: body.education.guideUrl ?? "",
           })
         : before.education,
+      prereview: body?.prereview
+        ? prereviewFrom({
+            projectValidityMonths: Number(body.prereview.projectValidityMonths ?? before.prereview.projectValidityMonths),
+            qualificationValidityMonths: Number(body.prereview.qualificationValidityMonths ?? before.prereview.qualificationValidityMonths),
+            qualificationManagerConsent: body.prereview.qualificationManagerConsent === true,
+            fastRouteEnabled: body.prereview.fastRouteEnabled === true,
+            spotCheckRate: body.prereview.spotCheckRate === undefined ? before.prereview.spotCheckRate : Number(body.prereview.spotCheckRate),
+          })
+        : before.prereview,
     });
     await withTransaction((tx) =>
       appendAudit(tx, {

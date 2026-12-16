@@ -13,3 +13,9 @@ education:
   courseId: ospo-basic
   validityMonths: 12
   guideUrl: ""
+prereview:
+  projectValidityMonths: 12
+  qualificationValidityMonths: 12
+  qualificationManagerConsent: true
+  fastRouteEnabled: true
+  spotCheckRate: 0.1

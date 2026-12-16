@@ -1,0 +1,1090 @@
+import { createHash, randomUUID } from "node:crypto";
+import { safeNotify } from "../plugins";
+import type { NotifyEvent } from "../plugins/types";
+import { appendAudit } from "./audit";
+import { createApplication } from "./applications";
+import { loadAllWorkflows, type WorkflowFile } from "./config";
+import { asIso, sql, withTransaction, type Queryable } from "./db";
+import { recordDomainEvent } from "./domain-events";
+import { AppError } from "./errors";
+import { currentFiscalYear } from "./fiscal";
+import { getSettings } from "./settings";
+import { addMonths, assertCourseRecord, tokyoToday } from "./training";
+import type { Actor, Policy, StoredSettings, WorkflowAction } from "./types";
+import { actorOf, defaultManagerId, findUserById, toActor } from "./users";
+import { actorAllows, availableTransitions, findTransition, hasRole, selfApproval, SELF_APPROVAL_WARNING } from "./workflow";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const TIERS = ["preapproved", "conditional", "individual", "prohibited"] as const;
+export type ProjectTier = (typeof TIERS)[number];
+
+const TIER_LABEL: Record<string, string> = {
+  unset: "未設定",
+  preapproved: "事前承認",
+  conditional: "条件付き",
+  individual: "個別の申請が必要",
+  prohibited: "貢献禁止",
+};
+
+const PROJECT_STATUS_LABEL: Record<string, string> = {
+  candidate: "候補",
+  approved: "審査済み",
+  rereview: "再審査待ち",
+  excluded: "除外",
+};
+
+const QUALIFICATION_STATUS_LABEL: Record<string, string> = {
+  draft: "下書き",
+  returned: "差戻し",
+  manager_consent: "上長同意待ち",
+  ospo_review: "OSPO確認中",
+  qualified: "資格有効",
+  expired: "資格期限切れ",
+};
+
+const NOTE_STATUS_LABEL: Record<string, string> = {
+  draft: "下書き",
+  notified: "届け出済み",
+  recorded: "記録済み",
+  converted: "通常申請へ切替",
+};
+
+export type ProjectView = {
+  id: string;
+  name: string;
+  repoUrl: string;
+  tier: string;
+  tierLabel: string;
+  status: string;
+  effectiveStatus: string;
+  statusLabel: string;
+  conditions: string;
+  prohibitionReason: string;
+  expiresOn: string | null;
+  rereviewReason: string;
+  decidedAt: string | null;
+};
+
+export type QualificationView = {
+  id: string;
+  developerId: string;
+  developerName: string;
+  managerId: string;
+  managerName: string;
+  status: string;
+  effectiveStatus: string;
+  statusLabel: string;
+  expiresOn: string | null;
+  grantedAt: string | null;
+  note: string;
+  conflictOfInterest: boolean;
+  claSigningAuthority: boolean;
+  accountUsageConfirmed: boolean;
+  lockVersion: number;
+  renewedFrom: string | null;
+};
+
+export type NoteView = {
+  id: string;
+  developerId: string;
+  developerName: string;
+  projectId: string;
+  projectName: string;
+  repoUrl: string;
+  content: string;
+  status: string;
+  statusLabel: string;
+  fallbackApplicationId: string | null;
+  fallbackReason: string;
+  spotCheckTarget: boolean;
+  outOfScope: boolean;
+  lockVersion: number;
+  contributedOn: string | null;
+};
+
+type ProjectRow = {
+  id: string;
+  name: string;
+  repo_url: string;
+  tier: string;
+  conditions: string;
+  prohibition_reason: string;
+  status: string;
+  expires_at: unknown;
+  rereview_reason: string;
+  decided_at: unknown;
+};
+
+type QualificationRow = {
+  id: string;
+  developer_id: string;
+  developer_name: string;
+  manager_id: string;
+  manager_name: string;
+  status: string;
+  expires_at: unknown;
+  granted_at: unknown;
+  note: string;
+  conflict_of_interest: boolean;
+  cla_signing_authority: boolean;
+  account_usage_confirmed: boolean;
+  lock_version: number;
+  renewed_from: string | null;
+};
+
+type NoteRow = {
+  id: string;
+  developer_id: string;
+  developer_name: string;
+  project_id: string;
+  project_name: string;
+  repo_url: string;
+  content: string;
+  status: string;
+  fallback_application_id: string | null;
+  fallback_reason: string;
+  spot_check_target: boolean;
+  out_of_scope: boolean;
+  lock_version: number;
+  contributed_at: unknown;
+};
+
+export function normalizeRepoUrl(raw: string): string {
+  return raw.trim().replace(/\/+$/, "").toLowerCase();
+}
+
+function atTokyoNoon(isoDate: string): string {
+  return `${isoDate}T03:00:00.000Z`;
+}
+
+function asDate(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const text = String(value);
+  if (text.length < 10) return null;
+  return text.slice(0, 10);
+}
+
+function isOspo(actor: Actor): boolean {
+  return hasRole(actor, "ospo") || hasRole(actor, "admin");
+}
+
+function assertUuid(id: string): void {
+  if (!UUID_RE.test(id)) throw new AppError("対象が見つかりません", 404, "not_found");
+}
+
+function qualificationWorkflow(): WorkflowFile {
+  const found = loadAllWorkflows().find((item) => item.applicationType === "qualification");
+  if (!found) throw new AppError("資格の定義がありません", 500, "workflow_missing");
+  return found;
+}
+
+function qualificationPolicy(settings: StoredSettings): Policy {
+  return { managerRequired: settings.prereview.qualificationManagerConsent, legalRequired: false };
+}
+
+function effectiveProjectStatus(status: string, expiresAt: unknown, today: string): string {
+  if (status !== "approved") return status;
+  const expires = asDate(expiresAt);
+  if (expires && expires < today) return "rereview";
+  return status;
+}
+
+function effectiveQualificationStatus(status: string, expiresAt: unknown, today: string): string {
+  if (status !== "qualified") return status;
+  const expires = asDate(expiresAt);
+  if (expires && expires < today) return "expired";
+  return status;
+}
+
+function projectView(row: ProjectRow, today: string): ProjectView {
+  const effective = effectiveProjectStatus(row.status, row.expires_at, today);
+  const expired = row.status === "approved" && effective === "rereview";
+  return {
+    id: row.id,
+    name: row.name,
+    repoUrl: row.repo_url,
+    tier: row.tier,
+    tierLabel: TIER_LABEL[row.tier] ?? row.tier,
+    status: row.status,
+    effectiveStatus: effective,
+    statusLabel: PROJECT_STATUS_LABEL[effective] ?? effective,
+    conditions: row.conditions,
+    prohibitionReason: row.prohibition_reason,
+    expiresOn: asDate(row.expires_at),
+    rereviewReason: row.rereview_reason || (expired ? "有効期限が切れました" : ""),
+    decidedAt: row.decided_at ? asIso(row.decided_at) : null,
+  };
+}
+
+function qualificationView(row: QualificationRow, today: string): QualificationView {
+  const effective = effectiveQualificationStatus(row.status, row.expires_at, today);
+  return {
+    id: row.id,
+    developerId: row.developer_id,
+    developerName: row.developer_name,
+    managerId: row.manager_id,
+    managerName: row.manager_name,
+    status: row.status,
+    effectiveStatus: effective,
+    statusLabel: QUALIFICATION_STATUS_LABEL[effective] ?? effective,
+    expiresOn: asDate(row.expires_at),
+    grantedAt: row.granted_at ? asIso(row.granted_at) : null,
+    note: row.note,
+    conflictOfInterest: Boolean(row.conflict_of_interest),
+    claSigningAuthority: Boolean(row.cla_signing_authority),
+    accountUsageConfirmed: Boolean(row.account_usage_confirmed),
+    lockVersion: Number(row.lock_version),
+    renewedFrom: row.renewed_from,
+  };
+}
+
+function noteView(row: NoteRow): NoteView {
+  return {
+    id: row.id,
+    developerId: row.developer_id,
+    developerName: row.developer_name,
+    projectId: row.project_id,
+    projectName: row.project_name,
+    repoUrl: row.repo_url,
+    content: row.content,
+    status: row.status,
+    statusLabel: NOTE_STATUS_LABEL[row.status] ?? row.status,
+    fallbackApplicationId: row.fallback_application_id,
+    fallbackReason: row.fallback_reason,
+    spotCheckTarget: Boolean(row.spot_check_target),
+    outOfScope: Boolean(row.out_of_scope),
+    lockVersion: Number(row.lock_version),
+    contributedOn: asDate(row.contributed_at),
+  };
+}
+
+const PROJECT_COLUMNS = `id, name, repo_url, tier, conditions, prohibition_reason, status, expires_at, rereview_reason, decided_at`;
+
+export async function registerProject(input: {
+  actor: Actor;
+  name: string;
+  repoUrl: string;
+  conditions?: string;
+}): Promise<{ id: string }> {
+  if (!isOspo(input.actor)) throw new AppError("プロジェクトを登録できるのは OSPO です", 403, "forbidden");
+  const name = input.name.trim();
+  const repoUrl = normalizeRepoUrl(input.repoUrl);
+  if (!name || name.length > 120) throw new AppError("プロジェクト名を入力してください", 400, "validation");
+  if (!/^https?:\/\/[^\s]+$/.test(repoUrl)) throw new AppError("リポジトリURLを入力してください", 400, "validation");
+  const id = randomUUID();
+  try {
+    await withTransaction(async (tx) => {
+      await tx.query(
+        `insert into projects (id, name, repo_url, tier, conditions, status)
+         values ($1, $2, $3, 'unset', $4, 'candidate')`,
+        [id, name, repoUrl, (input.conditions ?? "").trim()],
+      );
+      await appendAudit(tx, {
+        entityType: "project",
+        entityId: id,
+        actorUserId: input.actor.id,
+        viewerSub: input.actor.viewerSub,
+        action: "create",
+        toStatus: "candidate",
+        payload: { name, repoUrl },
+      });
+    });
+  } catch (error) {
+    if (String(error).includes("projects_repo_url_key") || String(error).includes("duplicate key")) {
+      throw new AppError("同じリポジトリは登録済みです", 409, "conflict");
+    }
+    throw error;
+  }
+  return { id };
+}
+
+export async function decideProjectTier(input: {
+  actor: Actor;
+  projectId: string;
+  tier: ProjectTier;
+  conditions?: string;
+  prohibitionReason?: string;
+}): Promise<ProjectView> {
+  if (!isOspo(input.actor)) throw new AppError("ティアを確定できるのは OSPO です", 403, "forbidden");
+  if (!TIERS.includes(input.tier)) throw new AppError("ティアが不正です", 400, "validation");
+  const reason = (input.prohibitionReason ?? "").trim();
+  if (input.tier === "prohibited" && !reason) throw new AppError("禁止の理由を記入してください", 400, "validation");
+  const settings = await getSettings();
+  const today = tokyoToday();
+  const expiresOn = addMonths(today, settings.prereview.projectValidityMonths);
+  const view = await withTransaction(async (tx) => {
+    const rows = await tx.query<ProjectRow>(
+      `update projects
+       set tier = $2, conditions = $3, prohibition_reason = $4, status = 'approved',
+           decided_by = $5, decided_at = now(), expires_at = $6, rereview_reason = ''
+       where id = $1
+       returning ${PROJECT_COLUMNS}`,
+      [input.projectId, input.tier, (input.conditions ?? "").trim(), input.tier === "prohibited" ? reason : "", input.actor.id, atTokyoNoon(expiresOn)],
+    );
+    const row = rows[0];
+    if (!row) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
+    await appendAudit(tx, {
+      entityType: "project",
+      entityId: row.id,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: "decide",
+      toStatus: "approved",
+      payload: { tier: input.tier, expiresOn },
+    });
+    await recordDomainEvent(tx, "ProjectTierDecided", { projectId: row.id, tier: input.tier, expiresOn });
+    return projectView(row, today);
+  });
+  return view;
+}
+
+export async function markProjectForRereview(input: { actor: Actor; projectId: string; reason: string }): Promise<ProjectView> {
+  if (!isOspo(input.actor)) throw new AppError("再審査にできるのは OSPO です", 403, "forbidden");
+  const reason = input.reason.trim();
+  if (!reason) throw new AppError("再審査の理由を記入してください", 400, "comment_required");
+  const today = tokyoToday();
+  const view = await withTransaction(async (tx) => {
+    const rows = await tx.query<ProjectRow>(
+      `update projects set status = 'rereview', rereview_reason = $2
+       where id = $1 and status in ('approved', 'rereview')
+       returning ${PROJECT_COLUMNS}`,
+      [input.projectId, reason],
+    );
+    const row = rows[0];
+    if (!row) throw new AppError("審査済みのプロジェクトだけ再審査にできます", 409, "invalid_transition");
+    await appendAudit(tx, {
+      entityType: "project",
+      entityId: row.id,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: "rereview",
+      fromStatus: "approved",
+      toStatus: "rereview",
+      comment: reason,
+    });
+    await recordDomainEvent(tx, "ProjectMarkedForRereview", { projectId: row.id, reason });
+    return projectView(row, today);
+  });
+  await safeNotify({ role: "ospo", title: "再審査のお願い", body: `${view.name}: ${reason}`, href: `/projects/${view.id}` });
+  return view;
+}
+
+export async function excludeProject(input: { actor: Actor; projectId: string }): Promise<ProjectView> {
+  if (!isOspo(input.actor)) throw new AppError("一覧から外せるのは OSPO です", 403, "forbidden");
+  const today = tokyoToday();
+  return withTransaction(async (tx) => {
+    const rows = await tx.query<ProjectRow>(
+      `update projects set status = 'excluded'
+       where id = $1 and status in ('approved', 'rereview')
+       returning ${PROJECT_COLUMNS}`,
+      [input.projectId],
+    );
+    const row = rows[0];
+    if (!row) throw new AppError("このプロジェクトは除外できません", 409, "invalid_transition");
+    await appendAudit(tx, {
+      entityType: "project",
+      entityId: row.id,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: "exclude",
+      toStatus: "excluded",
+    });
+    return projectView(row, today);
+  });
+}
+
+export async function listProjects(actor: Actor): Promise<ProjectView[]> {
+  const today = tokyoToday();
+  const where = isOspo(actor) ? "" : "where status <> 'excluded'";
+  const rows = await sql<ProjectRow>(`select ${PROJECT_COLUMNS} from projects ${where} order by name`);
+  return rows
+    .map((row) => projectView(row, today))
+    .filter((item) => isOspo(actor) || item.effectiveStatus === "approved" || item.effectiveStatus === "rereview");
+}
+
+export async function getProject(actor: Actor, id: string): Promise<ProjectView> {
+  assertUuid(id);
+  const today = tokyoToday();
+  const rows = await sql<ProjectRow>(`select ${PROJECT_COLUMNS} from projects where id = $1`, [id]);
+  const row = rows[0];
+  if (!row) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
+  const view = projectView(row, today);
+  if (!isOspo(actor) && view.effectiveStatus !== "approved" && view.effectiveStatus !== "rereview") {
+    throw new AppError("プロジェクトが見つかりません", 404, "not_found");
+  }
+  return view;
+}
+
+export async function getProjectReview(projectId: string): Promise<ProjectView> {
+  assertUuid(projectId);
+  const today = tokyoToday();
+  const rows = await sql<ProjectRow>(`select ${PROJECT_COLUMNS} from projects where id = $1`, [projectId]);
+  const row = rows[0];
+  if (!row) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
+  return projectView(row, today);
+}
+
+const QUALIFICATION_SELECT = `q.id, q.developer_id, du.name as developer_name, q.manager_id, mu.name as manager_name,
+  q.status, q.expires_at, q.granted_at, q.note, q.conflict_of_interest, q.cla_signing_authority,
+  q.account_usage_confirmed, q.lock_version, q.renewed_from`;
+
+function canSeeQualification(actor: Actor, row: { developer_id: string; manager_id: string }): boolean {
+  if (isOspo(actor)) return true;
+  return actor.id === row.developer_id || actor.id === row.manager_id;
+}
+
+export async function listQualifications(actor: Actor): Promise<QualificationView[]> {
+  const today = tokyoToday();
+  const params: unknown[] = [];
+  let where = "";
+  if (!isOspo(actor)) {
+    params.push(actor.id);
+    where = "where q.developer_id = $1 or q.manager_id = $1";
+  }
+  const rows = await sql<QualificationRow>(
+    `select ${QUALIFICATION_SELECT}
+     from qualifications q
+     join users du on du.id = q.developer_id
+     join users mu on mu.id = q.manager_id
+     ${where}
+     order by q.created_at desc`,
+    params,
+  );
+  return rows.map((row) => qualificationView(row, today));
+}
+
+export async function getQualificationRecord(actor: Actor, id: string): Promise<QualificationView> {
+  assertUuid(id);
+  const today = tokyoToday();
+  const rows = await sql<QualificationRow>(
+    `select ${QUALIFICATION_SELECT}
+     from qualifications q
+     join users du on du.id = q.developer_id
+     join users mu on mu.id = q.manager_id
+     where q.id = $1`,
+    [id],
+  );
+  const row = rows[0];
+  if (!row || !canSeeQualification(actor, row)) throw new AppError("資格が見つかりません", 404, "not_found");
+  return qualificationView(row, today);
+}
+
+export function qualificationChoices(
+  actor: Actor,
+  view: QualificationView,
+  managerConsent: boolean,
+): { action: WorkflowAction; label: string; comment: boolean }[] {
+  const policy = { managerRequired: managerConsent, legalRequired: false };
+  const labels: Record<string, string> = {
+    submit: "提出する",
+    send_back: "差し戻す",
+    reject: "却下する",
+    approve: view.status === "manager_consent" ? "同意する" : "付与する",
+  };
+  return availableTransitions(qualificationWorkflow(), view.status, policy)
+    .filter((item) => actorAllows(actor, { applicantId: view.developerId, managerId: view.managerId }, item))
+    .map((item) => ({ action: item.action, label: labels[item.action] ?? item.action, comment: item.comment === "required" }));
+}
+
+export async function getQualification(developerId: string): Promise<QualificationView | null> {
+  const today = tokyoToday();
+  const rows = await sql<QualificationRow>(
+    `select ${QUALIFICATION_SELECT}
+     from qualifications q
+     join users du on du.id = q.developer_id
+     join users mu on mu.id = q.manager_id
+     where q.developer_id = $1
+     order by q.created_at desc`,
+    [developerId],
+  );
+  const views = rows.map((row) => qualificationView(row, today));
+  return views.find((item) => item.effectiveStatus === "qualified") ?? views[0] ?? null;
+}
+
+async function validQualification(tx: Queryable, developerId: string, today: string): Promise<QualificationRow | null> {
+  const rows = await tx.query<QualificationRow>(
+    `select ${QUALIFICATION_SELECT}
+     from qualifications q
+     join users du on du.id = q.developer_id
+     join users mu on mu.id = q.manager_id
+     where q.developer_id = $1 and q.status = 'qualified' and q.expires_at::date >= $2::date
+     order by q.expires_at desc
+     limit 1`,
+    [developerId, today],
+  );
+  return rows[0] ?? null;
+}
+
+export async function applyQualification(input: {
+  actor: Actor;
+  note?: string;
+  conflictOfInterest?: boolean;
+  claSigningAuthority?: boolean;
+  accountUsageConfirmed?: boolean;
+}): Promise<{ id: string; status: string; lockVersion: number; warning: string | null }> {
+  if (!hasRole(input.actor, "developer") && !hasRole(input.actor, "admin")) {
+    throw new AppError("資格を申請できるのは申請者です", 403, "forbidden");
+  }
+  const settings = await getSettings();
+  const managerId = input.actor.managerId ?? (await defaultManagerId());
+  const id = randomUUID();
+  const outcome = await withTransaction(async (tx) => {
+    await assertCourseRecord(tx, input.actor.id, settings);
+    await tx.query(
+      `insert into qualifications (
+        id, developer_id, status, manager_id, note, conflict_of_interest, cla_signing_authority, account_usage_confirmed
+      ) values ($1, $2, 'draft', $3, $4, $5, $6, $7)`,
+      [
+        id,
+        input.actor.id,
+        managerId,
+        (input.note ?? "").trim(),
+        input.conflictOfInterest === true,
+        input.claSigningAuthority === true,
+        input.accountUsageConfirmed === true,
+      ],
+    );
+    return transitionQualificationInTx(tx, {
+      actor: input.actor,
+      qualificationId: id,
+      action: "submit",
+      comment: "",
+      lockVersion: 1,
+      settings,
+    });
+  });
+  for (const notice of outcome.notices) await safeNotify(notice);
+  return { id, status: outcome.status, lockVersion: outcome.lockVersion, warning: outcome.warning };
+}
+
+export async function transitionQualification(input: {
+  actor: Actor;
+  qualificationId: string;
+  action: WorkflowAction;
+  comment?: string;
+  lockVersion: number;
+}): Promise<{ status: string; lockVersion: number; warning: string | null }> {
+  const settings = await getSettings();
+  const outcome = await withTransaction((tx) => transitionQualificationInTx(tx, { ...input, settings }));
+  for (const notice of outcome.notices) await safeNotify(notice);
+  return { status: outcome.status, lockVersion: outcome.lockVersion, warning: outcome.warning };
+}
+
+export async function renewQualification(input: {
+  actor: Actor;
+  qualificationId: string;
+}): Promise<{ id: string; status: string; lockVersion: number }> {
+  assertUuid(input.qualificationId);
+  const settings = await getSettings();
+  const today = tokyoToday();
+  const outcome = await withTransaction(async (tx) => {
+    const rows = await tx.query<QualificationRow>(
+      `select ${QUALIFICATION_SELECT}
+       from qualifications q
+       join users du on du.id = q.developer_id
+       join users mu on mu.id = q.manager_id
+       where q.id = $1
+       for update of q`,
+      [input.qualificationId],
+    );
+    const current = rows[0];
+    if (!current) throw new AppError("資格が見つかりません", 404, "not_found");
+    if (current.developer_id !== input.actor.id) throw new AppError("自分の資格だけ更新できます", 403, "forbidden");
+    if (effectiveQualificationStatus(current.status, current.expires_at, today) !== "expired") {
+      throw new AppError("期限が切れてから更新できます", 409, "invalid_transition");
+    }
+    const training = await assertCourseRecord(tx, input.actor.id, settings);
+    const id = randomUUID();
+    const next = settings.prereview.qualificationManagerConsent ? "manager_consent" : "ospo_review";
+    await tx.query(
+      `insert into qualifications (
+        id, developer_id, status, manager_id, note, conflict_of_interest, cla_signing_authority,
+        account_usage_confirmed, training_checked_at, renewed_from
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9)`,
+      [
+        id,
+        current.developer_id,
+        next,
+        current.manager_id,
+        current.note,
+        current.conflict_of_interest,
+        current.cla_signing_authority,
+        current.account_usage_confirmed,
+        current.id,
+      ],
+    );
+    await appendAudit(tx, {
+      entityType: "qualification",
+      entityId: id,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: "renew",
+      toStatus: next,
+      payload: { renewedFrom: current.id, trainingExpiresOn: training.expiresOn },
+    });
+    await recordDomainEvent(tx, "QualificationSubmitted", { qualificationId: id, renewedFrom: current.id });
+    const notices = noticesFor(next, {
+      id,
+      developer_id: current.developer_id,
+      developer_name: current.developer_name,
+      manager_id: current.manager_id,
+    });
+    return { id, status: next, lockVersion: 1, notices };
+  });
+  for (const notice of outcome.notices) await safeNotify(notice);
+  return { id: outcome.id, status: outcome.status, lockVersion: outcome.lockVersion };
+}
+
+async function transitionQualificationInTx(
+  tx: Queryable,
+  input: {
+    actor: Actor;
+    qualificationId: string;
+    action: WorkflowAction;
+    comment?: string;
+    lockVersion: number;
+    settings: StoredSettings;
+  },
+): Promise<{ status: string; lockVersion: number; warning: string | null; notices: NotifyEvent[] }> {
+  const rows = await tx.query<QualificationRow>(
+    `select ${QUALIFICATION_SELECT}
+     from qualifications q
+     join users du on du.id = q.developer_id
+     join users mu on mu.id = q.manager_id
+     where q.id = $1
+     for update of q`,
+    [input.qualificationId],
+  );
+  const row = rows[0];
+  if (!row) throw new AppError("資格が見つかりません", 404, "not_found");
+  if (Number(row.lock_version) !== input.lockVersion) {
+    throw new AppError("この資格はすでに更新されています。最新の内容を確認してください", 409, "conflict");
+  }
+  const policy = qualificationPolicy(input.settings);
+  const transition = findTransition(qualificationWorkflow(), row.status, input.action, policy);
+  const ref = { applicantId: row.developer_id, managerId: row.manager_id };
+  if (!actorAllows(input.actor, ref, transition)) throw new AppError("この操作をする権限がありません", 403, "forbidden");
+  const duty = selfApproval(input.actor, ref, input.action, input.settings.demoMode);
+  if (duty === "block") throw new AppError("自分の申請は承認できません", 403, "forbidden");
+  const comment = (input.comment ?? "").trim();
+  if (transition.comment === "required" && !comment) throw new AppError("コメントを記入してください", 400, "comment_required");
+  const today = tokyoToday();
+  let trainingExpires: string | null = null;
+  if (input.action === "submit") {
+    const training = await assertCourseRecord(tx, row.developer_id, input.settings);
+    trainingExpires = training.expiresOn;
+  }
+  let expiresOn: string | null = null;
+  if (transition.to === "qualified") {
+    const training = await assertCourseRecord(tx, row.developer_id, input.settings);
+    const grantUntil = addMonths(today, input.settings.prereview.qualificationValidityMonths);
+    expiresOn = grantUntil < training.expiresOn ? grantUntil : training.expiresOn;
+  }
+  const updated = await tx.query<{ lock_version: number }>(
+    `update qualifications set
+       status = $2,
+       lock_version = lock_version + 1,
+       updated_at = now(),
+       training_checked_at = case when $3 then now() else training_checked_at end,
+       manager_consent_at = case when $4 then now() else manager_consent_at end,
+       granted_at = case when $5 then now() else granted_at end,
+       expires_at = case when $6::timestamptz is not null then $6::timestamptz else expires_at end
+     where id = $1 and lock_version = $7
+     returning lock_version`,
+    [
+      row.id,
+      transition.to,
+      input.action === "submit",
+      row.status === "manager_consent" && input.action === "approve",
+      transition.to === "qualified",
+      expiresOn ? atTokyoNoon(expiresOn) : null,
+      row.lock_version,
+    ],
+  );
+  if (!updated[0]) throw new AppError("この資格はすでに更新されています。最新の内容を確認してください", 409, "conflict");
+  await appendAudit(tx, {
+    entityType: "qualification",
+    entityId: row.id,
+    actorUserId: input.actor.id,
+    viewerSub: input.actor.viewerSub,
+    action: input.action,
+    fromStatus: row.status,
+    toStatus: transition.to,
+    comment,
+    payload: { expiresOn, trainingExpires },
+  });
+  if (input.action === "submit") await recordDomainEvent(tx, "QualificationSubmitted", { qualificationId: row.id });
+  if (transition.to === "qualified") await recordDomainEvent(tx, "QualificationGranted", { qualificationId: row.id, expiresOn });
+  return {
+    status: transition.to,
+    lockVersion: Number(updated[0].lock_version),
+    warning: duty === "warn" ? SELF_APPROVAL_WARNING : null,
+    notices: noticesFor(transition.to, row, input.action),
+  };
+}
+
+function noticesFor(
+  status: string,
+  row: { id: string; developer_id: string; developer_name: string; manager_id: string },
+  action?: string,
+): NotifyEvent[] {
+  const href = `/qualifications/${row.id}`;
+  if (status === "manager_consent") {
+    return [{ userId: row.manager_id, title: "資格の同意のお願い", body: row.developer_name, href }];
+  }
+  if (status === "ospo_review") {
+    return [{ role: "ospo", title: "資格確認のお願い", body: row.developer_name, href }];
+  }
+  if (status === "qualified") {
+    return [{ userId: row.developer_id, title: "資格が付与されました", body: row.developer_name, href }];
+  }
+  if (status === "returned" || action === "send_back") {
+    return [{ userId: row.developer_id, title: "資格が差し戻されました", body: row.developer_name, href }];
+  }
+  return [];
+}
+
+export type FastRouteDecision = {
+  eligible: boolean;
+  outcome: "notify" | "convert" | "reject";
+  reasons: string[];
+  code: string;
+};
+
+export async function checkFastRouteEligibility(input: {
+  developerId: string;
+  projectId: string;
+  outOfScope: boolean;
+}): Promise<FastRouteDecision> {
+  const settings = await getSettings();
+  return withTransaction(async (tx) => judgeFastRoute(tx, input, settings, tokyoToday()));
+}
+
+async function judgeFastRoute(
+  tx: Queryable,
+  input: { developerId: string; projectId: string; outOfScope: boolean },
+  settings: StoredSettings,
+  today: string,
+): Promise<FastRouteDecision> {
+  if (!settings.prereview.fastRouteEnabled) {
+    return {
+      eligible: false,
+      outcome: "reject",
+      reasons: ["届け出は使えません。貢献申請を作成してください。"],
+      code: "fast_route_disabled",
+    };
+  }
+  const projects = await tx.query<ProjectRow>(`select ${PROJECT_COLUMNS} from projects where id = $1`, [input.projectId]);
+  const project = projects[0];
+  if (!project) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
+  const effective = effectiveProjectStatus(project.status, project.expires_at, today);
+  if (project.tier === "prohibited") {
+    const reason = project.prohibition_reason.trim() || "このプロジェクトへの貢献は禁止されています。";
+    return { eligible: false, outcome: "reject", reasons: [reason], code: "contribution_prohibited" };
+  }
+  const qualification = await validQualification(tx, input.developerId, today);
+  const reasons: string[] = [];
+  if (effective === "rereview") reasons.push("再審査中のため、通常の貢献申請が必要です。");
+  if (effective === "candidate" || effective === "excluded" || project.tier === "unset") reasons.push("審査が有効ではありません。");
+  if (project.tier === "individual") reasons.push("個別の申請が必要です。");
+  if ((project.tier === "preapproved" || project.tier === "conditional") && input.outOfScope) {
+    reasons.push("範囲外の変更のため、通常の貢献申請が必要です。");
+  }
+  if (!qualification) reasons.push("有効な資格がありません。");
+  const fastTier = project.tier === "preapproved" || (project.tier === "conditional" && !input.outOfScope);
+  if (reasons.length === 0 && fastTier && effective === "approved") {
+    return { eligible: true, outcome: "notify", reasons: [], code: "ok" };
+  }
+  if (effective === "candidate" || effective === "excluded" || project.tier === "unset") {
+    return { eligible: false, outcome: "reject", reasons, code: "not_eligible" };
+  }
+  return { eligible: false, outcome: "convert", reasons, code: "fallback" };
+}
+
+function spotCheckTarget(id: string, rate: number): boolean {
+  if (rate <= 0) return false;
+  if (rate >= 1) return true;
+  const value = parseInt(createHash("sha256").update(id).digest("hex").slice(0, 8), 16) / 0xffffffff;
+  return value < rate;
+}
+
+export async function submitContributionNote(input: {
+  actor: Actor;
+  projectId: string;
+  content: string;
+  outOfScope?: boolean;
+  contributedOn?: string;
+}): Promise<NoteView> {
+  if (!hasRole(input.actor, "developer") && !hasRole(input.actor, "admin")) {
+    throw new AppError("届け出を作成できるのは申請者です", 403, "forbidden");
+  }
+  assertUuid(input.projectId);
+  const content = input.content.trim();
+  if (!content || content.length > 4000) throw new AppError("内容を入力してください", 400, "validation");
+  const settings = await getSettings();
+  const today = tokyoToday();
+  const contributedOn = input.contributedOn?.trim() || today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(contributedOn)) throw new AppError("日付が不正です", 400, "validation");
+  const year = currentFiscalYear(new Date(), settings.fiscalYearStartMonth);
+  const noteId = randomUUID();
+  const decision = await withTransaction((tx) =>
+    judgeFastRoute(tx, { developerId: input.actor.id, projectId: input.projectId, outOfScope: input.outOfScope === true }, settings, today),
+  );
+  if (decision.outcome === "reject") {
+    throw new AppError(decision.reasons[0] ?? "届け出できません", 400, decision.code);
+  }
+  const projects = await sql<ProjectRow>(`select ${PROJECT_COLUMNS} from projects where id = $1`, [input.projectId]);
+  const project = projects[0];
+  if (!project) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
+  const qualification = await sql<{ id: string }>(
+    `select id from qualifications
+     where developer_id = $1 and status = 'qualified' and expires_at::date >= $2::date
+     order by expires_at desc limit 1`,
+    [input.actor.id, today],
+  );
+  let fallbackId: string | null = null;
+  let status = "notified";
+  const reason = decision.reasons.join("");
+  if (decision.outcome === "convert") {
+    status = "converted";
+    const created = await createApplication({
+      actor: input.actor,
+      type: "contribution",
+      fiscalYear: year,
+      submit: false,
+      data: {
+        title: content.slice(0, 120),
+        projectName: project.name,
+        repositoryUrl: project.repo_url,
+        contributionType: "other",
+        description: content,
+        purpose: "届け出の条件を満たさないため、通常の貢献申請に切り替えました。",
+      },
+    });
+    fallbackId = created.id;
+  }
+  const spot = status === "notified" && spotCheckTarget(noteId, settings.prereview.spotCheckRate);
+  const view = await withTransaction(async (tx) => {
+    await tx.query(
+      `insert into contribution_notifications (
+        id, developer_id, project_id, qualification_id, content, contributed_at, status, eligibility,
+        spot_check_target, fallback_application_id, fallback_reason, fiscal_year, out_of_scope
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13)`,
+      [
+        noteId,
+        input.actor.id,
+        project.id,
+        qualification[0]?.id ?? null,
+        content,
+        contributedOn,
+        status,
+        JSON.stringify({ eligible: decision.eligible, reasons: decision.reasons }),
+        spot,
+        fallbackId,
+        reason,
+        year,
+        input.outOfScope === true,
+      ],
+    );
+    await appendAudit(tx, {
+      entityType: "contribution_note",
+      entityId: noteId,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: status === "converted" ? "convert" : "submit",
+      toStatus: status,
+      payload: { projectId: project.id, reasons: decision.reasons, fallbackApplicationId: fallbackId },
+    });
+    await recordDomainEvent(
+      tx,
+      status === "converted" ? "ContributionNoteConverted" : "ContributionNoteSubmitted",
+      { noteId, projectId: project.id, applicationId: fallbackId, reasons: decision.reasons },
+    );
+    const rows = await tx.query<NoteRow>(`${NOTE_SELECT} where n.id = $1`, [noteId]);
+    return noteView(rows[0]);
+  });
+  return view;
+}
+
+const NOTE_SELECT = `select n.id, n.developer_id, du.name as developer_name, n.project_id, p.name as project_name,
+  p.repo_url, n.content, n.status, n.fallback_application_id, n.fallback_reason, n.spot_check_target,
+  n.out_of_scope, n.lock_version, n.contributed_at
+  from contribution_notifications n
+  join users du on du.id = n.developer_id
+  join projects p on p.id = n.project_id`;
+
+function canSeeNote(actor: Actor, developerId: string): boolean {
+  if (isOspo(actor)) return true;
+  return actor.id === developerId;
+}
+
+export async function listNotes(actor: Actor): Promise<NoteView[]> {
+  const params: unknown[] = [];
+  let where = "";
+  if (!isOspo(actor)) {
+    params.push(actor.id);
+    where = "where n.developer_id = $1";
+  }
+  const rows = await sql<NoteRow>(`${NOTE_SELECT} ${where} order by n.created_at desc`, params);
+  return rows.map(noteView);
+}
+
+export async function getNote(actor: Actor, id: string): Promise<NoteView> {
+  assertUuid(id);
+  const rows = await sql<NoteRow>(`${NOTE_SELECT} where n.id = $1`, [id]);
+  const row = rows[0];
+  if (!row || !canSeeNote(actor, row.developer_id)) throw new AppError("届け出が見つかりません", 404, "not_found");
+  return noteView(row);
+}
+
+export async function recordContributionNote(input: { actor: Actor; noteId: string; lockVersion: number }): Promise<NoteView> {
+  if (!isOspo(input.actor)) throw new AppError("記録できるのは OSPO です", 403, "forbidden");
+  return changeNote(input, "recorded");
+}
+
+export async function convertContributionNote(input: { actor: Actor; noteId: string; lockVersion: number }): Promise<NoteView> {
+  if (!isOspo(input.actor)) throw new AppError("通常申請へ切り替えられるのは OSPO です", 403, "forbidden");
+  assertUuid(input.noteId);
+  const existing = await sql<NoteRow>(`${NOTE_SELECT} where n.id = $1`, [input.noteId]);
+  const row = existing[0];
+  if (!row) throw new AppError("届け出が見つかりません", 404, "not_found");
+  if (row.status === "converted" && row.fallback_application_id) return noteView(row);
+  if (row.status !== "notified" && row.status !== "recorded") {
+    throw new AppError("この届け出は切り替えできません", 409, "invalid_transition");
+  }
+  if (Number(row.lock_version) !== input.lockVersion) {
+    throw new AppError("この届け出はすでに更新されています。最新の内容を確認してください", 409, "conflict");
+  }
+  const settings = await getSettings();
+  const year = currentFiscalYear(new Date(), settings.fiscalYearStartMonth);
+  const applicant = await applicantActor(row.developer_id);
+  const reason = "OSPO が通常の貢献申請に切り替えました。";
+  const created = await createApplication({
+    actor: input.actor,
+    applicant,
+    type: "contribution",
+    fiscalYear: year,
+    submit: false,
+    data: {
+      title: row.content.slice(0, 120),
+      projectName: row.project_name,
+      repositoryUrl: row.repo_url,
+      contributionType: "other",
+      description: row.content,
+      purpose: reason,
+    },
+  });
+  return withTransaction(async (tx) => {
+    const updated = await tx.query<{ id: string }>(
+      `update contribution_notifications
+       set status = 'converted', fallback_application_id = $2, fallback_reason = $3, lock_version = lock_version + 1
+       where id = $1 and lock_version = $4 and status in ('notified', 'recorded')
+       returning id`,
+      [row.id, created.id, reason, input.lockVersion],
+    );
+    if (!updated[0]) throw new AppError("この届け出はすでに更新されています。最新の内容を確認してください", 409, "conflict");
+    await appendAudit(tx, {
+      entityType: "contribution_note",
+      entityId: row.id,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: "convert",
+      fromStatus: row.status,
+      toStatus: "converted",
+      payload: { applicationId: created.id },
+    });
+    await recordDomainEvent(tx, "ContributionNoteConverted", { noteId: row.id, applicationId: created.id });
+    const again = await tx.query<NoteRow>(`${NOTE_SELECT} where n.id = $1`, [row.id]);
+    return noteView(again[0]);
+  });
+}
+
+async function changeNote(input: { actor: Actor; noteId: string; lockVersion: number }, status: "recorded"): Promise<NoteView> {
+  assertUuid(input.noteId);
+  return withTransaction(async (tx) => {
+    const rows = await tx.query<{ id: string; status: string; lock_version: number }>(
+      `update contribution_notifications
+       set status = $2, lock_version = lock_version + 1
+       where id = $1 and status = 'notified' and lock_version = $3
+       returning id, status, lock_version`,
+      [input.noteId, status, input.lockVersion],
+    );
+    if (!rows[0]) throw new AppError("この届け出は記録できません", 409, "invalid_transition");
+    await appendAudit(tx, {
+      entityType: "contribution_note",
+      entityId: input.noteId,
+      actorUserId: input.actor.id,
+      viewerSub: input.actor.viewerSub,
+      action: "record",
+      fromStatus: "notified",
+      toStatus: status,
+    });
+    const again = await tx.query<NoteRow>(`${NOTE_SELECT} where n.id = $1`, [input.noteId]);
+    return noteView(again[0]);
+  });
+}
+
+async function applicantActor(userId: string): Promise<Actor> {
+  const row = await findUserById(userId);
+  if (!row) throw new AppError("申請者が見つかりません", 404, "not_found");
+  return toActor(row, { authMode: "dev" });
+}
+
+export async function assertContributionAllowed(tx: Queryable, data: Record<string, unknown>): Promise<void> {
+  const raw = typeof data.repositoryUrl === "string" ? data.repositoryUrl : "";
+  const repoUrl = normalizeRepoUrl(raw);
+  if (!repoUrl) return;
+  const rows = await tx.query<{ tier: string; prohibition_reason: string }>(
+    `select tier, prohibition_reason from projects where repo_url = $1`,
+    [repoUrl],
+  );
+  const row = rows[0];
+  if (!row || row.tier !== "prohibited") return;
+  const reason = row.prohibition_reason.trim() || "このプロジェクトへの貢献は禁止されています。";
+  throw new AppError(reason, 400, "contribution_prohibited");
+}
+
+export async function seedDemoPrereview(): Promise<void> {
+  const existing = await sql<{ n: number }>("select count(*)::int as n from projects");
+  if (Number(existing[0]?.n ?? 0) > 0) return;
+  const sato = actorOf("sato");
+  const tanaka = actorOf("tanaka");
+  const suzuki = actorOf("suzuki");
+  const queue = await registerProject({ actor: sato, name: "queue-js", repoUrl: "https://example.com/queue-js" });
+  await decideProjectTier({ actor: sato, projectId: queue.id, tier: "preapproved" });
+  const closed = await registerProject({ actor: sato, name: "closed-oss", repoUrl: "https://example.com/closed-oss" });
+  await decideProjectTier({
+    actor: sato,
+    projectId: closed.id,
+    tier: "prohibited",
+    prohibitionReason: "社外へのコード提出が禁止されています。",
+  });
+  const individual = await registerProject({ actor: sato, name: "needs-review", repoUrl: "https://example.com/needs-review" });
+  await decideProjectTier({ actor: sato, projectId: individual.id, tier: "individual" });
+  const old = await registerProject({ actor: sato, name: "old-tool", repoUrl: "https://example.com/old-tool" });
+  await decideProjectTier({ actor: sato, projectId: old.id, tier: "preapproved" });
+  await markProjectForRereview({ actor: sato, projectId: old.id, reason: "ライセンスが変わったため、見直しが必要です。" });
+  const applied = await applyQualification({ actor: tanaka, accountUsageConfirmed: true, note: "デモの資格" });
+  const consented = await transitionQualification({
+    actor: suzuki,
+    qualificationId: applied.id,
+    action: "approve",
+    lockVersion: applied.lockVersion,
+    comment: "問題ありません",
+  });
+  await transitionQualification({
+    actor: sato,
+    qualificationId: applied.id,
+    action: "approve",
+    lockVersion: consented.lockVersion,
+    comment: "",
+  });
+  await submitContributionNote({
+    actor: tanaka,
+    projectId: queue.id,
+    content: "queue-js に再試行のパッチを出しました。",
+    outOfScope: false,
+  });
+}

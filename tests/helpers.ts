@@ -13,6 +13,10 @@ export async function resetDb(): Promise<void> {
     truncate table
       notifications,
       audit_events,
+      contribution_notifications,
+      qualifications,
+      projects,
+      domain_events,
       training_records,
       application_versions,
       applications,

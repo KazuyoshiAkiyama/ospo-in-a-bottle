@@ -9,7 +9,14 @@ export type AppStatus =
   | "completed"
   | "rejected";
 export type WorkflowAction = "submit" | "approve" | "send_back" | "reject";
-export type Guard = "always" | "managerRequired" | "managerSkipped" | "legalRequired" | "legalSkipped";
+export type Guard =
+  | "always"
+  | "managerRequired"
+  | "managerSkipped"
+  | "legalRequired"
+  | "legalSkipped"
+  | "qualificationManagerRequired"
+  | "qualificationManagerSkipped";
 export type RoleToken = "applicant" | "manager" | "ospo" | "legal" | "admin";
 export type AuthMode = "dev" | "oidc" | "cursor";
 
@@ -66,6 +73,14 @@ export type EducationSettings = {
   guideUrl: string;
 };
 
+export type PrereviewSettings = {
+  projectValidityMonths: number;
+  qualificationValidityMonths: number;
+  qualificationManagerConsent: boolean;
+  fastRouteEnabled: boolean;
+  spotCheckRate: number;
+};
+
 export type StoredSettings = {
   retentionYears: number;
   fiscalYearStartMonth: number;
@@ -74,4 +89,5 @@ export type StoredSettings = {
   contributionSimpleRoute: boolean;
   demoMode: boolean;
   education: EducationSettings;
+  prereview: PrereviewSettings;
 };

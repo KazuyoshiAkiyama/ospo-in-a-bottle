@@ -87,6 +87,18 @@ export async function describeTraining(
   return { state: "satisfied", label: "受講済み", guideUrl: "" };
 }
 
+export async function assertCourseRecord(tx: Queryable, userId: string, settings: StoredSettings): Promise<{ expiresOn: string }> {
+  const today = tokyoToday();
+  const record = await latestRecord(tx, userId, settings.education.courseId);
+  if (!record) {
+    throw new AppError(trainingBlockMessage(settings, "missing"), 400, "training_required", { guideUrl: settings.education.guideUrl });
+  }
+  if (record.expires_on < today) {
+    throw new AppError(trainingBlockMessage(settings, "expired"), 400, "training_required", { guideUrl: settings.education.guideUrl });
+  }
+  return { expiresOn: record.expires_on };
+}
+
 export async function assertTrainingAllowsSubmit(
   tx: Queryable,
   input: {

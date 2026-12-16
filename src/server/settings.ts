@@ -1,6 +1,6 @@
 import { sql } from "./db";
-import { educationFrom, loadSettingsFile, resolveDemoMode, validateSettings } from "./config";
-import type { AppType, EducationSettings, Policy, StoredSettings } from "./types";
+import { educationFrom, loadSettingsFile, prereviewFrom, resolveDemoMode, validateSettings } from "./config";
+import type { AppType, EducationSettings, Policy, PrereviewSettings, StoredSettings } from "./types";
 
 type SettingsRow = {
   retention_years: number;
@@ -12,10 +12,10 @@ type SettingsRow = {
   extra: unknown;
 };
 
-function readExtra(value: unknown): { education?: Partial<EducationSettings> } {
+function readExtra(value: unknown): { education?: Partial<EducationSettings>; prereview?: Partial<PrereviewSettings> } {
   const parsed = typeof value === "string" ? JSON.parse(value) : value;
   if (!parsed || typeof parsed !== "object") return {};
-  return parsed as { education?: Partial<EducationSettings> };
+  return parsed as { education?: Partial<EducationSettings>; prereview?: Partial<PrereviewSettings> };
 }
 
 function mapSettings(row: SettingsRow): StoredSettings {
@@ -28,6 +28,7 @@ function mapSettings(row: SettingsRow): StoredSettings {
     contributionSimpleRoute: Boolean(row.contribution_simple_route),
     demoMode: resolveDemoMode(row.demo_mode !== false),
     education: educationFrom(extra.education),
+    prereview: prereviewFrom(extra.prereview),
   };
 }
 
@@ -45,7 +46,7 @@ export async function ensureDefaultSettings(): Promise<void> {
       defaults.requireLegalForPublication,
       defaults.contributionSimpleRoute,
       resolveDemoMode(defaults.demoMode),
-      JSON.stringify({ education: defaults.education }),
+      JSON.stringify({ education: defaults.education, prereview: defaults.prereview }),
     ],
   );
 }
@@ -77,7 +78,7 @@ export async function updateSettings(next: StoredSettings): Promise<StoredSettin
       next.requireLegalForPublication,
       next.contributionSimpleRoute,
       next.demoMode,
-      JSON.stringify({ education: next.education }),
+      JSON.stringify({ education: next.education, prereview: next.prereview }),
     ],
   );
   return getSettings();

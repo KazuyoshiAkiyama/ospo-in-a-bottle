@@ -1,0 +1,54 @@
+id: qualification
+version: 1
+applicationType: qualification
+label: 貢献者資格
+form: qualification.yaml
+transitions:
+  - from: draft
+    action: submit
+    to: manager_consent
+    roles: [applicant, admin]
+    guard: qualificationManagerRequired
+    comment: optional
+  - from: draft
+    action: submit
+    to: ospo_review
+    roles: [applicant, admin]
+    guard: qualificationManagerSkipped
+    comment: optional
+  - from: returned
+    action: submit
+    to: manager_consent
+    roles: [applicant, admin]
+    guard: qualificationManagerRequired
+    comment: optional
+  - from: returned
+    action: submit
+    to: ospo_review
+    roles: [applicant, admin]
+    guard: qualificationManagerSkipped
+    comment: optional
+  - from: manager_consent
+    action: approve
+    to: ospo_review
+    roles: [manager, admin]
+    guard: always
+    comment: optional
+  - from: manager_consent
+    action: send_back
+    to: returned
+    roles: [manager, admin]
+    guard: always
+    comment: required
+  - from: ospo_review
+    action: approve
+    to: qualified
+    roles: [ospo, admin]
+    guard: always
+    comment: optional
+  - from: ospo_review
+    action: send_back
+    to: returned
+    roles: [ospo, admin]
+    guard: always
+    comment: required

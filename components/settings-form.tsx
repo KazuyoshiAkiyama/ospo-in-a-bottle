@@ -18,6 +18,13 @@ type Settings = {
     validityMonths: number;
     guideUrl: string;
   };
+  prereview: {
+    projectValidityMonths: number;
+    qualificationValidityMonths: number;
+    qualificationManagerConsent: boolean;
+    fastRouteEnabled: boolean;
+    spotCheckRate: number;
+  };
 };
 
 export function SettingsForm({ initial }: { initial: Settings }) {
@@ -153,6 +160,58 @@ export function SettingsForm({ initial }: { initial: Settings }) {
           id="guideUrl"
           value={value.education.guideUrl}
           onChange={(event) => setValue({ ...value, education: { ...value.education, guideUrl: event.target.value } })}
+        />
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.prereview.fastRouteEnabled}
+          onChange={(event) => setValue({ ...value, prereview: { ...value.prereview, fastRouteEnabled: event.target.checked } })}
+        />
+        条件を満たす貢献は届け出にする
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.prereview.qualificationManagerConsent}
+          onChange={(event) => setValue({ ...value, prereview: { ...value.prereview, qualificationManagerConsent: event.target.checked } })}
+        />
+        資格の取得に上長の同意を求める
+      </label>
+      <div className="field">
+        <label htmlFor="projectValidityMonths">プロジェクト審査の有効月数</label>
+        <input
+          id="projectValidityMonths"
+          type="number"
+          min={1}
+          max={120}
+          value={value.prereview.projectValidityMonths}
+          onChange={(event) => setValue({ ...value, prereview: { ...value.prereview, projectValidityMonths: Number(event.target.value) } })}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="qualificationValidityMonths">資格の有効月数</label>
+        <input
+          id="qualificationValidityMonths"
+          type="number"
+          min={1}
+          max={120}
+          value={value.prereview.qualificationValidityMonths}
+          onChange={(event) =>
+            setValue({ ...value, prereview: { ...value.prereview, qualificationValidityMonths: Number(event.target.value) } })
+          }
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="spotCheckRate">届け出の抜き取り割合</label>
+        <input
+          id="spotCheckRate"
+          type="number"
+          min={0}
+          max={1}
+          step={0.1}
+          value={value.prereview.spotCheckRate}
+          onChange={(event) => setValue({ ...value, prereview: { ...value.prereview, spotCheckRate: Number(event.target.value) } })}
         />
       </div>
       {message ? <p className={message.startsWith("保存しました") ? "muted" : "error"}>{message}</p> : null}

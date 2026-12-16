@@ -122,11 +122,20 @@ export async function createApplication(input: {
   submit: boolean;
   renewedFrom?: string | null;
   applicant?: Actor;
+  tx?: Queryable;
 }): Promise<{ id: string }> {
   assertWritable(input.actor);
-  if (!canCreate(input.actor)) throw new AppError("申請を作成できるのは申請者と管理者です", 403, "forbidden");
   if (input.type !== "contribution" && input.type !== "publication") {
     throw new AppError("申請種別が不正です", 400, "validation");
+  }
+  const applicant = input.applicant ?? input.actor;
+  const onBehalf = applicant.id !== input.actor.id;
+  if (onBehalf) {
+    if (!hasRole(input.actor, "ospo") && !hasRole(input.actor, "admin")) {
+      throw new AppError("申請を作成できるのは申請者と管理者です", 403, "forbidden");
+    }
+  } else if (!canCreate(input.actor)) {
+    throw new AppError("申請を作成できるのは申請者と管理者です", 403, "forbidden");
   }
   if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");
   const settings = await getSettings();
@@ -136,10 +145,9 @@ export async function createApplication(input: {
   const data = normalizeFormData(form, input.data);
   if (input.submit) validateForSubmit(form, data);
   const policy = policyFor(input.type, settings);
-  const applicant = input.applicant ?? input.actor;
   const managerId = applicant.managerId ?? (await defaultManagerId());
   const id = randomUUID();
-  const outcome = await withTransaction(async (tx) => {
+  const run = async (tx: Queryable) => {
     await tx.query(
       `insert into applications (
         id, type, title, applicant_id, manager_id, fiscal_year, status, current_version, lock_version,
@@ -181,7 +189,13 @@ export async function createApplication(input: {
       lockVersion: 1,
       settings,
     });
-  });
+  };
+  if (input.tx) {
+    if (input.submit) throw new AppError("同じ処理の中では下書きだけ作成できます", 500, "internal");
+    await run(input.tx);
+    return { id };
+  }
+  const outcome = await withTransaction(run);
   if (outcome?.notice) await safeNotify(outcome.notice);
   return { id };
 }
@@ -456,6 +470,10 @@ async function transitionInTx(
       renewedFrom: row.renewed_from,
       settings: input.settings,
     });
+    if (row.type === "contribution") {
+      const { assertContributionAllowed } = await import("./prereview");
+      await assertContributionAllowed(tx, data);
+    }
   }
   let nextVersion = Number(row.current_version);
   if (transition.newVersion) {

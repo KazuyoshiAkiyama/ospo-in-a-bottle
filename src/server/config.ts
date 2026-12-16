@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { AppError } from "./errors";
-import type { AppType, EducationSettings, FormSnapshot, Guard, RoleToken, WorkflowAction } from "./types";
+import type { AppType, EducationSettings, FormSnapshot, Guard, PrereviewSettings, RoleToken, WorkflowAction } from "./types";
 
 export type SettingsFile = {
   retentionYears: number;
@@ -12,6 +12,7 @@ export type SettingsFile = {
   contributionSimpleRoute: boolean;
   demoMode: boolean;
   education: EducationSettings;
+  prereview: PrereviewSettings;
 };
 
 export type AuthFile = {
@@ -37,7 +38,7 @@ export type TransitionDef = {
 export type WorkflowFile = {
   id: string;
   version: number;
-  applicationType: AppType;
+  applicationType: AppType | "qualification";
   label: string;
   form: string;
   transitions: TransitionDef[];
@@ -57,6 +58,7 @@ export function loadSettingsFile(): SettingsFile {
     contributionSimpleRoute: raw.contributionSimpleRoute !== false,
     demoMode: resolveDemoMode(raw.demoMode !== false),
     education: educationFrom(raw.education),
+    prereview: prereviewFrom(raw.prereview),
   };
   validateSettings(settings);
   return settings;
@@ -70,6 +72,17 @@ export function educationFrom(raw: Partial<EducationSettings> | undefined): Educ
     courseId: String(raw?.courseId ?? "ospo-basic").trim() || "ospo-basic",
     validityMonths: Number(raw?.validityMonths ?? 12),
     guideUrl: String(raw?.guideUrl ?? "").trim(),
+  };
+}
+
+export function prereviewFrom(raw: Partial<PrereviewSettings> | undefined): PrereviewSettings {
+  const rate = raw?.spotCheckRate === undefined ? 0.1 : Number(raw.spotCheckRate);
+  return {
+    projectValidityMonths: Number(raw?.projectValidityMonths ?? 12),
+    qualificationValidityMonths: Number(raw?.qualificationValidityMonths ?? 12),
+    qualificationManagerConsent: raw?.qualificationManagerConsent !== false,
+    fastRouteEnabled: raw?.fastRouteEnabled !== false,
+    spotCheckRate: rate,
   };
 }
 
@@ -91,6 +104,15 @@ export function validateSettings(input: SettingsFile): void {
     throw new AppError("研修の有効月数は1から120です", 400, "settings");
   }
   if (!input.education.courseId) throw new AppError("研修のコースIDが空です", 400, "settings");
+  if (!Number.isInteger(input.prereview.projectValidityMonths) || input.prereview.projectValidityMonths < 1 || input.prereview.projectValidityMonths > 120) {
+    throw new AppError("プロジェクト審査の有効月数は1から120です", 400, "settings");
+  }
+  if (!Number.isInteger(input.prereview.qualificationValidityMonths) || input.prereview.qualificationValidityMonths < 1 || input.prereview.qualificationValidityMonths > 120) {
+    throw new AppError("資格の有効月数は1から120です", 400, "settings");
+  }
+  if (input.prereview.spotCheckRate < 0 || input.prereview.spotCheckRate > 1) {
+    throw new AppError("抜き取りの割合は0から1です", 400, "settings");
+  }
 }
 
 export function loadAuthFile(): AuthFile {
@@ -113,7 +135,15 @@ export function loadPluginsFile(): { notifier: string } {
 }
 
 const ACTIONS = new Set(["submit", "approve", "send_back", "reject"]);
-const GUARDS = new Set(["always", "managerRequired", "managerSkipped", "legalRequired", "legalSkipped"]);
+const GUARDS = new Set([
+  "always",
+  "managerRequired",
+  "managerSkipped",
+  "legalRequired",
+  "legalSkipped",
+  "qualificationManagerRequired",
+  "qualificationManagerSkipped",
+]);
 const ROLES = new Set(["applicant", "manager", "ospo", "legal", "admin"]);
 
 export function loadWorkflow(type: AppType): WorkflowFile {
@@ -131,7 +161,7 @@ export function loadAllWorkflows(): WorkflowFile[] {
 
 function parseWorkflow(raw: unknown): WorkflowFile {
   const value = raw as Partial<WorkflowFile> & { transitions?: Partial<TransitionDef>[] };
-  if (value.applicationType !== "contribution" && value.applicationType !== "publication") {
+  if (value.applicationType !== "contribution" && value.applicationType !== "publication" && value.applicationType !== "qualification") {
     throw new AppError("ワークフローの申請種別が不正です", 500, "workflow");
   }
   const transitions = (value.transitions ?? []).map((item) => {
