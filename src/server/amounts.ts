@@ -33,6 +33,8 @@ export type ImportBatch = {
   status: string;
   confirmReason: string;
   importedAt: string;
+  profileId: string;
+  profileVersion: number;
 };
 
 const MAX_BYTES = 1_000_000;
@@ -74,7 +76,7 @@ export async function listAmounts(filters: { fiscalYear?: number; category?: str
 
 export async function listImports(): Promise<ImportBatch[]> {
   const rows = await sql<Record<string, unknown>>(
-    `select id, filename, row_count, mode, status, confirm_reason, imported_at
+    `select id, filename, row_count, mode, status, confirm_reason, imported_at, profile_id, profile_version
      from amount_imports order by imported_at desc limit 20`,
   );
   return rows.map((row) => ({
@@ -85,6 +87,8 @@ export async function listImports(): Promise<ImportBatch[]> {
     status: String(row.status),
     confirmReason: String(row.confirm_reason ?? ""),
     importedAt: asIso(row.imported_at),
+    profileId: String(row.profile_id),
+    profileVersion: Number(row.profile_version),
   }));
 }
 
@@ -186,9 +190,9 @@ export async function importAmounts(input: {
     }
     const importId = randomUUID();
     await tx.query(
-      `insert into amount_imports (id, filename, content_hash, profile_id, mode, confirm_reason, row_count, imported_by, imported_at, status)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'committed')`,
-      [importId, filename, hash, profile.id, mode, reason, parsed.rows.length, input.actor.id, importedAt],
+      `insert into amount_imports (id, filename, content_hash, profile_id, profile_version, mode, confirm_reason, row_count, imported_by, imported_at, status)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'committed')`,
+      [importId, filename, hash, profile.id, profile.version, mode, reason, parsed.rows.length, input.actor.id, importedAt],
     );
     for (const row of parsed.rows) {
       await tx.query(

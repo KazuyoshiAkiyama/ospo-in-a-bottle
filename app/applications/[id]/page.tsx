@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ApplicationEditor } from "@/components/application-editor";
 import { Badge } from "@/components/badge";
 import { DecisionBar } from "@/components/decision-bar";
+import { RenewButton } from "@/components/renew-button";
 import { getApplication } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
 import { yearChoices } from "@/src/server/fiscal";
@@ -51,6 +52,21 @@ export default async function ApplicationPage({
           {detail.typeLabel} · {fiscalYearLabel(detail.fiscalYear)} · {detail.applicant.name} · 上長 {detail.manager.name}
         </p>
         <p className="muted">経路: {detail.route}</p>
+        <p className="banner">
+          研修: {detail.training.label}
+          {detail.training.guideUrl ? (
+            <>
+              {" "}
+              <a href={detail.training.guideUrl}>案内</a>
+            </>
+          ) : null}
+        </p>
+        {detail.renewedFrom ? (
+          <p className="muted">
+            再申請元: <Link href={`/applications/${detail.renewedFrom}`}>元の申請</Link>
+          </p>
+        ) : null}
+        {detail.status === "completed" && actor.id === detail.applicant.id ? <RenewButton id={detail.id} /> : null}
         <ol className="steps">
           {detail.steps.map((step) => (
             <li key={step.key} className={step.state}>

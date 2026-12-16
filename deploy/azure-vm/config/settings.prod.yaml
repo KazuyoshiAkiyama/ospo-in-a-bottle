@@ -6,3 +6,10 @@ requireManagerApproval: true
 requireLegalForPublication: true
 contributionSimpleRoute: true
 demoMode: false
+education:
+  requiredContributionFirst: true
+  requiredPublication: true
+  requiredRenewal: false
+  courseId: ospo-basic
+  validityMonths: 12
+  guideUrl: ""

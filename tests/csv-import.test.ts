@@ -26,6 +26,9 @@ test("正常なCSVは全行入り、1行でも不正なら1件も入らない", 
     reason: "",
   });
   assert.equal(imported.rowCount, 2);
+  const batches = await listImports();
+  assert.equal(batches[0]?.profileId, "accounting-default");
+  assert.equal(batches[0]?.profileVersion, 1);
   const listed = await listAmounts({});
   assert.equal(listed.items.length, 2);
   assert.equal(listed.items.find((item) => item.referenceNo === "A-2")?.title, "カンファレンス, 春");

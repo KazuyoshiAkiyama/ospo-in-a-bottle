@@ -10,6 +10,7 @@ import { isFiscalYearLocked } from "./fiscal";
 import { diffData, displayValue, normalizeFormData, titleFrom, validateForSubmit } from "./forms";
 import { getSettings, policyFor } from "./settings";
 import type { Actor, AppStatus, AppType, FormSnapshot, Policy, StoredSettings, WorkflowAction } from "./types";
+import { assertTrainingAllowsSubmit, describeTraining } from "./training";
 import { defaultManagerId } from "./users";
 import {
   actorAllows,
@@ -50,6 +51,7 @@ type AppRow = {
   form_snapshot: FormSnapshot | string;
   created_at: unknown;
   updated_at: unknown;
+  renewed_from: string | null;
   applicant_name: string;
   manager_name: string;
 };
@@ -100,6 +102,8 @@ export type ApplicationDetail = {
   }[];
   createdAt: string;
   updatedAt: string;
+  renewedFrom: string | null;
+  training: { state: string; label: string; guideUrl: string };
 };
 
 type Filters = {
@@ -116,6 +120,8 @@ export async function createApplication(input: {
   fiscalYear: number;
   data: unknown;
   submit: boolean;
+  renewedFrom?: string | null;
+  applicant?: Actor;
 }): Promise<{ id: string }> {
   assertWritable(input.actor);
   if (!canCreate(input.actor)) throw new AppError("申請を作成できるのは申請者と管理者です", 403, "forbidden");
@@ -130,30 +136,32 @@ export async function createApplication(input: {
   const data = normalizeFormData(form, input.data);
   if (input.submit) validateForSubmit(form, data);
   const policy = policyFor(input.type, settings);
-  const managerId = input.actor.managerId ?? (await defaultManagerId());
+  const applicant = input.applicant ?? input.actor;
+  const managerId = applicant.managerId ?? (await defaultManagerId());
   const id = randomUUID();
   const outcome = await withTransaction(async (tx) => {
     await tx.query(
       `insert into applications (
         id, type, title, applicant_id, manager_id, fiscal_year, status, current_version, lock_version,
-        policy, workflow_snapshot, form_snapshot
-      ) values ($1,$2,$3,$4,$5,$6,'draft',1,1,$7::jsonb,$8::jsonb,$9::jsonb)`,
+        policy, workflow_snapshot, form_snapshot, renewed_from
+      ) values ($1,$2,$3,$4,$5,$6,'draft',1,1,$7::jsonb,$8::jsonb,$9::jsonb,$10)`,
       [
         id,
         input.type,
         titleFrom(data),
-        input.actor.id,
+        applicant.id,
         managerId,
         input.fiscalYear,
         JSON.stringify(policy),
         JSON.stringify(workflow),
         JSON.stringify(form),
+        input.renewedFrom ?? null,
       ],
     );
     await tx.query(
       `insert into application_versions (id, application_id, version_number, data, created_by, reason)
        values ($1,$2,1,$3::jsonb,$4,'initial')`,
-      [randomUUID(), id, JSON.stringify(data), input.actor.id],
+      [randomUUID(), id, JSON.stringify(data), applicant.id],
     );
     await appendAudit(tx, {
       entityType: "application",
@@ -162,7 +170,7 @@ export async function createApplication(input: {
       viewerSub: input.actor.viewerSub,
       action: "create",
       toStatus: "draft",
-      payload: { type: input.type, fiscalYear: input.fiscalYear },
+      payload: { type: input.type, fiscalYear: input.fiscalYear, renewedFrom: input.renewedFrom ?? null },
     });
     if (!input.submit) return null;
     return transitionInTx(tx, {
@@ -381,7 +389,34 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     })),
     createdAt: asIso(row.created_at),
     updatedAt: asIso(row.updated_at),
+    renewedFrom: row.renewed_from,
+    training: await describeTraining(
+      { query: (text, params) => sql(text, params ?? []) },
+      {
+        userId: row.applicant_id,
+        applicationId: row.id,
+        type: row.type,
+        renewedFrom: row.renewed_from,
+        settings,
+      },
+    ),
   };
+}
+
+export async function renewApplication(input: { actor: Actor; applicationId: string }): Promise<{ id: string }> {
+  assertWritable(input.actor);
+  const source = await getApplication(input.actor, input.applicationId);
+  if (source.applicant.id !== input.actor.id) throw new AppError("再申請できるのは申請者本人です", 403, "forbidden");
+  if (source.status !== "completed") throw new AppError("完了した申請だけ再申請できます", 409, "invalid_transition");
+  const created = await createApplication({
+    actor: input.actor,
+    type: source.type,
+    fiscalYear: source.fiscalYear,
+    data: source.data,
+    submit: false,
+    renewedFrom: source.id,
+  });
+  return created;
 }
 
 async function transitionInTx(
@@ -414,6 +449,13 @@ async function transitionInTx(
     const form = parseJson<FormSnapshot>(row.form_snapshot);
     const data = await versionData(tx, row.id, Number(row.current_version));
     validateForSubmit(form, data);
+    await assertTrainingAllowsSubmit(tx, {
+      userId: row.applicant_id,
+      applicationId: row.id,
+      type: row.type,
+      renewedFrom: row.renewed_from,
+      settings: input.settings,
+    });
   }
   let nextVersion = Number(row.current_version);
   if (transition.newVersion) {

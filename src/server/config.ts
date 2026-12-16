@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { AppError } from "./errors";
-import type { AppType, FormSnapshot, Guard, RoleToken, WorkflowAction } from "./types";
+import type { AppType, EducationSettings, FormSnapshot, Guard, RoleToken, WorkflowAction } from "./types";
 
 export type SettingsFile = {
   retentionYears: number;
@@ -11,6 +11,7 @@ export type SettingsFile = {
   requireLegalForPublication: boolean;
   contributionSimpleRoute: boolean;
   demoMode: boolean;
+  education: EducationSettings;
 };
 
 export type AuthFile = {
@@ -55,9 +56,21 @@ export function loadSettingsFile(): SettingsFile {
     requireLegalForPublication: raw.requireLegalForPublication !== false,
     contributionSimpleRoute: raw.contributionSimpleRoute !== false,
     demoMode: resolveDemoMode(raw.demoMode !== false),
+    education: educationFrom(raw.education),
   };
   validateSettings(settings);
   return settings;
+}
+
+export function educationFrom(raw: Partial<EducationSettings> | undefined): EducationSettings {
+  return {
+    requiredContributionFirst: raw?.requiredContributionFirst !== false,
+    requiredPublication: raw?.requiredPublication !== false,
+    requiredRenewal: raw?.requiredRenewal === true,
+    courseId: String(raw?.courseId ?? "ospo-basic").trim() || "ospo-basic",
+    validityMonths: Number(raw?.validityMonths ?? 12),
+    guideUrl: String(raw?.guideUrl ?? "").trim(),
+  };
 }
 
 export function resolveDemoMode(fallback: boolean): boolean {
@@ -74,6 +87,10 @@ export function validateSettings(input: SettingsFile): void {
   if (!Number.isInteger(input.fiscalYearStartMonth) || input.fiscalYearStartMonth < 1 || input.fiscalYearStartMonth > 12) {
     throw new AppError("年度の開始月は1から12です", 400, "settings");
   }
+  if (!Number.isInteger(input.education.validityMonths) || input.education.validityMonths < 1 || input.education.validityMonths > 120) {
+    throw new AppError("研修の有効月数は1から120です", 400, "settings");
+  }
+  if (!input.education.courseId) throw new AppError("研修のコースIDが空です", 400, "settings");
 }
 
 export function loadAuthFile(): AuthFile {
@@ -156,6 +173,7 @@ export function loadForm(fileName: string): FormSnapshot {
 
 export type ImportProfile = {
   id: string;
+  version: number;
   label: string;
   columns: Record<string, { header: string[]; required: boolean }>;
   categoryMap: Record<string, "sponsor" | "exhibit">;
@@ -166,6 +184,7 @@ const AMOUNT_FIELDS = ["fiscal_year", "category", "title", "counterparty", "amou
 export function loadImportProfile(): ImportProfile {
   const raw = parse(readFileSync(path.join(process.cwd(), "config", "import-profiles", "default.yaml"), "utf8")) as {
     id?: string;
+    version?: number;
     label?: string;
     columns?: Record<string, { header?: string[]; required?: boolean }>;
     categoryMap?: Record<string, string>;
@@ -181,8 +200,11 @@ export function loadImportProfile(): ImportProfile {
   for (const [key, value] of Object.entries(raw.categoryMap ?? {})) {
     if (value === "sponsor" || value === "exhibit") categoryMap[key.trim().toLowerCase()] = value;
   }
+  const version = Number(raw.version ?? 1);
+  if (!Number.isInteger(version) || version < 1) throw new AppError("取込定義の版が不正です", 500, "import_profile");
   return {
     id: String(raw.id ?? "default"),
+    version,
     label: String(raw.label ?? "標準"),
     columns,
     categoryMap,

@@ -7,3 +7,11 @@ requireLegalForPublication: true
 contributionSimpleRoute: true
 # true のとき、ロール切替と「デモモード」表示を出します。本番では false。
 demoMode: true
+# 公開申請と、初めての貢献申請で必須研修を確かめます。記録は OSPO が登録します。
+education:
+  requiredContributionFirst: true
+  requiredPublication: true
+  requiredRenewal: false
+  courseId: ospo-basic
+  validityMonths: 12
+  guideUrl: ""

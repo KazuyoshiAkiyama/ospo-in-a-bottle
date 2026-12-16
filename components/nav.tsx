@@ -3,18 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const ITEMS = [
-  ["/", "ホーム"],
-  ["/applications", "申請"],
-  ["/amounts", "金額"],
-  ["/settings", "設定"],
-] as const;
-
-export function Nav() {
+export function Nav({ roles }: { roles: string[] }) {
   const path = usePathname();
+  const items: [string, string][] = [
+    ["/", "ホーム"],
+    ["/applications", "申請"],
+    ["/amounts", "金額"],
+  ];
+  if (roles.includes("ospo") || roles.includes("admin")) items.push(["/training", "研修"]);
+  items.push(["/settings", "設定"]);
   return (
     <nav className="nav" aria-label="主要">
-      {ITEMS.map(([href, label]) => {
+      {items.map(([href, label]) => {
         const active = href === "/" ? path === "/" : path.startsWith(href);
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}>

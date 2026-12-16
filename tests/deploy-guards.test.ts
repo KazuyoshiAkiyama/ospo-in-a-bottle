@@ -38,6 +38,7 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
       truncate table
         notifications,
         audit_events,
+        training_records,
         application_versions,
         applications,
         amounts,

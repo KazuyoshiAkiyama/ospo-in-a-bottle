@@ -57,6 +57,15 @@ export type FormSnapshot = {
   };
 };
 
+export type EducationSettings = {
+  requiredContributionFirst: boolean;
+  requiredPublication: boolean;
+  requiredRenewal: boolean;
+  courseId: string;
+  validityMonths: number;
+  guideUrl: string;
+};
+
 export type StoredSettings = {
   retentionYears: number;
   fiscalYearStartMonth: number;
@@ -64,4 +73,5 @@ export type StoredSettings = {
   requireLegalForPublication: boolean;
   contributionSimpleRoute: boolean;
   demoMode: boolean;
+  education: EducationSettings;
 };

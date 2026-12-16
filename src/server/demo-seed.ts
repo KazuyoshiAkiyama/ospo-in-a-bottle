@@ -32,6 +32,8 @@ export async function seedDemoIfEmpty(): Promise<void> {
     const again = await sql<{ n: number }>("select count(*)::int as n from users");
     if (Number(again[0]?.n ?? 0) > 0) return;
     await insertDemoUsers();
+    const { seedDemoTraining } = await import("./training");
+    await seedDemoTraining();
     await seedShowcase();
   } finally {
     await sql("select pg_advisory_unlock(481516234)").catch(() => undefined);

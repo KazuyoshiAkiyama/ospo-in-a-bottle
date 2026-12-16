@@ -44,7 +44,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
         </div>
       </header>
       {actor.stage === "preview" ? <p className="banner preview">プレビューでは参照のみです。変更は公開された画面で行えます。</p> : null}
-      <Nav />
+        <Nav roles={actor.roles} />
       <main id="main" className="main">
         {children}
       </main>

@@ -1,6 +1,6 @@
 import { sql } from "./db";
-import { loadSettingsFile, resolveDemoMode, validateSettings } from "./config";
-import type { AppType, Policy, StoredSettings } from "./types";
+import { educationFrom, loadSettingsFile, resolveDemoMode, validateSettings } from "./config";
+import type { AppType, EducationSettings, Policy, StoredSettings } from "./types";
 
 type SettingsRow = {
   retention_years: number;
@@ -9,9 +9,17 @@ type SettingsRow = {
   require_legal_for_publication: boolean;
   contribution_simple_route: boolean;
   demo_mode: boolean;
+  extra: unknown;
 };
 
+function readExtra(value: unknown): { education?: Partial<EducationSettings> } {
+  const parsed = typeof value === "string" ? JSON.parse(value) : value;
+  if (!parsed || typeof parsed !== "object") return {};
+  return parsed as { education?: Partial<EducationSettings> };
+}
+
 function mapSettings(row: SettingsRow): StoredSettings {
+  const extra = readExtra(row.extra);
   return {
     retentionYears: Number(row.retention_years),
     fiscalYearStartMonth: Number(row.fiscal_year_start_month),
@@ -19,6 +27,7 @@ function mapSettings(row: SettingsRow): StoredSettings {
     requireLegalForPublication: Boolean(row.require_legal_for_publication),
     contributionSimpleRoute: Boolean(row.contribution_simple_route),
     demoMode: resolveDemoMode(row.demo_mode !== false),
+    education: educationFrom(extra.education),
   };
 }
 
@@ -26,8 +35,8 @@ export async function ensureDefaultSettings(): Promise<void> {
   const defaults = loadSettingsFile();
   await sql(
     `insert into settings (
-      id, retention_years, fiscal_year_start_month, require_manager_approval, require_legal_for_publication, contribution_simple_route, demo_mode
-    ) values (1, $1, $2, $3, $4, $5, $6)
+      id, retention_years, fiscal_year_start_month, require_manager_approval, require_legal_for_publication, contribution_simple_route, demo_mode, extra
+    ) values (1, $1, $2, $3, $4, $5, $6, $7::jsonb)
     on conflict (id) do nothing`,
     [
       defaults.retentionYears,
@@ -36,6 +45,7 @@ export async function ensureDefaultSettings(): Promise<void> {
       defaults.requireLegalForPublication,
       defaults.contributionSimpleRoute,
       resolveDemoMode(defaults.demoMode),
+      JSON.stringify({ education: defaults.education }),
     ],
   );
 }
@@ -57,6 +67,7 @@ export async function updateSettings(next: StoredSettings): Promise<StoredSettin
       require_legal_for_publication = $4,
       contribution_simple_route = $5,
       demo_mode = $6,
+      extra = $7::jsonb,
       updated_at = now()
     where id = 1`,
     [
@@ -66,6 +77,7 @@ export async function updateSettings(next: StoredSettings): Promise<StoredSettin
       next.requireLegalForPublication,
       next.contributionSimpleRoute,
       next.demoMode,
+      JSON.stringify({ education: next.education }),
     ],
   );
   return getSettings();

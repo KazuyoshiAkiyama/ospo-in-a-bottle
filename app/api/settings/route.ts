@@ -1,4 +1,5 @@
 import { appendAudit } from "@/src/server/audit";
+import { educationFrom } from "@/src/server/config";
 import { withTransaction } from "@/src/server/db";
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
@@ -17,6 +18,14 @@ export async function PATCH(request: Request) {
       requireLegalForPublication?: boolean;
       contributionSimpleRoute?: boolean;
       demoMode?: boolean;
+      education?: {
+        requiredContributionFirst?: boolean;
+        requiredPublication?: boolean;
+        requiredRenewal?: boolean;
+        courseId?: string;
+        validityMonths?: number;
+        guideUrl?: string;
+      };
     } | null;
     const before = await getSettings();
     const saved = await updateSettings({
@@ -26,6 +35,16 @@ export async function PATCH(request: Request) {
       requireLegalForPublication: body?.requireLegalForPublication === true,
       contributionSimpleRoute: body?.contributionSimpleRoute === true,
       demoMode: body?.demoMode === true,
+      education: body?.education
+        ? educationFrom({
+            requiredContributionFirst: body.education.requiredContributionFirst === true,
+            requiredPublication: body.education.requiredPublication === true,
+            requiredRenewal: body.education.requiredRenewal === true,
+            courseId: body.education.courseId ?? before.education.courseId,
+            validityMonths: Number(body.education.validityMonths ?? before.education.validityMonths),
+            guideUrl: body.education.guideUrl ?? "",
+          })
+        : before.education,
     });
     await withTransaction((tx) =>
       appendAudit(tx, {

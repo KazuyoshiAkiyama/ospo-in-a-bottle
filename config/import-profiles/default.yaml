@@ -1,4 +1,5 @@
 id: accounting-default
+version: 1
 label: 会計標準
 columns:
   fiscal_year:

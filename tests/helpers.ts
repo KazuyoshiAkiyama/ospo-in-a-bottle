@@ -2,6 +2,7 @@ import { loadSettingsFile } from "../src/server/config";
 import { readyDatabase, sql } from "../src/server/db";
 import { currentFiscalYear } from "../src/server/fiscal";
 import { ensureDefaultSettings, getSettings, updateSettings } from "../src/server/settings";
+import { seedDemoTraining } from "../src/server/training";
 import { actorOf, insertDemoUsers } from "../src/server/users";
 
 export { actorOf };
@@ -12,6 +13,7 @@ export async function resetDb(): Promise<void> {
     truncate table
       notifications,
       audit_events,
+      training_records,
       application_versions,
       applications,
       amounts,
@@ -27,6 +29,7 @@ export async function resetDb(): Promise<void> {
   await ensureDefaultSettings();
   await updateSettings(loadSettingsFile());
   await insertDemoUsers();
+  await seedDemoTraining();
 }
 
 export async function fiscalYearNow(): Promise<number> {

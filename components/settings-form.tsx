@@ -10,6 +10,14 @@ type Settings = {
   requireLegalForPublication: boolean;
   contributionSimpleRoute: boolean;
   demoMode: boolean;
+  education: {
+    requiredContributionFirst: boolean;
+    requiredPublication: boolean;
+    requiredRenewal: boolean;
+    courseId: string;
+    validityMonths: number;
+    guideUrl: string;
+  };
 };
 
 export function SettingsForm({ initial }: { initial: Settings }) {
@@ -96,6 +104,57 @@ export function SettingsForm({ initial }: { initial: Settings }) {
         />
         デモモード（ロールを切り替えて一連の流れを進める）
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.education.requiredPublication}
+          onChange={(event) => setValue({ ...value, education: { ...value.education, requiredPublication: event.target.checked } })}
+        />
+        公開申請に必須研修を求める
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.education.requiredContributionFirst}
+          onChange={(event) => setValue({ ...value, education: { ...value.education, requiredContributionFirst: event.target.checked } })}
+        />
+        初めての貢献申請に必須研修を求める
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.education.requiredRenewal}
+          onChange={(event) => setValue({ ...value, education: { ...value.education, requiredRenewal: event.target.checked } })}
+        />
+        再申請にも必須研修を求める
+      </label>
+      <div className="field">
+        <label htmlFor="courseId">必須研修のコース</label>
+        <input
+          id="courseId"
+          value={value.education.courseId}
+          onChange={(event) => setValue({ ...value, education: { ...value.education, courseId: event.target.value } })}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="validityMonths">受講の有効月数</label>
+        <input
+          id="validityMonths"
+          type="number"
+          min={1}
+          max={120}
+          value={value.education.validityMonths}
+          onChange={(event) => setValue({ ...value, education: { ...value.education, validityMonths: Number(event.target.value) } })}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="guideUrl">未受講の案内URL</label>
+        <input
+          id="guideUrl"
+          value={value.education.guideUrl}
+          onChange={(event) => setValue({ ...value, education: { ...value.education, guideUrl: event.target.value } })}
+        />
+      </div>
       {message ? <p className={message.startsWith("保存しました") ? "muted" : "error"}>{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>
         保存する
