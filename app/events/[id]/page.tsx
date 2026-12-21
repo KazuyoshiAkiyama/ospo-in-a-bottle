@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EventActions } from "@/components/event-forms";
+import { InfoTip } from "@/components/info-tip";
 import { AppError } from "@/src/server/errors";
 import { getEvent } from "@/src/server/events";
 import { getLocale } from "@/src/server/locale";
@@ -45,18 +46,24 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
       {ospo ? <EventActions eventId={event.id} status={event.status} /> : null}
       {canApply ? (
         <div className="choices" style={{ marginTop: 16 }}>
-          <Link className="choice" href={`/applications/new?type=event_attendance&eventId=${event.id}`}>
-            <strong>{m.applyAttendance}</strong>
-            <span className="muted">{m.applyAttendanceHint}</span>
-          </Link>
-          <Link className="choice" href={`/applications/new?type=event_talk&eventId=${event.id}`}>
-            <strong>{m.applyTalk}</strong>
-            <span className="muted">{m.applyTalkHint}</span>
-          </Link>
-          <Link className="choice" href={`/applications/new?type=sponsorship&eventId=${event.id}`}>
-            <strong>{m.applySponsor}</strong>
-            <span className="muted">{m.applySponsorHint}</span>
-          </Link>
+          <div className="choice">
+            <Link href={`/applications/new?type=event_attendance&eventId=${event.id}`}>
+              <strong>{m.applyAttendance}</strong>
+            </Link>
+            <InfoTip text={m.applyAttendanceHint} />
+          </div>
+          <div className="choice">
+            <Link href={`/applications/new?type=event_talk&eventId=${event.id}`}>
+              <strong>{m.applyTalk}</strong>
+            </Link>
+            <InfoTip text={m.applyTalkHint} />
+          </div>
+          <div className="choice">
+            <Link href={`/applications/new?type=sponsorship&eventId=${event.id}`}>
+              <strong>{m.applySponsor}</strong>
+            </Link>
+            <InfoTip text={m.applySponsorHint} />
+          </div>
         </div>
       ) : null}
     </>

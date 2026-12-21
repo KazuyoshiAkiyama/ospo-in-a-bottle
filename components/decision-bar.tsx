@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "@/components/icons";
+import { InfoTip } from "@/components/info-tip";
 import { useLocale, useMessages } from "@/components/locale";
 import { translateError } from "@/src/shared/messages";
 
@@ -53,10 +55,14 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
   }
 
   const labels = { approve: m.approve, send_back: m.sendBack, reject: m.reject };
+  const icons = { approve: "approve", send_back: "sendBack", reject: "reject" } as const;
 
   return (
     <section className="card decision-box">
-      <h2>{m.decision}</h2>
+      <div className="heading-row">
+        <h2>{m.decision}</h2>
+        <InfoTip text={m.sendBackHint} />
+      </div>
       <div className="field">
         <label htmlFor="comment">{needsComment ? m.commentRequired : m.comment}</label>
         <textarea id="comment" value={comment} maxLength={1000} onChange={(event) => setComment(event.target.value)} />
@@ -71,6 +77,7 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
             disabled={pending}
             onClick={() => void run(item.action)}
           >
+            <Icon name={icons[item.action]} />
             {labels[item.action]}
           </button>
         ))}

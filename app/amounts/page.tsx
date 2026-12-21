@@ -28,8 +28,8 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
     <>
       <div className="page-head">
         <div>
-          <h1>{m.amounts}</h1>
-          <p className="lede">{m.amountsLedeFull}</p>
+          <h1>{m.pageAmounts}</h1>
+          <p className="muted">{m.fiscalYearLabel} · JPY</p>
         </div>
         {canWriteAmounts(actor) ? (
           <div className="form-actions">

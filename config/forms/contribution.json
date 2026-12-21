@@ -9,7 +9,9 @@
       "projectName",
       "contributionType",
       "description",
-      "purpose"
+      "purpose",
+      "claDcoConfirmed",
+      "confidentialClear"
     ],
     "properties": {
       "title": {
@@ -32,7 +34,8 @@
           "bugfix",
           "feature",
           "docs",
-          "other"
+          "other",
+          "security"
         ]
       },
       "description": {
@@ -49,6 +52,26 @@
         "type": "integer",
         "minimum": 0,
         "maximum": 1000
+      },
+      "pullRequestUrl": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "license": {
+        "type": "string",
+        "enum": [
+          "MIT",
+          "Apache-2.0",
+          "BSD-3-Clause",
+          "ISC",
+          "other"
+        ]
+      },
+      "claDcoConfirmed": {
+        "type": "boolean"
+      },
+      "confidentialClear": {
+        "type": "boolean"
       }
     }
   },
@@ -57,10 +80,14 @@
       "title",
       "projectName",
       "repositoryUrl",
+      "pullRequestUrl",
+      "license",
       "contributionType",
       "estimatedHours",
       "description",
-      "purpose"
+      "purpose",
+      "claDcoConfirmed",
+      "confidentialClear"
     ],
     "fields": {
       "title": {
@@ -87,13 +114,17 @@
       },
       "repositoryUrl": {
         "label": {
-          "ja": "リポジトリURL",
-          "en": "Repository URL"
+          "ja": "上流リポジトリのURL",
+          "en": "Upstream repository URL"
         },
         "widget": "text",
         "placeholder": {
-          "ja": "https://",
-          "en": "https://"
+          "ja": "https://github.com/example/queue-js",
+          "en": "https://github.com/example/queue-js"
+        },
+        "help": {
+          "ja": "貢献先の公開リポジトリです。",
+          "en": "The public repository that will receive the contribution."
         }
       },
       "contributionType": {
@@ -129,6 +160,13 @@
             "label": {
               "ja": "その他",
               "en": "Other"
+            }
+          },
+          {
+            "value": "security",
+            "label": {
+              "ja": "セキュリティ修正",
+              "en": "Security patch"
             }
           }
         ]
@@ -168,6 +206,91 @@
         "placeholder": {
           "ja": "なぜ今それが必要か",
           "en": "Why this is needed now"
+        },
+        "help": {
+          "ja": "この貢献が必要な業務上の理由です。",
+          "en": "The business reason this contribution is needed."
+        }
+      },
+      "pullRequestUrl": {
+        "label": {
+          "ja": "PR・IssueのURL",
+          "en": "PR or issue URL"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "https://github.com/example/queue-js/pull/12",
+          "en": "https://github.com/example/queue-js/pull/12"
+        }
+      },
+      "license": {
+        "label": {
+          "ja": "上流のライセンス（SPDX）",
+          "en": "Upstream license (SPDX)"
+        },
+        "widget": "select",
+        "help": {
+          "ja": "SPDXはライセンスの短い識別子です。例: Apache-2.0、MIT。",
+          "en": "SPDX is the short license id. Examples: Apache-2.0, MIT."
+        },
+        "options": [
+          {
+            "value": "MIT",
+            "label": {
+              "ja": "MIT",
+              "en": "MIT"
+            }
+          },
+          {
+            "value": "Apache-2.0",
+            "label": {
+              "ja": "Apache-2.0",
+              "en": "Apache-2.0"
+            }
+          },
+          {
+            "value": "BSD-3-Clause",
+            "label": {
+              "ja": "BSD-3-Clause",
+              "en": "BSD-3-Clause"
+            }
+          },
+          {
+            "value": "ISC",
+            "label": {
+              "ja": "ISC",
+              "en": "ISC"
+            }
+          },
+          {
+            "value": "other",
+            "label": {
+              "ja": "その他（法務に相談）",
+              "en": "Other (ask legal)"
+            }
+          }
+        ]
+      },
+      "claDcoConfirmed": {
+        "label": {
+          "ja": "CLA・DCOを確認した",
+          "en": "CLA / DCO checked"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "CLAは貢献の権利を確認する契約です。DCOは、その変更を出す権利があるという宣言です。",
+          "en": "A CLA records who may contribute. A DCO states that you may submit the change."
+        }
+      },
+      "confidentialClear": {
+        "label": {
+          "ja": "社外秘の情報を含まない",
+          "en": "Contains no confidential information"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "社内の認証情報や未公開の仕様をパッチに含めていないことを確認します。",
+          "en": "Confirm the patch contains no internal credentials or unpublished specifications."
         }
       }
     }

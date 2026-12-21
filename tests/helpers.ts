@@ -20,6 +20,7 @@ export async function resetDb(): Promise<void> {
       audit_events,
       contribution_notifications,
       tickets,
+      qualification_accounts,
       qualifications,
       projects,
       domain_events,
@@ -60,6 +61,9 @@ export function publication(overrides: Record<string, unknown> = {}) {
     purpose: "同じ作業の繰り返しを減らすためです。",
     containsCompanyCode: true,
     thirdPartyCode: "dependency",
+    confidentialClear: true,
+    copyrightClear: true,
+    patentClear: true,
     plannedDate: "2026-12-01",
     ...overrides,
   };
@@ -74,6 +78,8 @@ export function contribution(overrides: Record<string, unknown> = {}) {
     description: "接続断のときに短く再試行するパッチです。",
     purpose: "夜間バッチの手戻りを減らすためです。",
     estimatedHours: 4,
+    claDcoConfirmed: true,
+    confidentialClear: true,
     ...overrides,
   };
 }

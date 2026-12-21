@@ -150,6 +150,35 @@ export function loadTicketConversion(): TicketConversionFile {
   return { contractVersion: String(raw.contractVersion ?? ""), targets };
 }
 
+export type CatalogItem = { id: string; label: { ja: string; en: string }; profileUrl?: string; example?: { ja: string; en: string } };
+
+function catalogItems(raw: unknown, withProfile: boolean): CatalogItem[] {
+  if (!Array.isArray(raw) || raw.length === 0) throw new AppError("設定の一覧が空です", 500, "config");
+  return raw.map((item) => {
+    const row = item as { id?: string; label?: { ja?: string; en?: string }; profileUrl?: string; example?: { ja?: string; en?: string } };
+    const id = String(row.id ?? "").trim();
+    const ja = String(row.label?.ja ?? "").trim();
+    const en = String(row.label?.en ?? "").trim();
+    if (!id || !ja || !en) throw new AppError("設定の一覧に id と日本語・英語の表示名が必要です", 500, "config");
+    return {
+      id,
+      label: { ja, en },
+      profileUrl: withProfile ? String(row.profileUrl ?? "").trim() : undefined,
+      example: row.example ? { ja: String(row.example.ja ?? "").trim(), en: String(row.example.en ?? "").trim() } : undefined,
+    };
+  });
+}
+
+export function loadQualificationCatalog(): { platforms: CatalogItem[]; scopes: CatalogItem[] } {
+  const raw = parse(readConfig("qualification.yaml")) as { platforms?: unknown; scopes?: unknown };
+  return { platforms: catalogItems(raw.platforms, true), scopes: catalogItems(raw.scopes, false) };
+}
+
+export function loadInquiryCategories(): CatalogItem[] {
+  const raw = parse(readConfig("inquiry-categories.yaml")) as { categories?: unknown };
+  return catalogItems(raw.categories, false);
+}
+
 export function loadPluginsFile(): { notifier: string; archive: string } {
   const raw = parse(readConfig("plugins.yaml")) as { notifier?: string; archive?: string };
   return { notifier: String(raw.notifier ?? "log"), archive: String(raw.archive ?? "local-dir") };

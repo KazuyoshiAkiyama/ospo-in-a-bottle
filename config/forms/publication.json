@@ -11,7 +11,10 @@
       "description",
       "purpose",
       "containsCompanyCode",
-      "thirdPartyCode"
+      "thirdPartyCode",
+      "confidentialClear",
+      "copyrightClear",
+      "patentClear"
     ],
     "properties": {
       "title": {
@@ -62,6 +65,15 @@
       "plannedDate": {
         "type": "string",
         "maxLength": 10
+      },
+      "confidentialClear": {
+        "type": "boolean"
+      },
+      "copyrightClear": {
+        "type": "boolean"
+      },
+      "patentClear": {
+        "type": "boolean"
       }
     }
   },
@@ -75,7 +87,10 @@
       "description",
       "purpose",
       "containsCompanyCode",
-      "thirdPartyCode"
+      "thirdPartyCode",
+      "confidentialClear",
+      "copyrightClear",
+      "patentClear"
     ],
     "fields": {
       "title": {
@@ -91,26 +106,38 @@
       },
       "projectName": {
         "label": {
-          "ja": "プロジェクト名",
-          "en": "Project name"
-        },
-        "widget": "text"
-      },
-      "repositoryUrl": {
-        "label": {
-          "ja": "公開予定URL",
-          "en": "Planned URL"
+          "ja": "公開する名前",
+          "en": "Name to publish"
         },
         "widget": "text",
         "placeholder": {
-          "ja": "https://",
-          "en": "https://"
+          "ja": "例: desk-cli",
+          "en": "Example: desk-cli"
+        },
+        "help": {
+          "ja": "公開後に使うリポジトリ名または成果物の名前です。",
+          "en": "The repository or artifact name that will be public."
+        }
+      },
+      "repositoryUrl": {
+        "label": {
+          "ja": "リポジトリまたは成果物のURL",
+          "en": "Repository or artifact URL"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "https://github.com/example/desk-cli",
+          "en": "https://github.com/example/desk-cli"
+        },
+        "help": {
+          "ja": "まだURLが無い場合は空欄にし、公開予定の名前を書いてください。",
+          "en": "Leave blank if there is no URL yet, and enter the planned name."
         }
       },
       "license": {
         "label": {
-          "ja": "ライセンス",
-          "en": "License"
+          "ja": "ライセンス（SPDX）",
+          "en": "License (SPDX)"
         },
         "widget": "select",
         "options": [
@@ -149,7 +176,11 @@
               "en": "Other (ask legal)"
             }
           }
-        ]
+        ],
+        "help": {
+          "ja": "SPDXはライセンスの短い識別子です。例: Apache-2.0、MIT。",
+          "en": "SPDX is the short license id. Examples: Apache-2.0, MIT."
+        }
       },
       "plannedDate": {
         "label": {
@@ -165,19 +196,23 @@
         },
         "widget": "textarea",
         "placeholder": {
-          "ja": "何を公開するか",
-          "en": "What will be published"
+          "ja": "例: 設定ファイルを読み、結果を標準出力へ出すCLI",
+          "en": "Example: a CLI that reads a config file and prints the result"
         }
       },
       "purpose": {
         "label": {
-          "ja": "公開の目的",
-          "en": "Purpose of publication"
+          "ja": "業務上の目的",
+          "en": "Business purpose"
         },
         "widget": "textarea",
         "placeholder": {
-          "ja": "誰の何が楽になるか",
-          "en": "Who benefits, and how"
+          "ja": "例: 顧客向け連携の保守を外部と分担する",
+          "en": "Example: share maintenance of a customer integration"
+        },
+        "help": {
+          "ja": "誰のどの業務が楽になるかを書いてください。",
+          "en": "Say whose work this makes easier."
         }
       },
       "containsCompanyCode": {
@@ -185,7 +220,11 @@
           "ja": "自社のコードを含む",
           "en": "Includes company code"
         },
-        "widget": "checkbox"
+        "widget": "checkbox",
+        "help": {
+          "ja": "自社が書いたコードを含む場合に選びます。",
+          "en": "Select this when the publication includes code written by the company."
+        }
       },
       "thirdPartyCode": {
         "label": {
@@ -215,7 +254,44 @@
               "en": "Vendored"
             }
           }
-        ]
+        ],
+        "help": {
+          "ja": "依存関係だけか、ソースを同梱しているかを選びます。",
+          "en": "Choose whether third-party code is only a dependency or is vendored."
+        }
+      },
+      "confidentialClear": {
+        "label": {
+          "ja": "社外秘の情報を含まない",
+          "en": "Contains no confidential information"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "顧客名、認証情報、未公開の仕様が入っていないことを確認します。",
+          "en": "Confirm that customer names, credentials, and unpublished specifications are absent."
+        }
+      },
+      "copyrightClear": {
+        "label": {
+          "ja": "著作権と第三者コードを確認した",
+          "en": "Copyright and third-party code checked"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "他者のコードや文章を、許可された範囲でだけ含めていることを確認します。",
+          "en": "Confirm that other people's code or text is included only as allowed."
+        }
+      },
+      "patentClear": {
+        "label": {
+          "ja": "特許の懸念を確認した",
+          "en": "Patent concerns checked"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "公開する内容に、出願前の発明が含まれていないかを確認します。",
+          "en": "Confirm the publication does not include an invention that is not yet filed."
+        }
       }
     }
   }

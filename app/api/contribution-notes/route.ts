@@ -16,6 +16,8 @@ export async function POST(request: Request) {
       content?: string;
       outOfScope?: boolean;
       contributedOn?: string;
+      changeUrl?: string;
+      changeCategory?: string;
     } | null;
     if (!body?.projectId || !body.content) throw new AppError("プロジェクトと内容を入力してください", 400, "validation");
     return json(
@@ -25,6 +27,8 @@ export async function POST(request: Request) {
         content: body.content,
         outOfScope: body.outOfScope === true,
         contributedOn: body.contributedOn,
+        changeUrl: body.changeUrl,
+        changeCategory: body.changeCategory,
       }),
     );
   });

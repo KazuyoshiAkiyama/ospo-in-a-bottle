@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TicketActions } from "@/components/ticket-forms";
-import { loadTicketConversion } from "@/src/server/config";
+import { loadInquiryCategories, loadTicketConversion } from "@/src/server/config";
 import { AppError } from "@/src/server/errors";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -31,6 +31,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         <h1>{ticket.title}</h1>
         <p className="meta">
           <span>{ticketStatusLabel(ticket.status, locale)}</span>
+          <span>{loadInquiryCategories().find((item) => item.id === ticket.category)?.label[locale] ?? ticket.category}</span>
           <span>{ticket.requesterName}</span>
           {ticket.assigneeName ? (
             <span>

@@ -150,12 +150,19 @@ export async function createTicket(input: {
   const body = input.body.trim();
   if (!title || title.length > 120) throw new AppError("件名を入力してください", 400, "validation");
   if (!body || body.length > 4000) throw new AppError("内容を入力してください", 400, "validation");
+  const category = (input.category ?? "general").trim() || "general";
+  if (category !== "general") {
+    const { loadInquiryCategories } = await import("./config");
+    if (!loadInquiryCategories().some((item) => item.id === category)) {
+      throw new AppError("相談の種類が不正です", 400, "validation");
+    }
+  }
   const id = randomUUID();
   await withTransaction(async (tx) => {
     await tx.query(
       `insert into tickets (id, title, body, category, requester_id, related_repo_url, status)
        values ($1, $2, $3, $4, $5, $6, 'new')`,
-      [id, title, body, (input.category ?? "general").trim() || "general", input.actor.id, (input.relatedRepoUrl ?? "").trim()],
+      [id, title, body, category, input.actor.id, (input.relatedRepoUrl ?? "").trim()],
     );
     await appendAudit(tx, {
       entityType: "ticket",

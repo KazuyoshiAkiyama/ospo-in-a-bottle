@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InfoTip } from "@/components/info-tip";
 import { ProjectForm } from "@/components/prereview-forms";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -16,8 +17,10 @@ export default async function ProjectsPage() {
   const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
   return (
     <>
-      <h1>{m.projects}</h1>
-      <p className="lede">{m.projectsLede}</p>
+      <div className="heading-row">
+        <h1>{m.projects}</h1>
+        <InfoTip text={m.projectsLede} />
+      </div>
       {ospo ? (
         <div style={{ marginTop: 16 }}>
           <ProjectForm />

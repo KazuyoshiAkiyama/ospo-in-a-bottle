@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/info-tip";
 import { ArchiveForm } from "@/components/archive-form";
 import { RoleAssign } from "@/components/role-assign";
 import { SettingsForm } from "@/components/settings-form";
@@ -36,12 +37,11 @@ export default async function SettingsPage() {
     : [];
   return (
     <>
-      <h1>{m.settings}</h1>
-      <p className="lede">
-        {locale === "en"
-          ? `${m.fiscalYear(windowInfo.current)} is current. ${m.fiscalYear(windowInfo.oldestEditable)} and later can be updated. ${m.fiscalYear(windowInfo.newestLocked)} and earlier stay read-only.`
-          : `いまは${m.fiscalYear(windowInfo.current)}です。${m.fiscalYear(windowInfo.oldestEditable)}以降は更新できます。${m.fiscalYear(windowInfo.newestLocked)}以前は残したまま参照のみです。`}
-      </p>
+      <div className="heading-row">
+        <h1>{m.pageSettings}</h1>
+        <InfoTip text={m.tipHash} />
+      </div>
+      <p className="muted">{m.fiscalYear(windowInfo.current)}</p>
       <div className="grid-2" style={{ marginTop: 16 }}>
         {admin ? (
           <SettingsForm initial={settings} />

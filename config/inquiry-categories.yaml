@@ -1,0 +1,31 @@
+categories:
+  - id: license
+    label: { ja: ライセンス, en: License }
+    example:
+      ja: "例: 依存ライブラリのライセンスが Apache-2.0 か GPL か分からない。リポジトリURLと、社内でどう使うかを書いてください。"
+      en: "Example: unsure whether a dependency is Apache-2.0 or GPL. Include the repository URL and how the company will use it."
+  - id: adoption
+    label: { ja: 新しいOSSの採用, en: New OSS adoption }
+    example:
+      ja: "例: 業務で新しいライブラリを使いたい。名前、URL、ライセンス、利用目的を書いてください。"
+      en: "Example: you want to adopt a new library. Include the name, URL, license, and business purpose."
+  - id: publication
+    label: { ja: 公開前の相談, en: Before publication }
+    example:
+      ja: "例: 社内ツールを公開してよいか。公開予定の名前、ライセンス案、社外秘が含まれないかを書いてください。"
+      en: "Example: whether an internal tool can be published. Include the planned name, proposed license, and whether confidential material is excluded."
+  - id: cla_dco
+    label: { ja: CLA・DCO, en: CLA / DCO }
+    example:
+      ja: "例: 上流のCLAに会社として署名できるか。プロジェクト名、CLAのURL、署名が必要な理由を書いてください。"
+      en: "Example: whether the company can sign an upstream CLA. Include the project name, CLA URL, and why a signature is required."
+  - id: events
+    label: { ja: イベント・登壇, en: Events and speaking }
+    example:
+      ja: "例: カンファレンス登壇の可否。イベント名、URL、発表題、公開してよい資料の範囲を書いてください。"
+      en: "Example: whether you may speak at a conference. Include the event name, URL, talk title, and which materials may be public."
+  - id: other
+    label: { ja: その他, en: Other }
+    example:
+      ja: "例: 上のどれにも当てはまらない相談。背景、関係するURL、いつまでに回答が必要かを書いてください。"
+      en: "Example: a question that does not fit the categories above. Include the background, related URLs, and when you need an answer."

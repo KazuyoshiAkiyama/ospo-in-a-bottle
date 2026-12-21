@@ -95,6 +95,12 @@ export type QualificationView = {
   accountUsageConfirmed: boolean;
   lockVersion: number;
   renewedFrom: string | null;
+  scopes: string[];
+  reviewNotes: string;
+  approverName: string;
+  accounts: import("./qualification-profile").QualificationAccount[];
+  trainingState: "satisfied" | "expired" | "missing";
+  trainingExpiresOn: string | null;
 };
 
 export type NoteView = {
@@ -113,6 +119,8 @@ export type NoteView = {
   outOfScope: boolean;
   lockVersion: number;
   contributedOn: string | null;
+  changeUrl: string;
+  changeCategory: string;
 };
 
 type ProjectRow = {
@@ -143,6 +151,9 @@ type QualificationRow = {
   account_usage_confirmed: boolean;
   lock_version: number;
   renewed_from: string | null;
+  scopes: unknown;
+  review_notes: string;
+  approver_name: string | null;
 };
 
 type NoteRow = {
@@ -160,6 +171,8 @@ type NoteRow = {
   out_of_scope: boolean;
   lock_version: number;
   contributed_at: unknown;
+  change_url: string;
+  change_category: string;
 };
 
 export function normalizeRepoUrl(raw: string): string {
@@ -262,7 +275,33 @@ function qualificationView(row: QualificationRow, today: string): QualificationV
     accountUsageConfirmed: Boolean(row.account_usage_confirmed),
     lockVersion: Number(row.lock_version),
     renewedFrom: row.renewed_from,
+    scopes: [],
+    reviewNotes: row.review_notes ?? "",
+    approverName: row.approver_name ?? "",
+    accounts: [],
+    trainingState: "missing",
+    trainingExpiresOn: null,
   };
+}
+
+async function withProfiles(views: QualificationView[]): Promise<QualificationView[]> {
+  const { accountsFor, readScopes, trainingFor } = await import("./qualification-profile");
+  const accounts = await accountsFor(views.map((item) => item.id));
+  const training = await trainingFor([...new Set(views.map((item) => item.developerId))]);
+  const scopeRows = views.length
+    ? await sql<{ id: string; scopes: unknown }>("select id, scopes from qualifications where id = any($1::uuid[])", [views.map((item) => item.id)])
+    : [];
+  const scopes = new Map(scopeRows.map((row) => [row.id, readScopes(row.scopes)]));
+  return views.map((item) => {
+    const record = training.get(item.developerId);
+    return {
+      ...item,
+      scopes: scopes.get(item.id) ?? [],
+      accounts: accounts.get(item.id) ?? [],
+      trainingState: record?.state ?? "missing",
+      trainingExpiresOn: record?.expiresOn ?? null,
+    };
+  });
 }
 
 function noteView(row: NoteRow): NoteView {
@@ -282,6 +321,8 @@ function noteView(row: NoteRow): NoteView {
     outOfScope: Boolean(row.out_of_scope),
     lockVersion: Number(row.lock_version),
     contributedOn: asDate(row.contributed_at),
+    changeUrl: row.change_url ?? "",
+    changeCategory: row.change_category ?? "",
   };
 }
 
@@ -455,7 +496,7 @@ export async function getProjectReview(projectId: string): Promise<ProjectView> 
 
 const QUALIFICATION_SELECT = `q.id, q.developer_id, du.name as developer_name, q.manager_id, mu.name as manager_name,
   q.status, q.expires_at, q.granted_at, q.note, q.conflict_of_interest, q.cla_signing_authority,
-  q.account_usage_confirmed, q.lock_version, q.renewed_from`;
+  q.account_usage_confirmed, q.lock_version, q.renewed_from, q.scopes, q.review_notes, gu.name as approver_name`;
 
 function canSeeQualification(actor: Actor, row: { developer_id: string; manager_id: string }): boolean {
   if (isOspo(actor)) return true;
@@ -475,11 +516,12 @@ export async function listQualifications(actor: Actor): Promise<QualificationVie
      from qualifications q
      join users du on du.id = q.developer_id
      join users mu on mu.id = q.manager_id
+     left join users gu on gu.id = q.granted_by
      ${where}
      order by q.created_at desc`,
     params,
   );
-  return rows.map((row) => qualificationView(row, today));
+  return withProfiles(rows.map((row) => qualificationView(row, today)));
 }
 
 export async function getQualificationRecord(actor: Actor, id: string): Promise<QualificationView> {
@@ -490,12 +532,13 @@ export async function getQualificationRecord(actor: Actor, id: string): Promise<
      from qualifications q
      join users du on du.id = q.developer_id
      join users mu on mu.id = q.manager_id
+     left join users gu on gu.id = q.granted_by
      where q.id = $1`,
     [id],
   );
   const row = rows[0];
   if (!row || !canSeeQualification(actor, row)) throw new AppError("資格が見つかりません", 404, "not_found");
-  return qualificationView(row, today);
+  return (await withProfiles([qualificationView(row, today)]))[0];
 }
 
 export function qualificationChoices(
@@ -522,11 +565,12 @@ export async function getQualification(developerId: string): Promise<Qualificati
      from qualifications q
      join users du on du.id = q.developer_id
      join users mu on mu.id = q.manager_id
+     left join users gu on gu.id = q.granted_by
      where q.developer_id = $1
      order by q.created_at desc`,
     [developerId],
   );
-  const views = rows.map((row) => qualificationView(row, today));
+  const views = await withProfiles(rows.map((row) => qualificationView(row, today)));
   return views.find((item) => item.effectiveStatus === "qualified") ?? views[0] ?? null;
 }
 
@@ -536,6 +580,7 @@ async function validQualification(tx: Queryable, developerId: string, today: str
      from qualifications q
      join users du on du.id = q.developer_id
      join users mu on mu.id = q.manager_id
+     left join users gu on gu.id = q.granted_by
      where q.developer_id = $1 and q.status = 'qualified' and q.expires_at::date >= $2::date
      order by q.expires_at desc
      limit 1`,
@@ -550,6 +595,8 @@ export async function applyQualification(input: {
   conflictOfInterest?: boolean;
   claSigningAuthority?: boolean;
   accountUsageConfirmed?: boolean;
+  scopes?: unknown;
+  accounts?: unknown;
 }): Promise<{ id: string; status: string; lockVersion: number; warning: string | null }> {
   if (!hasRole(input.actor, "developer") && !hasRole(input.actor, "admin")) {
     throw new AppError("資格を申請できるのは申請者です", 403, "forbidden");
@@ -559,10 +606,13 @@ export async function applyQualification(input: {
   const id = randomUUID();
   const outcome = await withTransaction(async (tx) => {
     await assertCourseRecord(tx, input.actor.id, settings);
+    const { normalizeAccounts, normalizeScopes, replaceAccounts } = await import("./qualification-profile");
+    const scopes = input.scopes === undefined ? [] : normalizeScopes(input.scopes);
+    const accounts = normalizeAccounts(input.accounts);
     await tx.query(
       `insert into qualifications (
-        id, developer_id, status, manager_id, note, conflict_of_interest, cla_signing_authority, account_usage_confirmed
-      ) values ($1, $2, 'draft', $3, $4, $5, $6, $7)`,
+        id, developer_id, status, manager_id, note, conflict_of_interest, cla_signing_authority, account_usage_confirmed, scopes
+      ) values ($1, $2, 'draft', $3, $4, $5, $6, $7, $8::text[])`,
       [
         id,
         input.actor.id,
@@ -571,8 +621,10 @@ export async function applyQualification(input: {
         input.conflictOfInterest === true,
         input.claSigningAuthority === true,
         input.accountUsageConfirmed === true,
+        scopes,
       ],
     );
+    await replaceAccounts(tx, id, accounts);
     return transitionQualificationInTx(tx, {
       actor: input.actor,
       qualificationId: id,
@@ -609,11 +661,12 @@ export async function renewQualification(input: {
   const outcome = await withTransaction(async (tx) => {
     const rows = await tx.query<QualificationRow>(
       `select ${QUALIFICATION_SELECT}
-       from qualifications q
-       join users du on du.id = q.developer_id
-       join users mu on mu.id = q.manager_id
-       where q.id = $1
-       for update of q`,
+     from qualifications q
+     join users du on du.id = q.developer_id
+     join users mu on mu.id = q.manager_id
+     left join users gu on gu.id = q.granted_by
+     where q.id = $1
+     for update of q`,
       [input.qualificationId],
     );
     const current = rows[0];
@@ -680,6 +733,7 @@ async function transitionQualificationInTx(
      from qualifications q
      join users du on du.id = q.developer_id
      join users mu on mu.id = q.manager_id
+     left join users gu on gu.id = q.granted_by
      where q.id = $1
      for update of q`,
     [input.qualificationId],
@@ -717,7 +771,9 @@ async function transitionQualificationInTx(
        training_checked_at = case when $3 then now() else training_checked_at end,
        manager_consent_at = case when $4 then now() else manager_consent_at end,
        granted_at = case when $5 then now() else granted_at end,
-       expires_at = case when $6::timestamptz is not null then $6::timestamptz else expires_at end
+       expires_at = case when $6::timestamptz is not null then $6::timestamptz else expires_at end,
+       granted_by = case when $5 then $8 else granted_by end,
+       review_notes = case when $5 and $9 <> '' then $9 else review_notes end
      where id = $1 and lock_version = $7
      returning lock_version`,
     [
@@ -728,6 +784,8 @@ async function transitionQualificationInTx(
       transition.to === "qualified",
       expiresOn ? atTokyoNoon(expiresOn) : null,
       row.lock_version,
+      input.actor.id,
+      comment,
     ],
   );
   if (!updated[0]) throw new AppError("この資格はすでに更新されています。最新の内容を確認してください", 409, "conflict");
@@ -843,6 +901,8 @@ export async function submitContributionNote(input: {
   content: string;
   outOfScope?: boolean;
   contributedOn?: string;
+  changeUrl?: string;
+  changeCategory?: string;
 }): Promise<NoteView> {
   if (!hasRole(input.actor, "developer") && !hasRole(input.actor, "admin")) {
     throw new AppError("届け出を作成できるのは申請者です", 403, "forbidden");
@@ -888,6 +948,8 @@ export async function submitContributionNote(input: {
         contributionType: "other",
         description: content,
         purpose: "届け出の条件を満たさないため、通常の貢献申請に切り替えました。",
+        claDcoConfirmed: false,
+        confidentialClear: false,
       },
     });
     fallbackId = created.id;
@@ -897,8 +959,8 @@ export async function submitContributionNote(input: {
     await tx.query(
       `insert into contribution_notifications (
         id, developer_id, project_id, qualification_id, content, contributed_at, status, eligibility,
-        spot_check_target, fallback_application_id, fallback_reason, fiscal_year, out_of_scope
-      ) values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13)`,
+        spot_check_target, fallback_application_id, fallback_reason, fiscal_year, out_of_scope, change_url, change_category
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15)`,
       [
         noteId,
         input.actor.id,
@@ -913,6 +975,8 @@ export async function submitContributionNote(input: {
         reason,
         year,
         input.outOfScope === true,
+        (input.changeUrl ?? "").trim().slice(0, 300),
+        (input.changeCategory ?? "").trim().slice(0, 40),
       ],
     );
     await appendAudit(tx, {
@@ -937,7 +1001,7 @@ export async function submitContributionNote(input: {
 
 const NOTE_SELECT = `select n.id, n.developer_id, du.name as developer_name, n.project_id, p.name as project_name,
   p.repo_url, n.content, n.status, n.fallback_application_id, n.fallback_reason, n.spot_check_target,
-  n.out_of_scope, n.lock_version, n.contributed_at
+  n.out_of_scope, n.lock_version, n.contributed_at, n.change_url, n.change_category
   from contribution_notifications n
   join users du on du.id = n.developer_id
   join projects p on p.id = n.project_id`;
@@ -1001,6 +1065,8 @@ export async function convertContributionNote(input: { actor: Actor; noteId: str
       contributionType: "other",
       description: row.content,
       purpose: reason,
+      claDcoConfirmed: false,
+      confidentialClear: false,
     },
   });
   return withTransaction(async (tx) => {
@@ -1116,4 +1182,6 @@ export async function seedDemoPrereview(): Promise<void> {
   });
   const { seedDemoInsights } = await import("./insight");
   await seedDemoInsights();
+  const { ensureDemoQualificationProfiles } = await import("./qualification-profile");
+  await ensureDemoQualificationProfiles();
 }

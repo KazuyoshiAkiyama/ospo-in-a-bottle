@@ -32,6 +32,18 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 4000
+      },
+      "estimatedCost": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "JPY",
+          "USD"
+        ]
       }
     }
   },
@@ -41,7 +53,9 @@
       "eventName",
       "eventUrl",
       "startsOn",
-      "purpose"
+      "purpose",
+      "estimatedCost",
+      "currency"
     ],
     "fields": {
       "title": {
@@ -56,14 +70,22 @@
           "ja": "イベント名",
           "en": "Event name"
         },
-        "widget": "text"
+        "widget": "text",
+        "help": {
+          "ja": "主催者が公開している正式名称です。",
+          "en": "The official name published by the organizer."
+        }
       },
       "eventUrl": {
         "label": {
-          "ja": "URL",
-          "en": "URL"
+          "ja": "イベントURL",
+          "en": "Event URL"
         },
-        "widget": "text"
+        "widget": "text",
+        "placeholder": {
+          "ja": "https://",
+          "en": "https://"
+        }
       },
       "startsOn": {
         "label": {
@@ -78,6 +100,44 @@
           "en": "Purpose of attendance"
         },
         "widget": "textarea"
+      },
+      "estimatedCost": {
+        "label": {
+          "ja": "概算費用",
+          "en": "Estimated cost"
+        },
+        "widget": "number",
+        "placeholder": {
+          "ja": "0",
+          "en": "0"
+        },
+        "help": {
+          "ja": "交通費、参加費、ブース費用の合計です。",
+          "en": "Travel, attendance, and booth costs combined."
+        }
+      },
+      "currency": {
+        "label": {
+          "ja": "通貨",
+          "en": "Currency"
+        },
+        "widget": "select",
+        "options": [
+          {
+            "value": "JPY",
+            "label": {
+              "ja": "円（JPY）",
+              "en": "Yen (JPY)"
+            }
+          },
+          {
+            "value": "USD",
+            "label": {
+              "ja": "米ドル（USD）",
+              "en": "US dollars (USD)"
+            }
+          }
+        ]
       }
     }
   }

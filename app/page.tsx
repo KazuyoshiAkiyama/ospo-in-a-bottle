@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
+import { Callout } from "@/components/callout";
+import { Icon } from "@/components/icons";
 import { canCreate, listInbox, listInProgress, type ApplicationListItem } from "@/src/server/applications";
 import { listInsightAlerts } from "@/src/server/insight";
 import { getLocale } from "@/src/server/locale";
@@ -7,10 +9,9 @@ import { listNotices } from "@/src/server/notices";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getQualification } from "@/src/server/prereview";
+import { trainingFor } from "@/src/server/qualification-profile";
 import { getSettings } from "@/src/server/settings";
 import { listTickets } from "@/src/server/tickets";
-import { describeTraining, tokyoToday } from "@/src/server/training";
-import { sql } from "@/src/server/db";
 import { formatDateTime } from "@/src/shared/format";
 import { messages, noticeTitle, roleLabel, statusLabel, typeLabel, warningText } from "@/src/shared/messages";
 import { isApplicant, isApprover, isStaff, REVIEW_STATUSES } from "@/src/shared/navigation";
@@ -58,18 +59,8 @@ export default async function HomePage() {
     if (applicant && !staff) {
       const qualification = await getQualification(actor.id);
       fastRoute = settings.prereview.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
-      const training = await describeTraining(
-        { query: sql },
-        {
-          userId: actor.id,
-          applicationId: "00000000-0000-4000-8000-000000000000",
-          type: "publication",
-          renewedFrom: null,
-          settings,
-          today: tokyoToday(),
-        },
-      );
-      trainingDue = training.state === "missing" || training.state === "expired";
+      const training = (await trainingFor([actor.id])).get(actor.id);
+      trainingDue = training?.state !== "satisfied";
     }
     const showLauncher = applicant && !staff && !approver;
 
@@ -95,20 +86,20 @@ export default async function HomePage() {
             <h2>{m.taskPrompt}</h2>
             <div className="choices">
               <Link className="choice" href="/applications/new?type=publication">
+                <Icon name="publish" />
                 <strong>{m.taskPublish}</strong>
-                <span className="muted">{m.taskPublishHint}</span>
               </Link>
               <Link className="choice" href={fastRoute ? "/contribution-notes" : "/applications/new?type=contribution"}>
+                <Icon name="contribute" />
                 <strong>{m.taskContribute}</strong>
-                <span className="muted">{fastRoute ? m.taskContributeFast : m.taskContributeHint}</span>
               </Link>
               <Link className="choice" href="/events">
+                <Icon name="speak" />
                 <strong>{m.taskEvent}</strong>
-                <span className="muted">{m.taskEventHint}</span>
               </Link>
               <Link className="choice" href="/tickets">
+                <Icon name="inbox" />
                 <strong>{m.taskAsk}</strong>
-                <span className="muted">{m.taskAskHint}</span>
               </Link>
             </div>
           </section>
@@ -154,9 +145,8 @@ export default async function HomePage() {
             <h2>{m.needsAttention}</h2>
             {attention.length === 0 && !trainingDue ? <p className="muted">{m.attentionEmpty}</p> : null}
             {trainingDue ? (
-              <Link className="queue-card" href="/training">
-                <strong>{m.trainingMissing}</strong>
-                <span className="muted">{m.fixNow}</span>
+              <Link href="/training">
+                <Callout title={`${m.trainingMissing} · ${m.criticalTraining}`}>{m.trainingUnlock}</Callout>
               </Link>
             ) : null}
             {attention.map((item) => (

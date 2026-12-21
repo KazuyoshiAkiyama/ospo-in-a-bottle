@@ -15,6 +15,8 @@ export async function POST(request: Request) {
       conflictOfInterest?: boolean;
       claSigningAuthority?: boolean;
       accountUsageConfirmed?: boolean;
+      scopes?: unknown;
+      accounts?: unknown;
     } | null;
     return json(
       await applyQualification({
@@ -23,6 +25,8 @@ export async function POST(request: Request) {
         conflictOfInterest: body?.conflictOfInterest === true,
         claSigningAuthority: body?.claSigningAuthority === true,
         accountUsageConfirmed: body?.accountUsageConfirmed === true,
+        scopes: body?.scopes,
+        accounts: body?.accounts,
       }),
     );
   });

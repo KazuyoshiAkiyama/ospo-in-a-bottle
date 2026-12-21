@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/info-tip";
 import { TrainingForm } from "@/components/training-form";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -19,8 +20,11 @@ export default async function TrainingPage() {
   const users = writer ? (await listActiveUsers()).map((user) => ({ id: user.id, name: user.name })) : [];
   return (
     <>
-      <h1>{m.training}</h1>
-      <p className="lede">{m.trainingLede(settings.education.courseId)}</p>
+      <div className="heading-row">
+        <h1>{m.pageTraining}</h1>
+        <InfoTip text={m.tipTraining} />
+      </div>
+      <p className="muted">{m.validityMonths}: {settings.education.validityMonths} · {m.recordedBy}: OSPO</p>
       {writer ? <TrainingForm users={users} courseId={settings.education.courseId} /> : <p>{m.ownTrainingOnly}</p>}
       <section className="card" style={{ marginTop: 16 }}>
         <h2>{m.trainingRecords}</h2>

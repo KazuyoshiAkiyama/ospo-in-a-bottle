@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { InfoTip } from "@/components/info-tip";
 import { TicketForm } from "@/components/ticket-forms";
+import { loadInquiryCategories } from "@/src/server/config";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
@@ -14,13 +16,20 @@ export default async function TicketsPage() {
   const m = messages(locale);
   const tickets = await listTickets(actor);
   const canOpen = hasRole(actor, "developer") || hasRole(actor, "admin");
+  const categories = loadInquiryCategories().map((item) => ({
+    id: item.id,
+    label: item.label[locale],
+    example: item.example?.[locale] ?? "",
+  }));
   return (
     <>
-      <h1>{m.tickets}</h1>
-      <p className="lede">{m.ticketsLede}</p>
+      <div className="heading-row">
+        <h1>{m.tickets}</h1>
+        <InfoTip text={m.ticketsLede} />
+      </div>
       {canOpen ? (
         <div style={{ marginTop: 16 }}>
-          <TicketForm />
+          <TicketForm categories={categories} />
         </div>
       ) : null}
       <section className="card" style={{ marginTop: 16 }}>
@@ -32,6 +41,7 @@ export default async function TicketsPage() {
               <thead>
                 <tr>
                   <th>{m.title}</th>
+                  <th>{m.inquiryCategory}</th>
                   <th>{m.status}</th>
                   <th>{m.requester}</th>
                 </tr>
@@ -41,6 +51,9 @@ export default async function TicketsPage() {
                   <tr key={ticket.id}>
                     <td data-label={m.title}>
                       <Link href={`/tickets/${ticket.id}`}>{ticket.title}</Link>
+                    </td>
+                    <td data-label={m.inquiryCategory}>
+                      {categories.find((item) => item.id === ticket.category)?.label ?? ticket.category}
                     </td>
                     <td data-label={m.status}>{ticketStatusLabel(ticket.status, locale)}</td>
                     <td data-label={m.requester}>{ticket.requesterName}</td>

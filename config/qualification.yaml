@@ -1,0 +1,39 @@
+platforms:
+  - id: github
+    label: { ja: GitHub, en: GitHub }
+    profileUrl: "https://github.com/{handle}"
+  - id: gitlab
+    label: { ja: GitLab, en: GitLab }
+    profileUrl: "https://gitlab.com/{handle}"
+  - id: huggingface
+    label: { ja: Hugging Face, en: Hugging Face }
+    profileUrl: "https://huggingface.co/{handle}"
+  - id: npm
+    label: { ja: npm, en: npm }
+    profileUrl: "https://www.npmjs.com/~{handle}"
+  - id: pypi
+    label: { ja: PyPI, en: PyPI }
+    profileUrl: "https://pypi.org/user/{handle}/"
+  - id: dockerhub
+    label: { ja: Docker Hub, en: Docker Hub }
+    profileUrl: "https://hub.docker.com/u/{handle}"
+  - id: other
+    label: { ja: その他, en: Other }
+    profileUrl: ""
+scopes:
+  - id: business_contribution
+    label:
+      ja: 業務としてのOSS貢献
+      en: Business OSS Contribution
+  - id: repository_maintainer
+    label:
+      ja: 特定リポジトリのメンテナー・コミッター
+      en: Repository Maintainer / Committer
+  - id: ai_publishing
+    label:
+      ja: AIモデル・データセット公開
+      en: AI Model & Dataset Publishing
+  - id: cla_dco
+    label:
+      ja: CLA・DCO署名対象
+      en: CLA / DCO Signatory

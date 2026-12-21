@@ -18,8 +18,9 @@ export async function POST(request: Request) {
       title?: string;
       body?: string;
       relatedRepoUrl?: string;
+      category?: string;
     } | null;
     if (!body?.title || !body.body) throw new AppError("件名と内容を入力してください", 400, "validation");
-    return json(await createTicket({ actor, title: body.title, body: body.body, relatedRepoUrl: body.relatedRepoUrl }));
+    return json(await createTicket({ actor, title: body.title, body: body.body, relatedRepoUrl: body.relatedRepoUrl, category: body.category }));
   });
 }

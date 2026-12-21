@@ -23,6 +23,8 @@ async function bootstrap(): Promise<void> {
   await ensureDefaultSettings();
   await seedDemoIfEmpty();
   await renameDemoUsers();
+  const { ensureDemoQualificationProfiles } = await import("./qualification-profile");
+  await ensureDemoQualificationProfiles();
   const { ensureDailyAuditDigest } = await import("./archive");
   const { runDueJobs, startJobLoop } = await import("./jobs");
   await ensureDailyAuditDigest();

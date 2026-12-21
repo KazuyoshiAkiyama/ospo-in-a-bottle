@@ -34,6 +34,18 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 4000
+      },
+      "estimatedCost": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000
+      },
+      "currency": {
+        "type": "string",
+        "enum": [
+          "JPY",
+          "USD"
+        ]
       }
     }
   },
@@ -43,7 +55,9 @@
       "eventName",
       "eventUrl",
       "talkTitle",
-      "abstract"
+      "abstract",
+      "estimatedCost",
+      "currency"
     ],
     "fields": {
       "title": {
@@ -58,28 +72,82 @@
           "ja": "イベント名",
           "en": "Event name"
         },
-        "widget": "text"
+        "widget": "text",
+        "help": {
+          "ja": "主催者が公開している正式名称です。",
+          "en": "The official name published by the organizer."
+        }
       },
       "eventUrl": {
         "label": {
-          "ja": "URL",
-          "en": "URL"
+          "ja": "イベントURL",
+          "en": "Event URL"
         },
-        "widget": "text"
+        "widget": "text",
+        "placeholder": {
+          "ja": "https://",
+          "en": "https://"
+        }
       },
       "talkTitle": {
         "label": {
           "ja": "発表タイトル",
           "en": "Talk title"
         },
-        "widget": "text"
+        "widget": "text",
+        "help": {
+          "ja": "公開してよい発表題です。",
+          "en": "The talk title that may be made public."
+        }
       },
       "abstract": {
         "label": {
           "ja": "概要",
           "en": "Summary"
         },
-        "widget": "textarea"
+        "widget": "textarea",
+        "help": {
+          "ja": "資料のうち、社外に出してよい範囲を書いてください。",
+          "en": "Describe which parts of the materials may be shared outside the company."
+        }
+      },
+      "estimatedCost": {
+        "label": {
+          "ja": "概算費用",
+          "en": "Estimated cost"
+        },
+        "widget": "number",
+        "placeholder": {
+          "ja": "0",
+          "en": "0"
+        },
+        "help": {
+          "ja": "交通費、参加費、ブース費用の合計です。",
+          "en": "Travel, attendance, and booth costs combined."
+        }
+      },
+      "currency": {
+        "label": {
+          "ja": "通貨",
+          "en": "Currency"
+        },
+        "widget": "select",
+        "options": [
+          {
+            "value": "JPY",
+            "label": {
+              "ja": "円（JPY）",
+              "en": "Yen (JPY)"
+            }
+          },
+          {
+            "value": "USD",
+            "label": {
+              "ja": "米ドル（USD）",
+              "en": "US dollars (USD)"
+            }
+          }
+        ]
       }
     }
   }

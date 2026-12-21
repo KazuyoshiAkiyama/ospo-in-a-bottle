@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Callout } from "@/components/callout";
+import { Icon } from "@/components/icons";
+import { InfoTip } from "@/components/info-tip";
 import { NewApplicationForm } from "@/components/new-application-form";
 import { canCreate } from "@/src/server/applications";
 import { loadForm, loadWorkflow } from "@/src/server/config";
@@ -37,12 +40,12 @@ export default async function NewApplicationPage({
         <h1>{m.newApplication}</h1>
         <div className="choices" style={{ marginTop: 16 }}>
           <Link className="choice" href="/applications/new?type=contribution">
+            <Icon name="contribute" />
             <strong>{m.typeContribution}</strong>
-            <span className="muted">{m.contributionHint}</span>
           </Link>
           <Link className="choice" href="/applications/new?type=publication">
+            <Icon name="publish" />
             <strong>{m.typePublication}</strong>
-            <span className="muted">{m.publicationHint}</span>
           </Link>
         </div>
       </>
@@ -80,7 +83,20 @@ async function FormFor({
       <p className="eyebrow">
         {event ? <Link href={`/events/${event.id}`}>{m.events}</Link> : <Link href="/applications/new">{m.chooseKind}</Link>}
       </p>
-      <h1>{textOf(workflow.label, locale, typeLabel(type, locale))}</h1>
+      <div className="heading-row">
+        <h1>{textOf(workflow.label, locale, typeLabel(type, locale))}</h1>
+        {type === "publication" || type === "contribution" ? <InfoTip text={m.tipLicense} /> : null}
+      </div>
+      {type === "publication" ? (
+        <Callout icon="shield" title={m.criticalChecks}>
+          {m.confidentialCheck} · {m.copyrightCheck} · {m.patentCheck}
+        </Callout>
+      ) : null}
+      {type === "contribution" ? (
+        <Callout icon="shield" title={m.criticalChecks}>
+          {m.confidentialCheck} · {m.claDco}
+        </Callout>
+      ) : null}
       <div style={{ marginTop: 16 }}>
         <NewApplicationForm
           type={type}

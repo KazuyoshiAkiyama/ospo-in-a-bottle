@@ -1,5 +1,7 @@
 "use client";
 
+import { InfoTip } from "@/components/info-tip";
+
 export type FormView = {
   order: string[];
   fields: Record<
@@ -44,12 +46,16 @@ export function DynamicForm({
                 onChange={(event) => onChange(key, event.target.checked)}
               />
               {field.label}
+              {field.help ? <InfoTip text={field.help} /> : null}
             </label>
           );
         }
         return (
           <div className="field" key={key}>
-            <label htmlFor={key}>{field.label}</label>
+            <label className="heading-row" htmlFor={key}>
+              {field.label}
+              {field.help ? <InfoTip text={field.help} /> : null}
+            </label>
             {field.widget === "textarea" ? (
               <textarea
                 id={key}
@@ -85,7 +91,6 @@ export function DynamicForm({
                 onChange={(event) => onChange(key, event.target.value)}
               />
             )}
-            {field.help ? <span className="help">{field.help}</span> : null}
             {error ? <span className="error">{error}</span> : null}
           </div>
         );

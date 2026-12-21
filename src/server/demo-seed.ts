@@ -92,6 +92,8 @@ async function seedShowcase(): Promise<void> {
       description: "インストール手順のコマンドが古いので、現行の手順に直して上流へ出します。",
       purpose: "新しく参加した人が同じところで止まらないようにするためです。",
       estimatedHours: 2,
+      claDcoConfirmed: true,
+      confidentialClear: true,
     },
   });
 
@@ -121,6 +123,8 @@ async function seedShowcase(): Promise<void> {
       description: "一時的な接続断でジョブが落ちるため、短い再試行を追加するパッチです。",
       purpose: "夜間バッチの手戻りを減らすためです。",
       estimatedHours: 6,
+      claDcoConfirmed: true,
+      confidentialClear: true,
     },
   });
   let detail = await getApplication(suzuki, contribution.id);
@@ -235,6 +239,9 @@ function publication(overrides: Record<string, unknown>): Record<string, unknown
     purpose: "目的",
     containsCompanyCode: true,
     thirdPartyCode: "dependency",
+    confidentialClear: true,
+    copyrightClear: true,
+    patentClear: true,
     plannedDate: "2026-12-01",
     ...overrides,
   };

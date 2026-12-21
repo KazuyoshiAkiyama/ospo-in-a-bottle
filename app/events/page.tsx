@@ -17,8 +17,7 @@ export default async function EventsPage() {
   const developer = hasRole(actor, "developer") || hasRole(actor, "admin");
   return (
     <>
-      <h1>{m.events}</h1>
-      <p className="lede">{m.eventsLede}</p>
+      <h1>{m.pageEvents}</h1>
       {ospo || developer ? (
         <div style={{ marginTop: 16 }}>
           <EventRecommendForm publish={ospo} />

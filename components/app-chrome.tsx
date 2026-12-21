@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { Icon, navIcon } from "@/components/icons";
 import { useMessages } from "@/components/locale";
 import type { NavGroup, NavItem } from "@/src/shared/navigation";
 
@@ -75,6 +76,7 @@ export function AppChrome({
               {group.id === "core" ? null : <p className="nav-label">{group.label}</p>}
               {group.items.map((item) => (
                 <Link key={item.href} href={item.href} aria-current={current(path, query, item.href) ? "page" : undefined}>
+                  <Icon name={navIcon(item.href)} />
                   <span>{item.label}</span>
                   <BadgeCount count={item.badge} />
                 </Link>
@@ -109,6 +111,7 @@ export function AppChrome({
                 {group.id === "core" ? null : <p className="nav-label">{group.label}</p>}
                 {group.items.map((item) => (
                   <Link key={item.href} href={item.href} aria-current={current(path, query, item.href) ? "page" : undefined}>
+                    <Icon name={navIcon(item.href)} />
                     <span>{item.label}</span>
                     <BadgeCount count={item.badge} />
                   </Link>
@@ -125,6 +128,7 @@ export function AppChrome({
       <nav className="tabbar" aria-label={m.navMain}>
         {tabs.map((item) => (
           <Link key={`${item.href}-${item.label}`} href={item.href} aria-current={current(path, query, item.href) ? "page" : undefined}>
+            <Icon name={navIcon(item.href)} />
             <span>{item.label}</span>
             <BadgeCount count={item.badge} />
           </Link>

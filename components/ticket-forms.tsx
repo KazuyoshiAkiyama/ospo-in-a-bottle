@@ -15,13 +15,15 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
   return { ok: response.ok, error: payload.error, id: payload.id, targetUrl: payload.targetUrl };
 }
 
-export function TicketForm() {
+export function TicketForm({ categories }: { categories: { id: string; label: string; example: string }[] }) {
   const router = useRouter();
   const m = useMessages();
   const locale = useLocale();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [relatedRepoUrl, setRelatedRepoUrl] = useState("");
+  const [category, setCategory] = useState(categories[0]?.id ?? "other");
+  const example = categories.find((item) => item.id === category)?.example ?? "";
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -29,7 +31,7 @@ export function TicketForm() {
     event.preventDefault();
     setPending(true);
     setMessage("");
-    const result = await post("/api/tickets", { title, body, relatedRepoUrl });
+    const result = await post("/api/tickets", { title, body, relatedRepoUrl, category });
     setPending(false);
     if (!result.ok || !result.id) {
       setMessage(translateError(result.error ?? m.createFailed, locale));
@@ -43,12 +45,22 @@ export function TicketForm() {
     <form className="card stack" onSubmit={save}>
       <h2>{m.createTicket}</h2>
       <div className="field">
+        <label htmlFor="ticketCategory">{m.inquiryCategory}</label>
+        <select id="ticketCategory" value={category} onChange={(event) => setCategory(event.target.value)}>
+          {categories.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
         <label htmlFor="ticketTitle">{m.title}</label>
         <input id="ticketTitle" value={title} onChange={(event) => setTitle(event.target.value)} required />
       </div>
       <div className="field">
         <label htmlFor="ticketBody">{m.body}</label>
-        <textarea id="ticketBody" value={body} onChange={(event) => setBody(event.target.value)} required />
+        <textarea id="ticketBody" value={body} placeholder={example} onChange={(event) => setBody(event.target.value)} required />
       </div>
       <div className="field">
         <label htmlFor="ticketRepo">{m.relatedRepo}</label>

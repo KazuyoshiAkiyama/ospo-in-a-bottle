@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Callout } from "@/components/callout";
+import { Icon, platformIcon } from "@/components/icons";
+import { InfoTip } from "@/components/info-tip";
 import { QualificationActions } from "@/components/prereview-forms";
+import { QualificationEditForm } from "@/components/qualification-forms";
+import { loadQualificationCatalog } from "@/src/server/config";
 import { AppError } from "@/src/server/errors";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { getQualificationRecord, qualificationChoices } from "@/src/server/prereview";
 import { getSettings } from "@/src/server/settings";
+import { hasRole } from "@/src/server/workflow";
 import { messages, qualificationStatusLabel } from "@/src/shared/messages";
 
 export default async function QualificationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -18,37 +24,93 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
     const item = await getQualificationRecord(actor, id);
     const choices = qualificationChoices(actor, item, settings.prereview.qualificationManagerConsent);
     const canRenew = item.effectiveStatus === "expired" && actor.id === item.developerId;
+    const catalog = loadQualificationCatalog();
+    const platforms = catalog.platforms.map((entry) => ({ id: entry.id, label: entry.label[locale] }));
+    const scopes = catalog.scopes.map((entry) => ({ id: entry.id, label: entry.label[locale] }));
+    const staff = hasRole(actor, "ospo") || hasRole(actor, "admin");
+    const canEdit = staff || (actor.id === item.developerId && (item.status === "draft" || item.status === "returned"));
     return (
       <>
         <p className="eyebrow">
           <Link href="/qualifications">{m.qualifications}</Link>
         </p>
-        <h1>{item.developerName}</h1>
+        <div className="heading-row">
+          <h1>{item.developerName}</h1>
+          <InfoTip text={m.tipScope} />
+        </div>
         <p className="lede">{qualificationStatusLabel(item.effectiveStatus, locale)}</p>
+        {item.trainingState !== "satisfied" ? <Callout title={m.criticalTraining}>{m.trainingUnlock}</Callout> : null}
         <section className="card" style={{ marginTop: 16 }}>
           <dl className="facts">
+            <dt>{m.scopes}</dt>
+            <dd>{item.scopes.map((scope) => scopes.find((entry) => entry.id === scope)?.label ?? scope).join(" / ") || m.dash}</dd>
+            <dt>{m.trainingStatus}</dt>
+            <dd>
+              {item.trainingState === "satisfied" ? m.trainingSatisfied : item.trainingState === "expired" ? m.trainingExpired : m.trainingMissing}
+              {item.trainingExpiresOn ? ` · ${item.trainingExpiresOn}` : ""}
+            </dd>
+            <dt>{m.expiresOn}</dt>
+            <dd>{item.expiresOn ?? m.notGranted}</dd>
+            <dt>{m.approver}</dt>
+            <dd>{item.approverName || m.dash}</dd>
             <dt>{m.roleManager}</dt>
             <dd>{item.managerName}</dd>
-            <dt>{m.due}</dt>
-            <dd>{item.expiresOn ?? m.notGranted}</dd>
-            <dt>{m.workAccount}</dt>
-            <dd>{item.accountUsageConfirmed ? m.confirmed : m.unconfirmed}</dd>
-            <dt>{m.conflict}</dt>
-            <dd>{item.conflictOfInterest ? m.yes : m.no}</dd>
-            <dt>{m.cla}</dt>
+            <dt className="heading-row">
+              {m.claDco}
+              <InfoTip text={m.tipCla} />
+            </dt>
             <dd>{item.claSigningAuthority ? m.claYes : m.no}</dd>
+            <dt>{m.reviewNotes}</dt>
+            <dd>{item.reviewNotes || m.dash}</dd>
             <dt>{m.note}</dt>
             <dd>{item.note || m.dash}</dd>
-            {item.renewedFrom ? (
-              <>
-                <dt>{m.renewedQualification}</dt>
-                <dd>
-                  <Link href={`/qualifications/${item.renewedFrom}`}>{m.previousQualification}</Link>
-                </dd>
-              </>
-            ) : null}
           </dl>
         </section>
+        <section className="card stack" style={{ marginTop: 16 }}>
+          <div className="heading-row">
+            <h2>{m.platform}</h2>
+            <InfoTip text={m.tipCompanyEmail} />
+          </div>
+          {item.accounts.length === 0 ? <p className="muted">{m.dash}</p> : null}
+          {item.accounts.map((account) => (
+            <div className="account-row" key={account.id}>
+              <Icon name={platformIcon(account.platform)} />
+              <strong>{platforms.find((entry) => entry.id === account.platform)?.label ?? account.platform}</strong>
+              <span>{account.handle}</span>
+              {account.profileUrl ? (
+                <a href={account.profileUrl} rel="noreferrer" target="_blank">
+                  {m.profileUrl}
+                </a>
+              ) : null}
+              <span className="muted">
+                {m.companyEmail}: {account.companyEmailLinked ? m.yes : m.no}
+              </span>
+              <span className="muted">
+                {m.claDco}: {account.claDcoLinked ? m.yes : m.no}
+              </span>
+            </div>
+          ))}
+        </section>
+        {canEdit ? (
+          <div style={{ marginTop: 16 }}>
+            <QualificationEditForm
+              qualificationId={item.id}
+              lockVersion={item.lockVersion}
+              platforms={platforms}
+              scopes={scopes}
+              initialScopes={item.scopes}
+              initialAccounts={item.accounts.map((account) => ({
+                platform: account.platform,
+                handle: account.handle,
+                profileUrl: account.profileUrl,
+                companyEmailLinked: account.companyEmailLinked,
+                claDcoLinked: account.claDcoLinked,
+              }))}
+              initialNotes={item.reviewNotes}
+              canEditNotes={staff}
+            />
+          </div>
+        ) : null}
         <div style={{ marginTop: 16 }}>
           <QualificationActions
             qualificationId={item.id}

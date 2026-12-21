@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApplicationEditor } from "@/components/application-editor";
+import { Callout } from "@/components/callout";
+import { Icon } from "@/components/icons";
+import { InfoTip } from "@/components/info-tip";
 import { Badge } from "@/components/badge";
 import { DecisionBar } from "@/components/decision-bar";
 import { ExportLinks } from "@/components/export-links";
@@ -66,7 +69,10 @@ export default async function ApplicationPage({
             {m.roleManager} {detail.manager.name}
           </span>
         </p>
-        <p className="muted">{routeText(detail.policy, locale)}</p>
+        <div className="heading-row">
+          <span className="muted">{m.routeLabel}</span>
+          <InfoTip text={routeText(detail.policy, locale)} />
+        </div>
         {hasRole(actor, "ospo") || hasRole(actor, "admin") ? (
           <ExportLinks
             links={[
@@ -77,15 +83,11 @@ export default async function ApplicationPage({
             ]}
           />
         ) : null}
-        <p className="banner">
-          {m.trainingStatus}: {trainingLabel(detail.training.state, locale)}
-          {detail.training.guideUrl ? (
-            <>
-              {" "}
-              <a href={detail.training.guideUrl}>{m.guide}</a>
-            </>
-          ) : null}
-        </p>
+        {detail.training.state === "satisfied" || detail.training.state === "not_required" ? (
+          <p className="muted">
+            {m.trainingStatus}: {trainingLabel(detail.training.state, locale)}
+          </p>
+        ) : null}
         {detail.eventId ? (
           <p className="muted">
             {m.eventTarget}: <Link href={`/events/${detail.eventId}`}>{m.openEvent}</Link>
@@ -109,7 +111,31 @@ export default async function ApplicationPage({
             </li>
           ))}
         </ol>
-        {detail.fiscalYearLocked ? <p className="banner locked">{m.yearLocked}</p> : null}
+        {detail.fiscalYearLocked ? <Callout title={m.yearLocked} /> : null}
+        {detail.training.state === "missing" || detail.training.state === "expired" ? (
+          <Callout title={`${trainingLabel(detail.training.state, locale)} · ${m.criticalTraining}`}>
+            {m.trainingUnlock}
+            {detail.training.guideUrl ? (
+              <>
+                {" "}
+                <a href={detail.training.guideUrl}>{m.guide}</a>
+              </>
+            ) : null}
+          </Callout>
+        ) : null}
+        {detail.status === "legal_review" ? <Callout icon="shield" title={m.criticalLegal} /> : null}
+        {review.length > 0 ? (
+          <section className="card">
+            <div className="heading-row">
+              <h2>{detail.status === "legal_review" ? m.reviewLegal : detail.status === "ospo_review" ? m.reviewOspo : m.reviewManager}</h2>
+              <InfoTip text={detail.status === "legal_review" ? m.checkLegal : detail.status === "ospo_review" ? m.checkOspo : m.checkManager} />
+            </div>
+            <p className="account-row">
+              <Icon name="check" />
+              {detail.status === "legal_review" ? m.checkLegal : detail.status === "ospo_review" ? m.checkOspo : m.checkManager}
+            </p>
+          </section>
+        ) : null}
         {detail.viewingVersion !== detail.currentVersion ? (
           <p className="banner">{m.viewingVersion(detail.viewingVersion, detail.currentVersion)}</p>
         ) : null}
@@ -142,7 +168,10 @@ export default async function ApplicationPage({
         ) : null}
         {detail.viewingVersion > 1 ? (
           <section className="card">
-            <h2>{m.changesFrom(detail.viewingVersion - 1)}</h2>
+            <div className="heading-row">
+              <h2>{m.changesFrom(detail.viewingVersion - 1)}</h2>
+              <InfoTip text={m.sendBackHint} />
+            </div>
             {detail.diff.length === 0 ? <p className="muted">{m.noChanges}</p> : null}
             {detail.diff.map((change) => (
               <div className="diff-row" key={change.field}>

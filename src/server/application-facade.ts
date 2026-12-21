@@ -57,6 +57,8 @@ export async function createDraftFromTicket(dto: TicketDraftRequest): Promise<Ti
           contributionType: "other",
           description: summary,
           purpose: "問い合わせから作成した下書きです。",
+          claDcoConfirmed: false,
+          confidentialClear: false,
         }
       : type === "publication"
         ? {
@@ -68,6 +70,9 @@ export async function createDraftFromTicket(dto: TicketDraftRequest): Promise<Ti
             purpose: summary,
             containsCompanyCode: false,
             thirdPartyCode: "dependency",
+            confidentialClear: false,
+            copyrightClear: false,
+            patentClear: false,
           }
         : {
             title,

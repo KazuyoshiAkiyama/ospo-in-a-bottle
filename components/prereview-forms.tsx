@@ -274,6 +274,8 @@ export function NoteForm({ projects }: { projects: { id: string; name: string; t
   const locale = useLocale();
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   const [content, setContent] = useState("");
+  const [changeUrl, setChangeUrl] = useState("");
+  const [changeCategory, setChangeCategory] = useState("bugfix");
   const [outOfScope, setOutOfScope] = useState(false);
   const [message, setMessage] = useState("");
   const [ok, setOk] = useState(false);
@@ -284,7 +286,7 @@ export function NoteForm({ projects }: { projects: { id: string; name: string; t
     setPending(true);
     setMessage("");
     setOk(false);
-    const result = await post("/api/contribution-notes", { projectId, content, outOfScope });
+    const result = await post("/api/contribution-notes", { projectId, content, outOfScope, changeUrl, changeCategory });
     setPending(false);
     if (!result.ok) {
       setMessage(translateError(result.error ?? m.submitFailed, locale));
@@ -300,7 +302,19 @@ export function NoteForm({ projects }: { projects: { id: string; name: string; t
     <form className="card stack" onSubmit={save}>
       <h2>{m.fileNote}</h2>
       <div className="field">
-        <label htmlFor="noteProject">{m.projects}</label>
+        <label htmlFor="noteUrl">{m.pullRequestUrl}</label>
+        <input id="noteUrl" value={changeUrl} placeholder="https://github.com/example/queue-js/pull/12" onChange={(event) => setChangeUrl(event.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="noteCategory">{m.changeCategory}</label>
+        <select id="noteCategory" value={changeCategory} onChange={(event) => setChangeCategory(event.target.value)}>
+          <option value="bugfix">{m.changeBugfix}</option>
+          <option value="docs">{m.changeDocs}</option>
+          <option value="chore">{m.changeChore}</option>
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="noteProject">{m.eligibleProject}</label>
         <select id="noteProject" value={projectId} onChange={(event) => setProjectId(event.target.value)} required>
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
@@ -311,7 +325,7 @@ export function NoteForm({ projects }: { projects: { id: string; name: string; t
       </div>
       <div className="field">
         <label htmlFor="noteContent">{m.body}</label>
-        <textarea id="noteContent" value={content} onChange={(event) => setContent(event.target.value)} required />
+        <textarea id="noteContent" value={content} placeholder={m.noteSummary} onChange={(event) => setContent(event.target.value)} required />
       </div>
       <label className="check">
         <input type="checkbox" checked={outOfScope} onChange={(event) => setOutOfScope(event.target.checked)} />
