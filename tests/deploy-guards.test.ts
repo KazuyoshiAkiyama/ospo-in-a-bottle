@@ -6,6 +6,7 @@ import { demoSeedEnabledFor, seedDemoIfEmpty } from "../src/server/demo-seed";
 import { sql } from "../src/server/db";
 import { getSettings } from "../src/server/settings";
 import { actorForViewer, authModeFrom, cookieSecureFromEnv } from "../src/server/session";
+import { renameDemoUsers } from "../src/server/users";
 import { resetDb } from "./helpers";
 
 test("https の公開 URL では Cookie が Secure になり、OIDC は開発ログインに戻らない", () => {
@@ -190,4 +191,60 @@ test("デモモードがオフの公開サインインは、最初の所有者�
     else process.env.OSPO_DEMO_MODE = previous;
     await resetDb();
   }
+});
+
+test("メールのない公開サインインは 500 にせず、同じ閲覧者の口座を使う", async () => {
+  const previous = process.env.OSPO_DEMO_MODE;
+  process.env.OSPO_DEMO_MODE = "false";
+  try {
+    await resetDb();
+    const first = await actorForViewer({ sub: "user:no-email", stage: "production", email: "", name: "No Email" });
+    const second = await actorForViewer({ sub: "user:no-email", stage: "production", name: "No Email" });
+    assert.equal(first.id, second.id);
+    assert.equal(first.email.endsWith("@users.invalid"), true);
+    assert.equal(first.roles.includes("admin"), true);
+  } finally {
+    if (previous === undefined) delete process.env.OSPO_DEMO_MODE;
+    else process.env.OSPO_DEMO_MODE = previous;
+    await resetDb();
+  }
+});
+
+test("既存のデモ利用者名は、データを消さずにローマ字へ直す", async () => {
+  await resetDb();
+  await sql("update users set name = '田中 美咲' where email = 'tanaka@example.com'");
+  await sql("update users set name = '鈴木 翔' where email = 'suzuki@example.com'");
+  await sql("update users set name = '佐藤 蓮' where email = 'sato@example.com'");
+  await sql("update users set name = '高橋 葵' where email = 'takahashi@example.com'");
+  await sql("update users set name = '山田 一郎' where email = 'yamada@example.com'");
+  const before = await sql<{ n: number }>("select count(*)::int as n from applications");
+  await renameDemoUsers();
+  const names = await sql<{ email: string; name: string }>(
+    "select email, name from users where email like '%@example.com' order by email",
+  );
+  assert.deepEqual(names, [
+    { email: "sato@example.com", name: "Ren Sato" },
+    { email: "suzuki@example.com", name: "Sho Suzuki" },
+    { email: "takahashi@example.com", name: "Aoi Takahashi" },
+    { email: "tanaka@example.com", name: "Misaki Tanaka" },
+    { email: "yamada@example.com", name: "Ichiro Yamada" },
+  ]);
+  const after = await sql<{ n: number }>("select count(*)::int as n from applications");
+  assert.equal(Number(after[0]?.n), Number(before[0]?.n));
+  await renameDemoUsers();
+  const again = await sql<{ name: string }>("select name from users where email = 'tanaka@example.com'");
+  assert.equal(again[0]?.name, "Misaki Tanaka");
+});
+
+test("上長がいない申請は 500 ではなく入力エラーになる", async () => {
+  await resetDb();
+  const { defaultManagerId } = await import("../src/server/users");
+  const { AppError } = await import("../src/server/errors");
+  await sql("update users set manager_id = null");
+  await sql("delete from user_roles where role = 'manager'");
+  await sql("update users set role = 'developer' where role = 'manager'");
+  await assert.rejects(
+    () => defaultManagerId(),
+    (error: unknown) => error instanceof AppError && error.status === 409 && error.code === "manager_missing",
+  );
 });

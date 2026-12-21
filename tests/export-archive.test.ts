@@ -74,7 +74,7 @@ test("OSPO は一覧を Excel と CSV と JSON で書き出し、メールは出
   const records = await loadExportRecords({ q: "社内CLI" });
   assert.equal(records.length, 1);
   assert.equal(records[0]?.id, created.id);
-  assert.equal(records[0]?.applicantName, "田中 美咲");
+  assert.equal(records[0]?.applicantName, "Misaki Tanaka");
   assert.equal(records[0]?.applicantDepartment, "開発部");
   assert.equal(records[0]?.applicantRole, "申請者");
   const xlsx = await renderExport(records, "xlsx");
@@ -96,7 +96,7 @@ test("1件の申請はテンプレートの Word になる", async () => {
   const docx = await renderExport(records, "docx");
   const text = zipText(docx.body);
   assert.match(text, /社内CLIの公開/);
-  assert.match(text, /田中 美咲/);
+  assert.match(text, /Misaki Tanaka/);
   assert.match(text, /開発部/);
   assert.equal(text.includes("{title}"), false);
   assert.equal(text.includes("@example.com"), false);
@@ -232,7 +232,7 @@ test("日次の監査ダイジェストは保管先へ書き、連鎖はデー�
   assert.equal(body.purpose, "audit-digest");
   assert.equal(body.date, tokyoDate());
   assert.equal(body.chain.ok, true);
-  assert.equal(body.events.some((event) => event.actorName === "田中 美咲" && event.actorDepartment === "開発部"), true);
+  assert.equal(body.events.some((event) => event.actorName === "Misaki Tanaka" && event.actorDepartment === "開発部"), true);
   assert.equal(download.bytes.toString("utf8").includes("@example.com"), false);
   assert.equal((await verifyAuditChain()).ok, true);
 });

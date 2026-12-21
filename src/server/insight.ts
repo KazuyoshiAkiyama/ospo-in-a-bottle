@@ -134,8 +134,14 @@ function daysSince(iso: string | null, now: Date): number | null {
 
 function asSnapshot(value: unknown): InsightSnapshot | null {
   if (!value || typeof value !== "object") return null;
-  const parsed = typeof value === "string" ? (JSON.parse(value) as InsightSnapshot) : (value as InsightSnapshot);
-  if (!Array.isArray(parsed.warnings)) return null;
+  let parsed: InsightSnapshot;
+  try {
+    parsed = typeof value === "string" ? (JSON.parse(value) as InsightSnapshot) : (value as InsightSnapshot);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.warnings)) return null;
+  parsed.warnings = parsed.warnings.filter((warning) => warning && typeof warning.message === "string");
   return parsed;
 }
 

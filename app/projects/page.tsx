@@ -2,13 +2,15 @@ import Link from "next/link";
 import { ProjectForm } from "@/components/prereview-forms";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { listProjects } from "@/src/server/prereview";
 import { hasRole } from "@/src/server/workflow";
 import { messages, projectStatusLabel, tierLabel, warningText } from "@/src/shared/messages";
 
 export default async function ProjectsPage() {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   const projects = await listProjects(actor);
   const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
@@ -57,4 +59,5 @@ export default async function ProjectsPage() {
       </section>
     </>
   );
+  });
 }

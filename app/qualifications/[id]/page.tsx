@@ -62,6 +62,7 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
     );
   } catch (error) {
     if (error instanceof AppError && error.status === 404) notFound();
-    throw error;
+    console.error(error instanceof Error ? error.message : "qualification page failed");
+    return <p>{m.errorTitle}</p>;
   }
 }

@@ -1,5 +1,6 @@
 import { readyDatabase } from "./db";
 import { seedDemoIfEmpty } from "./demo-seed";
+import { renameDemoUsers } from "./users";
 import { ensureDefaultSettings } from "./settings";
 
 let started: Promise<void> | null = null;
@@ -21,6 +22,7 @@ async function bootstrap(): Promise<void> {
   await readyDatabase();
   await ensureDefaultSettings();
   await seedDemoIfEmpty();
+  await renameDemoUsers();
   const { ensureDailyAuditDigest } = await import("./archive");
   const { runDueJobs, startJobLoop } = await import("./jobs");
   await ensureDailyAuditDigest();

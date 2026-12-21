@@ -3,14 +3,16 @@ import { LanguageSwitch } from "@/components/language-switch";
 import { LoginPanel } from "@/components/login-panel";
 import { getLocale } from "@/src/server/locale";
 import { getOptionalActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { resolveAuthMode } from "@/src/server/session";
 import { listActiveUsers } from "@/src/server/users";
 import { messages, roleLabel } from "@/src/shared/messages";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const locale = await getLocale();
+  return guardedPage(locale, async () => {
   const actor = await getOptionalActor();
   if (actor) redirect("/");
-  const locale = await getLocale();
   const m = messages(locale);
   const mode = resolveAuthMode();
   const query = await searchParams;
@@ -60,4 +62,5 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </section>
     </div>
   );
+  });
 }

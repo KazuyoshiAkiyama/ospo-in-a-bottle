@@ -67,7 +67,14 @@ export function assertCanExport(actor: Actor): void {
 }
 
 function parseJson<T>(value: unknown): T {
-  if (typeof value === "string") return JSON.parse(value) as T;
+  if (typeof value === "string") {
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      throw new AppError("保存データを読めません", 422, "corrupt");
+    }
+  }
+  if (value == null) throw new AppError("保存データを読めません", 422, "corrupt");
   return value as T;
 }
 

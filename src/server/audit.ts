@@ -93,7 +93,14 @@ export async function verifyAuditChain(): Promise<{ ok: boolean; count: number }
   }>("select * from audit_events order by seq asc");
   let prev = "GENESIS";
   for (const event of events) {
-    const payload = typeof event.payload === "string" ? JSON.parse(event.payload) : (event.payload ?? {});
+    let payload: unknown = event.payload ?? {};
+    if (typeof event.payload === "string") {
+      try {
+        payload = JSON.parse(event.payload);
+      } catch {
+        payload = {};
+      }
+    }
     const body = {
       id: event.id,
       at: event.event_at,

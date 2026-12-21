@@ -12,7 +12,7 @@ export const DEMO_USERS = {
   tanaka: {
     id: "11111111-1111-4111-8111-111111111111",
     email: "tanaka@example.com",
-    name: "田中 美咲",
+    name: "Misaki Tanaka",
     role: "developer" as const,
     department: "開発部",
     manager: "suzuki" as const,
@@ -20,7 +20,7 @@ export const DEMO_USERS = {
   suzuki: {
     id: "22222222-2222-4222-8222-222222222222",
     email: "suzuki@example.com",
-    name: "鈴木 翔",
+    name: "Sho Suzuki",
     role: "manager" as const,
     department: "開発部",
     manager: null,
@@ -28,7 +28,7 @@ export const DEMO_USERS = {
   sato: {
     id: "33333333-3333-4333-8333-333333333333",
     email: "sato@example.com",
-    name: "佐藤 蓮",
+    name: "Ren Sato",
     role: "ospo" as const,
     department: "オープンソース推進室",
     manager: null,
@@ -36,7 +36,7 @@ export const DEMO_USERS = {
   takahashi: {
     id: "44444444-4444-4444-8444-444444444444",
     email: "takahashi@example.com",
-    name: "高橋 葵",
+    name: "Aoi Takahashi",
     role: "legal" as const,
     department: "法務部",
     manager: null,
@@ -44,7 +44,7 @@ export const DEMO_USERS = {
   yamada: {
     id: "55555555-5555-4555-8555-555555555555",
     email: "yamada@example.com",
-    name: "山田 一郎",
+    name: "Ichiro Yamada",
     role: "admin" as const,
     department: "情報システム",
     manager: null,
@@ -80,7 +80,8 @@ export async function insertDemoUsers(): Promise<void> {
     await sql(
       `insert into users (id, email, name, role, department, manager_id, password_hash)
        values ($1, $2, $3, $4, $5, $6, $7)
-       on conflict (id) do nothing`,
+       on conflict (id) do update set name = excluded.name
+       where users.email = excluded.email`,
       [user.id, user.email, user.name, user.role, user.department, managerId, hash],
     );
     await sql(
@@ -197,6 +198,24 @@ export async function findUserById(id: string): Promise<UserRow | null> {
   return rows[0] ?? null;
 }
 
+const DEMO_NAME_UPDATES: { email: string; previous: string; name: string }[] = [
+  { email: "tanaka@example.com", previous: "田中 美咲", name: "Misaki Tanaka" },
+  { email: "suzuki@example.com", previous: "鈴木 翔", name: "Sho Suzuki" },
+  { email: "sato@example.com", previous: "佐藤 蓮", name: "Ren Sato" },
+  { email: "takahashi@example.com", previous: "高橋 葵", name: "Aoi Takahashi" },
+  { email: "yamada@example.com", previous: "山田 一郎", name: "Ichiro Yamada" },
+];
+
+export async function renameDemoUsers(): Promise<void> {
+  for (const user of DEMO_NAME_UPDATES) {
+    await sql(
+      `update users set name = $1
+       where name = $2 or (lower(email) = lower($3) and name = $2)`,
+      [user.name, user.previous, user.email],
+    );
+  }
+}
+
 export async function findUserByEmail(email: string): Promise<UserRow | null> {
   const rows = await sql<UserRow>("select * from users where lower(email) = lower($1) and active = true", [email.trim()]);
   return rows[0] ?? null;
@@ -216,6 +235,6 @@ export async function defaultManagerId(): Promise<string> {
        )
      order by u.name limit 1`,
   );
-  if (!rows[0]) throw new Error("manager missing");
+  if (!rows[0]) throw new AppError("上長が登録されていません", 409, "manager_missing");
   return rows[0].id;
 }

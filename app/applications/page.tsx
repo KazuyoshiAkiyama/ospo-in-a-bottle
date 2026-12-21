@@ -5,6 +5,7 @@ import { canCreate, listApplications } from "@/src/server/applications";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
 import { listActiveUsers } from "@/src/server/users";
 import { hasRole } from "@/src/server/workflow";
@@ -15,8 +16,9 @@ import { messages, statusLabel, typeLabel } from "@/src/shared/messages";
 type Search = { status?: string; type?: string; applicant?: string; fiscalYear?: string; q?: string };
 
 export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   const query = await searchParams;
   const settings = await getSettings();
@@ -153,4 +155,5 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
       ) : null}
     </>
   );
+  });
 }

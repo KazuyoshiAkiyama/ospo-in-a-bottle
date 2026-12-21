@@ -1,6 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ensureBootstrapped } from "./bootstrap";
+import { AppError } from "./errors";
 import { actorForViewer, actorFromSession, resolveAuthMode } from "./session";
 import type { Actor } from "./types";
 
@@ -20,12 +21,17 @@ export async function getOptionalActor(): Promise<Actor | null> {
     };
     const identity = await getIdentity(headerList);
     if (!identity?.verified || identity.kind === "key") return null;
-    return actorForViewer({
-      sub: String(identity.sub),
-      stage: identity.stage === "preview" ? "preview" : "production",
-      email: identity.email,
-      name: identity.name,
-    });
+    try {
+      return await actorForViewer({
+        sub: String(identity.sub),
+        stage: identity.stage === "preview" ? "preview" : "production",
+        email: identity.email,
+        name: identity.name,
+      });
+    } catch (error) {
+      if (error instanceof AppError && error.status < 500) return null;
+      throw error;
+    }
   }
   const jar = await cookies();
   const sessionId = jar.get("ospo_session")?.value;

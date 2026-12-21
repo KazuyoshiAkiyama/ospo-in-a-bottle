@@ -1,6 +1,7 @@
 import { TrainingForm } from "@/components/training-form";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
 import { listTraining, canRecordTraining } from "@/src/server/training";
 import { listActiveUsers } from "@/src/server/users";
@@ -8,8 +9,9 @@ import { formatDateTime } from "@/src/shared/format";
 import { messages } from "@/src/shared/messages";
 
 export default async function TrainingPage() {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   const settings = await getSettings();
   const records = await listTraining(actor);
@@ -55,4 +57,5 @@ export default async function TrainingPage() {
       </section>
     </>
   );
+  });
 }

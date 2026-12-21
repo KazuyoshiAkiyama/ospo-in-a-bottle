@@ -3,12 +3,14 @@ import { EventRecommendForm } from "@/components/event-forms";
 import { listEvents } from "@/src/server/events";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { hasRole } from "@/src/server/workflow";
 import { eventStatusLabel, messages } from "@/src/shared/messages";
 
 export default async function EventsPage() {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   const events = await listEvents(actor);
   const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
@@ -52,4 +54,5 @@ export default async function EventsPage() {
       </section>
     </>
   );
+  });
 }

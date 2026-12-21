@@ -2,13 +2,15 @@ import Link from "next/link";
 import { TicketForm } from "@/components/ticket-forms";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { listTickets } from "@/src/server/tickets";
 import { hasRole } from "@/src/server/workflow";
 import { messages, ticketStatusLabel } from "@/src/shared/messages";
 
 export default async function TicketsPage() {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   const tickets = await listTickets(actor);
   const canOpen = hasRole(actor, "developer") || hasRole(actor, "admin");
@@ -51,4 +53,5 @@ export default async function TicketsPage() {
       </section>
     </>
   );
+  });
 }

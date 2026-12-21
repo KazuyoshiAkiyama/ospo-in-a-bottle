@@ -62,6 +62,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     );
   } catch (error) {
     if (error instanceof AppError && error.status === 404) notFound();
-    throw error;
+    console.error(error instanceof Error ? error.message : "ticket page failed");
+    return <p>{m.errorTitle}</p>;
   }
 }

@@ -3,6 +3,7 @@ import { canWriteAmounts, listAmounts } from "@/src/server/amounts";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
 import { formatDate, formatDateTime, formatYen } from "@/src/shared/format";
 import { categoryLabel, messages } from "@/src/shared/messages";
@@ -10,8 +11,9 @@ import { categoryLabel, messages } from "@/src/shared/messages";
 type Search = { fiscalYear?: string; category?: string; q?: string };
 
 export default async function AmountsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   const query = await searchParams;
   const settings = await getSettings();
@@ -120,4 +122,5 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
       ) : null}
     </>
   );
+  });
 }

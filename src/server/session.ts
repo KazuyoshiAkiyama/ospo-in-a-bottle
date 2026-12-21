@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { asIso, sql } from "./db";
 import { AppError } from "./errors";
 import { loadAuthFile } from "./config";
@@ -96,9 +96,7 @@ export async function actorForViewer(viewer: {
 }): Promise<Actor> {
   const settings = await getSettings();
   if (!settings.demoMode) {
-    const email = viewer.email?.trim() ?? "";
-    if (!email) throw new AppError("サインイン情報にメールアドレスがありません", 403, "forbidden");
-    const created = await findOrCreateAccount(email, viewer.name ?? "");
+    const created = await accountForViewer(viewer);
     const account = (await viewerOwnsApp(viewer.sub, viewer.stage)) ? await ensureAdminRole(created.id) : created;
     return actorFromRow(account, { authMode: "cursor", viewerSub: viewer.sub, stage: viewer.stage });
   }
@@ -141,6 +139,24 @@ export async function actAs(actor: Actor, userId: string, sessionId: string | nu
 
 function viewerKey(sub: string, stage: "production" | "preview"): string {
   return stage === "preview" ? `preview:${sub}` : sub;
+}
+
+async function accountForViewer(viewer: { sub: string; stage: "production" | "preview"; email?: string; name?: string }) {
+  const email = viewer.email?.trim() ?? "";
+  if (email) return findOrCreateAccount(email, viewer.name ?? "");
+  const key = viewerKey(viewer.sub, viewer.stage);
+  const linked = await sql<{ user_id: string }>("select user_id from viewer_actors where viewer_sub = $1", [key]);
+  if (linked[0]) {
+    const user = await findUserById(linked[0].user_id);
+    if (user) return user;
+  }
+  const digest = createHash("sha256").update(key).digest("hex").slice(0, 24);
+  const created = await findOrCreateAccount(`viewer-${digest}@users.invalid`, viewer.name?.trim() || "Viewer");
+  await sql(
+    "insert into viewer_actors (viewer_sub, user_id) values ($1, $2) on conflict (viewer_sub) do nothing",
+    [key, created.id],
+  );
+  return created;
 }
 
 async function viewerOwnsApp(sub: string, stage: "production" | "preview"): Promise<boolean> {

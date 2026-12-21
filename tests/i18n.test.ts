@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadForm, loadWorkflow } from "../src/server/config";
 import { parseLocale } from "../src/shared/locale";
-import { messages, statusLabel, translateError } from "../src/shared/messages";
+import { messages, statusLabel, translateError, translateFieldErrors, warningText } from "../src/shared/messages";
 import { textOf } from "../src/shared/text";
 
 test("言語は en だけ英語で、それ以外は日本語", () => {
@@ -43,4 +43,6 @@ test("画面の辞書と状態名は日本語と英語で切り替わる", () =>
   assert.equal(statusLabel("ospo_review", "en"), "OSPO review");
   assert.equal(translateError("ログインできませんでした", "en"), "Could not sign in");
   assert.equal(translateError("ログインできませんでした", "ja"), "ログインできませんでした");
+  assert.equal(warningText(undefined as unknown as string, "en"), "");
+  assert.equal(translateFieldErrors({ title: 1 as unknown as string }, { title: "Title" }, "en").title, "The request could not be completed.");
 });

@@ -108,8 +108,7 @@ async function localOrThrow(): Promise<LocalDb> {
 }
 
 async function startLocal(): Promise<LocalDb> {
-  const specifier = "@electric-sql/pglite";
-  const mod = (await import(specifier)) as { PGlite: new (dataDir?: string) => LocalDb };
+  const mod = (await import("@electric-sql/pglite")) as unknown as { PGlite: new (dataDir?: string) => LocalDb };
   const db = new mod.PGlite(localDataDir());
   try {
     await migrateLocal(db);
@@ -167,7 +166,9 @@ export async function migratePostgres(): Promise<void> {
 }
 
 async function migrationFiles(): Promise<string[]> {
-  return (await readdir(path.join(process.cwd(), "migrations")).catch(() => [])).filter((file) => file.endsWith(".sql")).sort();
+  const files = (await readdir(path.join(process.cwd(), "migrations")).catch(() => [])).filter((file) => file.endsWith(".sql")).sort();
+  if (files.length === 0) throw new Error("migrations are missing");
+  return files;
 }
 
 export async function readyDatabase(): Promise<void> {

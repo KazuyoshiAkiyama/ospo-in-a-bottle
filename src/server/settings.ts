@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { AppError } from "./errors";
 import { educationFrom, eventsFrom, loadSettingsFile, prereviewFrom, resolveDemoMode, validateSettings } from "./config";
 import type { AppType, EducationSettings, EventSettings, Policy, PrereviewSettings, StoredSettings } from "./types";
 
@@ -13,7 +14,14 @@ type SettingsRow = {
 };
 
 function readExtra(value: unknown): { education?: Partial<EducationSettings>; prereview?: Partial<PrereviewSettings>; events?: Partial<EventSettings> } {
-  const parsed = typeof value === "string" ? JSON.parse(value) : value;
+  let parsed: unknown = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
   if (!parsed || typeof parsed !== "object") return {};
   return parsed as { education?: Partial<EducationSettings>; prereview?: Partial<PrereviewSettings>; events?: Partial<EventSettings> };
 }
@@ -55,6 +63,7 @@ export async function ensureDefaultSettings(): Promise<void> {
 export async function getSettings(): Promise<StoredSettings> {
   await ensureDefaultSettings();
   const rows = await sql<SettingsRow>("select * from settings where id = 1");
+  if (!rows[0]) throw new AppError("設定を読めません", 503, "settings");
   return mapSettings(rows[0]);
 }
 

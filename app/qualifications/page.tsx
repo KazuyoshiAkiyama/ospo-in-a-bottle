@@ -2,13 +2,15 @@ import Link from "next/link";
 import { QualificationApplyForm } from "@/components/prereview-forms";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { listQualifications } from "@/src/server/prereview";
 import { hasRole } from "@/src/server/workflow";
 import { messages, qualificationStatusLabel } from "@/src/shared/messages";
 
 export default async function QualificationsPage() {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   const items = await listQualifications(actor);
   const canApply = hasRole(actor, "developer") || hasRole(actor, "admin");
@@ -53,4 +55,5 @@ export default async function QualificationsPage() {
       </section>
     </>
   );
+  });
 }

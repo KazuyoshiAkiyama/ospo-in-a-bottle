@@ -187,6 +187,7 @@ export default async function ApplicationPage({
   } catch (error) {
     if (error instanceof AppError && error.status === 404) notFound();
     if (error instanceof AppError && error.status === 403) return <p>{m.forbiddenView}</p>;
-    throw error;
+    console.error(error instanceof Error ? error.message : "application page failed");
+    return <p>{m.errorTitle}</p>;
   }
 }

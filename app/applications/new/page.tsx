@@ -7,6 +7,7 @@ import { getEvent } from "@/src/server/events";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { getSettings, policyFor } from "@/src/server/settings";
 import type { AppType } from "@/src/server/types";
 import { localizeFormUi } from "@/src/shared/form-ui";
@@ -18,9 +19,10 @@ export default async function NewApplicationPage({
 }: {
   searchParams: Promise<{ type?: string; eventId?: string }>;
 }) {
+  const locale = await getLocale();
+  return guardedPage(locale, async () => {
   const actor = await requireActor();
   if (!canCreate(actor)) redirect("/applications");
-  const locale = await getLocale();
   const m = messages(locale);
   const { type, eventId } = await searchParams;
   if (type === "event_attendance" || type === "event_talk" || type === "sponsorship") {
@@ -47,6 +49,7 @@ export default async function NewApplicationPage({
     );
   }
   return <FormFor type={type} />;
+  });
 }
 
 async function FormFor({

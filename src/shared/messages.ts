@@ -859,6 +859,7 @@ export function projectStatusLabel(status: string, locale: Locale): string {
 }
 
 export function warningText(message: string, locale: Locale): string {
+  if (typeof message !== "string") return "";
   if (locale !== "en") return message;
   const stale = message.match(/^最終更新から (\d+) 日たっています$/);
   if (stale) return `Last update was ${stale[1]} days ago`;
@@ -1056,6 +1057,10 @@ export function translateFieldErrors(
   const next: Record<string, string> = {};
   for (const [key, message] of Object.entries(fields)) {
     const label = labels[key] ?? key;
+    if (typeof message !== "string") {
+      next[key] = "The request could not be completed.";
+      continue;
+    }
     if (message.includes("数値")) next[key] = `${label} must be a number`;
     else if (message.includes("日付")) next[key] = `${label} must be a date`;
     else if (message.includes("長すぎ")) next[key] = `${label} is too long`;

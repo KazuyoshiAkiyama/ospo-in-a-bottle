@@ -5,14 +5,16 @@ import { listInsightAlerts } from "@/src/server/insight";
 import { getLocale } from "@/src/server/locale";
 import { listNotices } from "@/src/server/notices";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
 import { formatDateTime } from "@/src/shared/format";
 import { messages, noticeTitle, roleLabel, statusLabel, typeLabel, warningText } from "@/src/shared/messages";
 
 export default async function HomePage() {
+  const locale = await getLocale();
+  return guardedPage(locale, async () => {
   const actor = await requireActor();
   const settings = await getSettings();
-  const locale = await getLocale();
   const m = messages(locale);
   const [inbox, progress, notices, alerts] = await Promise.all([
     listInbox(actor),
@@ -99,4 +101,5 @@ export default async function HomePage() {
       </div>
     </>
   );
+  });
 }

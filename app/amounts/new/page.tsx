@@ -4,12 +4,15 @@ import { canWriteAmounts } from "@/src/server/amounts";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
 import { messages } from "@/src/shared/messages";
 
 export default async function NewAmountPage() {
+  const locale = await getLocale();
+  return guardedPage(locale, async () => {
   const actor = await requireActor();
-  const m = messages(await getLocale());
+  const m = messages(locale);
   if (!canWriteAmounts(actor)) {
     return (
       <>
@@ -32,4 +35,5 @@ export default async function NewAmountPage() {
       </div>
     </>
   );
+  });
 }

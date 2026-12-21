@@ -141,7 +141,7 @@ test("プレビューでは変更できない", async () => {
 test("デモ利用者はパスワードで入れる", async () => {
   const actor = await loginWithPassword("tanaka@example.com", "demo");
   assert.equal(actor.role, "developer");
-  assert.equal(actor.name, "田中 美咲");
+  assert.equal(actor.name, "Misaki Tanaka");
   await assert.rejects(
     () => loginWithPassword("tanaka@example.com", "wrong"),
     (error: unknown) => error instanceof AppError && error.code === "login",

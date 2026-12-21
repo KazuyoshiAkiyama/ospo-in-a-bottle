@@ -5,12 +5,14 @@ import { AppError } from "@/src/server/errors";
 import { getEvent } from "@/src/server/events";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { hasRole } from "@/src/server/workflow";
 import { eventStatusLabel, messages } from "@/src/shared/messages";
 
 export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   const { id } = await params;
   const event = await getEvent(actor, id).catch((error: unknown) => {
@@ -59,4 +61,5 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
       ) : null}
     </>
   );
+  });
 }

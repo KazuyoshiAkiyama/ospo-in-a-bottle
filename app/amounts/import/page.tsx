@@ -3,12 +3,14 @@ import { ImportPanel } from "@/components/import-panel";
 import { canWriteAmounts, listImports } from "@/src/server/amounts";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { formatDateTime } from "@/src/shared/format";
 import { messages } from "@/src/shared/messages";
 
 export default async function ImportPage() {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   if (!canWriteAmounts(actor)) {
     return (
@@ -47,4 +49,5 @@ export default async function ImportPage() {
       </div>
     </>
   );
+  });
 }

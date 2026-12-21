@@ -22,11 +22,11 @@ make demo
 
 | 名前 | ロール | メール |
 | --- | --- | --- |
-| 田中 美咲 | 申請者 | tanaka@example.com |
-| 鈴木 翔 | 上長 | suzuki@example.com |
-| 佐藤 蓮 | OSPO | sato@example.com |
-| 高橋 葵 | 法務 | takahashi@example.com |
-| 山田 一郎 | 管理者 | yamada@example.com |
+| Misaki Tanaka | 申請者 | tanaka@example.com |
+| Sho Suzuki | 上長 | suzuki@example.com |
+| Ren Sato | OSPO | sato@example.com |
+| Aoi Takahashi | 法務 | takahashi@example.com |
+| Ichiro Yamada | 管理者 | yamada@example.com |
 
 パスワードログインも使えます。初期パスワードは `demo` です。変えたいときは `DEV_LOGIN_PASSWORD` を渡します。
 

@@ -6,6 +6,7 @@ import { verifyAuditChain } from "@/src/server/audit";
 import { loadPluginsFile } from "@/src/server/config";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
 import { requireActor } from "@/src/server/page-actor";
+import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
 import { listActiveUsers, loadRoles } from "@/src/server/users";
 import { hasRole } from "@/src/server/workflow";
@@ -13,8 +14,9 @@ import { getLocale } from "@/src/server/locale";
 import { messages } from "@/src/shared/messages";
 
 export default async function SettingsPage() {
-  const actor = await requireActor();
   const locale = await getLocale();
+  return guardedPage(locale, async () => {
+  const actor = await requireActor();
   const m = messages(locale);
   const settings = await getSettings();
   const windowInfo = fiscalWindow(settings);
@@ -89,4 +91,5 @@ export default async function SettingsPage() {
       {admin ? <RoleAssign people={people} /> : null}
     </>
   );
+  });
 }
