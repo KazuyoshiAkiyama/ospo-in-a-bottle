@@ -37,21 +37,29 @@ function copyFrom(m: ReturnType<typeof messages>): NavCopy {
 }
 
 export async function Shell({ actor, children }: { actor: Actor; children: React.ReactNode }) {
-  const settings = await getSettings();
   const locale = await getLocale();
   const m = messages(locale);
+  let settings;
+  let inbox;
+  let people: { id: string; role: string; roleLabel: string }[] = [];
+  try {
+    settings = await getSettings();
+    inbox = await listInbox(actor);
+    people =
+      settings.demoMode && actor.authMode !== "oidc"
+        ? (await listActiveUsers())
+            .map((user) => ({ id: user.id, role: user.role, roleLabel: roleLabel(user.role, locale) }))
+            .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+        : [];
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "shell failed");
+    return <p>{m.errorTitle}</p>;
+  }
   const windowInfo = fiscalWindow(settings);
-  const inbox = await listInbox(actor);
   const pending = reviewCount(inbox);
   const copy = copyFrom(m);
   const groups = navigationFor(actor.roles, copy, pending);
   const tabs = mobileTabs(actor.roles, copy, pending);
-  const people =
-    settings.demoMode && actor.authMode !== "oidc"
-      ? (await listActiveUsers())
-          .map((user) => ({ id: user.id, role: user.role, roleLabel: roleLabel(user.role, locale) }))
-          .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
-      : [];
 
   return (
     <Suspense>

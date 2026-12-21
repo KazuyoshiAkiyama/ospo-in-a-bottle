@@ -44,7 +44,19 @@ export function canWriteAmounts(actor: Actor): boolean {
   return hasRole(actor, "ospo") || hasRole(actor, "admin");
 }
 
-export async function listAmounts(filters: { fiscalYear?: number; category?: string; q?: string }): Promise<{ items: AmountItem[]; totalJpy: number }> {
+export function canViewAmounts(actor: Actor): boolean {
+  return canWriteAmounts(actor);
+}
+
+function assertAmountsAccess(actor: Actor): void {
+  if (!canViewAmounts(actor)) throw new AppError("金額を見る権限がありません", 403, "forbidden");
+}
+
+export async function listAmounts(
+  actor: Actor,
+  filters: { fiscalYear?: number; category?: string; q?: string },
+): Promise<{ items: AmountItem[]; totalJpy: number }> {
+  assertAmountsAccess(actor);
   const params: unknown[] = [];
   const where = ["replaced_at is null"];
   if (filters.fiscalYear && Number.isInteger(filters.fiscalYear)) {
@@ -74,7 +86,8 @@ export async function listAmounts(filters: { fiscalYear?: number; category?: str
   return { items, totalJpy: items.reduce((sum, item) => sum + item.amountJpy, 0) };
 }
 
-export async function listImports(): Promise<ImportBatch[]> {
+export async function listImports(actor: Actor): Promise<ImportBatch[]> {
+  assertAmountsAccess(actor);
   const rows = await sql<Record<string, unknown>>(
     `select id, filename, row_count, mode, status, confirm_reason, imported_at, profile_id, profile_version
      from amount_imports order by imported_at desc limit 20`,

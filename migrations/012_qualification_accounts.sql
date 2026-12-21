@@ -66,9 +66,15 @@ where developer_id = '11111111-1111-4111-8111-111111111111'
   and cardinality(scopes) = 0
   and exists (select 1 from users where id = '33333333-3333-4333-8333-333333333333');
 
+-- A developer can already have more than one qualification (a renewal, a return, a second application).
+-- Attach each demo account to the latest qualification only, and never reuse an account id.
 insert into qualification_accounts (id, qualification_id, platform, handle, profile_url, company_email_linked, cla_dco_linked)
 select v.id::uuid, q.id, v.platform, v.handle, v.profile_url, true, true
-from qualifications q
+from (
+  select distinct on (developer_id) id, developer_id
+  from qualifications
+  order by developer_id, created_at desc, id desc
+) q
 join (
   values
     ('11111111-1111-4111-8111-111111111111', '77777777-7777-4777-8777-777777777701', 'github', 'misaki-tanaka-dev', 'https://github.com/misaki-tanaka-dev'),
@@ -82,4 +88,7 @@ join (
 where not exists (
   select 1 from qualification_accounts a
   where a.qualification_id = q.id and a.platform = v.platform and a.handle = v.handle
+)
+and not exists (
+  select 1 from qualification_accounts a where a.id = v.id::uuid
 );

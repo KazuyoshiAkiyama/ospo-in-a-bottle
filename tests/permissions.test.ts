@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { beforeEach, test } from "node:test";
-import { createManualAmount } from "../src/server/amounts";
+import { createManualAmount, listAmounts, listImports } from "../src/server/amounts";
 import { createApplication, getApplication, listApplications, transitionApplication } from "../src/server/applications";
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
@@ -113,6 +113,33 @@ test("金額の登録は OSPO と管理者だけができる", async () => {
     occurredOn: `${year}-05-02`,
   });
   assert.ok(created.id);
+});
+
+test("金額一覧は OSPO と管理者だけが読める", async () => {
+  const year = await fiscalYearNow();
+  await createManualAmount(actorOf("sato"), {
+    fiscalYear: year,
+    category: "sponsor",
+    title: "権限確認の協賛",
+    amountJpy: 1500,
+    occurredOn: `${year}-05-03`,
+  });
+  for (const role of ["tanaka", "suzuki", "takahashi"] as const) {
+    await assert.rejects(
+      () => listAmounts(actorOf(role), {}),
+      (error: unknown) => error instanceof AppError && error.status === 403 && error.code === "forbidden",
+    );
+    await assert.rejects(
+      () => listImports(actorOf(role)),
+      (error: unknown) => error instanceof AppError && error.status === 403 && error.code === "forbidden",
+    );
+  }
+  const ospo = await listAmounts(actorOf("sato"), {});
+  const admin = await listAmounts(actorOf("yamada"), {});
+  assert.equal(ospo.items.some((item) => item.title === "権限確認の協賛"), true);
+  assert.equal(admin.items.some((item) => item.title === "権限確認の協賛"), true);
+  assert.equal((await listImports(actorOf("sato"))).length >= 0, true);
+  assert.equal((await listImports(actorOf("yamada"))).length >= 0, true);
 });
 
 test("プレビューでは変更できない", async () => {

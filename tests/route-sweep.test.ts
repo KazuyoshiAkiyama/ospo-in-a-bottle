@@ -261,3 +261,119 @@ test("デモモードがオフの本番サーバーはロール切替を 403 に
     child.kill("SIGKILL");
   }
 });
+
+test("資格が複数ある既存DBへ上げても本番サーバーは 500 を返さず、金額一覧は権限で止まる", { timeout: 180_000 }, async (t) => {
+  if (!existsSync(".next/BUILD_ID")) {
+    t.skip("先に npm run build が必要です");
+    return;
+  }
+  const port = 3464;
+  const base = `http://127.0.0.1:${port}`;
+  const databaseUrl = await prepareDatabase("sweep_upgrade");
+  if (!databaseUrl) {
+    t.skip("移行確認用の PostgreSQL がありません");
+    return;
+  }
+  const admin = new pg.Client({ connectionString: databaseUrl });
+  await admin.connect();
+  try {
+    const { readdir, readFile } = await import("node:fs/promises");
+    const names = (await readdir(path.join(process.cwd(), "migrations")))
+      .filter((file) => file.endsWith(".sql") && file < "012_qualification_accounts.sql")
+      .sort();
+    await admin.query("create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())");
+    for (const file of names) {
+      await admin.query(await readFile(path.join(process.cwd(), "migrations", file), "utf8"));
+      await admin.query("insert into schema_migrations (name) values ($1)", [file]);
+    }
+    await admin.query(`
+      insert into users (id, email, name, role, department, manager_id) values
+        ('11111111-1111-4111-8111-111111111111', 'tanaka@example.com', 'Misaki Tanaka', 'developer', '開発部', '22222222-2222-4222-8222-222222222222'),
+        ('22222222-2222-4222-8222-222222222222', 'suzuki@example.com', 'Sho Suzuki', 'manager', '開発部', null),
+        ('33333333-3333-4333-8333-333333333333', 'sato@example.com', 'Ren Sato', 'ospo', 'オープンソース推進室', null),
+        ('44444444-4444-4444-8444-444444444444', 'takahashi@example.com', 'Aoi Takahashi', 'legal', '法務部', null),
+        ('55555555-5555-4555-8555-555555555555', 'yamada@example.com', 'Ichiro Yamada', 'admin', '情報システム部', null)
+    `);
+    await admin.query(`
+      insert into qualifications (id, developer_id, status, manager_id, note, account_usage_confirmed, granted_at, expires_at, created_at)
+      values
+        ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', '11111111-1111-4111-8111-111111111111', 'qualified', '22222222-2222-4222-8222-222222222222', '最初の資格', true, now() - interval '13 months', now() - interval '1 month', now() - interval '13 months'),
+        ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', '11111111-1111-4111-8111-111111111111', 'qualified', '22222222-2222-4222-8222-222222222222', '更新した資格', true, now(), now() + interval '11 months', now())
+    `);
+    await admin.query(`
+      insert into amounts (id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on, reference_no, note, source_kind, source_label, imported_at, created_by)
+      values ('cccccccc-cccc-4ccc-8ccc-ccccccccccc1', 2026, 'sponsor', '漏れてはいけない協賛', 'Example', 88000, '2026-05-01', 'R-1', '', 'manual', '手入力', now(), '33333333-3333-4333-8333-333333333333')
+    `);
+  } finally {
+    await admin.end();
+  }
+
+  const { child, log } = startServer(port, databaseUrl, false);
+  try {
+    await waitForServer(child, base);
+    const health = await fetch(`${base}/api/health`);
+    await assertNoServerError(health, "upgrade health");
+    assert.equal(health.status, 200);
+
+    const roles = [
+      ["developer", "11111111-1111-4111-8111-111111111111", false],
+      ["manager", "22222222-2222-4222-8222-222222222222", false],
+      ["legal", "44444444-4444-4444-8444-444444444444", false],
+      ["ospo", "33333333-3333-4333-8333-333333333333", true],
+      ["admin", "55555555-5555-4555-8555-555555555555", true],
+    ] as const;
+    for (const [role, userId, allowed] of roles) {
+      const jar: Jar = new Map();
+      const login = await hit(base, jar, "/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      await assertNoServerError(login, `${role} upgrade login`);
+      assert.equal(login.status, 200);
+      for (const lang of ["ja", "en"] as const) {
+        jar.set("ospo_lang", lang);
+        for (const pathName of ["/", "/qualifications", "/events", "/applications", "/projects", "/tickets", "/training", "/amounts", "/amounts/new", "/amounts/import", "/settings"]) {
+          const response = await hit(base, jar, pathName);
+          const body = await assertNoServerError(response, `${lang} ${role} ${pathName}`);
+          if (pathName === "/amounts") {
+            assert.equal(body.includes("漏れてはいけない協賛"), allowed, `${role} amounts leak`);
+            if (!allowed) {
+              assert.equal(body.includes("金額を見る権限がありません") || body.includes("You cannot view amounts"), true);
+            }
+          }
+          if (pathName === "/events" && lang === "ja") {
+            assert.equal(body.includes("公開する"), false);
+            assert.equal(body.includes("公開中のイベント"), false);
+          }
+        }
+      }
+      const sample = await hit(base, jar, "/api/amounts/sample");
+      await assertNoServerError(sample, `${role} amounts sample`);
+      assert.equal(sample.status, allowed ? 200 : 403);
+      const created = await hit(base, jar, "/api/amounts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ fiscalYear: 2026, category: "sponsor", title: "権限", amountJpy: 1000, occurredOn: "2026-05-02" }),
+      });
+      await assertNoServerError(created, `${role} amounts create`);
+      assert.equal(created.status, allowed ? 200 : 403);
+    }
+
+    const check = new pg.Client({ connectionString: databaseUrl });
+    await check.connect();
+    try {
+      const applied = await check.query("select name from schema_migrations where name >= '012' order by name");
+      assert.deepEqual(
+        applied.rows.map((row: { name: string }) => row.name),
+        ["012_qualification_accounts.sql", "013_tanaka_qualification.sql", "014_qualification_upgrade_repair.sql"],
+      );
+    } finally {
+      await check.end();
+    }
+  } catch (error) {
+    throw new Error(`${error instanceof Error ? error.message : error}\n${log().slice(-1500)}`);
+  } finally {
+    child.kill("SIGKILL");
+  }
+});

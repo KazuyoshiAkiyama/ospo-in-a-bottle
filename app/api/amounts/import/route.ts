@@ -1,4 +1,4 @@
-import { importAmounts } from "@/src/server/amounts";
+import { canWriteAmounts, importAmounts } from "@/src/server/amounts";
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
 
@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   return withActor(request, async (actor) => {
+    if (!canWriteAmounts(actor)) throw new AppError("CSVを取り込めるのは OSPO と管理者です", 403, "forbidden");
     const form = await request.formData();
     const file = form.get("file");
     if (!(file instanceof File)) throw new AppError("ファイルを選んでください", 400, "file_missing");

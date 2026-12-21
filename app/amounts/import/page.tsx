@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ImportPanel } from "@/components/import-panel";
-import { canWriteAmounts, listImports } from "@/src/server/amounts";
+import { canViewAmounts, listImports } from "@/src/server/amounts";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
@@ -12,16 +12,15 @@ export default async function ImportPage() {
   return guardedPage(locale, async () => {
   const actor = await requireActor();
   const m = messages(locale);
-  if (!canWriteAmounts(actor)) {
+  if (!canViewAmounts(actor)) {
     return (
       <>
         <h1>{m.csvImport}</h1>
-        <p>{m.amountsImportOnly}</p>
-        <Link href="/amounts">{m.backToAmounts}</Link>
+        <p>{m.amountsDenied}</p>
       </>
     );
   }
-  const imports = await listImports();
+  const imports = await listImports(actor);
   return (
     <>
       <p className="eyebrow">

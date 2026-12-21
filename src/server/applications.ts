@@ -145,7 +145,7 @@ export async function planApplicationDraft(input: {
       [input.eventId],
     );
     const event = linked[0];
-    if (!event || event.status !== "published") throw new AppError("公開中のイベントだけ申請できます", 400, "validation");
+    if (!event || event.status !== "published") throw new AppError("登録済みのイベントだけ申請できます", 400, "validation");
     if (Number(event.fiscal_year) !== input.fiscalYear) throw new AppError("イベントの年度と申請の年度が違います", 400, "validation");
   }
   const applicant = input.applicant ?? input.actor;

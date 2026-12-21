@@ -13,7 +13,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const STATUS_LABEL: Record<string, string> = {
   candidate: "候補",
-  published: "公開中",
+  published: "登録済み",
   rejected: "不採用",
   archived: "終了",
 };
@@ -195,7 +195,7 @@ async function changeEvent(
 }
 
 export async function publishEvent(input: { actor: Actor; eventId: string }): Promise<void> {
-  if (!isOspo(input.actor)) throw new AppError("公開できるのは OSPO です", 403, "forbidden");
+  if (!isOspo(input.actor)) throw new AppError("登録できるのは OSPO です", 403, "forbidden");
   await withTransaction((tx) => changeEvent(tx, { id: input.eventId, from: ["candidate"], to: "published", actor: input.actor, action: "publish" }));
 }
 
@@ -221,7 +221,7 @@ export async function applyToEvent(input: {
     throw new AppError("申請種別が不正です", 400, "validation");
   }
   const event = await getEvent(input.actor, input.eventId);
-  if (event.status !== "published") throw new AppError("公開中のイベントだけ申請できます", 400, "validation");
+  if (event.status !== "published") throw new AppError("登録済みのイベントだけ申請できます", 400, "validation");
   const extra = input.data ?? {};
   return createApplication({
     actor: input.actor,

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { canWriteAmounts, listAmounts } from "@/src/server/amounts";
+import { canViewAmounts, canWriteAmounts, listAmounts } from "@/src/server/amounts";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -15,11 +15,19 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
   return guardedPage(locale, async () => {
   const actor = await requireActor();
   const m = messages(locale);
+  if (!canViewAmounts(actor)) {
+    return (
+      <>
+        <h1>{m.pageAmounts}</h1>
+        <p>{m.amountsDenied}</p>
+      </>
+    );
+  }
   const query = await searchParams;
   const settings = await getSettings();
   const years = yearChoices(settings, "search");
   const fiscalYear = query.fiscalYear ? Number(query.fiscalYear) : undefined;
-  const { items, totalJpy } = await listAmounts({
+  const { items, totalJpy } = await listAmounts(actor, {
     fiscalYear: Number.isInteger(fiscalYear) ? fiscalYear : undefined,
     category: query.category,
     q: query.q,

@@ -17,7 +17,7 @@ export default async function NewAmountPage() {
     return (
       <>
         <h1>{m.manualAmountTitle}</h1>
-        <p>{m.amountsWriters}</p>
+        <p>{m.amountsDenied}</p>
       </>
     );
   }

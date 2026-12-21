@@ -26,10 +26,10 @@ test("正常なCSVは全行入り、1行でも不正なら1件も入らない", 
     reason: "",
   });
   assert.equal(imported.rowCount, 2);
-  const batches = await listImports();
+  const batches = await listImports(actorOf("sato"));
   assert.equal(batches[0]?.profileId, "accounting-default");
   assert.equal(batches[0]?.profileVersion, 1);
-  const listed = await listAmounts({});
+  const listed = await listAmounts(actorOf("sato"), {});
   assert.equal(listed.items.length, 2);
   assert.equal(listed.items.find((item) => item.referenceNo === "A-2")?.title, "カンファレンス, 春");
   assert.equal(listed.totalJpy, 3000);
@@ -59,7 +59,7 @@ test("正常なCSVは全行入り、1行でも不正なら1件も入らない", 
       return true;
     },
   );
-  assert.equal((await listAmounts({})).items.length, 2);
+  assert.equal((await listAmounts(actorOf("sato"), {})).items.length, 2);
 });
 
 test("英語の列名でも同じ定義で取り込める", async () => {
@@ -87,7 +87,7 @@ test("同じファイルは警告になり、理由つきで追加か置換を�
     () => importAmounts({ actor: actorOf("sato"), filename: "twice.csv", bytes, confirm: false, mode: "add", reason: "" }),
     (error: unknown) => error instanceof DuplicateImportError && error.duplicate.rowCount === 1,
   );
-  assert.equal((await listAmounts({})).items.length, 1);
+  assert.equal((await listAmounts(actorOf("sato"), {})).items.length, 1);
 
   await importAmounts({
     actor: actorOf("sato"),
@@ -97,7 +97,7 @@ test("同じファイルは警告になり、理由つきで追加か置換を�
     mode: "add",
     reason: "会計修正前の控えも残す",
   });
-  assert.equal((await listAmounts({})).items.length, 2);
+  assert.equal((await listAmounts(actorOf("sato"), {})).items.length, 2);
 
   await importAmounts({
     actor: actorOf("sato"),
@@ -107,9 +107,9 @@ test("同じファイルは警告になり、理由つきで追加か置換を�
     mode: "replace",
     reason: "最新の会計データに置き換える",
   });
-  const active = await listAmounts({});
+  const active = await listAmounts(actorOf("sato"), {});
   assert.equal(active.items.length, 1);
-  const imports = await listImports();
+  const imports = await listImports(actorOf("sato"));
   assert.equal(imports[0]?.confirmReason, "最新の会計データに置き換える");
   assert.equal(imports.filter((item) => item.status === "committed").length, 1);
 });
@@ -121,7 +121,7 @@ test("申請者はCSVを取り込めない", async () => {
     () => importAmounts({ actor: actorOf("tanaka"), filename: "no.csv", bytes, confirm: false, mode: "add", reason: "" }),
     (error: unknown) => error instanceof AppError && error.code === "forbidden",
   );
-  assert.equal((await listAmounts({})).items.length, 0);
+  assert.equal((await listAmounts(actorOf("sato"), {})).items.length, 0);
 });
 
 test("参照のみの年度が1行でもあるとファイル全体を拒否する", async () => {
@@ -137,7 +137,7 @@ test("参照のみの年度が1行でもあるとファイル全体を拒否す�
     () => importAmounts({ actor: actorOf("sato"), filename: "old.csv", bytes, confirm: false, mode: "add", reason: "" }),
     (error: unknown) => error instanceof AppError && error.code === "csv_invalid",
   );
-  assert.equal((await listAmounts({})).items.length, 0);
+  assert.equal((await listAmounts(actorOf("sato"), {})).items.length, 0);
 });
 
 test("同梱のサンプルCSVは取り込め、エラー例は1件も入らない", async () => {
@@ -153,7 +153,7 @@ test("同梱のサンプルCSVは取り込め、エラー例は1件も入らな�
     reason: "",
   });
   assert.equal(imported.rowCount, 4);
-  assert.equal((await listAmounts({})).items.some((item) => item.title.includes("大学共同研究")), true);
+  assert.equal((await listAmounts(actorOf("sato"), {})).items.some((item) => item.title.includes("大学共同研究")), true);
 
   const broken = await readFile(path.join(process.cwd(), "samples", "sponsor-amounts-errors.csv"));
   await assert.rejects(
@@ -168,7 +168,7 @@ test("同梱のサンプルCSVは取り込め、エラー例は1件も入らな�
       }),
     (error: unknown) => error instanceof AppError && error.code === "csv_invalid",
   );
-  assert.equal((await listAmounts({})).items.length, 4);
+  assert.equal((await listAmounts(actorOf("sato"), {})).items.length, 4);
 });
 
 function csv(rows: string[][]): string {

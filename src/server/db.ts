@@ -48,11 +48,13 @@ function assertRuntimeDatabase(): void {
 }
 
 export async function sql<T = Row>(text: string, params: unknown[] = []): Promise<T[]> {
+  if (!building()) await readyDatabase();
   const db = await connection();
   return db.query<T>(text, params);
 }
 
 export async function withTransaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+  if (!building()) await readyDatabase();
   assertRuntimeDatabase();
   if (usingPostgres()) {
     const pool = poolOrThrow();

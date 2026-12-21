@@ -33,7 +33,7 @@ async function act(actor: Actor, applicationId: string, action: WorkflowAction, 
   return transitionApplication({ actor, applicationId, action, comment, lockVersion: detail.lockVersion });
 }
 
-test("推薦したイベントを公開すると一覧に出て、詳細から申請できる", async () => {
+test("推薦したイベントを登録すると一覧に出て、詳細から申請できる", async () => {
   const id = await recommendEvent({
     actor: actorOf("tanaka"),
     title: "開発者会議",
