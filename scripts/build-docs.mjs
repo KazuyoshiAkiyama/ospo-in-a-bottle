@@ -16,6 +16,7 @@ const pages = [
   { file: "admin-guide.md", href: "admin-guide.html", title: "管理者ガイド" },
   { file: "licenses.md", href: "licenses.html", title: "サードパーティライセンス" },
 ];
+const demoNav = { href: "./demo/", title: "ライブデモ" };
 
 function escapeHtml(text) {
   return text
@@ -58,13 +59,13 @@ function renderMarkdown(source) {
       i += 1;
       continue;
     }
-    if (/^\|.+\|$/.test(line) && i + 1 < lines.length && /^\|[\s:-]+\|$/.test(lines[i + 1])) {
+    if (/^\|.+\|$/.test(line) && i + 1 < lines.length && /^\|[\s|:-]+\|$/.test(lines[i + 1]) && lines[i + 1].includes("-")) {
       const rows = [];
       while (i < lines.length && /^\|.+\|$/.test(lines[i])) {
         rows.push(lines[i]);
         i += 1;
       }
-      const body = rows.filter((row) => !/^\|[\s:-]+\|$/.test(row));
+      const body = rows.filter((row) => !(/^\|[\s|:-]+\|$/.test(row) && row.includes("-")));
       const cells = body.map((row) => row.slice(1, -1).split("|").map((cell) => cell.trim()));
       const [head, ...rest] = cells;
       html.push("<table><thead><tr>" + head.map((cell) => `<th>${inline(cell)}</th>`).join("") + "</tr></thead><tbody>");
@@ -111,7 +112,7 @@ function noticesTable() {
 }
 
 function layout(title, body, current) {
-  const nav = pages
+  const nav = [...pages, demoNav]
     .map((page) => `<a href="${page.href}"${page.href === current ? ' aria-current="page"' : ""}>${page.title}</a>`)
     .join("");
   return `<!doctype html>
@@ -218,13 +219,43 @@ if (existsSync(path.join(docsDir, "LICENSE"))) {
   cpSync(path.join(docsDir, "LICENSE"), path.join(outDir, "LICENSE"));
 }
 
-const htmlFiles = pages.map((page) => page.href);
+const demoSrc = path.join(root, "demo");
+const demoOut = path.join(outDir, "demo");
+for (const name of ["index.html", "demo.css", "demo.js"]) {
+  const source = path.join(demoSrc, name);
+  if (!existsSync(source)) missing.push(`demo/${name}`);
+}
+if (missing.length === 0) {
+  mkdirSync(demoOut, { recursive: true });
+  for (const name of ["index.html", "demo.css", "demo.js"]) {
+    cpSync(path.join(demoSrc, name), path.join(demoOut, name));
+  }
+}
+
+function linkExists(fromDir, target) {
+  const resolved = path.resolve(fromDir, target);
+  if (!resolved.startsWith(outDir)) return false;
+  if (existsSync(resolved)) return true;
+  return existsSync(path.join(resolved, "index.html"));
+}
+
+const htmlFiles = [...pages.map((page) => page.href), "demo/index.html"];
 for (const href of htmlFiles) {
-  const html = readFileSync(path.join(outDir, href), "utf8");
-  for (const match of html.matchAll(/href="([^"]+)"/g)) {
+  const file = path.join(outDir, href);
+  if (!existsSync(file)) {
+    missing.push(href);
+    continue;
+  }
+  const html = readFileSync(file, "utf8");
+  const fromDir = path.dirname(file);
+  for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     const target = match[1];
     if (target.startsWith("http") || target.startsWith("#") || target.startsWith("mailto:")) continue;
-    if (!existsSync(path.join(outDir, target))) missing.push(`${href} -> ${target}`);
+    if (target.startsWith("/")) {
+      missing.push(`${href} -> ${target}`);
+      continue;
+    }
+    if (!linkExists(fromDir, target)) missing.push(`${href} -> ${target}`);
   }
 }
 
@@ -234,4 +265,4 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-console.log(`built ${pages.length} pages into docs-site`);
+console.log(`built ${pages.length} pages and demo into docs-site`);
