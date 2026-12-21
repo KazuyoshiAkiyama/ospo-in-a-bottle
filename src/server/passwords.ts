@@ -23,7 +23,7 @@ export function verifyPassword(password: string, stored: string | null): boolean
 }
 
 export function devLoginPassword(): string {
-  return process.env.DEV_LOGIN_PASSWORD?.trim() || "demo";
+  return process.env.DEV_LOGIN_PASSWORD?.trim() || "";
 }
 
 export function passwordCost(): number {

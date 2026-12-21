@@ -7,6 +7,7 @@ import { AppError } from "./errors";
 import { getSettings } from "./settings";
 import { tokyoToday } from "./training";
 import type { Actor } from "./types";
+import { safeHttpUrl } from "../shared/safe-url";
 import { hasRole } from "./workflow";
 
 export type AccountInput = {
@@ -71,7 +72,9 @@ export function normalizeAccounts(input: unknown): Omit<QualificationAccount, "i
     if (!HANDLE.test(handle)) throw new AppError("アカウント名を入力してください", 400, "validation");
     let profileUrl = String(row.profileUrl ?? "").trim();
     if (!profileUrl && spec.profileUrl) profileUrl = spec.profileUrl.replace("{handle}", encodeURIComponent(handle));
-    if (profileUrl && !/^https:\/\/[^\s]+$/.test(profileUrl)) throw new AppError("プロフィールURLは https:// で始めてください", 400, "validation");
+    if (profileUrl && (!safeHttpUrl(profileUrl) || !profileUrl.startsWith("https://"))) {
+      throw new AppError("プロフィールURLは https:// で始めてください", 400, "validation");
+    }
     if (profileUrl.length > 300) throw new AppError("プロフィールURLが長すぎます", 400, "validation");
     return {
       platform,

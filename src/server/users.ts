@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { appendAudit } from "./audit";
 import { sql, withTransaction } from "./db";
 import { AppError } from "./errors";
+import { randomBytes } from "node:crypto";
 import { devLoginPassword, hashPassword, passwordCost } from "./passwords";
 import type { Actor, AuthMode, Role } from "./types";
 import { hasRole } from "./workflow";
@@ -87,7 +88,9 @@ type UserRow = {
 let demoHash: string | null = null;
 
 function passwordHash(): string {
-  demoHash ??= hashPassword(devLoginPassword(), passwordCost());
+  if (demoHash) return demoHash;
+  const configured = devLoginPassword();
+  demoHash = hashPassword(configured || randomBytes(24).toString("base64url"), passwordCost());
   return demoHash;
 }
 

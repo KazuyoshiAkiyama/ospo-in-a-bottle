@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
 import { Callout } from "@/components/callout";
+import { ExternalLink } from "@/components/external-link";
 import { Icon, platformIcon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { QualificationApplyForm } from "@/components/qualification-forms";
@@ -65,9 +66,7 @@ export default async function QualificationsPage() {
                   <span>{platformLabel(account.platform)}</span>
                   <span>{account.handle}</span>
                   {account.profileUrl ? (
-                    <a href={account.profileUrl} rel="noreferrer" target="_blank">
-                      {m.profileUrl}
-                    </a>
+                    <ExternalLink href={account.profileUrl}>{m.profileUrl}</ExternalLink>
                   ) : null}
                   <span className="muted">
                     {m.companyEmail}: {account.companyEmailLinked ? m.yes : m.no}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Callout } from "@/components/callout";
+import { ExternalLink } from "@/components/external-link";
 import { InfoTip } from "@/components/info-tip";
 import { InsightRefresh } from "@/components/insight-refresh";
 import { ProjectStaffForm, TierForm } from "@/components/prereview-forms";
@@ -27,7 +28,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           <Link href="/projects">{m.projects}</Link>
         </p>
         <h1>{project.name}</h1>
-        <p className="lede"><a href={project.repoUrl} rel="noreferrer" target="_blank">{project.repoUrl}</a></p>
+        <p className="lede"><ExternalLink href={project.repoUrl}>{project.repoUrl}</ExternalLink></p>
         {project.tier === "prohibited" ? <Callout title={m.prohibited}>{project.prohibitionReason}</Callout> : null}
         <section className="card" style={{ marginTop: 16 }}>
           <dl className="facts">

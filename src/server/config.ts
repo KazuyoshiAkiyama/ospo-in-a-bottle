@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { AppError } from "./errors";
+import { safeHttpUrl } from "../shared/safe-url";
 import type { AppType, EducationSettings, EventSettings, FormSnapshot, Guard, PrereviewSettings, RoleToken, WorkflowAction } from "./types";
 
 export type SettingsFile = {
@@ -116,6 +117,9 @@ export function validateSettings(input: SettingsFile): void {
     throw new AppError("研修の有効月数は1から120です", 400, "settings");
   }
   if (!input.education.courseId) throw new AppError("研修のコースIDが空です", 400, "settings");
+  if (input.education.guideUrl && !safeHttpUrl(input.education.guideUrl)) {
+    throw new AppError("案内URLは http または https だけです", 400, "settings");
+  }
   if (!Number.isInteger(input.prereview.projectValidityMonths) || input.prereview.projectValidityMonths < 1 || input.prereview.projectValidityMonths > 120) {
     throw new AppError("プロジェクト審査の有効月数は1から120です", 400, "settings");
   }

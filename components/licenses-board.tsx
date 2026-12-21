@@ -10,13 +10,14 @@ export type NoticePackage = {
   version: string;
   license: string;
   copyright: string;
-  group: "app" | "docs";
+  licenseText?: string;
+  group: "app" | "docs" | "dev";
 };
 
 export function LicensesBoard({ packages }: { packages: NoticePackage[] }) {
   const m = useMessages();
   const [query, setQuery] = useState("");
-  const [group, setGroup] = useState<"all" | "app" | "docs">("all");
+  const [group, setGroup] = useState<"all" | "app" | "docs" | "dev">("all");
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return packages.filter((item) => {
@@ -37,6 +38,7 @@ export function LicensesBoard({ packages }: { packages: NoticePackage[] }) {
           [
             ["all", m.licensesAll],
             ["app", m.licensesApp],
+            ["dev", m.licensesDev],
             ["docs", m.licensesDocs],
           ] as const
         ).map(([id, label]) => (
@@ -47,27 +49,19 @@ export function LicensesBoard({ packages }: { packages: NoticePackage[] }) {
       </div>
       {rows.length === 0 ? <p className="muted">{m.emptyLicenses}</p> : null}
       {rows.length > 0 ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{m.packageName}</th>
-                <th>{m.packageVersion}</th>
-                <th>{m.packageLicense}</th>
-                <th>{m.packageCopyright}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((item) => (
-                <tr key={`${item.group}:${item.name}@${item.version}`}>
-                  <td data-label={m.packageName}>{item.name}</td>
-                  <td data-label={m.packageVersion}>{item.version}</td>
-                  <td data-label={m.packageLicense}>{item.license}</td>
-                  <td data-label={m.packageCopyright}>{item.copyright || m.dash}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="license-list">
+          {rows.map((item) => (
+            <details key={`${item.group}:${item.name}@${item.version}`} className="license-item">
+              <summary>
+                <strong>{item.name}</strong>
+                <span className="muted"> {item.version}</span>
+                <span> · {item.license}</span>
+              </summary>
+              <p>{item.copyright || m.dash}</p>
+              <p className="muted">{m.licenseText}</p>
+              {item.licenseText ? <pre className="license-text">{item.licenseText}</pre> : <p className="muted">{m.dash}</p>}
+            </details>
+          ))}
         </div>
       ) : null}
     </section>

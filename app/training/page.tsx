@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { ExternalLink } from "@/components/external-link";
 import { InfoTip } from "@/components/info-tip";
 import { TrainingBoard } from "@/components/training-board";
 import { getLocale } from "@/src/server/locale";
@@ -53,9 +54,7 @@ export default async function TrainingPage({
               <dt>{m.guide}</dt>
               <dd>
                 {settings.education.guideUrl ? (
-                  <a href={settings.education.guideUrl} rel="noreferrer" target="_blank">
-                    {settings.education.guideUrl}
-                  </a>
+                  <ExternalLink href={settings.education.guideUrl}>{settings.education.guideUrl}</ExternalLink>
                 ) : (
                   m.dash
                 )}

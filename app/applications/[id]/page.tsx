@@ -8,6 +8,7 @@ import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { Badge } from "@/components/badge";
 import { DecisionBar } from "@/components/decision-bar";
+import { ExternalLink } from "@/components/external-link";
 import { ExportLinks } from "@/components/export-links";
 import { RenewButton } from "@/components/renew-button";
 import { getApplication, listInbox } from "@/src/server/applications";
@@ -120,7 +121,7 @@ export default async function ApplicationPage({
             {detail.training.guideUrl ? (
               <>
                 {" "}
-                <a href={detail.training.guideUrl}>{m.guide}</a>
+                <ExternalLink href={detail.training.guideUrl}>{m.guide}</ExternalLink>
               </>
             ) : null}
           </Callout>

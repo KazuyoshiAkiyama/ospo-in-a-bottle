@@ -15,7 +15,16 @@ import { getSettings } from "./settings";
 import { addMonths, assertCourseRecord, tokyoToday } from "./training";
 import type { Actor, Policy, StoredSettings, WorkflowAction } from "./types";
 import { actorOf, defaultManagerId, findUserById, isPortalOperator, sanitizeDisplayName, toActor } from "./users";
+import { safeHttpUrl } from "../shared/safe-url";
 import { actorAllows, availableTransitions, findTransition, hasRole, selfApproval, SELF_APPROVAL_WARNING } from "./workflow";
+
+function safeChangeUrl(value: string | undefined): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  const safe = safeHttpUrl(raw);
+  if (!safe) throw new AppError("変更のURLは http または https だけです", 400, "validation");
+  return safe.slice(0, 300);
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -353,7 +362,7 @@ export async function registerProject(input: {
   const name = input.name.trim();
   const repoUrl = normalizeRepoUrl(input.repoUrl);
   if (!name || name.length > 120) throw new AppError("プロジェクト名を入力してください", 400, "validation");
-  if (!/^https?:\/\/[^\s]+$/.test(repoUrl)) throw new AppError("リポジトリURLを入力してください", 400, "validation");
+  if (!safeHttpUrl(repoUrl)) throw new AppError("リポジトリURLを入力してください", 400, "validation");
   const id = randomUUID();
   try {
     await withTransaction(async (tx) => {
@@ -1001,7 +1010,7 @@ export async function submitContributionNote(input: {
         reason,
         year,
         input.outOfScope === true,
-        (input.changeUrl ?? "").trim().slice(0, 300),
+        safeChangeUrl(input.changeUrl),
         (input.changeCategory ?? "").trim().slice(0, 40),
       ],
     );

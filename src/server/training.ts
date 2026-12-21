@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { appendAudit } from "./audit";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
+import { safeHttpUrl } from "../shared/safe-url";
 import type { Actor, AppType, StoredSettings } from "./types";
 import { DEMO_USERS, PORTAL_ADMIN_NAME, sanitizeDisplayName } from "./users";
 import { hasRole } from "./workflow";
@@ -58,7 +59,7 @@ export function trainingRequirement(input: {
 }
 
 export function trainingBlockMessage(settings: StoredSettings, state: "missing" | "expired"): string {
-  const guide = settings.education.guideUrl.trim();
+  const guide = safeHttpUrl(settings.education.guideUrl) ?? "";
   const reason = state === "expired" ? "必須研修の受講期限が切れています。" : "必須研修の受講が必要です。";
   const hint = guide ? `案内: ${guide}` : "OSPO に受講記録の登録を依頼してください。";
   return `${reason}${hint}`;
@@ -84,8 +85,8 @@ export async function describeTraining(
     return { state: "exempt", label: "資格で免除", guideUrl: "" };
   }
   const record = await latestRecord(tx, input.userId, input.settings.education.courseId);
-  if (!record) return { state: "missing", label: "未受講", guideUrl: input.settings.education.guideUrl };
-  if (record.expires_on < today) return { state: "expired", label: "期限切れ", guideUrl: input.settings.education.guideUrl };
+  if (!record) return { state: "missing", label: "未受講", guideUrl: safeHttpUrl(input.settings.education.guideUrl) ?? "" };
+  if (record.expires_on < today) return { state: "expired", label: "期限切れ", guideUrl: safeHttpUrl(input.settings.education.guideUrl) ?? "" };
   return { state: "satisfied", label: "受講済み", guideUrl: "" };
 }
 
@@ -93,10 +94,10 @@ export async function assertCourseRecord(tx: Queryable, userId: string, settings
   const today = tokyoToday();
   const record = await latestRecord(tx, userId, settings.education.courseId);
   if (!record) {
-    throw new AppError(trainingBlockMessage(settings, "missing"), 400, "training_required", { guideUrl: settings.education.guideUrl });
+    throw new AppError(trainingBlockMessage(settings, "missing"), 400, "training_required", { guideUrl: safeHttpUrl(settings.education.guideUrl) ?? "" });
   }
   if (record.expires_on < today) {
-    throw new AppError(trainingBlockMessage(settings, "expired"), 400, "training_required", { guideUrl: settings.education.guideUrl });
+    throw new AppError(trainingBlockMessage(settings, "expired"), 400, "training_required", { guideUrl: safeHttpUrl(settings.education.guideUrl) ?? "" });
   }
   return { expiresOn: record.expires_on };
 }

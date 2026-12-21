@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
 import { Callout } from "@/components/callout";
+import { ExternalLink } from "@/components/external-link";
 import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { NoteForm, NoteStaffButtons } from "@/components/prereview-forms";
@@ -72,7 +73,7 @@ export default async function ContributionNotesPage() {
               <span className="muted"> {noteStatusLabel(note.status, locale)}</span>
               {note.spotCheckTarget ? <span className="muted"> {m.spotCheck}</span> : null}
             </p>
-            {note.changeUrl ? <p><a href={note.changeUrl} rel="noreferrer" target="_blank">{note.changeUrl}</a></p> : null}
+            {note.changeUrl ? <p><ExternalLink href={note.changeUrl}>{note.changeUrl}</ExternalLink></p> : null}
             <p>{note.content}</p>
             {note.fallbackReason ? <p className="muted">{note.fallbackReason}</p> : null}
             {note.fallbackApplicationId ? (

@@ -721,3 +721,7 @@ td a.rowlink { text-decoration: none; font-weight: 650; }
   from { transform: translateX(-12px); opacity: 0.6; }
   to { transform: none; opacity: 1; }
 }
+.license-list { display: grid; gap: 8px; margin-top: 16px; }
+.license-item { background: var(--surface); border: 1px solid var(--separator); border-radius: 12px; padding: 8px 12px; }
+.license-item summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.license-text { white-space: pre-wrap; overflow: auto; max-height: 280px; font-size: 0.85rem; }

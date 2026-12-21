@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EventActions } from "@/components/event-forms";
+import { ExternalLink } from "@/components/external-link";
 import { InfoTip } from "@/components/info-tip";
 import { AppError } from "@/src/server/errors";
 import { getEvent } from "@/src/server/events";
@@ -38,7 +39,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         {event.location ? <span>{event.location}</span> : null}
       </p>
       <p>
-        <a href={event.url}>{event.url}</a>
+        <ExternalLink href={event.url}>{event.url}</ExternalLink>
       </p>
       {event.recommendedByName ? (
         <p className="muted">

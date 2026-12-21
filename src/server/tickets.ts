@@ -8,7 +8,15 @@ import { asIso, sql, withTransaction } from "./db";
 import { AppError } from "./errors";
 import type { Actor } from "./types";
 import { actorOf, sanitizeDisplayName } from "./users";
+import { safeHttpUrl } from "../shared/safe-url";
 import { hasRole } from "./workflow";
+
+function safeRelatedUrl(value: string | undefined): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  if (!safeHttpUrl(raw)) throw new AppError("リポジトリURLは http または https だけです", 400, "validation");
+  return raw;
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -164,7 +172,7 @@ export async function createTicket(input: {
     await tx.query(
       `insert into tickets (id, title, body, category, requester_id, related_repo_url, status)
        values ($1, $2, $3, $4, $5, $6, 'new')`,
-      [id, title, body, category, input.actor.id, (input.relatedRepoUrl ?? "").trim()],
+      [id, title, body, category, input.actor.id, safeRelatedUrl(input.relatedRepoUrl)],
     );
     await appendAudit(tx, {
       entityType: "ticket",

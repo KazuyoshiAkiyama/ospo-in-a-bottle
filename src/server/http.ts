@@ -20,14 +20,41 @@ export function download(body: Buffer, contentType: string, filename: string): R
   });
 }
 
+function requestOrigin(value: string | null): string | null {
+  if (!value || value === "null") return null;
+  try {
+    return new URL(value).origin;
+  } catch {
+    return null;
+  }
+}
+
+function allowedOrigins(request: Request): Set<string> {
+  const allowed = new Set<string>();
+  const add = (value: string | null | undefined) => {
+    const origin = requestOrigin(value ?? null);
+    if (origin) allowed.add(origin);
+  };
+  add(request.url);
+  const host = request.headers.get("host");
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || new URL(request.url).protocol.replace(":", "");
+  if (host) add(`${proto}://${host}`);
+  if (forwardedHost) add(`${proto}://${forwardedHost}`);
+  add(process.env.APP_BASE_URL);
+  return allowed;
+}
+
 export function assertSameOrigin(request: Request): Response | null {
   const method = request.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
+  const denied = () => json({ error: "別のサイトからは操作できません", code: "csrf" }, 403);
   const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return denied();
   if (site === "same-origin" || site === "none") return null;
-  if (site) return json({ error: "別のサイトからは操作できません", code: "csrf" }, 403);
-  const origin = request.headers.get("origin");
-  if (!origin || origin === "null") return json({ error: "別のサイトからは操作できません", code: "csrf" }, 403);
+  const origin = requestOrigin(request.headers.get("origin")) ?? requestOrigin(request.headers.get("referer"));
+  if (!origin) return denied();
+  if (!allowedOrigins(request).has(origin)) return denied();
   return null;
 }
 

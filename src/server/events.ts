@@ -9,6 +9,7 @@ import { currentFiscalYear } from "./fiscal";
 import { getSettings } from "./settings";
 import type { Actor, AppType } from "./types";
 import { actorOf, sanitizeDisplayName } from "./users";
+import { safeHttpUrl } from "../shared/safe-url";
 import { hasRole } from "./workflow";
 import { safeNotify } from "../plugins";
 
@@ -89,8 +90,8 @@ function view(row: EventRow): EventView {
 }
 
 function cleanUrl(value: string): string {
-  const url = value.trim();
-  if (!/^https?:\/\/[^\s]+$/.test(url)) throw new AppError("URLを入力してください", 400, "validation");
+  const url = safeHttpUrl(value);
+  if (!url) throw new AppError("URLを入力してください", 400, "validation");
   return url;
 }
 

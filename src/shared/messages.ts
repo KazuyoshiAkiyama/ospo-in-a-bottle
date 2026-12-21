@@ -569,6 +569,8 @@ const ja = {
   licensesAll: "すべて",
   licensesApp: "アプリの依存",
   licensesDocs: "文書サイト",
+  licensesDev: "開発ツール",
+  licenseText: "許諾表示",
   codeLicense: "コードは Apache License 2.0 です。",
   docsLicense: "ドキュメント（docs/）は CC BY 4.0 です。",
   copyrightLabel: "著作権",
@@ -1147,6 +1149,8 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   licensesAll: "All",
   licensesApp: "App dependencies",
   licensesDocs: "Documentation site",
+  licensesDev: "Development tools",
+  licenseText: "License text",
   codeLicense: "The code is licensed under the Apache License 2.0.",
   docsLicense: "The documentation in docs/ is licensed under CC BY 4.0.",
   copyrightLabel: "Copyright",
@@ -1284,6 +1288,9 @@ const ERROR_EN: Record<string, string> = {
   "現在のパスワードが違います": "The current password is incorrect",
   "このアカウントは無効です": "This account is inactive",
   "テスト送信できるのは管理者です": "Only an admin can send a test email",
+  "案内URLは http または https だけです": "The guide URL must start with http or https",
+  "変更のURLは http または https だけです": "The change URL must start with http or https",
+  "リポジトリURLは http または https だけです": "The repository URL must start with http or https",
   "送信先を入力してください": "Enter a recipient",
 };
 

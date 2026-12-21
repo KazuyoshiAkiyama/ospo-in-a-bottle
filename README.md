@@ -40,7 +40,7 @@ make demo
 | Aoi Takahashi | 法務 | takahashi@example.com |
 | Ichiro Yamada | 管理者 | yamada@example.com |
 
-パスワードログインも使えます。初期パスワードは `demo` です。変えたいときは `DEV_LOGIN_PASSWORD` を渡します。
+パスワードログインを使うときは、`DEV_LOGIN_PASSWORD` を設定します。空のときは、デモ利用者のパスワードログインは使えません。名前を選ぶログインは、デモモードのときだけ使えます。
 
 この名前ログインは開発用です。`config/auth.yaml` の `provider` はローカルでは `dev` のままです。本番の単一 VM では `provider: oidc` にします。`issuer` と `clientId` は IdP の値です。クライアントシークレットは環境変数 `OIDC_CLIENT_SECRET` だけに置きます。`provider` が `oidc` のあいだは、値が空でも開発用の名前ログインには戻りません。リダイレクトURLは `/api/auth/oidc/callback` で、公開時の基底URLは `APP_BASE_URL` です。登録済みのメールアドレスだけが入れます。
 
