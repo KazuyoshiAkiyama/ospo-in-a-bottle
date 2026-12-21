@@ -40,8 +40,6 @@ export async function actorFromRequest(request: Request): Promise<Actor | Respon
         stage?: string;
         email?: string;
         name?: string;
-        appVisibility?: string;
-        teamRole?: string;
       }>;
     };
     const identity = await getIdentity(request);
@@ -52,7 +50,6 @@ export async function actorFromRequest(request: Request): Promise<Actor | Respon
       stage: identity.stage === "preview" ? "preview" : "production",
       email: identity.email,
       name: identity.name,
-      ownerAdmin: identity.appVisibility === "private" || identity.teamRole === "admin",
     });
   }
   const sessionId = readCookie(request, "ospo_session");

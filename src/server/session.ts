@@ -93,14 +93,13 @@ export async function actorForViewer(viewer: {
   stage: "production" | "preview";
   email?: string;
   name?: string;
-  ownerAdmin?: boolean;
 }): Promise<Actor> {
   const settings = await getSettings();
   if (!settings.demoMode) {
     const email = viewer.email?.trim() ?? "";
     if (!email) throw new AppError("サインイン情報にメールアドレスがありません", 403, "forbidden");
     const created = await findOrCreateAccount(email, viewer.name ?? "");
-    const account = viewer.ownerAdmin ? await ensureAdminRole(created.id) : created;
+    const account = (await viewerOwnsApp(viewer.sub, viewer.stage)) ? await ensureAdminRole(created.id) : created;
     return actorFromRow(account, { authMode: "cursor", viewerSub: viewer.sub, stage: viewer.stage });
   }
   await insertDemoUsers();
@@ -142,4 +141,15 @@ export async function actAs(actor: Actor, userId: string, sessionId: string | nu
 
 function viewerKey(sub: string, stage: "production" | "preview"): string {
   return stage === "preview" ? `preview:${sub}` : sub;
+}
+
+async function viewerOwnsApp(sub: string, stage: "production" | "preview"): Promise<boolean> {
+  const viewerSub = sub.trim();
+  if (!viewerSub) return false;
+  const existing = await sql<{ viewer_sub: string }>("select viewer_sub from app_owner where id = 1");
+  if (existing[0]) return existing[0].viewer_sub === viewerSub;
+  if (stage !== "production") return false;
+  await sql("insert into app_owner (id, viewer_sub) values (1, $1) on conflict (id) do nothing", [viewerSub]);
+  const claimed = await sql<{ viewer_sub: string }>("select viewer_sub from app_owner where id = 1");
+  return claimed[0]?.viewer_sub === viewerSub;
 }

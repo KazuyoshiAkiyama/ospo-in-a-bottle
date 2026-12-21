@@ -82,6 +82,7 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
         viewer_actors,
         sessions,
         oidc_states,
+        app_owner,
         user_roles,
         users
       restart identity cascade
@@ -143,11 +144,32 @@ test("デモの投入は OSPO_SEED_DEMO=true のときだけ行い、既存の�
   }
 });
 
-test("デモモードがオフの公開サインインは、所有者だけ管理者になる", async () => {
+test("デモモードがオフの公開サインインは、最初の所有者だけ管理者になる", async () => {
   const previous = process.env.OSPO_DEMO_MODE;
   process.env.OSPO_DEMO_MODE = "false";
   try {
     await resetDb();
+    const preview = await actorForViewer({
+      sub: "preview-viewer",
+      stage: "preview",
+      email: "preview@example.com",
+      name: "プレビュー",
+    });
+    assert.equal(preview.roles.includes("admin"), false);
+    const owner = await actorForViewer({
+      sub: "owner",
+      stage: "production",
+      email: "owner@example.com",
+      name: "所有者",
+    });
+    assert.equal(owner.roles.includes("admin"), true);
+    const again = await actorForViewer({
+      sub: "owner",
+      stage: "production",
+      email: "owner@example.com",
+      name: "所有者",
+    });
+    assert.equal(again.roles.includes("admin"), true);
     const member = await actorForViewer({
       sub: "member",
       stage: "production",
@@ -155,14 +177,12 @@ test("デモモードがオフの公開サインインは、所有者だけ管�
       name: "メンバー",
     });
     assert.equal(member.roles.includes("admin"), false);
-    const owner = await actorForViewer({
-      sub: "owner",
-      stage: "production",
-      email: "owner@example.com",
-      name: "所有者",
-      ownerAdmin: true,
-    });
-    assert.equal(owner.roles.includes("admin"), true);
+    const http = readFileSync("src/server/http.ts", "utf8");
+    const page = readFileSync("src/server/page-actor.ts", "utf8");
+    assert.equal(http.includes('appVisibility === "private"'), false);
+    assert.equal(page.includes('appVisibility === "private"'), false);
+    assert.equal(http.includes('teamRole === "admin"'), false);
+    assert.equal(page.includes('teamRole === "admin"'), false);
     const demo = await sql<{ n: number }>("select count(*)::int as n from users where email = 'tanaka@example.com'");
     assert.equal(Number(demo[0]?.n), 1);
   } finally {
