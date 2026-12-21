@@ -111,12 +111,21 @@ export function actorOf(key: DemoUserKey, extra: Partial<Actor> = {}): Actor {
     viewerSub: extra.viewerSub ?? null,
     stage: extra.stage ?? "production",
     authMode: extra.authMode ?? "dev",
+    realUserId: extra.realUserId ?? extra.id ?? user.id,
+    canSwitchDemo: extra.canSwitchDemo ?? false,
   };
 }
 
 export function toActor(
   row: Pick<UserRow, "id" | "email" | "name" | "role" | "department" | "manager_id">,
-  extra: { viewerSub?: string | null; stage?: Actor["stage"]; authMode: AuthMode; roles?: Role[] },
+  extra: {
+    viewerSub?: string | null;
+    stage?: Actor["stage"];
+    authMode: AuthMode;
+    roles?: Role[];
+    realUserId?: string;
+    canSwitchDemo?: boolean;
+  },
 ): Actor {
   const roles = extra.roles?.length ? extra.roles : [row.role];
   return {
@@ -130,12 +139,20 @@ export function toActor(
     viewerSub: extra.viewerSub ?? null,
     stage: extra.stage ?? "production",
     authMode: extra.authMode,
+    realUserId: extra.realUserId ?? row.id,
+    canSwitchDemo: extra.canSwitchDemo === true,
   };
 }
 
 export async function actorFromRow(
   row: UserRow,
-  extra: { viewerSub?: string | null; stage?: Actor["stage"]; authMode: AuthMode },
+  extra: {
+    viewerSub?: string | null;
+    stage?: Actor["stage"];
+    authMode: AuthMode;
+    realUserId?: string;
+    canSwitchDemo?: boolean;
+  },
 ): Promise<Actor> {
   return toActor(row, { ...extra, roles: await loadRoles(row.id, row.role) });
 }

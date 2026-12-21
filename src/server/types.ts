@@ -32,6 +32,8 @@ export type Actor = {
   viewerSub: string | null;
   stage: "production" | "preview";
   authMode: AuthMode;
+  realUserId: string;
+  canSwitchDemo: boolean;
 };
 
 export type Policy = {

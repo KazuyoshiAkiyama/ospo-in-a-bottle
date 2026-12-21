@@ -10,7 +10,7 @@ import { getSettings } from "@/src/server/settings";
 import { messages, roleLabel } from "@/src/shared/messages";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
 import type { Actor } from "@/src/server/types";
-import { listActiveUsers } from "@/src/server/users";
+import { DEMO_USERS, listActiveUsers } from "@/src/server/users";
 
 const ROLE_ORDER = ["developer", "manager", "ospo", "legal", "admin"];
 
@@ -41,14 +41,16 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   const m = messages(locale);
   let settings;
   let inbox;
-  let people: { id: string; role: string; roleLabel: string }[] = [];
+  let people: { id: string; name: string; role: string; roleLabel: string }[] = [];
   try {
     settings = await getSettings();
     inbox = await listInbox(actor);
+    const demoIds = new Set(Object.values(DEMO_USERS).map((user) => user.id));
     people =
-      settings.demoMode && actor.authMode !== "oidc"
+      actor.canSwitchDemo && settings.demoMode && actor.authMode !== "oidc"
         ? (await listActiveUsers())
-            .map((user) => ({ id: user.id, role: user.role, roleLabel: roleLabel(user.role, locale) }))
+            .filter((user) => demoIds.has(user.id) || user.id === actor.realUserId)
+            .map((user) => ({ id: user.id, name: user.name, role: user.role, roleLabel: roleLabel(user.role, locale) }))
             .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
         : [];
   } catch (error) {

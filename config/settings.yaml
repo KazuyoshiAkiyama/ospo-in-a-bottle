@@ -5,7 +5,7 @@ requireManagerApproval: true
 requireLegalForPublication: true
 # true のとき、貢献申請は OSPO の承認で完了します（法務審査なし）。
 contributionSimpleRoute: true
-# 既定は false。ロール切替と「デモモード」表示は、OSPO_DEMO_MODE=true のときだけ出します。
+# 既定は false。「デモモード」表示は OSPO_DEMO_MODE=true のときだけ出します。ロール切替は、そのとき管理者だけが使えます。
 demoMode: false
 # 公開申請と、初めての貢献申請で必須研修を確かめます。記録は OSPO が登録します。
 education:

@@ -51,6 +51,15 @@ test("既存DBで同じ開発者に資格が2件あっても、012以降の移�
     assert.equal(applied.includes("012_qualification_accounts.sql"), true);
     assert.equal(applied.includes("013_tanaka_qualification.sql"), true);
     assert.equal(applied.includes("014_qualification_upgrade_repair.sql"), true);
+    assert.equal(applied.includes("015_demo_impersonation.sql"), true);
+    const sessionColumns = (await db.query<{ column_name: string }>(
+      "select column_name from information_schema.columns where table_name = 'sessions'",
+    )).rows.map((row) => row.column_name);
+    assert.equal(sessionColumns.includes("real_user_id"), true);
+    const viewerColumns = (await db.query<{ column_name: string }>(
+      "select column_name from information_schema.columns where table_name = 'viewer_actors'",
+    )).rows.map((row) => row.column_name);
+    assert.equal(viewerColumns.includes("acting_user_id"), true);
 
     const quals = await db.query<{ n: number }>("select count(*)::int as n from qualifications where developer_id = '11111111-1111-4111-8111-111111111111'");
     assert.equal(quals.rows[0]?.n, 2);

@@ -23,6 +23,8 @@ services:
       OSPO_ARCHIVE_DIR: /tmp/ospo-archive
       OSPO_DEMO_MODE: ${OSPO_DEMO_MODE:-false}
       OSPO_SEED_DEMO: ${OSPO_SEED_DEMO:-false}
+      OSPO_ADMIN_EMAILS: ${OSPO_ADMIN_EMAILS:-}
+      OSPO_ADMIN_SUBS: ${OSPO_ADMIN_SUBS:-}
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
     depends_on:

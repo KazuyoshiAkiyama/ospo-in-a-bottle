@@ -205,6 +205,10 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     });
     await assertNoServerError(archive, "POST archive");
 
+    const adminHome = await hit(base, jar, "/");
+    const adminHtml = await assertNoServerError(adminHome, "GET admin home");
+    assert.equal(adminHtml.includes('aria-label="ロール"') || adminHtml.includes('aria-label="Role"'), true);
+
     const switched = await hit(base, jar, "/api/auth/act-as", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -216,6 +220,35 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     const homeBody = await assertNoServerError(home, "GET home after role switch");
     assert.equal(homeBody.includes("What would you like to do?") || homeBody.includes("何をしたいですか？"), true);
     assert.equal(homeBody.includes('href="/settings"'), false);
+    assert.equal(homeBody.includes('aria-label="ロール"') || homeBody.includes('aria-label="Role"'), true);
+    const back = await hit(base, jar, "/api/auth/act-as", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ userId: "55555555-5555-4555-8555-555555555555" }),
+    });
+    await assertNoServerError(back, "POST act-as back to admin");
+    assert.equal(back.status, 200);
+
+    const applicant: Jar = new Map();
+    const applicantLogin = await hit(base, applicant, "/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ userId: "11111111-1111-4111-8111-111111111111" }),
+    });
+    await assertNoServerError(applicantLogin, "applicant login");
+    assert.equal(applicantLogin.status, 200);
+    const applicantHome = await hit(base, applicant, "/");
+    const applicantHtml = await assertNoServerError(applicantHome, "GET applicant home");
+    assert.equal(applicantHtml.includes('aria-label="ロール"') || applicantHtml.includes('aria-label="Role"'), false);
+    for (const userId of ["55555555-5555-4555-8555-555555555555", "22222222-2222-4222-8222-222222222222"]) {
+      const denied = await hit(base, applicant, "/api/auth/act-as", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      await assertNoServerError(denied, "applicant act-as");
+      assert.equal(denied.status, 403);
+    }
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : error}\n${log().slice(-1500)}`);
   } finally {
@@ -366,7 +399,7 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
       const applied = await check.query("select name from schema_migrations where name >= '012' order by name");
       assert.deepEqual(
         applied.rows.map((row: { name: string }) => row.name),
-        ["012_qualification_accounts.sql", "013_tanaka_qualification.sql", "014_qualification_upgrade_repair.sql"],
+        ["012_qualification_accounts.sql", "013_tanaka_qualification.sql", "014_qualification_upgrade_repair.sql", "015_demo_impersonation.sql"],
       );
     } finally {
       await check.end();

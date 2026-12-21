@@ -236,7 +236,7 @@ button { cursor: pointer; }
 
 .role-select select {
   min-height: 36px;
-  max-width: 148px;
+  max-width: min(180px, 42vw);
   border: 0;
   background: var(--fill);
   border-radius: 999px;
@@ -247,6 +247,7 @@ button { cursor: pointer; }
   background: var(--fill);
   border-radius: 999px;
   padding: 8px 14px;
+  white-space: nowrap;
   min-height: 44px;
   text-decoration: none;
   display: inline-flex;
@@ -513,13 +514,16 @@ td a.rowlink { text-decoration: none; font-weight: 650; }
     min-height: 52px;
   }
   .menu-btn, .top .mobile-brand { display: inline-flex; }
-  .mobile-brand { min-width: 0; }
-  .mobile-brand strong { font-size: var(--text-footnote); }
-  .top-side { margin-left: auto; flex-wrap: nowrap; min-width: 0; }
+  .mobile-brand { flex: 0 0 auto; min-width: 0; }
+  .mobile-brand strong { display: none; }
+  .top { flex-wrap: wrap; }
+  .top-side { margin-left: auto; flex: 1 1 180px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; row-gap: 4px; }
   .year-chip, .demo-badge, .who b, .brand small { display: none; }
+  .lang, .who .icon-btn { flex: 0 0 auto; }
   .lang button { min-width: 40px; min-height: 40px; }
-  .role-select select { max-width: 112px; min-height: 40px; }
-  .who { gap: 0; }
+  .role-select { min-width: 0; max-width: 100%; }
+  .role-select select { width: min(156px, 46vw); max-width: 100%; min-height: 40px; }
+  .who { gap: 0; flex: 0 0 auto; }
   .tabbar {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

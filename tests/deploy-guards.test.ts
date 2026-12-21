@@ -145,9 +145,13 @@ test("デモの投入は OSPO_SEED_DEMO=true のときだけ行い、既存の�
   }
 });
 
-test("デモモードがオフの公開サインインは、最初の所有者だけ管理者になる", async () => {
-  const previous = process.env.OSPO_DEMO_MODE;
+test("公開サインインは許可された管理者だけを管理者にし、最初の閲覧者は申請者のまま", async () => {
+  const previousDemo = process.env.OSPO_DEMO_MODE;
+  const previousEmails = process.env.OSPO_ADMIN_EMAILS;
+  const previousSubs = process.env.OSPO_ADMIN_SUBS;
   process.env.OSPO_DEMO_MODE = "false";
+  delete process.env.OSPO_ADMIN_EMAILS;
+  delete process.env.OSPO_ADMIN_SUBS;
   try {
     await resetDb();
     const preview = await actorForViewer({
@@ -157,20 +161,15 @@ test("デモモードがオフの公開サインインは、最初の所有者�
       name: "プレビュー",
     });
     assert.equal(preview.roles.includes("admin"), false);
-    const owner = await actorForViewer({
+    assert.equal(preview.role, "developer");
+    const first = await actorForViewer({
       sub: "owner",
       stage: "production",
       email: "owner@example.com",
       name: "所有者",
     });
-    assert.equal(owner.roles.includes("admin"), true);
-    const again = await actorForViewer({
-      sub: "owner",
-      stage: "production",
-      email: "owner@example.com",
-      name: "所有者",
-    });
-    assert.equal(again.roles.includes("admin"), true);
+    assert.equal(first.roles.includes("admin"), false);
+    assert.equal(first.role, "developer");
     const member = await actorForViewer({
       sub: "member",
       stage: "production",
@@ -178,6 +177,39 @@ test("デモモードがオフの公開サインインは、最初の所有者�
       name: "メンバー",
     });
     assert.equal(member.roles.includes("admin"), false);
+    assert.equal(member.role, "developer");
+    process.env.OSPO_ADMIN_EMAILS = "allowed@example.com";
+    const allowed = await actorForViewer({
+      sub: "allowed",
+      stage: "production",
+      email: "allowed@example.com",
+      name: "許可された管理者",
+    });
+    assert.equal(allowed.roles.includes("admin"), true);
+    process.env.OSPO_ADMIN_SUBS = "subject-admin";
+    const bySub = await actorForViewer({
+      sub: "subject-admin",
+      stage: "production",
+      email: "subject@example.com",
+      name: "サブジェクト管理者",
+    });
+    assert.equal(bySub.roles.includes("admin"), true);
+    const existing = await actorForViewer({
+      sub: "yamada-viewer",
+      stage: "production",
+      email: "yamada@example.com",
+      name: "Ichiro Yamada",
+    });
+    assert.equal(existing.roles.includes("admin"), true);
+    await sql("insert into app_owner (id, viewer_sub) values (1, 'recorded-owner')");
+    const recorded = await actorForViewer({
+      sub: "recorded-owner",
+      stage: "production",
+      email: "recorded@example.com",
+      name: "記録済みの所有者",
+    });
+    assert.equal(recorded.roles.includes("admin"), false);
+    assert.equal(recorded.role, "developer");
     const http = readFileSync("src/server/http.ts", "utf8");
     const page = readFileSync("src/server/page-actor.ts", "utf8");
     assert.equal(http.includes('appVisibility === "private"'), false);
@@ -187,8 +219,12 @@ test("デモモードがオフの公開サインインは、最初の所有者�
     const demo = await sql<{ n: number }>("select count(*)::int as n from users where email = 'tanaka@example.com'");
     assert.equal(Number(demo[0]?.n), 1);
   } finally {
-    if (previous === undefined) delete process.env.OSPO_DEMO_MODE;
-    else process.env.OSPO_DEMO_MODE = previous;
+    if (previousDemo === undefined) delete process.env.OSPO_DEMO_MODE;
+    else process.env.OSPO_DEMO_MODE = previousDemo;
+    if (previousEmails === undefined) delete process.env.OSPO_ADMIN_EMAILS;
+    else process.env.OSPO_ADMIN_EMAILS = previousEmails;
+    if (previousSubs === undefined) delete process.env.OSPO_ADMIN_SUBS;
+    else process.env.OSPO_ADMIN_SUBS = previousSubs;
     await resetDb();
   }
 });
@@ -202,7 +238,8 @@ test("メールのない公開サインインは 500 にせず、同じ閲覧者
     const second = await actorForViewer({ sub: "user:no-email", stage: "production", name: "No Email" });
     assert.equal(first.id, second.id);
     assert.equal(first.email.endsWith("@users.invalid"), true);
-    assert.equal(first.roles.includes("admin"), true);
+    assert.equal(first.roles.includes("admin"), false);
+    assert.equal(first.role, "developer");
   } finally {
     if (previous === undefined) delete process.env.OSPO_DEMO_MODE;
     else process.env.OSPO_DEMO_MODE = previous;

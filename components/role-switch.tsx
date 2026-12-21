@@ -1,8 +1,8 @@
 "use client";
 
-import { roleLabelClient, useMessages } from "@/components/locale";
+import { useMessages } from "@/components/locale";
 
-export function RoleSwitch({ people, currentId }: { people: { id: string; role: string }[]; currentId: string }) {
+export function RoleSwitch({ people, currentId }: { people: { id: string; name: string; role: string }[]; currentId: string }) {
   const m = useMessages();
   async function act(userId: string) {
     if (userId === currentId) return;
@@ -20,7 +20,7 @@ export function RoleSwitch({ people, currentId }: { people: { id: string; role: 
       <select aria-label={m.roleSelect} value={currentId} onChange={(event) => void act(event.target.value)}>
         {people.map((person) => (
           <option key={person.id} value={person.id}>
-            {roleLabelClient(person.role, m)}
+            {person.name}
           </option>
         ))}
       </select>

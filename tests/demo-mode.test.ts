@@ -4,7 +4,7 @@ import { createApplication, getApplication, transitionApplication } from "../src
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
 import { getSettings, updateSettings } from "../src/server/settings";
-import { actAs } from "../src/server/session";
+import { actAs, actorForViewer, actorFromSession, createSession } from "../src/server/session";
 import { actorFromRow, findUserById, setUserRoles, DEMO_USERS } from "../src/server/users";
 import { SELF_APPROVAL_WARNING } from "../src/server/workflow";
 import { actorOf, fiscalYearNow, publication, resetDb } from "./helpers";
@@ -122,6 +122,62 @@ test("複数ロールでも、他人の申請のうち自分の段階だけ判�
   });
   assert.equal(done.status, "completed");
   assert.equal(done.warning, null);
+});
+
+test("管理者以外はデモの利用者へ切り替えられず、管理者は切り替えて戻れる", async () => {
+  await demoMode(true);
+  const tanakaSession = await createSession(DEMO_USERS.tanaka.id);
+  const tanaka = await actorFromSession(tanakaSession);
+  assert.ok(tanaka);
+  assert.equal(tanaka.canSwitchDemo, false);
+  await assert.rejects(
+    () => actAs(tanaka, DEMO_USERS.yamada.id, tanakaSession),
+    (error: unknown) => error instanceof AppError && error.status === 403,
+  );
+  await assert.rejects(
+    () => actAs(tanaka, DEMO_USERS.suzuki.id, tanakaSession),
+    (error: unknown) => error instanceof AppError && error.status === 403,
+  );
+  const stillTanaka = await actorFromSession(tanakaSession);
+  assert.equal(stillTanaka?.id, DEMO_USERS.tanaka.id);
+
+  const adminSession = await createSession(DEMO_USERS.yamada.id);
+  const admin = await actorFromSession(adminSession);
+  assert.ok(admin);
+  assert.equal(admin.canSwitchDemo, true);
+  await actAs(admin, DEMO_USERS.tanaka.id, adminSession);
+  const asTanaka = await actorFromSession(adminSession);
+  assert.equal(asTanaka?.id, DEMO_USERS.tanaka.id);
+  assert.equal(asTanaka?.realUserId, DEMO_USERS.yamada.id);
+  assert.equal(asTanaka?.canSwitchDemo, true);
+  assert.equal(asTanaka?.roles.includes("admin"), false);
+  await actAs(asTanaka!, DEMO_USERS.sato.id, adminSession);
+  const asSato = await actorFromSession(adminSession);
+  assert.equal(asSato?.id, DEMO_USERS.sato.id);
+  await actAs(asSato!, DEMO_USERS.yamada.id, adminSession);
+  const back = await actorFromSession(adminSession);
+  assert.equal(back?.id, DEMO_USERS.yamada.id);
+  assert.equal(back?.roles.includes("admin"), true);
+
+  const previous = process.env.OSPO_DEMO_MODE;
+  process.env.OSPO_DEMO_MODE = "true";
+  try {
+    const viewer = await actorForViewer({
+      sub: "plain-viewer",
+      stage: "production",
+      email: "plain@example.com",
+      name: "Plain Viewer",
+    });
+    assert.equal(viewer.canSwitchDemo, false);
+    assert.equal(viewer.roles.includes("admin"), false);
+    await assert.rejects(
+      () => actAs(viewer, DEMO_USERS.yamada.id, null),
+      (error: unknown) => error instanceof AppError && error.status === 403,
+    );
+  } finally {
+    if (previous === undefined) delete process.env.OSPO_DEMO_MODE;
+    else process.env.OSPO_DEMO_MODE = previous;
+  }
 });
 
 test("デモモードでは自分の申請を判断でき、警告だけ返す", async () => {
