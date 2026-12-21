@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+
 # 指定した日のダンプで本番データベースを作り直す。
 set -euo pipefail
 umask 077

@@ -1,6 +1,8 @@
 {
   "name": "ospo-in-a-bottle",
   "private": true,
+  "license": "Apache-2.0",
+  "author": "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>",
   "engines": {
     "node": ">=22"
   },
@@ -9,13 +11,16 @@
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "env -u DATABASE_URL OSPO_DB=memory tsx --test --test-concurrency=1 tests/workflow.test.ts tests/permissions.test.ts tests/csv-import.test.ts tests/demo-mode.test.ts tests/deploy-guards.test.ts tests/training.test.ts tests/training-roster.test.ts tests/display-name.test.ts tests/theme.test.ts tests/prereview.test.ts tests/tickets.test.ts tests/events.test.ts tests/export-archive.test.ts tests/project-insight.test.ts tests/i18n.test.ts tests/navigation.test.ts tests/qualification-accounts.test.ts tests/migration-upgrade.test.ts tests/sqlite.test.ts tests/route-sweep.test.ts"
+    "licenses:generate": "node scripts/generate-notices.mjs",
+    "docs:build": "node scripts/build-docs.mjs",
+    "test": "env -u DATABASE_URL OSPO_DB=memory tsx --test --test-concurrency=1 tests/workflow.test.ts tests/permissions.test.ts tests/csv-import.test.ts tests/demo-mode.test.ts tests/deploy-guards.test.ts tests/training.test.ts tests/training-roster.test.ts tests/display-name.test.ts tests/theme.test.ts tests/prereview.test.ts tests/tickets.test.ts tests/events.test.ts tests/export-archive.test.ts tests/project-insight.test.ts tests/i18n.test.ts tests/navigation.test.ts tests/qualification-accounts.test.ts tests/migration-upgrade.test.ts tests/sqlite.test.ts tests/accounts.test.ts tests/smtp.test.ts tests/applicant-access.test.ts tests/licenses.test.ts tests/route-sweep.test.ts"
   },
   "dependencies": {
     "ajv": "^8.17.1",
     "docxtemplater": "^3.71.3",
     "exceljs": "^4.4.0",
     "next": "^15.5.7",
+    "nodemailer": "^10.6.10",
     "pizzip": "^3.3.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -24,6 +29,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "tsx": "^4.20.3",

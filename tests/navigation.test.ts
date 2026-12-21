@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -8,6 +10,7 @@ const copy: NavCopy = {
   home: "Home",
   ask: "Ask",
   requests: "Requests",
+  catalog: "Pre-review",
   eventsGroup: "Events",
   events: "Events",
   inquiries: "Inquiries",
@@ -28,20 +31,21 @@ function hrefs(roles: string[]): string[] {
   return navigationFor(roles, copy).flatMap((group) => group.items.map((item) => item.href));
 }
 
-test("申請者と上長と法務には管理メニューを出さない", () => {
+test("申請者と上長と法務には金額と設定を出さず、事前確認と相談は出す", () => {
   for (const role of ["developer", "manager", "legal"]) {
     const links = hrefs([role]);
-    assert.equal(links.includes("/projects"), false, role);
-    assert.equal(links.includes("/qualifications"), false, role);
-    assert.equal(links.includes("/training"), false, role);
+    assert.equal(links.includes("/projects"), true, role);
+    assert.equal(links.includes("/qualifications"), true, role);
+    assert.equal(links.includes("/training"), true, role);
+    assert.equal(links.includes("/events"), true, role);
+    assert.equal(links.includes("/tickets"), true, role);
+    assert.equal(links.includes("/contribution-notes"), true, role);
     assert.equal(links.includes("/amounts"), false, role);
     assert.equal(links.includes("/settings"), false, role);
     assert.equal(links.includes("/"), true);
     assert.equal(links.includes("/applications/new"), true);
     assert.equal(links.includes("/applications"), true);
   }
-  assert.equal(hrefs(["developer"]).includes("/events"), true);
-  assert.equal(hrefs(["manager"]).includes("/events"), false);
 });
 
 test("OSPO の管理には設定を含めず、管理者だけ設定を出す", () => {

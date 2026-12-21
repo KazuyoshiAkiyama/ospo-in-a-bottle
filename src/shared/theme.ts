@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 export const THEME_COOKIE = "ospo_theme";
 
 export type ThemePreference = "system" | "light" | "dark";

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import path from "node:path";
 import { sha256 } from "../../server/csv";
 import { AppError } from "../../server/errors";

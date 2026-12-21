@@ -1,14 +1,12 @@
-import { randomUUID } from "node:crypto";
-import { sql } from "../../server/db";
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import type { Notifier, NotifyEvent } from "../types";
+import { saveNotification } from "./store";
 
 export const logNotifier: Notifier = {
   id: "log",
   async notify(event: NotifyEvent): Promise<void> {
     console.log(`[notify] ${event.title}: ${event.body}`);
-    await sql(
-      `insert into notifications (id, user_id, role, title, body, href) values ($1, $2, $3, $4, $5, $6)`,
-      [randomUUID(), event.userId ?? null, event.role ?? null, event.title, event.body, event.href ?? null],
-    );
+    await saveNotification(event);
   },
 };

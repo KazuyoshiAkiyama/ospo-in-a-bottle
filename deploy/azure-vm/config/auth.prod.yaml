@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 # 本番。issuer と clientId を IdP の値に書き換えてから起動する。
 # provider が oidc のあいだは、値が空でも開発用の名前ログインには戻らない。
 provider: oidc

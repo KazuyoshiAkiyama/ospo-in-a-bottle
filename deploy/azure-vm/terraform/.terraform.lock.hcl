@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 # This file is maintained automatically by "terraform init".
 # Manual edits may be lost in future updates.
 

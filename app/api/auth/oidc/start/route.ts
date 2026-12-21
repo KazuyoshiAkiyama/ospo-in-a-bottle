@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { startOidc } from "@/src/plugins/auth/oidc";
 import { errorResponse } from "@/src/server/errors";
 import { json } from "@/src/server/http";

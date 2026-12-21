@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+
 # 本番を止めずに、別の PostgreSQL へ戻して件数を比べる。
 set -euo pipefail
 umask 077

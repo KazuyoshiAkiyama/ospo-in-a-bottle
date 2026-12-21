@@ -1,6 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 # 開発（ローカルの make demo）: provider は dev。名前を選ぶログインです。
-# 本番（Azure VM）: このファイルは使いません。deploy/azure-vm/config/auth.prod.yaml が
-# provider: oidc を載せます。issuer と clientId を IdP の値にし、シークレットは
+# 本番（単一 VM）: provider を oidc にします。issuer と clientId を IdP の値にし、シークレットは
 # OIDC_CLIENT_SECRET だけに置きます。provider が oidc のあいだは、値が空でも
 # 開発用の名前ログインには戻りません。
 # Grok Build に公開したときは、このファイルよりサインインが優先されます。

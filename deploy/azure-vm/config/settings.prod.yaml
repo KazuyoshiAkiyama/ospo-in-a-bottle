@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 # 初回起動時だけデータベースにコピーされます。
 # 本番の compose は OSPO_DEMO_MODE=false も渡すので、画面でオンにしてもプロセスはオフのままです。
 retentionYears: 5

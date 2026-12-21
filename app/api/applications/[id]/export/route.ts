@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { assertCanExport, loadExportRecords, renderExport } from "@/src/server/export";
 import { AppError } from "@/src/server/errors";
 import { download, withActor } from "@/src/server/http";

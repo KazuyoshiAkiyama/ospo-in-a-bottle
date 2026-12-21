@@ -1,3 +1,5 @@
+-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+-- SPDX-License-Identifier: Apache-2.0
 -- Idempotent repair for databases that already have qualification history.
 -- Safe to run after 012/013, including when a developer has more than one qualification.
 alter table qualifications add column if not exists scopes text not null default '[]';

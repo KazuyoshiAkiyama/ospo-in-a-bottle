@@ -1,0 +1,8 @@
+OSPO in a Bottle
+Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+
+This product includes software developed for OSPO in a Bottle.
+The application code is licensed under the Apache License, Version 2.0.
+The documentation in docs/ is licensed under CC BY 4.0.
+
+Third-party components are listed in THIRD_PARTY_NOTICES.md.

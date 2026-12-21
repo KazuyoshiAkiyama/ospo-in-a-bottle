@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 # プロジェクト指標の収集。再審査にするかは config/project-review.yaml だけが決めます。
 cacheTtlHours: 24
 scheduleHours: 24

@@ -1,4 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 # 通知の実装。log はデータベースにお知らせを残します。
+# smtp にすると、お知らせを残したうえでメールも送ります。
+# SMTP_HOST、SMTP_PORT、SMTP_SECURE、SMTP_USER、SMTP_PASS、SMTP_FROM、APP_BASE_URL を使います。
 # Slack / Teams はここを差し替える前提で、本体には含めていません。
 notifier: log
 # 年度アーカイブと監査ダイジェストの保管先。local-dir / azure-blob / sharepoint。

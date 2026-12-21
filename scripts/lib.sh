@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+
 # バックアップスクリプトから source する共通処理。
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

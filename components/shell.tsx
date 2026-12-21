@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { Suspense } from "react";
 import { AppChrome } from "@/components/app-chrome";
 import { LanguageSwitch } from "@/components/language-switch";
@@ -20,6 +22,7 @@ function copyFrom(m: ReturnType<typeof messages>): NavCopy {
     home: m.navHome,
     ask: m.navAsk,
     requests: m.navRequests,
+    catalog: m.navCatalog,
     eventsGroup: m.navEventsGroup,
     events: m.navEvents,
     inquiries: m.navTickets,
@@ -79,6 +82,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
             {people.length > 0 ? <RoleSwitch people={people} currentId={actor.id} /> : null}
             <div className="who">
               <b>{actor.name}</b>
+              <a href="/account">{m.navAccount}</a>
               {actor.authMode !== "cursor" ? <LogoutButton /> : null}
             </div>
           </>

@@ -1,6 +1,16 @@
+<!-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # OSPO in a Bottle
 
 オープンソース窓口（OSPO）の申請ポータルです。貢献申請と公開申請を、上長・OSPO・法務の順に処理します。事前審査、資格、研修、問い合わせ、イベント、金額の取込、年度の写し、プロジェクト指標までを、1台のアプリと SQLite で扱います。予算の管理はしません。
+
+導入、利用、運用の手順は次の文書にあります。
+
+- [セットアップガイド](docs/setup-guide.md)
+- [利用者ガイド](docs/user-guide.md)
+- [管理者ガイド](docs/admin-guide.md)
+- [文書サイトの入口](docs/index.md)
 
 ## ローカルですぐ動かす
 
@@ -32,7 +42,7 @@ make demo
 
 パスワードログインも使えます。初期パスワードは `demo` です。変えたいときは `DEV_LOGIN_PASSWORD` を渡します。
 
-この名前ログインは開発用です。`config/auth.yaml` の `provider` はローカルでは `dev` のままです。本番の Azure VM では、このファイルを `deploy/azure-vm/config/auth.prod.yaml` で置き換え、`provider: oidc` にします。`issuer` と `clientId` は IdP の値です。クライアントシークレットは環境変数 `OIDC_CLIENT_SECRET` だけに置きます。`provider` が `oidc` のあいだは、値が空でも開発用の名前ログインには戻りません。リダイレクトURLは `/api/auth/oidc/callback` で、公開時の基底URLは `APP_BASE_URL` です。登録済みのメールアドレスだけが入れます。
+この名前ログインは開発用です。`config/auth.yaml` の `provider` はローカルでは `dev` のままです。本番の単一 VM では `provider: oidc` にします。`issuer` と `clientId` は IdP の値です。クライアントシークレットは環境変数 `OIDC_CLIENT_SECRET` だけに置きます。`provider` が `oidc` のあいだは、値が空でも開発用の名前ログインには戻りません。リダイレクトURLは `/api/auth/oidc/callback` で、公開時の基底URLは `APP_BASE_URL` です。登録済みのメールアドレスだけが入れます。
 
 出荷時の `config/settings.yaml` は `demoMode: false` です。デモモードを出すのは `OSPO_DEMO_MODE=true` のときだけです。デモの利用者と申請を入れるのは `OSPO_SEED_DEMO=true` のときだけです。既に利用者がいるデータベースは、投入処理が書き換えません。
 
@@ -47,7 +57,7 @@ make demo
 
 デモデータには、下書き・各審査中・差戻し・完了・参照のみの旧年度が入っています。公開申請と、初めての貢献申請は、OSPO が登録した必須研修の受講記録がないと提出できません。有効な貢献者資格がある初回の貢献は、研修を免除します。
 
-事前承認のプロジェクトと有効な資格があれば、範囲内の貢献は申請ではなく届け出です。条件を満たさないときは、内容を引き継いだ貢献申請の下書きに切り替わります。貢献禁止のプロジェクトは、禁止の理由を出して提出を止めます。問い合わせは OSPO が申請の下書きに変換できます。下書きの申請者は依頼者で、変換した人は監査ログに残ります。参加・登壇・スポンサーも同じ窓口です。開発者がイベントを推薦し、OSPO が公開します。法務へ回すかは OSPO が申請ごとに決めます。スポンサーと展示だけ、設定で最初から法務必須にもできます。承認のあと、申請者が事後報告を書くと完了します。
+事前承認のプロジェクトと有効な資格があれば、範囲内の貢献は申請ではなく届け出です。条件を満たさないときは、内容を引き継いだ貢献申請の下書きに切り替わります。貢献禁止のプロジェクトは、禁止の理由を出して提出を止めます。問い合わせは OSPO が申請の下書きに変換できます。下書きの申請者は依頼者で、変換した人は監査ログに残ります。参加・登壇・スポンサーも同じ窓口です。開発者がイベントの登録を申請し、OSPO が公開します。法務へ回すかは OSPO が申請ごとに決めます。スポンサーと展示だけ、設定で最初から法務必須にもできます。承認のあと、申請者が事後報告を書くと完了します。
 
 ## 金額
 
@@ -72,8 +82,8 @@ OSPO が手入力するか、CSV で取り込みます。画面の「サンプ�
 - `config/templates/` … 書き出しの Excel と Word。列と見出しは `export.yaml` です。
 - `config/project-insight.yaml` … 指標の取得先、しきい値、キャッシュ、上限、再試行。
 - `config/project-review.yaml` … 注意を再審査にするかどうか。
-- `config/plugins.yaml` … 通知は `log`。年度の写しの保管先は `archive` です。
-- `config/auth.yaml` … 開発は `dev`。本番の OIDC は `deploy/azure-vm/config/auth.prod.yaml` です。
+- `config/plugins.yaml` … 通知は `log` または `smtp`。年度の写しの保管先は `archive` です。
+- `config/auth.yaml` … 開発は `dev`。本番は `oidc` です。
 
 申請を作った時点の経路とフォームは、その申請に写して保存します。あとからファイルを変えても、進行中の申請は変わりません。
 
@@ -99,7 +109,7 @@ label:
 
 通知、保管先、指標、リポジトリ参照の差し込み口は `src/plugins/types.ts` にあります。
 
-- 通知は `config/plugins.yaml` の `notifier` です。同梱は `log` だけです。Slack / Teams は入っていません。
+- 通知は `config/plugins.yaml` の `notifier` です。同梱は `log` と `smtp` です。`smtp` でも画面のお知らせは残ります。Slack / Teams は入っていません。
 - 年度の写しの保管先は `ArchiveTarget` です。`local-dir`（既定）、`azure-blob`、`sharepoint` から選びます。
 - プロジェクト指標は読み取り専用の `ProjectInsightProvider` です。リポジトリ参照とは別です。取得先のオンとオフは `config/project-insight.yaml` です。
 - 認証は開発の名前ログイン、本番の OIDC、公開先のサインインを分けています。公開先のサインインでは、データベースで既に管理者の人か、`OSPO_ADMIN_EMAILS` または `OSPO_ADMIN_SUBS` に書いた人だけが管理者になります。それ以外の人は申請者のままです。デモモードがオンでも、デモの利用者へ切り替えられるのは、サインインした本人が管理者のときだけです。
@@ -110,7 +120,7 @@ OSPO と管理者は、申請の一覧と詳細から Excel、CSV、JSON を書�
 
 管理者は設定画面から、その年度の写しを作れます。写しは Excel と Word を主にし、CSV、JSON、各ファイルの SHA-256 を書いた `manifest.json` を入れた zip です。ジョブは SQLite の `BEGIN IMMEDIATE` で1件ずつ取ります。別のワーカーは置きません。写しを作っても、ポータルの申請は消えません。保持期間を過ぎた年度は、これまでどおり参照のみです。
 
-保管先は `config/plugins.yaml` の `archive` です。ローカルとデモは `local-dir` で、未設定なら一時ディレクトリの `ospo-archive` に置きます。`OSPO_ARCHIVE_DIR` で場所を変えられます。Azure VM の本番 profile は `azure-blob` で、マネージド ID を使い、年度ごとの不変コンテナー `archive-fyYYYY` へ送ります。不変期間は `deploy/azure-vm/terraform/retention.tf` だけにあります。`sharepoint` は Graph API の形を持っていますが、サイトとドライブが未設定なら TODO を返して保存しません。
+保管先は `config/plugins.yaml` の `archive` です。単一 VM の既定は `local-dir` で、未設定なら一時ディレクトリの `ospo-archive` に置きます。`OSPO_ARCHIVE_DIR` で場所を変えられます。`azure-blob` と `sharepoint` も選べます。`sharepoint` はサイトとドライブが未設定なら保存しません。
 
 監査の正本はデータベースのハッシュ連鎖です。毎日の監査ダイジェストは、その写しとして同じ保管先へ `audit-digest` の目的で送ります。ダイジェストにもメールアドレスは入れません。
 
@@ -157,66 +167,14 @@ AWS Lightsail、Azure VM、GCP Compute Engine、手元の Linux で同じ手順�
 
 Litestream は `ospo.sqlite` を送り続けます。戻すときはアプリを止め、`litestream restore` で `./data/ospo.sqlite` を書き戻します。
 
+## ライセンス
+
+コードは Apache License 2.0 です。ドキュメント（`docs/`）は CC BY 4.0 です。著作権表示は次のとおりです。
+
+Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+
+依存パッケージの一覧は `THIRD_PARTY_NOTICES.md` と、アプリの `/licenses` にあります。全文はルートの `LICENSE` と `docs/LICENSE` です。
+
 ## 以前の Azure VM profile
 
 `deploy/azure-vm/` は、PostgreSQL を載せていた以前の profile です。新しい本番は上の1台構成です。
-
-## Azure VM への本番デプロイ
-
-1 台の Ubuntu 24.04 VM で動かします。コンテナは app、PostgreSQL、Caddy の 3 つです。Valkey、SeaweedFS、Keycloak、ワーカー、監視一式は入れません。定義は `deploy/azure-vm/` です。
-
-本番では次のようになります。
-
-- 認証は OIDC です。`deploy/azure-vm/config/auth.prod.yaml` の `provider: oidc` のあいだは、issuer が空でも開発用の名前ログインには戻りません。ローカルの `config/auth.yaml` は `dev` のままです。
-- `OSPO_DEMO_MODE=false` でデモモードはオフです。設定画面でオンにしても、この環境変数が優先されます。
-- `OSPO_SEED_DEMO=false` と OIDC では、空のデータベースにデモの利用者と申請を入れません。
-- `APP_BASE_URL` が `https://` のときは、Cookie に Secure が付きます。compose は `COOKIE_SECURE=true` も渡します。
-- 年度アーカイブの不変期間は `deploy/azure-vm/terraform/retention.tf` の `retention_days` だけに書いてあります。`terraform output retention_days` で確認します。アプリの保持年数（`config/settings.yaml` の 5 年）とは別です。
-
-### 手順
-
-1. `deploy/azure-vm/terraform/terraform.tfvars.example` を `terraform.tfvars` にコピーし、サブスクリプション、SSH 公開鍵、管理元 CIDR を入れます。`vm_size` の既定は `Standard_D4s_v5` です。`Standard_D2s_v5` も指定できます。それ以外は変数の validation で拒否されます。`admin_source_cidrs` が空なら SSH の 22 番は開きません。Bastion は `enable_bastion = true` のときだけ足します。
-2. `terraform init` と `terraform apply` を `deploy/azure-vm/terraform` で実行します。backend はこのリポジトリに書いていません。データディスクは `/srv/ospo` にマウントされ、PostgreSQL、添付、バックアップ作業、Caddy、WAL のディレクトリが作られます。
-3. VM に入り、リポジトリを `/srv/ospo/src` に置きます。`deploy/azure-vm/.env.prod.example` を `.env.prod` にコピーし、イメージのタグ、データベースのパスワード、`OIDC_CLIENT_SECRET`、`terraform output` のストレージアカウント名とマネージド ID を入れます。`APP_TAG` に `latest` は使えません。パスワードに `@` `:` `/` `#` `?` が含まれるときは、`.env.prod` の `POSTGRES_PASSWORD` にパーセントエンコードした値を入れてください。compose はその値を接続 URL に埋め込みます。
-4. `deploy/azure-vm/config/auth.prod.yaml` の issuer と clientId を IdP の値にします。シークレットは環境変数のままです。
-5. `deploy/azure-vm` で `make install-systemd` と `make up` を実行します。アプリはレジストリの固定タグを引きます。ホストの 3000 番と 5432 番は公開しません。外に出るのは Caddy の 80 と 443 だけです。80 は HTTPS への転送と証明書の取得に使います。
-
-最初の管理者は、空のデータベースで起動するときに `OSPO_BOOTSTRAP_ADMIN_EMAIL`（と任意の `OSPO_BOOTSTRAP_ADMIN_NAME`）があれば、そのメールの管理者だけを作ります。申請は作りません。未設定なら誰も作らないので、データベースに次を入れてからログインします。OIDC のメールアドレスと一致している必要があります。公開先のサインインで管理者にするメールは `OSPO_ADMIN_EMAILS`、subject は `OSPO_ADMIN_SUBS` に、カンマ区切りで書きます。どちらも空なら、既に管理者ロールを持つ人だけが管理者のままです。
-
-```sql
-insert into users (id, email, name, role, department)
-values (gen_random_uuid(), 'you@example.com', '管理者', 'admin', '');
-insert into user_roles (user_id, role)
-select id, 'admin' from users where lower(email) = lower('you@example.com');
-```
-
-### バックアップとリストア
-
-タイマーの時刻は VM のローカル時刻です。cloud-init がタイムゾーンを Asia/Tokyo にするので、毎日 02:30 と日曜 03:40 は日本時間です。Ubuntu 24.04 の systemd にはタイマーの `Timezone=` がないため、ユニットファイルには書いていません。`scripts/backup.sh daily` は `pg_dump` のカスタム形式と、添付ディレクトリの tar を、マネージド ID で backup コンテナーの `daily/<日付>/` に送り、チェックサムと成功時刻を残します。`BACKUP_AGE_RECIPIENT` があるときだけ age で暗号化します。世代は日次、日曜の週次、毎月 1 日の月次で、`.env.prod` の世代数を超えたものを日曜 03:40 に消します。仮置きは 14、8、12 です。データディレクトリは一般ユーザーから読めないので、`make backup`、`make restore`、`make restore-drill` は sudo で動きます。
-
-WAL は PostgreSQL が `/srv/ospo/wal` に出し、毎時 Blob の `wal/` に送ります。送れたローカルファイルは消し、7 日より古い残りも消します。`make restore` は論理ダンプを戻すので、この WAL は適用しません。復旧時点を 1 時間以内にしたいときは、Recovery Services の VM バックアップ（仮置きの日次保持）を戻したうえで、Blob の WAL を `/srv/ospo/wal` に置いて PostgreSQL の `restore_command` から読みます。
-
-`make restore DATE=YYYY-MM-DD` は日付の確認入力のあと、app を止めてデータベースを作り直し、`pg_restore` します。添付は退避してから置き換えます。その後 app を起動し、`/api/health` を確かめます。`make restore-drill DATE=YYYY-MM-DD` は本番を止めず、別ディレクトリの一時 PostgreSQL に戻して、applications、application_versions、audit_events、amounts、users の件数を比べ、秒数を `/srv/ospo/backup/restore-drill.log` に残します。
-
-### 不変ポリシーのロック
-
-年度コンテナー `archive-fyYYYY` の不変ポリシーは、ロックしない状態で作ります。Terraform の `locked` は false のままで、あとからロックしても apply では戻しません。ロックは戻せないので、期間を確認してから手動で行います。
-
-```bash
-az storage container immutability-policy lock \
-  --auth-mode login \
-  --account-name "<storage_account_name>" \
-  --container-name archive-fy2026
-```
-
-年度の写しは、管理者が設定画面から作ります。本番の compose は `plugins.prod.yaml` を載せ、`archive: azure-blob` にします。アプリは `AZURE_STORAGE_ACCOUNT` と `AZURE_CLIENT_ID` を使い、マネージド ID で `archive-fyYYYY` へ送ります。不変期間はコンテナーのポリシーが付けます。ストレージアカウントは匿名の Blob アクセスを拒否します。VM がマネージド ID でアップロードできるよう、パブリックエンドポイント自体は残しています。プライベートエンドポイントは付けていません。SSH は `admin_source_cidrs` が空なら開きません。Bastion は既定で作りません。Azure の契約、Keycloak、SeaweedFS、Valkey、監視スタックは対象外です。この Azure 経路と SharePoint は、実環境ではまだ確かめていません。
-
-### 静的な確認
-
-`deploy/azure-vm` で `make validate` を実行します。terraform fmt と validate、compose config（app と db に ports がないこと）、shellcheck、Caddyfile の validate、systemd-analyze verify です。実在のサブスクリプションには繋がないので、VM を作ったあとに次を見てください。
-
-- `make up` のあと `https://<ホスト>/api/health` が 200 になり、証明書が自動で付くこと
-- 外から届くのが 443 と 80 だけで、3000 と 5432 は届かず、22 は管理元 CIDR だけであること
-- HSTS が付き、`Server` ヘッダーが出ないこと
-- OIDC でログインでき、開発用の名前ログインが出ず、セッション Cookie が Secure であること
-- `make backup` が Blob の `daily/<日付>/` を書き、`make restore-drill` の件数が一致すること

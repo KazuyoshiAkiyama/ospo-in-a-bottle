@@ -1,0 +1,237 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+import { mkdirSync, readFileSync, writeFileSync, existsSync, cpSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const docsDir = path.join(root, "docs");
+const outDir = path.join(root, "docs-site");
+const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>";
+
+const pages = [
+  { file: "index.md", href: "index.html", title: "文書の入口" },
+  { file: "setup-guide.md", href: "setup-guide.html", title: "セットアップガイド" },
+  { file: "user-guide.md", href: "user-guide.html", title: "利用者ガイド" },
+  { file: "admin-guide.md", href: "admin-guide.html", title: "管理者ガイド" },
+  { file: "licenses.md", href: "licenses.html", title: "サードパーティライセンス" },
+];
+
+function escapeHtml(text) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function inline(text) {
+  let html = escapeHtml(text);
+  html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label, href) => {
+    const page = pages.find((item) => item.file === href);
+    const target = page ? page.href : href;
+    return `<a href="${target}">${label}</a>`;
+  });
+  html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  return html;
+}
+
+function renderMarkdown(source) {
+  const lines = source.replace(/\r\n/g, "\n").split("\n");
+  const html = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.startsWith("<!--")) {
+      i += 1;
+      continue;
+    }
+    if (line.startsWith("```")) {
+      const code = [];
+      i += 1;
+      while (i < lines.length && !lines[i].startsWith("```")) {
+        code.push(lines[i]);
+        i += 1;
+      }
+      html.push(`<pre><code>${escapeHtml(code.join("\n"))}</code></pre>`);
+      i += 1;
+      continue;
+    }
+    if (/^\|.+\|$/.test(line) && i + 1 < lines.length && /^\|[\s:-]+\|$/.test(lines[i + 1])) {
+      const rows = [];
+      while (i < lines.length && /^\|.+\|$/.test(lines[i])) {
+        rows.push(lines[i]);
+        i += 1;
+      }
+      const body = rows.filter((row) => !/^\|[\s:-]+\|$/.test(row));
+      const cells = body.map((row) => row.slice(1, -1).split("|").map((cell) => cell.trim()));
+      const [head, ...rest] = cells;
+      html.push("<table><thead><tr>" + head.map((cell) => `<th>${inline(cell)}</th>`).join("") + "</tr></thead><tbody>");
+      for (const row of rest) html.push("<tr>" + row.map((cell) => `<td>${inline(cell)}</td>`).join("") + "</tr>");
+      html.push("</tbody></table>");
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (heading) {
+      const level = heading[1].length;
+      html.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      i += 1;
+      continue;
+    }
+    if (/^\d+\.\s+/.test(line) || /^[-*]\s+/.test(line)) {
+      const ordered = /^\d+\.\s+/.test(line);
+      html.push(ordered ? "<ol>" : "<ul>");
+      while (i < lines.length && (ordered ? /^\d+\.\s+/.test(lines[i]) : /^[-*]\s+/.test(lines[i]))) {
+        html.push(`<li>${inline(lines[i].replace(ordered ? /^\d+\.\s+/ : /^[-*]\s+/, ""))}</li>`);
+        i += 1;
+      }
+      html.push(ordered ? "</ol>" : "</ul>");
+      continue;
+    }
+    if (!line.trim()) {
+      i += 1;
+      continue;
+    }
+    const para = [line];
+    i += 1;
+    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s+|```|\|.+\||\d+\.\s+|[-*]\s+)/.test(lines[i])) {
+      para.push(lines[i]);
+      i += 1;
+    }
+    html.push(`<p>${inline(para.join(" "))}</p>`);
+  }
+  return html.join("\n");
+}
+
+function noticesTable() {
+  const file = path.join(root, "THIRD_PARTY_NOTICES.md");
+  if (!existsSync(file)) return "<p>THIRD_PARTY_NOTICES.md がありません。</p>";
+  return renderMarkdown(readFileSync(file, "utf8"));
+}
+
+function layout(title, body, current) {
+  const nav = pages
+    .map((page) => `<a href="${page.href}"${page.href === current ? ' aria-current="page"' : ""}>${page.title}</a>`)
+    .join("");
+  return `<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)} · OSPO in a Bottle</title>
+  <link rel="stylesheet" href="site.css">
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem("ospo-docs-theme");
+        var pref = stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
+        var dark = pref === "dark" || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.dataset.themePref = pref;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ</a>
+  <div class="shell">
+    <aside>
+      <p class="brand">OSPO in a Bottle</p>
+      <nav>${nav}</nav>
+    </aside>
+    <div class="content">
+      <header>
+        <button type="button" id="theme-toggle">表示を切り替える</button>
+      </header>
+      <main id="main">${body}</main>
+      <footer>
+        <p>${COPYRIGHT}</p>
+        <p>ドキュメント（docs/）は CC BY 4.0 です。コードは Apache License 2.0 です。</p>
+        <p><a href="licenses.html">サードパーティライセンス</a> · <a href="THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a></p>
+      </footer>
+    </div>
+  </div>
+  <script src="site.js"></script>
+</body>
+</html>
+`;
+}
+
+const css = `
+:root { color-scheme: light; --bg:#f2f2f7; --surface:#fff; --label:#111; --muted:#636366; --line:rgba(60,60,67,.18); --accent:#0055d4; }
+html[data-theme="dark"] { color-scheme: dark; --bg:#161618; --surface:#1c1c1e; --label:#f5f5f7; --muted:#a1a1a6; --line:rgba(255,255,255,.12); --accent:#0a84ff; }
+* { box-sizing: border-box; }
+body { margin:0; font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", sans-serif; background:var(--bg); color:var(--label); }
+.skip { position:absolute; left:-999px; }
+.skip:focus { left:8px; top:8px; background:var(--surface); padding:8px; }
+.shell { display:grid; grid-template-columns: 240px minmax(0,1fr); min-height:100vh; }
+aside { background:var(--surface); border-right:1px solid var(--line); padding:24px 16px; }
+.brand { font-weight:700; margin:0 0 16px; }
+nav { display:grid; gap:8px; }
+nav a, footer a, main a { color:var(--accent); text-decoration:none; }
+nav a[aria-current="page"] { font-weight:700; }
+.content { padding:24px; }
+header { display:flex; justify-content:flex-end; margin-bottom:16px; }
+button { min-height:44px; border:0; border-radius:12px; padding:0 14px; background:var(--surface); color:var(--label); }
+main, footer { max-width: 860px; }
+table { width:100%; border-collapse: collapse; margin: 16px 0; background:var(--surface); }
+th, td { border-bottom:1px solid var(--line); text-align:left; padding:8px; vertical-align:top; }
+pre { overflow:auto; background:var(--surface); padding:12px; border-radius:12px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; }
+footer { margin-top:32px; color:var(--muted); }
+@media (max-width: 800px) { .shell { grid-template-columns: 1fr; } aside { border-right:0; border-bottom:1px solid var(--line); } }
+`;
+
+const js = `
+const order = ["system", "light", "dark"];
+document.getElementById("theme-toggle")?.addEventListener("click", () => {
+  const current = document.documentElement.dataset.themePref || "system";
+  const next = order[(order.indexOf(current) + 1) % order.length];
+  localStorage.setItem("ospo-docs-theme", next);
+  const dark = next === "dark" || (next === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.themePref = next;
+});
+`;
+
+mkdirSync(outDir, { recursive: true });
+writeFileSync(path.join(outDir, "site.css"), css);
+writeFileSync(path.join(outDir, "site.js"), js);
+
+const missing = [];
+for (const page of pages) {
+  const sourcePath = path.join(docsDir, page.file);
+  if (!existsSync(sourcePath)) {
+    missing.push(page.file);
+    continue;
+  }
+  let body = renderMarkdown(readFileSync(sourcePath, "utf8"));
+  if (page.file === "licenses.md") body += noticesTable();
+  writeFileSync(path.join(outDir, page.href), layout(page.title, body, page.href));
+}
+
+if (existsSync(path.join(root, "THIRD_PARTY_NOTICES.md"))) {
+  cpSync(path.join(root, "THIRD_PARTY_NOTICES.md"), path.join(outDir, "THIRD_PARTY_NOTICES.md"));
+}
+if (existsSync(path.join(docsDir, "LICENSE"))) {
+  cpSync(path.join(docsDir, "LICENSE"), path.join(outDir, "LICENSE"));
+}
+
+const htmlFiles = pages.map((page) => page.href);
+for (const href of htmlFiles) {
+  const html = readFileSync(path.join(outDir, href), "utf8");
+  for (const match of html.matchAll(/href="([^"]+)"/g)) {
+    const target = match[1];
+    if (target.startsWith("http") || target.startsWith("#") || target.startsWith("mailto:")) continue;
+    if (!existsSync(path.join(outDir, target))) missing.push(`${href} -> ${target}`);
+  }
+}
+
+if (missing.length > 0) {
+  console.error("docs build failed:");
+  for (const item of missing) console.error(`- ${item}`);
+  process.exit(1);
+}
+
+console.log(`built ${pages.length} pages into docs-site`);

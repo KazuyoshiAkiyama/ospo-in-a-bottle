@@ -1,0 +1,282 @@
+"use client";
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale, useMessages } from "@/components/locale";
+import { roleLabel, translateError } from "@/src/shared/messages";
+import type { Role } from "@/src/server/types";
+
+const ROLES: Role[] = ["developer", "manager", "ospo", "legal", "admin"];
+
+export type AccountPerson = {
+  id: string;
+  email: string;
+  name: string;
+  department: string;
+  managerId: string | null;
+  managerName: string;
+  roles: Role[];
+  active: boolean;
+};
+
+export function AccountBoard({ people, currentUserId }: { people: AccountPerson[]; currentUserId: string }) {
+  const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
+  const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
+  const managers = people.filter((person) => person.active);
+
+  async function send(url: string, method: string, body: unknown): Promise<boolean> {
+    setMessage("");
+    setOk(false);
+    const response = await fetch(url, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const payload = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) {
+      setMessage(translateError(payload.error ?? m.saveFailed, locale));
+      return false;
+    }
+    setOk(true);
+    router.refresh();
+    return true;
+  }
+
+  return (
+    <section className="card" style={{ marginTop: 16 }}>
+      <h2>{m.accountsTitle}</h2>
+      <p className="muted">{m.accountsHelp}</p>
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
+      <CreateUser managers={managers} onCreate={(body) => send("/api/users", "POST", body).then((saved) => saved && setMessage(m.userCreated))} />
+      <div className="table-wrap" style={{ marginTop: 16 }}>
+        <table>
+          <thead>
+            <tr>
+              <th>{m.name}</th>
+              <th>{m.email}</th>
+              <th>{m.department}</th>
+              <th>{m.managerField}</th>
+              <th>{m.roles}</th>
+              <th>{m.status}</th>
+              <th>{m.editUser}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {people.map((person) => (
+              <AccountRow
+                key={`${person.id}:${person.roles.join(",")}:${person.active}`}
+                person={person}
+                managers={managers}
+                self={person.id === currentUserId}
+                onSave={(body) => send(`/api/users/${person.id}`, "PATCH", body).then((saved) => saved && setMessage(m.userSaved))}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function CreateUser({
+  managers,
+  onCreate,
+}: {
+  managers: AccountPerson[];
+  onCreate: (body: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const m = useMessages();
+  const locale = useLocale();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [department, setDepartment] = useState("");
+  const [managerId, setManagerId] = useState("");
+  const [password, setPassword] = useState("");
+  const [roles, setRoles] = useState<Role[]>(["developer"]);
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onCreate({ name, email, department, managerId: managerId || null, roles, password });
+      }}
+    >
+      <h3>{m.addUser}</h3>
+      <div className="field">
+        <label htmlFor="newName">{m.name}</label>
+        <input id="newName" value={name} onChange={(event) => setName(event.target.value)} required />
+      </div>
+      <div className="field">
+        <label htmlFor="newEmail">{m.email}</label>
+        <input id="newEmail" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+      </div>
+      <div className="field">
+        <label htmlFor="newDepartment">{m.department}</label>
+        <input id="newDepartment" value={department} onChange={(event) => setDepartment(event.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="newManager">{m.managerField}</label>
+        <select id="newManager" value={managerId} onChange={(event) => setManagerId(event.target.value)}>
+          <option value="">{m.noManager}</option>
+          {managers.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="newPassword">{m.initialPassword}</label>
+        <input id="newPassword" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} />
+      </div>
+      <RoleChecks roles={roles} onChange={setRoles} locale={locale} />
+      <button className="btn primary" type="submit">
+        {m.addUser}
+      </button>
+    </form>
+  );
+}
+
+function AccountRow({
+  person,
+  managers,
+  self,
+  onSave,
+}: {
+  person: AccountPerson;
+  managers: AccountPerson[];
+  self: boolean;
+  onSave: (body: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const m = useMessages();
+  const locale = useLocale();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(person.name);
+  const [department, setDepartment] = useState(person.department);
+  const [managerId, setManagerId] = useState(person.managerId ?? "");
+  const [roles, setRoles] = useState(person.roles);
+  const [active, setActive] = useState(person.active);
+  const [password, setPassword] = useState("");
+  return (
+    <>
+      <tr>
+        <td data-label={m.name}>{person.name}</td>
+        <td data-label={m.email}>{person.email}</td>
+        <td data-label={m.department}>{person.department || m.dash}</td>
+        <td data-label={m.managerField}>{person.managerName || m.dash}</td>
+        <td data-label={m.roles}>{person.roles.map((role) => roleLabel(role, locale)).join(" / ")}</td>
+        <td data-label={m.status}>{person.active ? m.userActive : m.userInactive}</td>
+        <td data-label={m.editUser}>
+          <button className="btn" type="button" onClick={() => setOpen((value) => !value)}>
+            {m.editUser}
+          </button>
+        </td>
+      </tr>
+      {open ? (
+        <tr>
+          <td colSpan={7}>
+            <form
+              className="stack"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void onSave({
+                  name,
+                  department,
+                  managerId: managerId || null,
+                  roles,
+                  active,
+                  password: password || undefined,
+                });
+              }}
+            >
+              <div className="field">
+                <label htmlFor={`name-${person.id}`}>{m.name}</label>
+                <input id={`name-${person.id}`} value={name} onChange={(event) => setName(event.target.value)} required />
+              </div>
+              <div className="field">
+                <label htmlFor={`department-${person.id}`}>{m.department}</label>
+                <input id={`department-${person.id}`} value={department} onChange={(event) => setDepartment(event.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor={`manager-${person.id}`}>{m.managerField}</label>
+                <select id={`manager-${person.id}`} value={managerId} onChange={(event) => setManagerId(event.target.value)}>
+                  <option value="">{m.noManager}</option>
+                  {managers
+                    .filter((item) => item.id !== person.id)
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <RoleChecks
+                roles={roles}
+                locale={locale}
+                lockAdmin={self}
+                onChange={(next) => setRoles(self && !next.includes("admin") ? [...next, "admin"] : next)}
+              />
+              {self ? <p className="muted">{m.selfAdminLock}</p> : null}
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={active}
+                  disabled={self}
+                  onChange={(event) => setActive(event.target.checked)}
+                />
+                {m.userActive}
+              </label>
+              {self ? <p className="muted">{m.selfActiveLock}</p> : null}
+              <div className="field">
+                <label htmlFor={`password-${person.id}`}>{m.resetPassword}</label>
+                <input
+                  id={`password-${person.id}`}
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  minLength={8}
+                />
+              </div>
+              <button className="btn primary" type="submit">
+                {m.save}
+              </button>
+            </form>
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
+function RoleChecks({
+  roles,
+  onChange,
+  locale,
+  lockAdmin = false,
+}: {
+  roles: Role[];
+  onChange: (roles: Role[]) => void;
+  locale: "ja" | "en";
+  lockAdmin?: boolean;
+}) {
+  return (
+    <div className="checks">
+      {ROLES.map((role) => (
+        <label key={role} className="check">
+          <input
+            type="checkbox"
+            checked={roles.includes(role)}
+            disabled={lockAdmin && role === "admin"}
+            onChange={() => onChange(roles.includes(role) ? roles.filter((item) => item !== role) : [...roles, role])}
+          />
+          {roleLabel(role, locale)}
+        </label>
+      ))}
+    </div>
+  );
+}

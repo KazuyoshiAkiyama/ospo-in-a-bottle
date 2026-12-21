@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+
+version = 1
+
+[[annotations]]
+path = [
+  "LICENSE",
+  "NOTICE",
+  "LICENSES/Apache-2.0.txt",
+  "package.json",
+  "package-lock.json",
+  "tsconfig.json",
+  "next-env.d.ts",
+  "config/forms/*.json",
+  "src/generated/**",
+  "samples/*.csv",
+  "config/templates/*.docx",
+  "config/templates/*.xlsx",
+  "public/.gitkeep",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+  "docs/LICENSE",
+  "LICENSES/CC-BY-4.0.txt",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>"
+SPDX-License-Identifier = "CC-BY-4.0"

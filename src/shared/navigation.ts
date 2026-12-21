@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 export const REVIEW_STATUSES = ["manager_review", "ospo_review", "legal_review"] as const;
 
 export type NavItem = {
@@ -7,7 +9,7 @@ export type NavItem = {
 };
 
 export type NavGroup = {
-  id: "core" | "events" | "admin";
+  id: "core" | "catalog" | "events" | "admin";
   label: string;
   items: NavItem[];
 };
@@ -16,6 +18,7 @@ export type NavCopy = {
   home: string;
   ask: string;
   requests: string;
+  catalog: string;
   eventsGroup: string;
   events: string;
   inquiries: string;
@@ -55,9 +58,16 @@ export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCou
         { href: "/applications", label: copy.requests, badge: isApprover(roles) && reviewCount > 0 ? reviewCount : undefined },
       ],
     },
-  ];
-  if (roles.some((role) => role === "developer" || role === "ospo" || role === "admin")) {
-    groups.push({
+    {
+      id: "catalog",
+      label: copy.catalog,
+      items: [
+        { href: "/projects", label: copy.projects },
+        { href: "/qualifications", label: copy.qualifications },
+        { href: "/training", label: copy.training },
+      ],
+    },
+    {
       id: "events",
       label: copy.eventsGroup,
       items: [
@@ -65,18 +75,12 @@ export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCou
         { href: "/tickets", label: copy.inquiries },
         { href: "/contribution-notes", label: copy.notes },
       ],
-    });
-  }
-  if (isStaff(roles)) {
-    const items: NavItem[] = [
-      { href: "/projects", label: copy.projects },
-      { href: "/qualifications", label: copy.qualifications },
-      { href: "/training", label: copy.training },
-      { href: "/amounts", label: copy.amounts },
-    ];
-    if (roles.includes("admin")) items.push({ href: "/settings", label: copy.settings });
-    groups.push({ id: "admin", label: copy.administration, items });
-  }
+    },
+  ];
+  const adminItems: NavItem[] = [];
+  if (isStaff(roles)) adminItems.push({ href: "/amounts", label: copy.amounts });
+  if (roles.includes("admin")) adminItems.push({ href: "/settings", label: copy.settings });
+  if (adminItems.length > 0) groups.push({ id: "admin", label: copy.administration, items: adminItems });
   return groups;
 }
 

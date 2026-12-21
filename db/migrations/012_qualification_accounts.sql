@@ -1,3 +1,5 @@
+-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+-- SPDX-License-Identifier: Apache-2.0
 alter table qualifications add column if not exists scopes text not null default '[]';
 alter table qualifications add column if not exists review_notes text not null default '';
 alter table qualifications add column if not exists granted_by text references users (id);

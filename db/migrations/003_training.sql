@@ -1,3 +1,5 @@
+-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+-- SPDX-License-Identifier: Apache-2.0
 alter table settings add column if not exists extra text not null default '{}';
 
 alter table amount_imports add column if not exists profile_version int not null default 1;

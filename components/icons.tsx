@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import type { ReactNode } from "react";
 
 type IconProps = { name: IconName; className?: string };
@@ -89,6 +91,8 @@ export function navIcon(href: string): IconName {
   if (href.startsWith("/training")) return "training";
   if (href.startsWith("/amounts")) return "amounts";
   if (href.startsWith("/settings")) return "settings";
+  if (href.startsWith("/licenses")) return "info";
+  if (href.startsWith("/account")) return "badge";
   return "list";
 }
 

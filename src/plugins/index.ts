@@ -1,14 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { loadPluginsFile } from "../server/config";
 import { AppError } from "../server/errors";
 import { azureBlobTarget, type AzureBlobDeps } from "./archive/azure-blob";
 import { localDirTarget } from "./archive/local-dir";
 import { sharePointTarget, type SharePointDeps } from "./archive/sharepoint";
 import { logNotifier } from "./notifier/log";
+import { smtpNotifier } from "./notifier/smtp";
 import type { ArchiveTarget, Notifier } from "./types";
 
 export function getNotifier(): Notifier {
   const { notifier } = loadPluginsFile();
   if (notifier === "log") return logNotifier;
+  if (notifier === "smtp") return smtpNotifier;
   throw new AppError(`未対応の通知プラグインです: ${notifier}`, 500, "plugin");
 }
 

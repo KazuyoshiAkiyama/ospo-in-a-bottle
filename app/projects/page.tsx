@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
 import { InfoTip } from "@/components/info-tip";
 import { ProjectForm } from "@/components/prereview-forms";
@@ -14,14 +16,14 @@ export default async function ProjectsPage() {
   const actor = await requireActor();
   const m = messages(locale);
   const projects = await listProjects(actor);
-  const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
+  const canRegister = hasRole(actor, "developer") || hasRole(actor, "ospo") || hasRole(actor, "admin");
   return (
     <>
       <div className="heading-row">
         <h1>{m.projects}</h1>
         <InfoTip text={m.projectsLede} />
       </div>
-      {ospo ? (
+      {canRegister ? (
         <div style={{ marginTop: 16 }}>
           <ProjectForm />
         </div>

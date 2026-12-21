@@ -1,3 +1,5 @@
+-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+-- SPDX-License-Identifier: Apache-2.0
 -- Existing demo databases may already have users but no qualification for Tanaka.
 insert into qualifications (
   id, developer_id, status, manager_id, note, conflict_of_interest, cla_signing_authority,

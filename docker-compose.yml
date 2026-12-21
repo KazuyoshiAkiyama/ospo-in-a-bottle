@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 services:
   data-init:
     image: node:22-alpine
@@ -19,6 +21,13 @@ services:
       OSPO_SEED_DEMO: ${OSPO_SEED_DEMO:-false}
       OSPO_ADMIN_EMAILS: ${OSPO_ADMIN_EMAILS:-}
       OSPO_ADMIN_SUBS: ${OSPO_ADMIN_SUBS:-}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
     volumes:

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -90,6 +92,9 @@ test("既存DBで同じ開発者に資格が2件あっても、012以降の移�
     assert.equal(applied.includes("014_qualification_upgrade_repair.sql"), true);
     assert.equal(applied.includes("015_demo_impersonation.sql"), true);
     assert.equal(applied.includes("016_portal_admin_name.sql"), true);
+    assert.equal(applied.includes("017_project_requested_by.sql"), true);
+    const projectColumns = (db.prepare("pragma table_info(projects)").all() as { name: string }[]).map((row) => row.name);
+    assert.equal(projectColumns.includes("requested_by"), true);
     const sessionColumns = (db.prepare("pragma table_info(sessions)").all() as { name: string }[]).map((row) => row.name);
     assert.equal(sessionColumns.includes("real_user_id"), true);
     const viewerColumns = (db.prepare("pragma table_info(viewer_actors)").all() as { name: string }[]).map((row) => row.name);

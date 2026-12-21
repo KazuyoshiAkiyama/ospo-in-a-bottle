@@ -1,3 +1,5 @@
+-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+-- SPDX-License-Identifier: Apache-2.0
 -- すでに入っているデモ利用者の表示名を、英語画面でも読めるローマ字へ直す。
 -- メールか、以前の日本語名が一致する行だけを更新する。申請データは消さない。
 update users set name = 'Misaki Tanaka'

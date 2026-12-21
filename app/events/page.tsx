@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
 import { EventRecommendForm } from "@/components/event-forms";
 import { listEvents } from "@/src/server/events";
@@ -14,15 +16,12 @@ export default async function EventsPage() {
   const m = messages(locale);
   const events = await listEvents(actor);
   const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
-  const developer = hasRole(actor, "developer") || hasRole(actor, "admin");
   return (
     <>
       <h1>{m.pageEvents}</h1>
-      {ospo || developer ? (
-        <div style={{ marginTop: 16 }}>
-          <EventRecommendForm publish={ospo} />
-        </div>
-      ) : null}
+      <div style={{ marginTop: 16 }}>
+        <EventRecommendForm publish={ospo} />
+      </div>
       <section className="card" style={{ marginTop: 16 }}>
         <h2>{m.list}</h2>
         {events.length === 0 ? <p className="muted">{m.empty}</p> : null}

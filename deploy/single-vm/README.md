@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+
 # 1台の VM で動かす
 
 OSPO in a Bottle は、クラウドを選ばない1台構成です。AWS Lightsail、Azure VM、GCP Compute Engine、手元の Linux で同じ compose を使います。
@@ -44,6 +47,16 @@ docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 | `LITESTREAM_FORCE_PATH_STYLE` | MinIO など path-style が必要なとき `true` |
 | `OSPO_DEMO_MODE` | 本番は `false` |
 | `OSPO_SEED_DEMO` | 本番は `false` |
+| `APP_BASE_URL` | 公開 URL。メール本文のリンクに使います |
+| `SMTP_HOST` | SMTP のホスト。`notifier: smtp` のとき使います |
+| `SMTP_PORT` | SMTP のポート |
+| `SMTP_SECURE` | TLS でつなぐとき `true` |
+| `SMTP_USER` | SMTP の利用者名 |
+| `SMTP_PASS` | SMTP のパスワード。ログには出しません |
+| `SMTP_FROM` | 送信元アドレス |
+| `OSPO_ADMIN_EMAILS` | 公開先のサインインで管理者にするメール |
+| `OSPO_ADMIN_SUBS` | 公開先のサインインで管理者にする subject |
+| `OSPO_BOOTSTRAP_ADMIN_EMAIL` | 空のデータベースで最初の管理者を作るメール |
 
 鍵は `.env` にだけ置きます。compose ファイルには書きません。
 

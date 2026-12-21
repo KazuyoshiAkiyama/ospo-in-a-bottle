@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 # 見出しを変えたら、applications.xlsx の1行目も同じ順で合わせる。
 # scripts/build-templates.ts を実行すると、Excel と Word の雛形を作り直す。
 sheet: 申請

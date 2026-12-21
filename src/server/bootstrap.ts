@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { readyDatabase } from "./db";
 import { seedDemoIfEmpty } from "./demo-seed";
 import { renameDemoUsers, sanitizeOwnerDisplayNames } from "./users";

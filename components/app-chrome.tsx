@@ -1,4 +1,6 @@
 "use client";
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -84,6 +86,9 @@ export function AppChrome({
             </div>
           ))}
         </nav>
+        <p className="side-foot">
+          <Link href="/licenses">{m.navLicenses}</Link>
+        </p>
       </aside>
       <header className="top">
         <button
@@ -118,6 +123,9 @@ export function AppChrome({
                 ))}
               </div>
             ))}
+            <p className="side-foot">
+              <Link href="/licenses">{m.navLicenses}</Link>
+            </p>
           </nav>
         </>
       ) : null}

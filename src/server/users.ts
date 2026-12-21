@@ -1,8 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
 import { appendAudit } from "./audit";
 import { sql, withTransaction } from "./db";
 import { AppError } from "./errors";
-import { devLoginPassword, hashPassword } from "./passwords";
+import { devLoginPassword, hashPassword, passwordCost } from "./passwords";
 import type { Actor, AuthMode, Role } from "./types";
 import { hasRole } from "./workflow";
 
@@ -85,8 +87,7 @@ type UserRow = {
 let demoHash: string | null = null;
 
 function passwordHash(): string {
-  const cost = process.env.OSPO_DB === "memory" ? 1024 : 16384;
-  demoHash ??= hashPassword(devLoginPassword(), cost);
+  demoHash ??= hashPassword(devLoginPassword(), passwordCost());
   return demoHash;
 }
 
@@ -214,6 +215,8 @@ export async function ensureAdminRole(userId: string): Promise<UserRow> {
 }
 
 export async function findOrCreateAccount(email: string, name: string): Promise<UserRow> {
+  const anyRows = await sql<UserRow>("select * from users where lower(email) = lower($1)", [email.trim()]);
+  if (anyRows[0] && !anyRows[0].active) throw new AppError("このアカウントは無効です", 403, "inactive");
   const existingRows = await sql<UserRow>("select * from users where lower(email) = lower($1) and active = true", [email.trim()]);
   const existing = existingRows[0];
   if (existing) return presentUser(existing);
@@ -231,6 +234,11 @@ export async function findOrCreateAccount(email: string, name: string): Promise<
 
 export async function findUserById(id: string): Promise<UserRow | null> {
   const rows = await sql<UserRow>("select * from users where id = $1 and active = true", [id]);
+  return rows[0] ? presentUser(rows[0]) : null;
+}
+
+export async function findUserRecord(id: string): Promise<UserRow | null> {
+  const rows = await sql<UserRow>("select * from users where id = $1", [id]);
   return rows[0] ? presentUser(rows[0]) : null;
 }
 

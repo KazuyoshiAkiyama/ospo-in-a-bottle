@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { createHash, randomUUID } from "node:crypto";
 import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
@@ -65,6 +67,7 @@ export type ProjectView = {
   expiresOn: string | null;
   rereviewReason: string;
   decidedAt: string | null;
+  requestedBy: string | null;
   warnings: { condition: string; message: string }[];
   insight: {
     fetchedAt: string;
@@ -134,6 +137,7 @@ type ProjectRow = {
   expires_at: unknown;
   rereview_reason: string;
   decided_at: unknown;
+  requested_by: string | null;
 };
 
 type QualificationRow = {
@@ -240,6 +244,7 @@ function projectView(row: ProjectRow, today: string, insight: import("./insight"
     expiresOn: asDate(row.expires_at),
     rereviewReason: row.rereview_reason || (expired ? "有効期限が切れました" : ""),
     decidedAt: row.decided_at ? asIso(row.decided_at) : null,
+    requestedBy: row.requested_by,
     warnings: insight?.warnings ?? [],
     insight: insight
       ? {
@@ -326,7 +331,17 @@ function noteView(row: NoteRow): NoteView {
   };
 }
 
-const PROJECT_COLUMNS = `id, name, repo_url, tier, conditions, prohibition_reason, status, expires_at, rereview_reason, decided_at`;
+const PROJECT_COLUMNS = `id, name, repo_url, tier, conditions, prohibition_reason, status, expires_at, rereview_reason, decided_at, requested_by`;
+
+function canRegisterProject(actor: Actor): boolean {
+  return hasRole(actor, "developer") || isOspo(actor);
+}
+
+function canSeeProject(actor: Actor, row: { status: string; requested_by: string | null }, effectiveStatus: string): boolean {
+  if (isOspo(actor)) return true;
+  if (effectiveStatus === "approved" || effectiveStatus === "rereview") return true;
+  return row.status === "candidate" && row.requested_by === actor.id;
+}
 
 export async function registerProject(input: {
   actor: Actor;
@@ -334,7 +349,7 @@ export async function registerProject(input: {
   repoUrl: string;
   conditions?: string;
 }): Promise<{ id: string }> {
-  if (!isOspo(input.actor)) throw new AppError("プロジェクトを登録できるのは OSPO です", 403, "forbidden");
+  if (!canRegisterProject(input.actor)) throw new AppError("プロジェクトを登録申請できるのは申請者です", 403, "forbidden");
   const name = input.name.trim();
   const repoUrl = normalizeRepoUrl(input.repoUrl);
   if (!name || name.length > 120) throw new AppError("プロジェクト名を入力してください", 400, "validation");
@@ -343,9 +358,9 @@ export async function registerProject(input: {
   try {
     await withTransaction(async (tx) => {
       await tx.query(
-        `insert into projects (id, name, repo_url, tier, conditions, status)
-         values ($1, $2, $3, 'unset', $4, 'candidate')`,
-        [id, name, repoUrl, (input.conditions ?? "").trim()],
+        `insert into projects (id, name, repo_url, tier, conditions, status, requested_by)
+         values ($1, $2, $3, 'unset', $4, 'candidate', $5)`,
+        [id, name, repoUrl, (input.conditions ?? "").trim(), input.actor.id],
       );
       await appendAudit(tx, {
         entityType: "project",
@@ -358,10 +373,19 @@ export async function registerProject(input: {
       });
     });
   } catch (error) {
-    if (String(error).includes("projects_repo_url_key") || String(error).includes("duplicate key")) {
+    const text = String(error);
+    if (text.includes("projects_repo_url_key") || text.includes("duplicate key") || text.includes("UNIQUE constraint failed")) {
       throw new AppError("同じリポジトリは登録済みです", 409, "conflict");
     }
     throw error;
+  }
+  if (!isOspo(input.actor)) {
+    await safeNotify({
+      role: "ospo",
+      title: "プロジェクト登録の申請",
+      body: `${name} の登録申請が届きました。`,
+      href: `/projects/${id}`,
+    });
   }
   return { id };
 }
@@ -468,8 +492,9 @@ export async function listProjects(actor: Actor): Promise<ProjectView[]> {
   const { latestInsights } = await import("./insight");
   const insights = await latestInsights();
   return rows
-    .map((row) => projectView(row, today, insights.get(row.id) ?? null))
-    .filter((item) => isOspo(actor) || item.effectiveStatus === "approved" || item.effectiveStatus === "rereview");
+    .map((row) => ({ row, view: projectView(row, today, insights.get(row.id) ?? null) }))
+    .filter(({ row, view }) => canSeeProject(actor, row, view.effectiveStatus))
+    .map(({ view }) => view);
 }
 
 export async function getProject(actor: Actor, id: string): Promise<ProjectView> {
@@ -479,7 +504,7 @@ export async function getProject(actor: Actor, id: string): Promise<ProjectView>
   const row = rows[0];
   if (!row) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
   const view = projectView(row, today, await latestInsight(id));
-  if (!isOspo(actor) && view.effectiveStatus !== "approved" && view.effectiveStatus !== "rereview") {
+  if (!canSeeProject(actor, row, view.effectiveStatus)) {
     throw new AppError("プロジェクトが見つかりません", 404, "not_found");
   }
   return view;

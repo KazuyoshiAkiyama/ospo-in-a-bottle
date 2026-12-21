@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
 import { ACTION_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
 import { textOf } from "../shared/text";

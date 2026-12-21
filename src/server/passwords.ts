@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 export function hashPassword(password: string, cost = 16384): string {
@@ -22,4 +24,8 @@ export function verifyPassword(password: string, stored: string | null): boolean
 
 export function devLoginPassword(): string {
   return process.env.DEV_LOGIN_PASSWORD?.trim() || "demo";
+}
+
+export function passwordCost(): number {
+  return process.env.OSPO_DB === "memory" ? 1024 : 16384;
 }

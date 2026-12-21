@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -27,6 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
           <h1>{m.loginTitle}</h1>
           <p>{m.loginMissing}</p>
+          <p><Link href="/licenses">{m.loginLicenses}</Link></p>
         </section>
       </div>
     );
@@ -45,6 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <a className="btn primary" href="/api/auth/oidc/start">
             {m.login}
           </a>
+          <p><Link href="/licenses">{m.loginLicenses}</Link></p>
         </section>
       </div>
     );
@@ -69,6 +74,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <h1>{m.loginTitle}</h1>
         <p className="lede">{m.demoLede}</p>
         <LoginPanel people={people} failed={query.error === "1"} />
+        <p><Link href="/licenses">{m.loginLicenses}</Link></p>
       </section>
     </div>
   );

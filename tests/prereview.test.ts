@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { verifyAuditChain } from "../src/server/audit";
@@ -38,9 +40,16 @@ test("事前承認にすると審査済みになり、期限と監査が残る",
   assert.equal(Number(audit[0]?.n), 1);
   const events = await sql<{ n: number }>("select count(*)::int as n from domain_events where event = 'ProjectTierDecided'");
   assert.equal(Number(events[0]?.n), 1);
+  const requested = await registerProject({ actor: actorOf("tanaka"), name: "x", repoUrl: "https://example.com/x" });
+  const pending = await getProject(actorOf("tanaka"), requested.id);
+  assert.equal(pending.status, "candidate");
   await assert.rejects(
-    () => registerProject({ actor: actorOf("tanaka"), name: "x", repoUrl: "https://example.com/x" }),
+    () => decideProjectTier({ actor: actorOf("tanaka"), projectId: requested.id, tier: "preapproved" }),
     (error: unknown) => error instanceof AppError && error.status === 403,
+  );
+  await assert.rejects(
+    () => getProject(actorOf("suzuki"), requested.id),
+    (error: unknown) => error instanceof AppError && error.status === 404,
   );
   assert.equal((await verifyAuditChain()).ok, true);
 });

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 export function formatYen(value: number): string {
   return new Intl.NumberFormat("ja-JP", {
     style: "currency",

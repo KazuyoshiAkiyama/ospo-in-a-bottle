@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { cpSync, existsSync, mkdirSync as mkdirSyncFs } from "node:fs";
@@ -131,6 +133,8 @@ const PAGES = [
   "/amounts/import",
   "/settings",
   "/training",
+  "/account",
+  "/licenses",
 ];
 
 test("本番ビルドの主要画面と操作は日本語でも英語でも 500 を返さない", { timeout: 180_000 }, async (t) => {
@@ -148,6 +152,11 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     const loginPage = await hit(base, jar, "/login");
     const loginHtml = await assertNoServerError(loginPage, "GET /login");
     assert.equal(loginHtml.includes("田中 美咲"), false);
+    const publicLicenses = await hit(base, jar, "/licenses");
+    const publicLicenseHtml = await assertNoServerError(publicLicenses, "GET /licenses before login");
+    assert.equal(publicLicenses.status, 200);
+    assert.equal(publicLicenseHtml.includes("Copyright 2026 Kazuyoshi Akiyama"), true);
+    assert.equal(publicLicenseHtml.includes("/login"), true);
 
     const login = await hit(base, jar, "/api/auth/login", {
       method: "POST",
@@ -260,11 +269,20 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
       assert.equal(roleLogin.status, 200);
       for (const lang of ["ja", "en"] as const) {
         roleJar.set("ospo_lang", lang);
-        for (const pathName of ["/", "/training", "/qualifications", "/events", "/amounts", "/projects", "/tickets", "/settings"]) {
+        for (const pathName of ["/", "/training", "/qualifications", "/events", "/amounts", "/projects", "/tickets", "/settings", "/account", "/licenses"]) {
           const response = await hit(base, roleJar, pathName);
           await assertNoServerError(response, `${lang} ${role} ${pathName}`);
           if (pathName !== "/settings" || role === "admin") {
             assert.equal(response.status, 200, `${lang} ${role} ${pathName} -> ${response.status}`);
+          }
+          if (pathName === "/settings" && role !== "admin") {
+            const settingsBody = await response.clone().text();
+            assert.equal(settingsBody.includes("config/auth.yaml"), false, `${role} settings leak`);
+            assert.equal(
+              settingsBody.includes("設定を見る権限がありません") || settingsBody.includes("You cannot view settings"),
+              true,
+              `${lang} ${role} settings denial`,
+            );
           }
         }
       }
@@ -281,6 +299,25 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     const applicantHome = await hit(base, applicant, "/");
     const applicantHtml = await assertNoServerError(applicantHome, "GET applicant home");
     assert.equal(applicantHtml.includes('aria-label="ロール"') || applicantHtml.includes('aria-label="Role"'), false);
+    assert.equal(applicantHtml.includes('href="/projects"'), true);
+    assert.equal(applicantHtml.includes('href="/qualifications"'), true);
+    assert.equal(applicantHtml.includes('href="/training"'), true);
+    assert.equal(applicantHtml.includes('href="/amounts"'), false);
+    assert.equal(applicantHtml.includes('href="/settings"'), false);
+    const deniedUsers = await hit(base, applicant, "/api/users");
+    await assertNoServerError(deniedUsers, "applicant users");
+    assert.equal(deniedUsers.status, 403);
+    const deniedSmtp = await hit(base, applicant, "/api/settings/smtp-test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ to: "ops@example.com" }),
+    });
+    await assertNoServerError(deniedSmtp, "applicant smtp test");
+    assert.equal(deniedSmtp.status, 403);
+    const signedLicenses = await hit(base, applicant, "/licenses");
+    const signedLicenseHtml = await assertNoServerError(signedLicenses, "GET /licenses after login");
+    assert.equal(signedLicenses.status, 200);
+    assert.equal(signedLicenseHtml.includes("Apache License 2.0") || signedLicenseHtml.includes("Apache License 2.0"), true);
     for (const userId of ["55555555-5555-4555-8555-555555555555", "22222222-2222-4222-8222-222222222222"]) {
       const denied = await hit(base, applicant, "/api/auth/act-as", {
         method: "POST",
@@ -325,7 +362,7 @@ test("デモモードがオフの本番サーバーはロール切替を 403 に
     assert.equal(direct.status, 403);
     for (const lang of ["ja", "en"] as const) {
       jar.set("ospo_lang", lang);
-      for (const pathName of ["/", "/applications", "/projects", "/settings", "/login", "/qualifications", "/tickets", "/events", "/amounts", "/training"]) {
+      for (const pathName of ["/", "/applications", "/projects", "/settings", "/login", "/qualifications", "/tickets", "/events", "/amounts", "/training", "/account", "/licenses"]) {
         await assertNoServerError(await hit(base, jar, pathName), `${lang} demo off ${pathName}`);
       }
     }
@@ -422,7 +459,7 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
       assert.equal(login.status, 200);
       for (const lang of ["ja", "en"] as const) {
         jar.set("ospo_lang", lang);
-        for (const pathName of ["/", "/qualifications", "/events", "/applications", "/projects", "/tickets", "/training", "/amounts", "/amounts/new", "/amounts/import", "/settings"]) {
+        for (const pathName of ["/", "/qualifications", "/events", "/applications", "/projects", "/tickets", "/training", "/amounts", "/amounts/new", "/amounts/import", "/settings", "/account", "/licenses"]) {
           const response = await hit(base, jar, pathName);
           const body = await assertNoServerError(response, `${lang} ${role} ${pathName}`);
           if (pathName === "/amounts") {
@@ -454,7 +491,7 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
       const applied = check.prepare("select name from schema_migrations where name >= '012' order by name").all() as { name: string }[];
       assert.deepEqual(
         applied.map((row) => row.name),
-        ["012_qualification_accounts.sql", "013_tanaka_qualification.sql", "014_qualification_upgrade_repair.sql", "015_demo_impersonation.sql", "016_portal_admin_name.sql"],
+        ["012_qualification_accounts.sql", "013_tanaka_qualification.sql", "014_qualification_upgrade_repair.sql", "015_demo_impersonation.sql", "016_portal_admin_name.sql", "017_project_requested_by.sql"],
       );
     } finally {
       check.close();

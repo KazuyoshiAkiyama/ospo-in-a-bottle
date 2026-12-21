@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { errorResponse } from "./errors";
 import { actorForViewer, actorFromSession, readCookie, resolveAuthMode } from "./session";
 import { ensureBootstrapped } from "./bootstrap";

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 export type Role = "developer" | "manager" | "ospo" | "legal" | "admin";
 export type AppType = "contribution" | "publication" | "event_attendance" | "event_talk" | "sponsorship";
 export type AppStatus =

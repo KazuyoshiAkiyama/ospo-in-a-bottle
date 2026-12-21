@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 resource "azurerm_recovery_services_vault" "vm" {
   count               = var.enable_vm_backup ? 1 : 0
   name                = "rsv-${local.name}"

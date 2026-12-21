@@ -1,15 +1,19 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { InfoTip } from "@/components/info-tip";
+import { AccountBoard } from "@/components/account-board";
 import { ArchiveForm } from "@/components/archive-form";
-import { RoleAssign } from "@/components/role-assign";
 import { SettingsForm } from "@/components/settings-form";
+import { SmtpPanel } from "@/components/smtp-panel";
+import { listManagedUsers } from "@/src/server/accounts";
 import { listArchives } from "@/src/server/archive";
 import { verifyAuditChain } from "@/src/server/audit";
 import { loadPluginsFile } from "@/src/server/config";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
+import { smtpStatus } from "@/src/plugins/notifier/smtp";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
-import { listActiveUsers, loadRoles } from "@/src/server/users";
 import { hasRole } from "@/src/server/workflow";
 import { getLocale } from "@/src/server/locale";
 import { messages } from "@/src/shared/messages";
@@ -19,22 +23,22 @@ export default async function SettingsPage() {
   return guardedPage(locale, async () => {
   const actor = await requireActor();
   const m = messages(locale);
+  if (!hasRole(actor, "admin")) {
+    return (
+      <>
+        <h1>{m.pageSettings}</h1>
+        <p>{m.settingsDenied}</p>
+      </>
+    );
+  }
   const settings = await getSettings();
   const windowInfo = fiscalWindow(settings);
-  const admin = hasRole(actor, "admin");
-  const chain = admin ? await verifyAuditChain() : null;
-  const archives = admin ? await listArchives() : [];
+  const chain = await verifyAuditChain();
+  const archives = await listArchives();
   const years = yearChoices(settings, "search");
   const localArchive = loadPluginsFile().archive === "local-dir";
-  const people = admin
-    ? await Promise.all(
-        (await listActiveUsers()).map(async (user) => ({
-          id: user.id,
-          name: user.name,
-          roles: await loadRoles(user.id, user.role),
-        })),
-      )
-    : [];
+  const people = await listManagedUsers(actor);
+  const smtp = smtpStatus(loadPluginsFile().notifier);
   return (
     <>
       <div className="heading-row">
@@ -43,27 +47,7 @@ export default async function SettingsPage() {
       </div>
       <p className="muted">{m.fiscalYear(windowInfo.current)}</p>
       <div className="grid-2" style={{ marginTop: 16 }}>
-        {admin ? (
-          <SettingsForm initial={settings} />
-        ) : (
-          <section className="card">
-            <h2>{m.currentValues}</h2>
-            <dl className="facts">
-              <dt>{m.retention}</dt>
-              <dd>{settings.retentionYears}</dd>
-              <dt>{m.fiscalStart}</dt>
-              <dd>{settings.fiscalYearStartMonth}</dd>
-              <dt>{m.managerApproval}</dt>
-              <dd>{settings.requireManagerApproval ? m.required : m.off}</dd>
-              <dt>{m.legalPublication}</dt>
-              <dd>{settings.requireLegalForPublication ? m.required : m.off}</dd>
-              <dt>{m.typeContribution}</dt>
-              <dd>{settings.contributionSimpleRoute ? m.contributionCompletes : m.legalPublication}</dd>
-              <dt>{m.demoModeSetting}</dt>
-              <dd>{settings.demoMode ? m.on : m.off}</dd>
-            </dl>
-          </section>
-        )}
+        <SettingsForm initial={settings} />
         <section className="card">
           <h2>{m.definitionFiles}</h2>
           <p>{m.definitionHelp}</p>
@@ -78,17 +62,16 @@ export default async function SettingsPage() {
             <li>config/project-review.yaml</li>
             <li>config/auth.yaml</li>
           </ul>
-          {chain ? <p>{chain.ok ? m.auditOk(chain.count) : m.auditBroken}</p> : null}
+          <p>{chain.ok ? m.auditOk(chain.count) : m.auditBroken}</p>
         </section>
       </div>
-      {admin ? (
-        <section className="card" style={{ marginTop: 16 }}>
-          <h2>{m.archive}</h2>
-          <p>{m.archiveHelp}</p>
-          <ArchiveForm years={years} current={windowInfo.current} archives={archives} localArchive={localArchive} />
-        </section>
-      ) : null}
-      {admin ? <RoleAssign people={people} /> : null}
+      <section className="card" style={{ marginTop: 16 }}>
+        <h2>{m.archive}</h2>
+        <p>{m.archiveHelp}</p>
+        <ArchiveForm years={years} current={windowInfo.current} archives={archives} localArchive={localArchive} />
+      </section>
+      <SmtpPanel status={smtp} />
+      <AccountBoard people={people} currentUserId={actor.id} />
     </>
   );
   });

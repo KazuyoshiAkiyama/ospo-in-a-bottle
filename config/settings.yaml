@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
 # 初回起動時だけデータベースにコピーされます。以降の変更は管理画面が優先します。
 retentionYears: 5
 fiscalYearStartMonth: 4

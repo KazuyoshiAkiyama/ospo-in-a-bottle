@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
 import { appendAudit } from "./audit";
 import { createApplication } from "./applications";
@@ -8,6 +10,7 @@ import { getSettings } from "./settings";
 import type { Actor, AppType } from "./types";
 import { actorOf, sanitizeDisplayName } from "./users";
 import { hasRole } from "./workflow";
+import { safeNotify } from "../plugins";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -131,9 +134,6 @@ export async function recommendEvent(input: {
   organizer?: string;
   cfpDeadline?: string;
 }): Promise<{ id: string }> {
-  if (!hasRole(input.actor, "developer") && !hasRole(input.actor, "admin") && !isOspo(input.actor)) {
-    throw new AppError("イベントを推薦する権限がありません", 403, "forbidden");
-  }
   const title = input.title.trim();
   if (!title) throw new AppError("イベント名を入力してください", 400, "validation");
   const settings = await getSettings();
@@ -169,6 +169,14 @@ export async function recommendEvent(input: {
       toStatus: published ? "published" : "candidate",
     });
   });
+  if (!published) {
+    await safeNotify({
+      role: "ospo",
+      title: "イベント登録の申請",
+      body: `${title.slice(0, 120)} の登録申請が届きました。`,
+      href: `/events/${id}`,
+    });
+  }
   return { id };
 }
 

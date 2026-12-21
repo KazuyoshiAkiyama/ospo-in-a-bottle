@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> */
+/* SPDX-License-Identifier: Apache-2.0 */
 :root {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Segoe UI", system-ui, sans-serif;
   --text-large-title: 2.125rem;
@@ -187,6 +189,9 @@ button { cursor: pointer; }
   border-right: 0.5px solid var(--separator);
 }
 .side-nav, .drawer { display: grid; gap: var(--space-5); align-content: start; }
+.side-foot { margin-top: var(--space-6); font-size: var(--text-footnote); }
+.side-foot a { color: var(--label-secondary); text-decoration: none; }
+.who a { color: var(--label); text-decoration: none; font-weight: 550; }
 .nav-group { display: grid; gap: 4px; }
 .nav-label {
   margin: 8px 12px 4px;

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
 import { Badge } from "@/components/badge";
 import { ExportLinks } from "@/components/export-links";
