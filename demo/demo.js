@@ -135,7 +135,15 @@
   }
 
   let state = load();
-  let lang = localStorage.getItem(LANG) === "en" ? "en" : "ja";
+  // ?lang=ja / ?lang=en wins, then the stored choice, otherwise English.
+  function initialLang() {
+    const requested = new URLSearchParams(location.search).get("lang");
+    if (requested === "ja" || requested === "en") return requested;
+    const stored = localStorage.getItem(LANG);
+    return stored === "ja" || stored === "en" ? stored : "en";
+  }
+
+  let lang = initialLang();
 
   function save() {
     localStorage.setItem(STORE, JSON.stringify(state));
@@ -287,6 +295,7 @@
     document.documentElement.lang = lang;
     document.getElementById("demo-badge").textContent = m.badge;
     document.querySelector(".back a").textContent = m.back;
+    document.querySelector(".back a").setAttribute("href", lang === "ja" ? "../ja/" : "../");
     document.getElementById("menu-btn").textContent = m.menu;
     document.getElementById("role-label").textContent = m.role;
     document.getElementById("lang-toggle").textContent = lang === "ja" ? "EN" : "JA";
@@ -319,6 +328,11 @@
   document.getElementById("lang-toggle").addEventListener("click", () => {
     lang = lang === "ja" ? "en" : "ja";
     localStorage.setItem(LANG, lang);
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set("lang", lang);
+      history.replaceState(null, "", url);
+    } catch (e) {}
     render();
   });
   document.getElementById("theme-toggle").addEventListener("click", () => {

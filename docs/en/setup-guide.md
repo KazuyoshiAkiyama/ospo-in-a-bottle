@@ -1,0 +1,115 @@
+<!-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+
+# Setup guide
+
+This guide explains how to install OSPO in a Bottle on a single VM. The stack is Docker `node:22-alpine`, SQLite in WAL mode, Litestream, and Caddy.
+
+It does not cover screen operations or day-to-day administration. For operations, see the [user guide](user-guide.md). For administration, see the [admin guide](admin-guide.md).
+
+## Prerequisites
+
+You need a Linux VM, Docker, and Docker Compose. To publish the portal, you also need DNS for the host name and inbound access on ports 80 and 443.
+
+Data is stored in `./data` on the host. The SQLite file is `./data/ospo.sqlite`. Inside the app container, the path is `/data/ospo.sqlite`.
+
+Turn off demo mode in production. Set `OSPO_DEMO_MODE` and `OSPO_SEED_DEMO` to `false`.
+
+## Place the repository
+
+1. Install Docker and Compose on the VM.
+2. Put the repository on the VM.
+3. Copy `.env.example` to `.env`.
+
+Put only secret values in `.env`. Do not commit `.env` to the repository.
+
+## Set the public name
+
+1. Set `OSPO_SITE` in `.env` to the public host name.
+2. Point the DNS A record for that name at this VM.
+3. Set `APP_BASE_URL` to the public URL, starting with `https://`.
+
+When `APP_BASE_URL` starts with `https://`, the session cookie gets the Secure attribute. Links in notification emails also use this URL.
+
+## Configure authentication
+
+Choose authentication with `provider` in `config/auth.yaml`. Use `dev` for local checks and `oidc` for production.
+
+### Local authentication
+
+1. Leave `provider` in `config/auth.yaml` set to `dev`.
+2. To use password login, set `DEV_LOGIN_PASSWORD`.
+
+When `provider` is `dev` and `DEV_LOGIN_PASSWORD` is set, users can sign in with a registered email address and password. When the value is empty, password login for demo users is unavailable. The name-picker login appears only when demo mode is on. OIDC does not use password login.
+
+### OIDC
+
+1. Set `provider` in `config/auth.yaml` to `oidc`.
+2. Set `issuer` and `clientId` to the values from your identity provider.
+3. Set the client secret in the `OIDC_CLIENT_SECRET` environment variable.
+
+The redirect URL is `/api/auth/oidc/callback`. While `provider` is `oidc`, the app never falls back to the development name-picker login, even if a value is empty. Only email addresses registered in advance can sign in with OIDC.
+
+## First administrator
+
+Create the first administrator in an empty database with one of these methods.
+
+| Method | Values | Result |
+| --- | --- | --- |
+| Create at startup | `OSPO_BOOTSTRAP_ADMIN_EMAIL` and optionally `OSPO_BOOTSTRAP_ADMIN_NAME` | Creates an administrator with that email only when the database has no users |
+| Hosted sign-in | `OSPO_ADMIN_EMAILS` or `OSPO_ADMIN_SUBS` | Grants the admin role to matching users |
+
+`OSPO_ADMIN_EMAILS` and `OSPO_ADMIN_SUBS` are comma-separated. When both are empty, only users who already have the admin role stay administrators.
+
+If you use OIDC, register the administrator's email address first. After startup, an administrator can register it on the account management screen.
+
+## SMTP email notifications
+
+Choose the notification implementation with `notifier` in `config/plugins.yaml`. `log` only stores in-app notices. `smtp` stores the notices and also sends email.
+
+1. Set `notifier` in `config/plugins.yaml` to `smtp`.
+2. Set the SMTP values in `.env`.
+3. Set `APP_BASE_URL`.
+
+| Name | Meaning |
+| --- | --- |
+| `SMTP_HOST` | SMTP server host name |
+| `SMTP_PORT` | Port. Defaults to `587` |
+| `SMTP_SECURE` | Connect over TLS when `true` |
+| `SMTP_USER` | Authentication user name. No authentication when empty |
+| `SMTP_PASS` | Authentication password |
+| `SMTP_FROM` | Sender address |
+| `APP_BASE_URL` | Base URL for screen links in the message body |
+
+`SMTP_PASS` never appears in logs or on screen. If SMTP is not configured, requests, approvals, and in-app notices still work.
+
+## Litestream replication target
+
+1. To replicate off the host, set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`.
+2. For storage other than S3, set `LITESTREAM_ENDPOINT`.
+3. For storage that needs path-style access, set `LITESTREAM_FORCE_PATH_STYLE=true`.
+
+When `LITESTREAM_BUCKET` is empty, Litestream replicates to `./data/litestream`.
+
+## Start
+
+Start production with this command.
+
+```bash
+docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
+```
+
+`compose.prod.yml` turns off the demo and closes port 3000 on the host. Only ports 80 and 443 of Caddy are exposed.
+
+For a local check, `docker compose up --build` is enough. To use the demo, run `make demo`.
+
+## Verify
+
+After startup, check the following.
+
+1. Check that `https://<OSPO_SITE>/api/health` returns 200.
+2. Check that the login screen opens.
+3. If you configured OIDC, check that the development name-picker login does not appear.
+4. Sign in as an administrator and check that account management appears on the settings screen.
+
+If the health check does not return 200, check `docker compose logs app`. Before you delete the data directory to start over, confirm that a Litestream replica exists.

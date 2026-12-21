@@ -1,110 +1,110 @@
 <!-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> -->
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
-# 1台の VM で動かす
+# Run on a single VM
 
-OSPO in a Bottle は、クラウドを選ばない1台構成です。AWS Lightsail、Azure VM、GCP Compute Engine、手元の Linux で同じ compose を使います。
+OSPO in a Bottle runs on one machine on any cloud. AWS Lightsail, Azure VM, GCP Compute Engine, and your own Linux host all use the same compose files.
 
-コンテナは次の3つです。
+The stack has three containers.
 
-| コンテナ | 役割 |
+| Container | Role |
 | --- | --- |
-| app | Next.js の standalone。SQLite は `/data/ospo.sqlite` |
-| litestream | 同じ `/data` を読み、`ospo.sqlite` を複製する |
-| caddy | 自動 HTTPS。転送先は `app:3000` |
+| app | Next.js standalone. SQLite is at `/data/ospo.sqlite` |
+| litestream | Reads the same `/data` and replicates `ospo.sqlite` |
+| caddy | Automatic HTTPS. Proxies to `app:3000` |
 
-データはホストの `./data` に置きます。`ospo.sqlite`、WAL、SHM、年度の写しがここに残ります。
+Data lives in `./data` on the host. `ospo.sqlite`, its WAL and SHM files, and fiscal-year archives stay there.
 
-## 起動
+## Start
 
-1. VM に Docker と Compose を入れます。
-2. リポジトリを置き、`.env.example` を `.env` にコピーします。
-3. `OSPO_SITE` を公開ホスト名にします。例: `ospo.example.com`。DNS の A レコードをこの VM に向け、80 と 443 を開けます。
-4. Litestream を外部へ送るときは、`LITESTREAM_BUCKET`、`LITESTREAM_ACCESS_KEY_ID`、`LITESTREAM_SECRET_ACCESS_KEY` を入れます。S3 以外は `LITESTREAM_ENDPOINT` と、必要なら `LITESTREAM_FORCE_PATH_STYLE=true` を入れます。
-5. 起動します。
+1. Install Docker and Compose on the VM.
+2. Put the repository on the VM and copy `.env.example` to `.env`.
+3. Set `OSPO_SITE` to the public host name, for example `ospo.example.com`. Point the DNS A record at this VM and open ports 80 and 443.
+4. To replicate off the host with Litestream, set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`. For storage other than S3, set `LITESTREAM_ENDPOINT` and, if needed, `LITESTREAM_FORCE_PATH_STYLE=true`.
+5. Start the stack.
 
 ```bash
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 ```
 
-`compose.prod.yml` はデモを切り、ホストの 3000 番を閉じます。確認は `https://<OSPO_SITE>/api/health` です。
+`compose.prod.yml` turns off the demo and closes port 3000 on the host. Check the deployment at `https://<OSPO_SITE>/api/health`.
 
-ローカル確認だけなら `docker compose up --build` で足ります。`LITESTREAM_BUCKET` が空のときは、Litestream は `./data/litestream` へ複製します。
+For a local check, `docker compose up --build` is enough. When `LITESTREAM_BUCKET` is empty, Litestream replicates to `./data/litestream`.
 
-## 環境変数
+## Environment variables
 
-| 名前 | 意味 |
+| Name | Meaning |
 | --- | --- |
-| `OSPO_SITE` | Caddy のサイト名。ホスト名なら証明書を自動で取ります |
-| `CADDY_EMAIL` | 証明書の連絡先。空でも動きます |
-| `OSPO_DB_PATH` | コンテナ内では `/data/ospo.sqlite` |
-| `LITESTREAM_BUCKET` | 複製先バケット。空ならローカル複製 |
-| `LITESTREAM_PATH` | バケット内の接頭辞。既定は `ospo` |
-| `LITESTREAM_ENDPOINT` | S3 互換のエンドポイント。AWS S3 なら空 |
-| `LITESTREAM_REGION` | リージョン |
-| `LITESTREAM_ACCESS_KEY_ID` | アクセスキー |
-| `LITESTREAM_SECRET_ACCESS_KEY` | シークレット |
-| `LITESTREAM_FORCE_PATH_STYLE` | MinIO など path-style が必要なとき `true` |
-| `OSPO_DEMO_MODE` | 本番は `false` |
-| `OSPO_SEED_DEMO` | 本番は `false` |
-| `APP_BASE_URL` | 公開 URL。メール本文のリンクに使います |
-| `SMTP_HOST` | SMTP のホスト。`notifier: smtp` のとき使います |
-| `SMTP_PORT` | SMTP のポート |
-| `SMTP_SECURE` | TLS でつなぐとき `true` |
-| `SMTP_USER` | SMTP の利用者名 |
-| `SMTP_PASS` | SMTP のパスワード。ログには出しません |
-| `SMTP_FROM` | 送信元アドレス |
-| `OSPO_ADMIN_EMAILS` | 公開先のサインインで管理者にするメール |
-| `OSPO_ADMIN_SUBS` | 公開先のサインインで管理者にする subject |
-| `OSPO_BOOTSTRAP_ADMIN_EMAIL` | 空のデータベースで最初の管理者を作るメール |
+| `OSPO_SITE` | Caddy site name. Caddy gets a certificate automatically for a host name |
+| `CADDY_EMAIL` | Contact address for certificates. Works when empty |
+| `OSPO_DB_PATH` | `/data/ospo.sqlite` inside the container |
+| `LITESTREAM_BUCKET` | Replication bucket. Local replication when empty |
+| `LITESTREAM_PATH` | Prefix inside the bucket. Defaults to `ospo` |
+| `LITESTREAM_ENDPOINT` | S3-compatible endpoint. Empty for AWS S3 |
+| `LITESTREAM_REGION` | Region |
+| `LITESTREAM_ACCESS_KEY_ID` | Access key |
+| `LITESTREAM_SECRET_ACCESS_KEY` | Secret key |
+| `LITESTREAM_FORCE_PATH_STYLE` | `true` when the storage needs path-style access, such as MinIO |
+| `OSPO_DEMO_MODE` | `false` in production |
+| `OSPO_SEED_DEMO` | `false` in production |
+| `APP_BASE_URL` | Public URL, used for links in email bodies |
+| `SMTP_HOST` | SMTP host, used when `notifier: smtp` |
+| `SMTP_PORT` | SMTP port |
+| `SMTP_SECURE` | `true` to connect over TLS |
+| `SMTP_USER` | SMTP user name |
+| `SMTP_PASS` | SMTP password. Never written to logs |
+| `SMTP_FROM` | Sender address |
+| `OSPO_ADMIN_EMAILS` | Emails that become administrators through hosted sign-in |
+| `OSPO_ADMIN_SUBS` | Subjects that become administrators through hosted sign-in |
+| `OSPO_BOOTSTRAP_ADMIN_EMAIL` | Email of the first administrator created in an empty database |
 
-鍵は `.env` にだけ置きます。compose ファイルには書きません。
+Put keys only in `.env`. Do not write them in the compose files.
 
-## バックアップ
+## Backup
 
-Litestream は起動中ずっと WAL を送ります。`LITESTREAM_BUCKET` があるときの設定は `deploy/litestream/litestream.yml` です。
+Litestream ships the WAL for as long as it runs. When `LITESTREAM_BUCKET` is set, the configuration is `deploy/litestream/litestream.yml`.
 
-状態の確認:
+Check the status:
 
 ```bash
 docker compose exec litestream litestream snapshots -config /etc/litestream/litestream.yml /data/ospo.sqlite
 ```
 
-## 災害時の戻し方
+## Restore after a disaster
 
-1. アプリと Litestream を止めます。`./data` は残します。
+1. Stop the app and Litestream. Keep `./data`.
 
 ```bash
 docker compose -f docker-compose.yml -f compose.prod.yml stop app litestream
 ```
 
-2. 壊れたファイルを退避します。
+2. Move the damaged files aside.
 
 ```bash
 mkdir -p ./data/broken
 mv ./data/ospo.sqlite ./data/ospo.sqlite-wal ./data/ospo.sqlite-shm ./data/broken/ 2>/dev/null || true
 ```
 
-3. 複製から戻します。環境変数は `.env` と同じ値です。
+3. Restore from the replica. Use the same environment variable values as in `.env`.
 
 ```bash
 docker compose -f docker-compose.yml -f compose.prod.yml run --rm --no-deps --entrypoint litestream litestream restore -o /data/ospo.sqlite s3://$LITESTREAM_BUCKET/$LITESTREAM_PATH
 ```
 
-エンドポイントが必要な保管先では、同じコマンドに `-endpoint` を足します。
+For storage that needs an endpoint, add `-endpoint` to the same command.
 
-4. アプリを起動し、`/api/health` が 200 になることを見ます。
+4. Start the app and check that `/api/health` returns 200.
 
 ```bash
 docker compose -f docker-compose.yml -f compose.prod.yml up -d app litestream caddy
 ```
 
-## コンテナの入れ替え
+## Replace containers
 
-データはイメージの外の `./data` にあります。入れ替えでこのディレクトリを消さないでください。
+Data lives in `./data`, outside the images. Do not delete this directory when you replace containers.
 
 ```bash
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 ```
 
-SQLite は WAL なので、起動中のファイルを別の場所へ手でコピーするより、Litestream の複製から戻す方が安全です。入れ替えの直前に、Litestream が動いていることを確認します。
+SQLite uses WAL, so restoring from a Litestream replica is safer than copying a running file elsewhere by hand. Before you replace containers, confirm that Litestream is running.

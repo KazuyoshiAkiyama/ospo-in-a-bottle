@@ -2,6 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 .PHONY: demo
 
-# ローカルのデモ。データベースは ./data/ospo.sqlite。
+# Local demo. The database is ./data/ospo.sqlite.
 demo:
 	OSPO_DEMO_MODE=true OSPO_SEED_DEMO=true docker compose up --build

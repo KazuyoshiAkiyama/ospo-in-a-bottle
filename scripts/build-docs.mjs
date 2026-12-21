@@ -10,13 +10,55 @@ const outDir = path.join(root, "docs-site");
 const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>";
 
 const pages = [
-  { file: "index.md", href: "index.html", title: "文書の入口" },
-  { file: "setup-guide.md", href: "setup-guide.html", title: "セットアップガイド" },
-  { file: "user-guide.md", href: "user-guide.html", title: "利用者ガイド" },
-  { file: "admin-guide.md", href: "admin-guide.html", title: "管理者ガイド" },
-  { file: "licenses.md", href: "licenses.html", title: "サードパーティライセンス" },
+  { file: "index.md", href: "index.html" },
+  { file: "setup-guide.md", href: "setup-guide.html" },
+  { file: "user-guide.md", href: "user-guide.html" },
+  { file: "admin-guide.md", href: "admin-guide.html" },
+  { file: "licenses.md", href: "licenses.html" },
 ];
-const demoNav = { href: "./demo/", title: "ライブデモ" };
+
+// English lives in docs/en/ and is published at the site root.
+// Japanese lives in docs/ and is published under ja/.
+const locales = {
+  en: {
+    code: "en",
+    sourceDir: path.join(docsDir, "en"),
+    outSubdir: "",
+    titles: {
+      "index.md": "Documentation",
+      "setup-guide.md": "Setup guide",
+      "user-guide.md": "User guide",
+      "admin-guide.md": "Admin guide",
+      "licenses.md": "Third-party licenses",
+    },
+    demoTitle: "Live demo",
+    skip: "Skip to content",
+    navLabel: "Documentation",
+    theme: "Switch appearance",
+    langLabel: "Language",
+    footerLicense: "The documentation in docs/ is licensed under CC BY 4.0. The code is licensed under the Apache License 2.0.",
+    noticesMissing: "<p>THIRD_PARTY_NOTICES.md is missing.</p>",
+  },
+  ja: {
+    code: "ja",
+    sourceDir: docsDir,
+    outSubdir: "ja",
+    titles: {
+      "index.md": "文書の入口",
+      "setup-guide.md": "セットアップガイド",
+      "user-guide.md": "利用者ガイド",
+      "admin-guide.md": "管理者ガイド",
+      "licenses.md": "サードパーティライセンス",
+    },
+    demoTitle: "ライブデモ",
+    skip: "本文へ",
+    navLabel: "文書",
+    theme: "表示を切り替える",
+    langLabel: "言語",
+    footerLicense: "ドキュメント（docs/）は CC BY 4.0 です。コードは Apache License 2.0 です。",
+    noticesMissing: "<p>THIRD_PARTY_NOTICES.md がありません。</p>",
+  },
+};
 
 function escapeHtml(text) {
   return text
@@ -26,19 +68,26 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
-function inline(text) {
-  let html = escapeHtml(text);
-  html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label, href) => {
-    const page = pages.find((item) => item.file === href);
-    const target = page ? page.href : href;
-    return `<a href="${target}">${label}</a>`;
-  });
-  html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  return html;
+function makeInline(locale) {
+  return function inline(text) {
+    let html = escapeHtml(text);
+    html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label, href) => {
+      const page = pages.find((item) => item.file === href);
+      let target = page ? page.href : href;
+      if (locale.code === "ja") {
+        if (target === "THIRD_PARTY_NOTICES.md" || target === "LICENSE") target = `../${target}`;
+        if (/^\.?\/?demo\/?$/.test(target)) target = "../demo/?lang=ja";
+      }
+      return `<a href="${target}">${label}</a>`;
+    });
+    html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    return html;
+  };
 }
 
-function renderMarkdown(source) {
+function renderMarkdown(source, locale) {
+  const inline = makeInline(locale);
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const html = [];
   let i = 0;
@@ -105,23 +154,36 @@ function renderMarkdown(source) {
   return html.join("\n");
 }
 
-function noticesTable() {
+function noticesTable(locale) {
   const file = path.join(root, "THIRD_PARTY_NOTICES.md");
-  if (!existsSync(file)) return "<p>THIRD_PARTY_NOTICES.md がありません。</p>";
-  return renderMarkdown(readFileSync(file, "utf8"));
+  if (!existsSync(file)) return locale.noticesMissing;
+  return renderMarkdown(readFileSync(file, "utf8"), locale);
 }
 
-function layout(title, body, current) {
-  const nav = [...pages, demoNav]
+function layout(locale, title, body, current) {
+  const prefix = locale.code === "ja" ? "../" : "";
+  const nav = [
+    ...pages.map((page) => ({ href: page.href, title: locale.titles[page.file] })),
+    { href: `${prefix}demo/?lang=${locale.code}`, title: locale.demoTitle, demo: true },
+  ]
     .map((page) => `<a href="${page.href}"${page.href === current ? ' aria-current="page"' : ""}>${page.title}</a>`)
     .join("");
+  const enHref = locale.code === "ja" ? `../${current}` : current;
+  const jaHref = locale.code === "ja" ? current : `ja/${current}`;
+  const langSwitch = `<nav class="lang" aria-label="${locale.langLabel}">` +
+    `<a href="${enHref}" hreflang="en" lang="en"${locale.code === "en" ? ' aria-current="true"' : ""}>EN</a>` +
+    `<span aria-hidden="true">/</span>` +
+    `<a href="${jaHref}" hreflang="ja" lang="ja"${locale.code === "ja" ? ' aria-current="true"' : ""}>日本語</a>` +
+    `<a class="demo-link" href="${prefix}demo/?lang=${locale.code}">${locale.demoTitle}</a></nav>`;
   return `<!doctype html>
-<html lang="ja">
+<html lang="${locale.code}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)} · OSPO in a Bottle</title>
-  <link rel="stylesheet" href="site.css">
+  <link rel="alternate" hreflang="en" href="${enHref}">
+  <link rel="alternate" hreflang="ja" href="${jaHref}">
+  <link rel="stylesheet" href="${prefix}site.css">
   <script>
     (function () {
       try {
@@ -135,25 +197,26 @@ function layout(title, body, current) {
   </script>
 </head>
 <body>
-  <a class="skip" href="#main">本文へ</a>
+  <a class="skip" href="#main">${locale.skip}</a>
   <div class="shell">
     <aside>
       <p class="brand">OSPO in a Bottle</p>
-      <nav>${nav}</nav>
+      <nav aria-label="${locale.navLabel}">${nav}</nav>
     </aside>
     <div class="content">
       <header>
-        <button type="button" id="theme-toggle">表示を切り替える</button>
+        ${langSwitch}
+        <button type="button" id="theme-toggle">${locale.theme}</button>
       </header>
       <main id="main">${body}</main>
       <footer>
         <p>${COPYRIGHT}</p>
-        <p>ドキュメント（docs/）は CC BY 4.0 です。コードは Apache License 2.0 です。</p>
-        <p><a href="licenses.html">サードパーティライセンス</a> · <a href="THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a></p>
+        <p>${locale.footerLicense}</p>
+        <p><a href="licenses.html">${locale.titles["licenses.md"]}</a> · <a href="${prefix}THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a></p>
       </footer>
     </div>
   </div>
-  <script src="site.js"></script>
+  <script src="${prefix}site.js"></script>
 </body>
 </html>
 `;
@@ -173,7 +236,10 @@ nav { display:grid; gap:8px; }
 nav a, footer a, main a { color:var(--accent); text-decoration:none; }
 nav a[aria-current="page"] { font-weight:700; }
 .content { padding:24px; }
-header { display:flex; justify-content:flex-end; margin-bottom:16px; }
+header { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+header .lang { display:flex; align-items:center; gap:8px; margin-right:auto; }
+header .lang a[aria-current="true"] { font-weight:700; color:var(--label); }
+header .lang .demo-link { margin-left:12px; }
 button { min-height:44px; border:0; border-radius:12px; padding:0 14px; background:var(--surface); color:var(--label); }
 main, footer { max-width: 860px; }
 table { width:100%; border-collapse: collapse; margin: 16px 0; background:var(--surface); }
@@ -201,15 +267,22 @@ writeFileSync(path.join(outDir, "site.css"), css);
 writeFileSync(path.join(outDir, "site.js"), js);
 
 const missing = [];
-for (const page of pages) {
-  const sourcePath = path.join(docsDir, page.file);
-  if (!existsSync(sourcePath)) {
-    missing.push(page.file);
-    continue;
+const outputs = [];
+for (const locale of Object.values(locales)) {
+  const localeOut = path.join(outDir, locale.outSubdir);
+  mkdirSync(localeOut, { recursive: true });
+  for (const page of pages) {
+    const outHref = path.posix.join(locale.outSubdir, page.href);
+    outputs.push(outHref);
+    const sourcePath = path.join(locale.sourceDir, page.file);
+    if (!existsSync(sourcePath)) {
+      missing.push(path.relative(root, sourcePath));
+      continue;
+    }
+    let body = renderMarkdown(readFileSync(sourcePath, "utf8"), locale);
+    if (page.file === "licenses.md") body += noticesTable(locale);
+    writeFileSync(path.join(localeOut, page.href), layout(locale, locale.titles[page.file], body, page.href));
   }
-  let body = renderMarkdown(readFileSync(sourcePath, "utf8"));
-  if (page.file === "licenses.md") body += noticesTable();
-  writeFileSync(path.join(outDir, page.href), layout(page.title, body, page.href));
 }
 
 if (existsSync(path.join(root, "THIRD_PARTY_NOTICES.md"))) {
@@ -239,7 +312,7 @@ function linkExists(fromDir, target) {
   return existsSync(path.join(resolved, "index.html"));
 }
 
-const htmlFiles = [...pages.map((page) => page.href), "demo/index.html"];
+const htmlFiles = [...outputs, "demo/index.html"];
 for (const href of htmlFiles) {
   const file = path.join(outDir, href);
   if (!existsSync(file)) {
@@ -249,8 +322,9 @@ for (const href of htmlFiles) {
   const html = readFileSync(file, "utf8");
   const fromDir = path.dirname(file);
   for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    const target = match[1];
-    if (target.startsWith("http") || target.startsWith("#") || target.startsWith("mailto:")) continue;
+    const target = match[1].split(/[?#]/)[0];
+    if (!target) continue;
+    if (match[1].startsWith("http") || match[1].startsWith("#") || match[1].startsWith("mailto:")) continue;
     if (target.startsWith("/")) {
       missing.push(`${href} -> ${target}`);
       continue;
@@ -265,4 +339,4 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-console.log(`built ${pages.length} pages and demo into docs-site`);
+console.log(`built ${outputs.length} pages (en + ja) and demo into docs-site`);
