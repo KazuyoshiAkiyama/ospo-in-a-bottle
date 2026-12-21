@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveDemoMode } from "../src/server/config";
+import { readFileSync } from "node:fs";
+import { loadSettingsFile, resolveDemoMode } from "../src/server/config";
 import { demoSeedEnabledFor, seedDemoIfEmpty } from "../src/server/demo-seed";
 import { sql } from "../src/server/db";
 import { getSettings } from "../src/server/settings";
-import { authModeFrom, cookieSecureFromEnv } from "../src/server/session";
+import { actorForViewer, authModeFrom, cookieSecureFromEnv } from "../src/server/session";
 import { resetDb } from "./helpers";
 
 test("https の公開 URL では Cookie が Secure になり、OIDC は開発ログインに戻らない", () => {
@@ -15,9 +16,33 @@ test("https の公開 URL では Cookie が Secure になり、OIDC は開発ロ
   assert.equal(authModeFrom({ provider: "oidc" }), "oidc");
   assert.equal(authModeFrom({ provider: "dev" }), "dev");
   assert.equal(authModeFrom({ cursorAppId: "app", provider: "oidc" }), "cursor");
-  assert.equal(demoSeedEnabledFor(undefined, "dev"), true);
+  assert.equal(demoSeedEnabledFor(undefined, "dev"), false);
   assert.equal(demoSeedEnabledFor("false", "dev"), false);
+  assert.equal(demoSeedEnabledFor("true", "dev"), true);
   assert.equal(demoSeedEnabledFor(undefined, "oidc"), false);
+  assert.equal(demoSeedEnabledFor("true", "oidc"), false);
+});
+
+test("出荷時のデモモードはオフで、明示したときだけオンになる", () => {
+  const previous = process.env.OSPO_DEMO_MODE;
+  delete process.env.OSPO_DEMO_MODE;
+  try {
+    assert.equal(loadSettingsFile().demoMode, false);
+    assert.equal(resolveDemoMode(false), false);
+    process.env.OSPO_DEMO_MODE = "true";
+    assert.equal(resolveDemoMode(false), true);
+    assert.equal(loadSettingsFile().demoMode, true);
+  } finally {
+    if (previous === undefined) delete process.env.OSPO_DEMO_MODE;
+    else process.env.OSPO_DEMO_MODE = previous;
+  }
+});
+
+test("compose はデータベースのパスワードをファイルに書かない", () => {
+  const compose = readFileSync("docker-compose.yml", "utf8");
+  assert.equal(compose.includes("POSTGRES_PASSWORD: ospo"), false);
+  assert.equal(compose.includes("postgres://ospo:ospo@"), false);
+  assert.match(compose, /\$\{POSTGRES_PASSWORD:\?/);
 });
 
 test("本番の環境変数ではデモデータを入れず、デモモードを切る", async () => {
@@ -69,6 +94,10 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
     const apps = await sql<{ n: number }>("select count(*)::int as n from applications");
     assert.equal(Number(apps[0]?.n), 0);
     assert.equal((await getSettings()).demoMode, false);
+    const before = await sql<{ n: number }>("select count(*)::int as n from users");
+    await seedDemoIfEmpty();
+    const after = await sql<{ n: number }>("select count(*)::int as n from users");
+    assert.equal(Number(after[0]?.n), Number(before[0]?.n));
   } finally {
     if (previous.demo === undefined) delete process.env.OSPO_DEMO_MODE;
     else process.env.OSPO_DEMO_MODE = previous.demo;
@@ -78,6 +107,67 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
     else process.env.OSPO_BOOTSTRAP_ADMIN_EMAIL = previous.email;
     if (previous.name === undefined) delete process.env.OSPO_BOOTSTRAP_ADMIN_NAME;
     else process.env.OSPO_BOOTSTRAP_ADMIN_NAME = previous.name;
+    await resetDb();
+  }
+});
+
+test("デモの投入は OSPO_SEED_DEMO=true のときだけ行い、既存の利用者は残す", async () => {
+  const previous = {
+    seed: process.env.OSPO_SEED_DEMO,
+    email: process.env.OSPO_BOOTSTRAP_ADMIN_EMAIL,
+  };
+  delete process.env.OSPO_SEED_DEMO;
+  delete process.env.OSPO_BOOTSTRAP_ADMIN_EMAIL;
+  try {
+    await resetDb();
+    await sql("truncate table user_roles, users restart identity cascade");
+    await seedDemoIfEmpty();
+    const empty = await sql<{ n: number }>("select count(*)::int as n from users");
+    assert.equal(Number(empty[0]?.n), 0);
+
+    process.env.OSPO_SEED_DEMO = "true";
+    await seedDemoIfEmpty();
+    const seeded = await sql<{ n: number }>("select count(*)::int as n from users");
+    assert.equal(Number(seeded[0]?.n), 5);
+
+    await sql("update users set name = '残す' where email = 'tanaka@example.com'");
+    await seedDemoIfEmpty();
+    const kept = await sql<{ name: string }>("select name from users where email = 'tanaka@example.com'");
+    assert.equal(kept[0]?.name, "残す");
+  } finally {
+    if (previous.seed === undefined) delete process.env.OSPO_SEED_DEMO;
+    else process.env.OSPO_SEED_DEMO = previous.seed;
+    if (previous.email === undefined) delete process.env.OSPO_BOOTSTRAP_ADMIN_EMAIL;
+    else process.env.OSPO_BOOTSTRAP_ADMIN_EMAIL = previous.email;
+    await resetDb();
+  }
+});
+
+test("デモモードがオフの公開サインインは、所有者だけ管理者になる", async () => {
+  const previous = process.env.OSPO_DEMO_MODE;
+  process.env.OSPO_DEMO_MODE = "false";
+  try {
+    await resetDb();
+    const member = await actorForViewer({
+      sub: "member",
+      stage: "production",
+      email: "member@example.com",
+      name: "メンバー",
+    });
+    assert.equal(member.roles.includes("admin"), false);
+    const owner = await actorForViewer({
+      sub: "owner",
+      stage: "production",
+      email: "owner@example.com",
+      name: "所有者",
+      ownerAdmin: true,
+    });
+    assert.equal(owner.roles.includes("admin"), true);
+    const demo = await sql<{ n: number }>("select count(*)::int as n from users where email = 'tanaka@example.com'");
+    assert.equal(Number(demo[0]?.n), 1);
+  } finally {
+    if (previous === undefined) delete process.env.OSPO_DEMO_MODE;
+    else process.env.OSPO_DEMO_MODE = previous;
     await resetDb();
   }
 });

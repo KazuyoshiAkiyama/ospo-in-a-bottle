@@ -11,9 +11,8 @@ import { actorOf, insertDemoUsers } from "./users";
 
 export function demoSeedEnabledFor(flag: string | undefined, provider: "dev" | "oidc"): boolean {
   const value = (flag ?? "").trim().toLowerCase();
-  if (value === "false" || value === "0" || value === "off") return false;
   if (provider === "oidc") return false;
-  return true;
+  return value === "true" || value === "1" || value === "on";
 }
 
 export function demoSeedEnabled(): boolean {

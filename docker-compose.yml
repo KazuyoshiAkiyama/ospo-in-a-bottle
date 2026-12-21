@@ -3,7 +3,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ospo
-      POSTGRES_PASSWORD: ospo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: ospo
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -19,8 +19,10 @@ services:
     ports:
       - "3000:3000"
     environment:
-      DATABASE_URL: postgres://ospo:ospo@db:5432/ospo
+      DATABASE_URL: postgres://ospo:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/ospo
       OSPO_ARCHIVE_DIR: /tmp/ospo-archive
+      OSPO_DEMO_MODE: ${OSPO_DEMO_MODE:-false}
+      OSPO_SEED_DEMO: ${OSPO_SEED_DEMO:-false}
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
     depends_on:

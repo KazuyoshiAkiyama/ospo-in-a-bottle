@@ -40,7 +40,7 @@ export type WorkflowFile = {
   id: string;
   version: number;
   applicationType: AppType | "qualification";
-  label: string;
+  label: string | { ja?: string; en?: string };
   form: string;
   transitions: TransitionDef[];
 };
@@ -57,7 +57,7 @@ export function loadSettingsFile(): SettingsFile {
     requireManagerApproval: raw.requireManagerApproval !== false,
     requireLegalForPublication: raw.requireLegalForPublication !== false,
     contributionSimpleRoute: raw.contributionSimpleRoute !== false,
-    demoMode: resolveDemoMode(raw.demoMode !== false),
+    demoMode: resolveDemoMode(raw.demoMode === true),
     education: educationFrom(raw.education),
     prereview: prereviewFrom(raw.prereview),
     events: eventsFrom(raw.events),
@@ -232,7 +232,7 @@ function parseWorkflow(raw: unknown): WorkflowFile {
     id: String(value.id),
     version: Number(value.version ?? 1),
     applicationType: applicationType as AppType | "qualification",
-    label: String(value.label ?? value.applicationType),
+    label: (value.label ?? value.applicationType) as WorkflowFile["label"],
     form: String(value.form),
     transitions,
   };

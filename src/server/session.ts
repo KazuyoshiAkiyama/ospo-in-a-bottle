@@ -4,7 +4,7 @@ import { AppError } from "./errors";
 import { loadAuthFile } from "./config";
 import { verifyPassword } from "./passwords";
 import type { Actor, AuthMode } from "./types";
-import { findUserByEmail, findUserById, actorFromRow, findOrCreateAccount, DEMO_USERS, insertDemoUsers } from "./users";
+import { findUserByEmail, findUserById, actorFromRow, ensureAdminRole, findOrCreateAccount, DEMO_USERS, insertDemoUsers } from "./users";
 import { getSettings } from "./settings";
 
 export function authModeFrom(input: { cursorAppId?: string; provider: "dev" | "oidc" }): AuthMode {
@@ -93,15 +93,17 @@ export async function actorForViewer(viewer: {
   stage: "production" | "preview";
   email?: string;
   name?: string;
+  ownerAdmin?: boolean;
 }): Promise<Actor> {
-  await insertDemoUsers();
   const settings = await getSettings();
   if (!settings.demoMode) {
     const email = viewer.email?.trim() ?? "";
     if (!email) throw new AppError("サインイン情報にメールアドレスがありません", 403, "forbidden");
-    const account = await findOrCreateAccount(email, viewer.name ?? "");
+    const created = await findOrCreateAccount(email, viewer.name ?? "");
+    const account = viewer.ownerAdmin ? await ensureAdminRole(created.id) : created;
     return actorFromRow(account, { authMode: "cursor", viewerSub: viewer.sub, stage: viewer.stage });
   }
+  await insertDemoUsers();
   const key = viewerKey(viewer.sub, viewer.stage);
   const existing = await sql<{ user_id: string }>("select user_id from viewer_actors where viewer_sub = $1", [key]);
   let userId = existing[0]?.user_id;

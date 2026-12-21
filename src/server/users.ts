@@ -170,6 +170,13 @@ export async function setUserRoles(actor: Actor, userId: string, roles: Role[]):
   return unique;
 }
 
+export async function ensureAdminRole(userId: string): Promise<UserRow> {
+  await sql(`insert into user_roles (user_id, role) values ($1, 'admin') on conflict do nothing`, [userId]);
+  const row = await findUserById(userId);
+  if (!row) throw new AppError("ユーザーが見つかりません", 404, "not_found");
+  return row;
+}
+
 export async function findOrCreateAccount(email: string, name: string): Promise<UserRow> {
   const existing = await findUserByEmail(email);
   if (existing) return existing;

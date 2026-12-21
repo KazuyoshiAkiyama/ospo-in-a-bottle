@@ -16,6 +16,8 @@ export async function getOptionalActor(): Promise<Actor | null> {
         stage?: string;
         email?: string;
         name?: string;
+        appVisibility?: string;
+        teamRole?: string;
       }>;
     };
     const identity = await getIdentity(headerList);
@@ -25,6 +27,7 @@ export async function getOptionalActor(): Promise<Actor | null> {
       stage: identity.stage === "preview" ? "preview" : "production",
       email: identity.email,
       name: identity.name,
+      ownerAdmin: identity.appVisibility === "private" || identity.teamRole === "admin",
     });
   }
   const jar = await cookies();

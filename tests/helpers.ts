@@ -38,7 +38,8 @@ export async function resetDb(): Promise<void> {
   `);
   await sql("update audit_chain set last_hash = 'GENESIS' where id = 1");
   await ensureDefaultSettings();
-  await updateSettings(loadSettingsFile());
+  const defaults = loadSettingsFile();
+  await updateSettings({ ...defaults, demoMode: true });
   await insertDemoUsers();
   await seedDemoTraining();
 }
