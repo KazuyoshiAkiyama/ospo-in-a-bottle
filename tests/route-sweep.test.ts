@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync as mkdirSyncFs } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { mkdirSync } from "node:fs";
@@ -43,8 +43,19 @@ async function prepareDatabase(name: string): Promise<string> {
   return file;
 }
 
+function prepareStandalone(): string {
+  const root = path.join(process.cwd(), ".next", "standalone");
+  mkdirSyncFs(path.join(root, ".next"), { recursive: true });
+  cpSync(path.join(process.cwd(), ".next", "static"), path.join(root, ".next", "static"), { recursive: true });
+  cpSync(path.join(process.cwd(), "public"), path.join(root, "public"), { recursive: true });
+  cpSync(path.join(process.cwd(), "db"), path.join(root, "db"), { recursive: true });
+  cpSync(path.join(process.cwd(), "config"), path.join(root, "config"), { recursive: true });
+  cpSync(path.join(process.cwd(), "samples"), path.join(root, "samples"), { recursive: true });
+  return path.join(root, "server.js");
+}
+
 function startServer(port: number, databasePath: string, demoMode: boolean): { child: ChildProcess; log: () => string } {
-  const nextBin = path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
+  const server = prepareStandalone();
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     NODE_ENV: "production",
@@ -56,7 +67,8 @@ function startServer(port: number, databasePath: string, demoMode: boolean): { c
   };
   delete env.OSPO_DB;
   delete env.DATABASE_URL;
-  const child = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
+  const child = spawn(process.execPath, [server], {
+    cwd: path.join(process.cwd(), ".next", "standalone"),
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });

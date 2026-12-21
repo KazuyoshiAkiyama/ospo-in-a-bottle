@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { accessSync, constants, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { bindParams, shiftIso, toSqlite } from "./sqlite-sql";
@@ -25,7 +25,14 @@ export function databasePath(): string {
   const configured = process.env.OSPO_DB_PATH?.trim();
   if (configured) return configured;
   if (process.env.OSPO_IN_CONTAINER === "1") return "/data/ospo.sqlite";
-  return path.join(process.cwd(), "data", "ospo.sqlite");
+  const local = path.join(process.cwd(), "data", "ospo.sqlite");
+  try {
+    mkdirSync(path.dirname(local), { recursive: true });
+    accessSync(path.dirname(local), constants.W_OK);
+    return local;
+  } catch {
+    return path.join("/tmp", "ospo", "ospo.sqlite");
+  }
 }
 
 export function usingPostgres(): boolean {
