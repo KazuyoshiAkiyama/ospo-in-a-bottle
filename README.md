@@ -45,7 +45,7 @@ Sessions, audit logs, amounts, and jobs all live in SQLite. There is no Redis, m
 
 ## Production on a single VM
 
-The same steps work on AWS Lightsail, Azure VM, GCP Compute Engine, or your own Linux host. See [deploy/single-vm/README.md](deploy/single-vm/README.md) for the full procedure, environment variables, and restore steps.
+OSPO in a Bottle is cloud-agnostic. The same steps work on any Linux VM: on-premises, an internal server, or any cloud or VPS provider, such as AWS Lightsail, Azure VM, or GCP Compute Engine. See [deploy/single-vm/README.md](deploy/single-vm/README.md) for the full procedure, environment variables, and restore steps.
 
 1. Install Docker and Compose, and put the repository on the VM.
 2. Copy `.env.example` to `.env`, set `OSPO_SITE` to the public host name, and add the Litestream bucket and keys.

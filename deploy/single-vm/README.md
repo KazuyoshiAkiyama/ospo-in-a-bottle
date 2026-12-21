@@ -3,7 +3,7 @@
 
 # Run on a single VM
 
-OSPO in a Bottle runs on one machine on any cloud. AWS Lightsail, Azure VM, GCP Compute Engine, and your own Linux host all use the same compose files.
+OSPO in a Bottle is cloud-agnostic and runs on any Linux VM: on-premises, an internal server, or any cloud or VPS provider. AWS Lightsail, Azure VM, and GCP Compute Engine are examples only. All of them use the same compose files.
 
 The stack has three containers.
 

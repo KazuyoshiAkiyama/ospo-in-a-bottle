@@ -9,7 +9,7 @@ It does not cover screen operations or day-to-day administration. For operations
 
 ## Prerequisites
 
-You need a Linux VM, Docker, and Docker Compose. To publish the portal, you also need DNS for the host name and inbound access on ports 80 and 443.
+You need a Linux VM, Docker, and Docker Compose. OSPO in a Bottle is cloud-agnostic and runs the same way on any Linux VM: on-premises, an internal server, or any cloud or VPS provider. AWS Lightsail is one example only. To publish the portal, you also need DNS for the host name and inbound access on ports 80 and 443.
 
 Data is stored in `./data` on the host. The SQLite file is `./data/ospo.sqlite`. Inside the app container, the path is `/data/ospo.sqlite`.
 

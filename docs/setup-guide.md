@@ -9,7 +9,7 @@
 
 ## 前提
 
-導入には、Linux の VM、Docker、Docker Compose が必要です。公開する場合は、ホスト名の DNS と、80 番および 443 番の到達も必要です。
+導入には、Linux の VM、Docker、Docker Compose が必要です。OSPO in a Bottle は特定のクラウドに依存せず、任意の Linux VM（オンプレミス、社内サーバー、各種クラウドの VPS など）で同じ手順を使えます。AWS Lightsail は、そうした VM の一例にすぎません。公開する場合は、ホスト名の DNS と、80 番および 443 番の到達も必要です。
 
 データはホストの `./data` に保存します。SQLite のファイルは `./data/ospo.sqlite` です。アプリのコンテナ内では `/data/ospo.sqlite` を使います。
 
