@@ -1,6 +1,6 @@
 "use client";
 
-import { useMessages, roleLabelClient } from "@/components/locale";
+import { roleLabelClient, useMessages } from "@/components/locale";
 
 export function RoleSwitch({ people, currentId }: { people: { id: string; role: string }[]; currentId: string }) {
   const m = useMessages();
@@ -15,12 +15,15 @@ export function RoleSwitch({ people, currentId }: { people: { id: string; role: 
   }
 
   return (
-    <div className="roles" role="group" aria-label={m.roleAdmin}>
-      {people.map((person) => (
-        <button key={person.id} type="button" aria-pressed={person.id === currentId} onClick={() => act(person.id)}>
-          {roleLabelClient(person.role, m)}
-        </button>
-      ))}
-    </div>
+    <label className="role-select">
+      <span className="sr-only">{m.roleSelect}</span>
+      <select aria-label={m.roleSelect} value={currentId} onChange={(event) => void act(event.target.value)}>
+        {people.map((person) => (
+          <option key={person.id} value={person.id}>
+            {roleLabelClient(person.role, m)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
 import { ExportLinks } from "@/components/export-links";
-import { canCreate, listApplications } from "@/src/server/applications";
+import { canCreate, listApplications, listInbox } from "@/src/server/applications";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -12,8 +12,9 @@ import { hasRole } from "@/src/server/workflow";
 import { formatDateTime } from "@/src/shared/format";
 import { STATUS_LABEL, TYPE_LABEL } from "@/src/shared/labels";
 import { messages, statusLabel, typeLabel } from "@/src/shared/messages";
+import { REVIEW_STATUSES } from "@/src/shared/navigation";
 
-type Search = { status?: string; type?: string; applicant?: string; fiscalYear?: string; q?: string };
+type Search = { status?: string; type?: string; applicant?: string; fiscalYear?: string; q?: string; queue?: string };
 
 export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const locale = await getLocale();
@@ -25,13 +26,16 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const years = yearChoices(settings, "search");
   const people = await listActiveUsers();
   const fiscalYear = query.fiscalYear ? Number(query.fiscalYear) : undefined;
-  const items = await listApplications(actor, {
-    status: query.status,
-    type: query.type,
-    applicantId: query.applicant,
-    fiscalYear: Number.isInteger(fiscalYear) ? fiscalYear : undefined,
-    q: query.q,
-  });
+  const queue = query.queue === "review";
+  const items = queue
+    ? (await listInbox(actor)).filter((item) => (REVIEW_STATUSES as readonly string[]).includes(item.status))
+    : await listApplications(actor, {
+        status: query.status,
+        type: query.type,
+        applicantId: query.applicant,
+        fiscalYear: Number.isInteger(fiscalYear) ? fiscalYear : undefined,
+        q: query.q,
+      });
   const canExport = hasRole(actor, "ospo") || hasRole(actor, "admin");
   const exportQuery = (format: string) => {
     const params = new URLSearchParams({ format });
@@ -46,7 +50,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   return (
     <>
       <div className="page-head">
-        <h1>{m.applications}</h1>
+        <h1>{queue ? m.navToReview : m.navRequests}</h1>
         {canCreate(actor) ? (
           <Link className="btn primary" href="/applications/new">
             {m.newApplication}

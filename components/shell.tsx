@@ -1,22 +1,51 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { AppChrome } from "@/components/app-chrome";
 import { LanguageSwitch } from "@/components/language-switch";
 import { LogoutButton } from "@/components/logout-button";
-import { Nav } from "@/components/nav";
 import { RoleSwitch } from "@/components/role-switch";
+import { listInbox } from "@/src/server/applications";
 import { fiscalWindow } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { getSettings } from "@/src/server/settings";
 import { messages, roleLabel } from "@/src/shared/messages";
+import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
 import type { Actor } from "@/src/server/types";
 import { listActiveUsers } from "@/src/server/users";
 
 const ROLE_ORDER = ["developer", "manager", "ospo", "legal", "admin"];
+
+function copyFrom(m: ReturnType<typeof messages>): NavCopy {
+  return {
+    home: m.navHome,
+    ask: m.navAsk,
+    requests: m.navRequests,
+    eventsGroup: m.navEventsGroup,
+    events: m.navEvents,
+    inquiries: m.navTickets,
+    notes: m.navNotes,
+    administration: m.navAdministration,
+    projects: m.navProjects,
+    qualifications: m.navQualifications,
+    training: m.navTraining,
+    amounts: m.navAmounts,
+    settings: m.navSettings,
+    apply: m.navApply,
+    history: m.navHistory,
+    toReview: m.navToReview,
+    list: m.navList,
+  };
+}
 
 export async function Shell({ actor, children }: { actor: Actor; children: React.ReactNode }) {
   const settings = await getSettings();
   const locale = await getLocale();
   const m = messages(locale);
   const windowInfo = fiscalWindow(settings);
+  const inbox = await listInbox(actor);
+  const pending = reviewCount(inbox);
+  const copy = copyFrom(m);
+  const groups = navigationFor(actor.roles, copy, pending);
+  const tabs = mobileTabs(actor.roles, copy, pending);
   const people =
     settings.demoMode && actor.authMode !== "oidc"
       ? (await listActiveUsers())
@@ -25,34 +54,26 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
       : [];
 
   return (
-    <div className="shell">
-      <a className="skip" href="#main">
-        {m.skip}
-      </a>
-      <header className="top">
-        <Link className="brand" href="/">
-          <span className="mark">OS</span>
-          <span>
-            <strong>OSPO in a Bottle</strong>
-            <small>{m.tagline}</small>
-          </span>
-        </Link>
-        <div className="top-side">
-          <span className="year-chip">{m.fiscalYear(windowInfo.current)}</span>
-          {settings.demoMode ? <span className="demo-badge">{m.demoMode}</span> : null}
-          <LanguageSwitch />
-          {people.length > 0 ? <RoleSwitch people={people} currentId={actor.id} /> : null}
-          <div className="who">
-            <b>{actor.name}</b>
-            {actor.authMode !== "cursor" ? <LogoutButton /> : null}
-          </div>
-        </div>
-      </header>
-      {actor.stage === "preview" ? <p className="banner preview">{m.preview}</p> : null}
-      <Nav roles={actor.roles} />
-      <main id="main" className="main">
+    <Suspense>
+      <AppChrome
+        groups={groups}
+        tabs={tabs}
+        banner={actor.stage === "preview" ? <p className="banner preview">{m.preview}</p> : undefined}
+        top={
+          <>
+            <span className="year-chip">{m.fiscalYear(windowInfo.current)}</span>
+            {settings.demoMode ? <span className="demo-badge">{m.demoMode}</span> : null}
+            <LanguageSwitch />
+            {people.length > 0 ? <RoleSwitch people={people} currentId={actor.id} /> : null}
+            <div className="who">
+              <b>{actor.name}</b>
+              {actor.authMode !== "cursor" ? <LogoutButton /> : null}
+            </div>
+          </>
+        }
+      >
         {children}
-      </main>
-    </div>
+      </AppChrome>
+    </Suspense>
   );
 }

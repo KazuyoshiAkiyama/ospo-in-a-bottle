@@ -212,7 +212,10 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     });
     await assertNoServerError(switched, "POST act-as demo on");
     assert.equal(switched.status, 200);
-    await assertNoServerError(await hit(base, jar, "/"), "GET home after role switch");
+    const home = await hit(base, jar, "/");
+    const homeBody = await assertNoServerError(home, "GET home after role switch");
+    assert.equal(homeBody.includes("What would you like to do?") || homeBody.includes("何をしたいですか？"), true);
+    assert.equal(homeBody.includes('href="/settings"'), false);
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : error}\n${log().slice(-1500)}`);
   } finally {

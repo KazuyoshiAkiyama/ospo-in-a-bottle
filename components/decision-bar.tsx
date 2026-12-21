@@ -37,6 +37,18 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
     }
     setComment("");
     if (body.warning) setMessage(translateError(body.warning, locale));
+    if (!body.warning) {
+      const next = await fetch(`/api/inbox?except=${encodeURIComponent(id)}`);
+      const queue = (await next.json().catch(() => ({}))) as { nextId?: string | null };
+      if (next.ok && queue.nextId) {
+        router.push(`/applications/${queue.nextId}`);
+        return;
+      }
+      if (next.ok) {
+        router.push("/");
+        return;
+      }
+    }
     router.refresh();
   }
 

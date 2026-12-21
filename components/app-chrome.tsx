@@ -1,0 +1,135 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { useMessages } from "@/components/locale";
+import type { NavGroup, NavItem } from "@/src/shared/navigation";
+
+function current(pathname: string, search: string, href: string): boolean {
+  const [path, query] = href.split("?");
+  if (query) return pathname === path && new URLSearchParams(search).get("queue") === "review";
+  if (path === "/") return pathname === "/";
+  if (path === "/applications" && new URLSearchParams(search).get("queue") === "review") return false;
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+function BadgeCount({ count }: { count?: number }) {
+  if (!count) return null;
+  return <span className="count">{count}</span>;
+}
+
+export function AppChrome({
+  groups,
+  tabs,
+  top,
+  banner,
+  children,
+}: {
+  groups: NavGroup[];
+  tabs: NavItem[];
+  top: ReactNode;
+  banner?: ReactNode;
+  children: ReactNode;
+}) {
+  const path = usePathname();
+  const search = useSearchParams();
+  const query = search.toString();
+  const m = useMessages();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [path, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
+  return (
+    <div className="shell">
+      <a className="skip" href="#main">
+        {m.skip}
+      </a>
+      <aside className="sidebar">
+        <Link className="brand" href="/">
+          <span className="mark">OS</span>
+          <span>
+            <strong>OSPO in a Bottle</strong>
+            <small>{m.tagline}</small>
+          </span>
+        </Link>
+        <nav className="side-nav" aria-label={m.navMain}>
+          {groups.map((group) => (
+            <div key={group.id} className="nav-group">
+              {group.id === "core" ? null : <p className="nav-label">{group.label}</p>}
+              {group.items.map((item) => (
+                <Link key={item.href} href={item.href} aria-current={current(path, query, item.href) ? "page" : undefined}>
+                  <span>{item.label}</span>
+                  <BadgeCount count={item.badge} />
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </aside>
+      <header className="top">
+        <button
+          className="menu-btn"
+          type="button"
+          aria-expanded={open}
+          aria-controls="nav-drawer"
+          aria-label={open ? m.closeMenu : m.openMenu}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="hamburger" />
+        </button>
+        <Link className="brand mobile-brand" href="/">
+          <span className="mark">OS</span>
+          <strong>OSPO</strong>
+        </Link>
+        <div className="top-side">{top}</div>
+      </header>
+      {open ? (
+        <>
+          <button className="drawer-backdrop" type="button" aria-label={m.closeMenu} onClick={() => setOpen(false)} />
+          <nav className="drawer" id="nav-drawer" aria-label={m.navMain}>
+            {groups.map((group) => (
+              <div key={group.id} className="nav-group">
+                {group.id === "core" ? null : <p className="nav-label">{group.label}</p>}
+                {group.items.map((item) => (
+                  <Link key={item.href} href={item.href} aria-current={current(path, query, item.href) ? "page" : undefined}>
+                    <span>{item.label}</span>
+                    <BadgeCount count={item.badge} />
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+        </>
+      ) : null}
+      <main id="main" className="main">
+        {banner}
+        {children}
+      </main>
+      <nav className="tabbar" aria-label={m.navMain}>
+        {tabs.map((item) => (
+          <Link key={`${item.href}-${item.label}`} href={item.href} aria-current={current(path, query, item.href) ? "page" : undefined}>
+            <span>{item.label}</span>
+            <BadgeCount count={item.badge} />
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}

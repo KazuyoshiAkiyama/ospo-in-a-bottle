@@ -5,7 +5,7 @@ import { Badge } from "@/components/badge";
 import { DecisionBar } from "@/components/decision-bar";
 import { ExportLinks } from "@/components/export-links";
 import { RenewButton } from "@/components/renew-button";
-import { getApplication } from "@/src/server/applications";
+import { getApplication, listInbox } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
@@ -15,6 +15,7 @@ import { hasRole } from "@/src/server/workflow";
 import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
 import { formatDateTime } from "@/src/shared/format";
 import { actionLabel, messages, routeText, statusLabel, stepLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
+import { nextReviewId } from "@/src/shared/navigation";
 import { textOf } from "@/src/shared/text";
 
 export default async function ApplicationPage({
@@ -34,6 +35,7 @@ export default async function ApplicationPage({
     const detail = await getApplication(actor, id, Number.isInteger(version) ? version : undefined);
     const settings = await getSettings();
     const years = yearChoices(settings, "edit");
+    const nextId = nextReviewId(await listInbox(actor), detail.id);
     const review = detail.actions.filter((item) => item.action !== "submit") as {
       action: "approve" | "send_back" | "reject";
       label: string;
@@ -118,6 +120,13 @@ export default async function ApplicationPage({
         ) : null}
         {settings.demoMode && actor.id === detail.applicant.id && review.length > 0 ? <p className="banner">{m.demoSelfReview}</p> : null}
         {review.length > 0 ? <DecisionBar key={`${detail.lockVersion}-${detail.status}`} id={detail.id} lockVersion={detail.lockVersion} actions={review} /> : null}
+        {review.length === 0 && nextId ? (
+          <p>
+            <Link className="btn primary" href={`/applications/${nextId}`}>
+              {m.nextPending}
+            </Link>
+          </p>
+        ) : null}
         {detail.versions.length > 1 ? (
           <div className="versions" aria-label={m.versions}>
             {detail.versions.map((item) => (
