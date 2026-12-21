@@ -1,0 +1,45 @@
+# プロジェクト指標の収集。再審査にするかは config/project-review.yaml だけが決めます。
+cacheTtlHours: 24
+scheduleHours: 24
+backoff:
+  initialSeconds: 30
+  multiplier: 2
+  maxSeconds: 3600
+failure:
+  consecutive: 5
+  windowMinutes: 60
+thresholds:
+  scorecardDrop: 2.0
+  criticalCvss: 9.0
+  inactivityDays: 365
+license:
+  detector: licensee
+sources:
+  scorecard:
+    enabled: true
+    concurrency: 2
+    dailyCap: 200
+  deps.dev:
+    enabled: true
+    concurrency: 2
+    dailyCap: 200
+  github:
+    enabled: true
+    concurrency: 2
+    dailyCap: 200
+  licensee:
+    enabled: true
+    concurrency: 1
+    dailyCap: 100
+  osv:
+    enabled: true
+    concurrency: 2
+    dailyCap: 200
+  gitlab:
+    enabled: false
+    concurrency: 1
+    dailyCap: 50
+  scancode:
+    enabled: false
+    concurrency: 1
+    dailyCap: 20

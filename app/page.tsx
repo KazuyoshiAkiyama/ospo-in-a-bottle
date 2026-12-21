@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
 import { canCreate, listInbox, listInProgress } from "@/src/server/applications";
+import { listInsightAlerts } from "@/src/server/insight";
 import { listNotices } from "@/src/server/notices";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
@@ -10,10 +11,11 @@ import { ROLE_LABEL } from "@/src/shared/labels";
 export default async function HomePage() {
   const actor = await requireActor();
   const settings = await getSettings();
-  const [inbox, progress, notices] = await Promise.all([
+  const [inbox, progress, notices, alerts] = await Promise.all([
     listInbox(actor),
     listInProgress(actor),
     listNotices(actor),
+    listInsightAlerts(),
   ]);
 
   return (
@@ -58,8 +60,19 @@ export default async function HomePage() {
             </>
           ) : null}
         </section>
-        <aside className="card">
-          <h2>お知らせ</h2>
+        <aside className="stack">
+          <section className="card">
+            <h2>プロジェクトの注意</h2>
+            {alerts.length === 0 ? <p className="muted">注意のあるプロジェクトはありません。</p> : null}
+            {alerts.map((item) => (
+              <Link key={item.id} className="notice" href={`/projects/${item.id}`}>
+                <strong>{item.name}</strong>
+                <span>{item.warnings.map((warning) => warning.message).join(" / ")}</span>
+              </Link>
+            ))}
+          </section>
+          <section className="card">
+            <h2>お知らせ</h2>
           {notices.length === 0 ? <p className="muted">新しいお知らせはありません。</p> : null}
           {notices.map((notice) =>
             notice.href ? (
@@ -75,6 +88,7 @@ export default async function HomePage() {
               </div>
             ),
           )}
+          </section>
         </aside>
       </div>
     </>

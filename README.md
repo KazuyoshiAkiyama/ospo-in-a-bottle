@@ -68,6 +68,8 @@ OSPO が手入力するか、CSV で取り込みます。画面の「サンプ�
 - `config/import-profiles/default.yaml` … CSVの列名。
 - `config/plugins.yaml` … 通知は `log`。年度の写しの保管先は `archive` で、`local-dir`（既定）、`azure-blob`、`sharepoint` から選びます。
 - `config/templates/` … 書き出しの Excel と Word。列と見出しは `export.yaml` です。
+- `config/project-insight.yaml` … 指標の取得先、しきい値、キャッシュ、上限、再試行。
+- `config/project-review.yaml` … 注意を再審査にするかどうか。
 - `config/auth.yaml` … `dev` または `oidc`。
 
 申請を作った時点の経路とフォームは、その申請に写して保存します。あとからファイルを変えても、進行中の申請は変わりません。
@@ -82,7 +84,15 @@ OSPO と管理者は、申請の一覧と詳細から Excel、CSV、JSON を書�
 
 監査の正本はデータベースのハッシュ連鎖です。毎日の監査ダイジェストは、その写しとして同じ保管先へ `audit-digest` の目的で送ります。ダイジェストにもメールアドレスは入れません。
 
-通知とリポジトリ参照の差し込み口は `src/plugins/types.ts` にあります。Slack / Teams は入っていません。
+## プロジェクトの指標
+
+事前審査のプロジェクトは、Scorecard、deps.dev、GitHub、OSV、licensee から読み取り専用で指標を集めます。GitLab は既定では切り、ScanCode は `license.detector` を `scancode` にしたときだけ使います。licensee が入っていない環境では、ライセンスを空のまま残して収集自体は続けます。
+
+結果は PostgreSQL にキャッシュし、期限が切れたものは既存の `SKIP LOCKED` ジョブで取り直します。OSPO と管理者はプロジェクト画面の「指標を更新」でも取り直せます。取得先ごとの同時実行数と 1 日の上限、失敗時の待ち時間は `config/project-insight.yaml` です。
+
+Scorecard が 2.0 以上下がったとき、CVSS 9.0 以上または critical の脆弱性があるとき、最終更新から 365 日以上たっているときは、スナップショットの `warnings` に残り、同じトランザクションで `ProjectInsightDegraded` を記録します。画面の一覧、詳細、ホームの「プロジェクトの注意」に出ます。再審査にするかは `config/project-review.yaml` の `rereview.*.enabled` だけが決めます。既定ではどれも注意の表示だけで、再審査にはしません。取得が 5 回続くか 60 分失敗し続けると `ProjectInsightFetchFailed` を記録します。
+
+通知、指標、リポジトリ参照の差し込み口は `src/plugins/types.ts` にあります。指標の取得はリポジトリ参照とは別です。Slack / Teams は入っていません。Scorecard、deps.dev、GitHub、OSV、licensee の確認はモックです。
 
 ## テスト
 
@@ -93,7 +103,7 @@ npm install
 npm test
 ```
 
-ワークフローの遷移、差戻しと再申請、権限、古いロックでの二重承認、デモモードを切ったときのロールと自己承認の拒否、CSVのエラーと重複、本番用のデモ無効と Cookie の Secure、Excel / Word の書き出し、年度の写しと監査ダイジェストを見ています。Azure Blob と SharePoint の送信はモックです。
+ワークフローの遷移、差戻しと再申請、権限、古いロックでの二重承認、デモモードを切ったときのロールと自己承認の拒否、CSVのエラーと重複、本番用のデモ無効と Cookie の Secure、Excel / Word の書き出し、年度の写しと監査ダイジェスト、プロジェクト指標のしきい値と再審査の切り替えを見ています。Azure Blob、SharePoint、Scorecard、deps.dev、GitHub、OSV、licensee はモックです。
 
 ## 構成
 

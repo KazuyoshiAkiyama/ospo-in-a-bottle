@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { InsightRefresh } from "@/components/insight-refresh";
 import { ProjectStaffForm, TierForm } from "@/components/prereview-forms";
 import { AppError } from "@/src/server/errors";
 import { requireActor } from "@/src/server/page-actor";
@@ -33,8 +34,35 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <dd>{project.prohibitionReason || "—"}</dd>
             <dt>再審査</dt>
             <dd>{project.rereviewReason || "—"}</dd>
+            <dt>Scorecard</dt>
+            <dd>{project.insight?.score ?? "未取得"}</dd>
+            <dt>ライセンス</dt>
+            <dd>
+              {project.insight?.license || "未確定"}
+              {project.insight?.licenseNote ? `（${project.insight.licenseNote}）` : ""}
+            </dd>
+            <dt>最終更新</dt>
+            <dd>
+              {project.insight?.lastActivityAt ? project.insight.lastActivityAt.slice(0, 10) : "未取得"}
+              {project.insight?.inactivityDays != null ? `（${project.insight.inactivityDays}日）` : ""}
+            </dd>
+            <dt>脆弱性</dt>
+            <dd>
+              {project.insight && project.insight.vulnerabilities.length > 0
+                ? project.insight.vulnerabilities.map((item) => `${item.id} ${item.severity || ""} ${item.cvss ?? ""}`).join("、")
+                : "なし"}
+            </dd>
+            <dt>注意</dt>
+            <dd>{project.warnings.length > 0 ? project.warnings.map((item) => item.message).join(" / ") : "なし"}</dd>
           </dl>
         </section>
+        {ospo ? (
+          <section className="card" style={{ marginTop: 16 }}>
+            <h2>指標</h2>
+            <p className="muted">Scorecard、deps.dev、GitHub、OSV、licensee から読み取ります。再審査にするかは設定ファイルです。</p>
+            <InsightRefresh projectId={project.id} />
+          </section>
+        ) : null}
         {ospo ? (
           <div className="grid-2" style={{ marginTop: 16 }}>
             <TierForm projectId={project.id} />

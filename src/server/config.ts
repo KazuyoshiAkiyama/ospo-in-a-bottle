@@ -286,3 +286,91 @@ export function loadImportProfile(): ImportProfile {
     categoryMap,
   };
 }
+
+export const INSIGHT_SOURCES = ["scorecard", "deps.dev", "github", "licensee", "osv", "gitlab", "scancode"] as const;
+export type InsightSourceId = (typeof INSIGHT_SOURCES)[number];
+
+export type InsightSourceConfig = { enabled: boolean; concurrency: number; dailyCap: number };
+
+export type ProjectInsightConfig = {
+  cacheTtlHours: number;
+  scheduleHours: number;
+  backoff: { initialSeconds: number; multiplier: number; maxSeconds: number };
+  failure: { consecutive: number; windowMinutes: number };
+  thresholds: { scorecardDrop: number; criticalCvss: number; inactivityDays: number };
+  license: { detector: "licensee" | "scancode" };
+  sources: Record<InsightSourceId, InsightSourceConfig>;
+};
+
+export type ProjectReviewConfig = {
+  rereview: {
+    scorecardDrop: { enabled: boolean };
+    criticalVulnerability: { enabled: boolean };
+    inactivity: { enabled: boolean };
+  };
+};
+
+function positive(value: unknown, fallback: number): number {
+  const number = Number(value ?? fallback);
+  return Number.isFinite(number) && number > 0 ? number : fallback;
+}
+
+export function loadProjectInsightConfig(): ProjectInsightConfig {
+  const raw = parse(readConfig("project-insight.yaml")) as Record<string, unknown>;
+  const text = JSON.stringify(raw);
+  if (text.includes("rereview_trigger") || text.includes("project_insight.diff")) {
+    throw new AppError("指標の収集設定に再審査の判断は書きません", 500, "insight_config");
+  }
+  const sourcesRaw = (raw.sources ?? {}) as Record<string, { enabled?: boolean; concurrency?: number; dailyCap?: number }>;
+  const sources = {} as Record<InsightSourceId, InsightSourceConfig>;
+  for (const id of INSIGHT_SOURCES) {
+    const item = sourcesRaw[id] ?? {};
+    const defaultOn = id !== "gitlab" && id !== "scancode";
+    sources[id] = {
+      enabled: item.enabled === undefined ? defaultOn : item.enabled === true,
+      concurrency: Math.max(1, Math.floor(positive(item.concurrency, 1))),
+      dailyCap: Math.max(1, Math.floor(positive(item.dailyCap, 1))),
+    };
+  }
+  const backoff = (raw.backoff ?? {}) as Record<string, unknown>;
+  const failure = (raw.failure ?? {}) as Record<string, unknown>;
+  const thresholds = (raw.thresholds ?? {}) as Record<string, unknown>;
+  const license = (raw.license ?? {}) as { detector?: string };
+  return {
+    cacheTtlHours: positive(raw.cacheTtlHours, 24),
+    scheduleHours: positive(raw.scheduleHours, 24),
+    backoff: {
+      initialSeconds: positive(backoff.initialSeconds, 30),
+      multiplier: positive(backoff.multiplier, 2),
+      maxSeconds: positive(backoff.maxSeconds, 3600),
+    },
+    failure: {
+      consecutive: Math.floor(positive(failure.consecutive, 5)),
+      windowMinutes: Math.floor(positive(failure.windowMinutes, 60)),
+    },
+    thresholds: {
+      scorecardDrop: positive(thresholds.scorecardDrop, 2),
+      criticalCvss: positive(thresholds.criticalCvss, 9),
+      inactivityDays: Math.floor(positive(thresholds.inactivityDays, 365)),
+    },
+    license: { detector: license.detector === "scancode" ? "scancode" : "licensee" },
+    sources,
+  };
+}
+
+export function loadProjectReviewConfig(): ProjectReviewConfig {
+  const raw = parse(readConfig("project-review.yaml")) as {
+    rereview?: {
+      scorecardDrop?: { enabled?: boolean };
+      criticalVulnerability?: { enabled?: boolean };
+      inactivity?: { enabled?: boolean };
+    };
+  };
+  return {
+    rereview: {
+      scorecardDrop: { enabled: raw.rereview?.scorecardDrop?.enabled === true },
+      criticalVulnerability: { enabled: raw.rereview?.criticalVulnerability?.enabled === true },
+      inactivity: { enabled: raw.rereview?.inactivity?.enabled === true },
+    },
+  };
+}

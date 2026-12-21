@@ -42,3 +42,17 @@ export interface Exporter {
 export interface RepositoryProvider {
   readonly id: string;
 }
+
+export type InsightSourceResult = {
+  source: string;
+  ok: boolean;
+  skipped?: boolean;
+  data: Record<string, unknown>;
+  error?: string;
+};
+
+/** 読み取り専用のプロジェクト指標。リポジトリ参照とは別の差し込み口。 */
+export interface ProjectInsightProvider {
+  readonly id: string;
+  collect(input: { repoUrl: string }): Promise<InsightSourceResult>;
+}

@@ -37,12 +37,21 @@ async function findOpenJob(kind: string, payload: Record<string, unknown>): Prom
     );
     return rows[0]?.id ?? null;
   }
-  if (kind === "audit-digest") {
+  if (kind === "audit-digest" || kind === "project-insight-sweep") {
     const rows = await sql<{ id: string }>(
       `select id from jobs
-       where kind = 'audit-digest' and payload->>'date' = $1 and status in ('queued', 'running', 'done')
+       where kind = $1 and payload->>'date' = $2 and status in ('queued', 'running', 'done')
        limit 1`,
-      [String(payload.date)],
+      [kind, String(payload.date)],
+    );
+    return rows[0]?.id ?? null;
+  }
+  if (kind === "project-insight") {
+    const rows = await sql<{ id: string }>(
+      `select id from jobs
+       where kind = 'project-insight' and payload->>'projectId' = $1 and status in ('queued', 'running')
+       limit 1`,
+      [String(payload.projectId)],
     );
     return rows[0]?.id ?? null;
   }
@@ -108,15 +117,29 @@ export async function failJob(id: string, message: string): Promise<void> {
   await sql("update jobs set status = 'failed', finished_at = now(), last_error = $2 where id = $1", [id, message.slice(0, 500)]);
 }
 
+export async function deferJob(id: string, runAt: Date, message: string): Promise<void> {
+  await sql(
+    `update jobs set status = 'queued', run_at = $2, locked_at = null, last_error = $3, finished_at = null where id = $1`,
+    [id, runAt.toISOString(), message.slice(0, 500)],
+  );
+}
+
 export async function runDueJobs(limit = 5): Promise<number> {
   let ran = 0;
   for (let index = 0; index < limit; index += 1) {
     const job = await claimNextJob();
     if (!job) break;
     try {
-      const { performJob } = await import("./archive");
-      await performJob(job);
-      await finishJob(job.id);
+      if (job.kind === "project-insight" || job.kind === "project-insight-sweep") {
+        const { performInsightJob } = await import("./insight");
+        const outcome = await performInsightJob(job);
+        if (outcome.deferUntil) await deferJob(job.id, outcome.deferUntil, outcome.error ?? "");
+        else await finishJob(job.id);
+      } else {
+        const { performJob } = await import("./archive");
+        await performJob(job);
+        await finishJob(job.id);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "ジョブに失敗しました";
       await failJob(job.id, message);

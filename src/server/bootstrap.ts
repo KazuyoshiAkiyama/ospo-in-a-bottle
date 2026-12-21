@@ -24,6 +24,12 @@ async function bootstrap(): Promise<void> {
   const { ensureDailyAuditDigest } = await import("./archive");
   const { runDueJobs, startJobLoop } = await import("./jobs");
   await ensureDailyAuditDigest();
+  const { demoSeedEnabled } = await import("./demo-seed");
+  if (demoSeedEnabled()) {
+    const { seedDemoInsights, ensureInsightSweep } = await import("./insight");
+    await seedDemoInsights();
+    await ensureInsightSweep();
+  }
   startJobLoop();
   await runDueJobs();
 }

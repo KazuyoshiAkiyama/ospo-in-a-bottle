@@ -36,6 +36,9 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
     await resetDb();
     await sql(`
       truncate table
+        project_insight_snapshots,
+        project_insight_failures,
+        project_insight_usage,
         archive_objects,
         jobs,
         notifications,

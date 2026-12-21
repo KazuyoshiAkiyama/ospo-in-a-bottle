@@ -68,6 +68,8 @@ export default async function SettingsPage() {
             <li>config/import-profiles/default.yaml</li>
             <li>config/templates/</li>
             <li>config/plugins.yaml</li>
+            <li>config/project-insight.yaml</li>
+            <li>config/project-review.yaml</li>
             <li>config/auth.yaml</li>
           </ul>
           {chain ? <p>{chain.ok ? `監査ログは連続しています（${chain.count}件）` : "監査ログの連鎖が壊れています"}</p> : null}

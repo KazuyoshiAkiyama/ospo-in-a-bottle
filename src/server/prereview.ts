@@ -8,6 +8,7 @@ import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { recordDomainEvent } from "./domain-events";
 import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
+import { latestInsight } from "./insight";
 import { getSettings } from "./settings";
 import { addMonths, assertCourseRecord, tokyoToday } from "./training";
 import type { Actor, Policy, StoredSettings, WorkflowAction } from "./types";
@@ -64,6 +65,17 @@ export type ProjectView = {
   expiresOn: string | null;
   rereviewReason: string;
   decidedAt: string | null;
+  warnings: { condition: string; message: string }[];
+  insight: {
+    fetchedAt: string;
+    score: number | null;
+    license: string | null;
+    licenseNote: string;
+    lastActivityAt: string | null;
+    inactivityDays: number | null;
+    vulnerabilities: { id: string; severity: string; cvss: number | null }[];
+    warnings: { condition: string; message: string }[];
+  } | null;
 };
 
 export type QualificationView = {
@@ -198,7 +210,7 @@ function effectiveQualificationStatus(status: string, expiresAt: unknown, today:
   return status;
 }
 
-function projectView(row: ProjectRow, today: string): ProjectView {
+function projectView(row: ProjectRow, today: string, insight: import("./insight").InsightSnapshot | null = null): ProjectView {
   const effective = effectiveProjectStatus(row.status, row.expires_at, today);
   const expired = row.status === "approved" && effective === "rereview";
   return {
@@ -215,6 +227,19 @@ function projectView(row: ProjectRow, today: string): ProjectView {
     expiresOn: asDate(row.expires_at),
     rereviewReason: row.rereview_reason || (expired ? "有効期限が切れました" : ""),
     decidedAt: row.decided_at ? asIso(row.decided_at) : null,
+    warnings: insight?.warnings ?? [],
+    insight: insight
+      ? {
+          fetchedAt: insight.fetchedAt,
+          score: insight.score,
+          license: insight.license,
+          licenseNote: insight.licenseNote,
+          lastActivityAt: insight.lastActivityAt,
+          inactivityDays: insight.inactivityDays,
+          vulnerabilities: insight.vulnerabilities,
+          warnings: insight.warnings,
+        }
+      : null,
   };
 }
 
@@ -399,8 +424,10 @@ export async function listProjects(actor: Actor): Promise<ProjectView[]> {
   const today = tokyoToday();
   const where = isOspo(actor) ? "" : "where status <> 'excluded'";
   const rows = await sql<ProjectRow>(`select ${PROJECT_COLUMNS} from projects ${where} order by name`);
+  const { latestInsights } = await import("./insight");
+  const insights = await latestInsights();
   return rows
-    .map((row) => projectView(row, today))
+    .map((row) => projectView(row, today, insights.get(row.id) ?? null))
     .filter((item) => isOspo(actor) || item.effectiveStatus === "approved" || item.effectiveStatus === "rereview");
 }
 
@@ -410,7 +437,7 @@ export async function getProject(actor: Actor, id: string): Promise<ProjectView>
   const rows = await sql<ProjectRow>(`select ${PROJECT_COLUMNS} from projects where id = $1`, [id]);
   const row = rows[0];
   if (!row) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
-  const view = projectView(row, today);
+  const view = projectView(row, today, await latestInsight(id));
   if (!isOspo(actor) && view.effectiveStatus !== "approved" && view.effectiveStatus !== "rereview") {
     throw new AppError("プロジェクトが見つかりません", 404, "not_found");
   }
@@ -423,7 +450,7 @@ export async function getProjectReview(projectId: string): Promise<ProjectView> 
   const rows = await sql<ProjectRow>(`select ${PROJECT_COLUMNS} from projects where id = $1`, [projectId]);
   const row = rows[0];
   if (!row) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
-  return projectView(row, today);
+  return projectView(row, today, await latestInsight(projectId));
 }
 
 const QUALIFICATION_SELECT = `q.id, q.developer_id, du.name as developer_name, q.manager_id, mu.name as manager_name,
@@ -1087,4 +1114,6 @@ export async function seedDemoPrereview(): Promise<void> {
     content: "queue-js に再試行のパッチを出しました。",
     outOfScope: false,
   });
+  const { seedDemoInsights } = await import("./insight");
+  await seedDemoInsights();
 }

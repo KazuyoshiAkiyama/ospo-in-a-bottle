@@ -29,6 +29,7 @@ export default async function ProjectsPage() {
                   <th>ティア</th>
                   <th>状態</th>
                   <th>期限</th>
+                  <th>注意</th>
                 </tr>
               </thead>
               <tbody>
@@ -40,6 +41,7 @@ export default async function ProjectsPage() {
                     <td>{project.tierLabel}</td>
                     <td>{project.statusLabel}</td>
                     <td>{project.expiresOn ?? "—"}</td>
+                    <td>{project.warnings.length > 0 ? project.warnings.map((item) => item.message).join(" / ") : "—"}</td>
                   </tr>
                 ))}
               </tbody>

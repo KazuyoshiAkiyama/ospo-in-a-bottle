@@ -1,0 +1,8 @@
+# 注意を再審査にするかどうか。収集側の設定には書きません。
+rereview:
+  scorecardDrop:
+    enabled: false
+  criticalVulnerability:
+    enabled: false
+  inactivity:
+    enabled: false
