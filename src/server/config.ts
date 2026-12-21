@@ -150,9 +150,32 @@ export function loadTicketConversion(): TicketConversionFile {
   return { contractVersion: String(raw.contractVersion ?? ""), targets };
 }
 
-export function loadPluginsFile(): { notifier: string } {
-  const raw = parse(readConfig("plugins.yaml")) as { notifier?: string };
-  return { notifier: String(raw.notifier ?? "log") };
+export function loadPluginsFile(): { notifier: string; archive: string } {
+  const raw = parse(readConfig("plugins.yaml")) as { notifier?: string; archive?: string };
+  return { notifier: String(raw.notifier ?? "log"), archive: String(raw.archive ?? "local-dir") };
+}
+
+export type ExportColumn = { key: string; header: string };
+
+export type ExportTemplate = { sheet: string; excel: string; word: string; columns: ExportColumn[] };
+
+export function loadExportTemplate(): ExportTemplate {
+  const raw = parse(readConfig("templates/export.yaml")) as Partial<ExportTemplate>;
+  const columns = (raw.columns ?? []).map((column) => ({
+    key: String(column.key ?? "").trim(),
+    header: String(column.header ?? "").trim(),
+  }));
+  if (columns.length === 0 || columns.some((column) => !column.key || !column.header)) {
+    throw new AppError("書き出しテンプレートの列が不正です", 500, "template");
+  }
+  const keys = new Set(columns.map((column) => column.key));
+  if (keys.size !== columns.length) throw new AppError("書き出しテンプレートの列が重複しています", 500, "template");
+  return {
+    sheet: String(raw.sheet ?? "申請").trim() || "申請",
+    excel: path.basename(String(raw.excel ?? "applications.xlsx")),
+    word: path.basename(String(raw.word ?? "application.docx")),
+    columns,
+  };
 }
 
 const ACTIONS = new Set(["submit", "approve", "send_back", "reject", "to_legal", "report"]);

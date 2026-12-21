@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
+import { ExportLinks } from "@/components/export-links";
 import { canCreate, listApplications } from "@/src/server/applications";
 import { yearChoices } from "@/src/server/fiscal";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
 import { listActiveUsers } from "@/src/server/users";
+import { hasRole } from "@/src/server/workflow";
 import { fiscalYearLabel, formatDateTime } from "@/src/shared/format";
 import { STATUS_LABEL, TYPE_LABEL } from "@/src/shared/labels";
 
@@ -24,6 +26,16 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
     fiscalYear: Number.isInteger(fiscalYear) ? fiscalYear : undefined,
     q: query.q,
   });
+  const canExport = hasRole(actor, "ospo") || hasRole(actor, "admin");
+  const exportQuery = (format: string) => {
+    const params = new URLSearchParams({ format });
+    if (query.status) params.set("status", query.status);
+    if (query.type) params.set("type", query.type);
+    if (query.applicant) params.set("applicant", query.applicant);
+    if (query.fiscalYear) params.set("fiscalYear", query.fiscalYear);
+    if (query.q) params.set("q", query.q);
+    return `/api/applications/export?${params.toString()}`;
+  };
 
   return (
     <>
@@ -35,6 +47,18 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
           </Link>
         ) : null}
       </div>
+      {canExport ? (
+        <>
+          <p className="muted">書き出しにメールアドレスは含めません。</p>
+          <ExportLinks
+            links={[
+              { href: exportQuery("xlsx"), label: "Excel" },
+              { href: exportQuery("csv"), label: "CSV" },
+              { href: exportQuery("json"), label: "JSON" },
+            ]}
+          />
+        </>
+      ) : null}
       <form className="filters card" style={{ margin: "16px 0" }} method="get">
         <div className="field">
           <label htmlFor="status">状態</label>

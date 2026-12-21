@@ -1,0 +1,30 @@
+# 見出しを変えたら、applications.xlsx の1行目も同じ順で合わせる。
+# scripts/build-templates.ts を実行すると、Excel と Word の雛形を作り直す。
+sheet: 申請
+excel: applications.xlsx
+word: application.docx
+columns:
+  - key: fiscalYear
+    header: 年度
+  - key: typeLabel
+    header: 種別
+  - key: title
+    header: 件名
+  - key: statusLabel
+    header: 状態
+  - key: applicantName
+    header: 申請者
+  - key: applicantDepartment
+    header: 申請者の部署
+  - key: applicantRole
+    header: 申請者のロール
+  - key: managerName
+    header: 上長
+  - key: managerDepartment
+    header: 上長の部署
+  - key: managerRole
+    header: 上長のロール
+  - key: updatedAt
+    header: 更新日時
+  - key: summary
+    header: 内容

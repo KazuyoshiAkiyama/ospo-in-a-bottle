@@ -21,4 +21,9 @@ async function bootstrap(): Promise<void> {
   await readyDatabase();
   await ensureDefaultSettings();
   await seedDemoIfEmpty();
+  const { ensureDailyAuditDigest } = await import("./archive");
+  const { runDueJobs, startJobLoop } = await import("./jobs");
+  await ensureDailyAuditDigest();
+  startJobLoop();
+  await runDueJobs();
 }

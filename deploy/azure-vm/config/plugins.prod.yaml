@@ -1,0 +1,4 @@
+# 本番は年度の写しを、マネージド ID で不変コンテナーへ置く。
+# 不変期間は terraform/retention.tf。アプリのコードには書かない。
+notifier: log
+archive: azure-blob

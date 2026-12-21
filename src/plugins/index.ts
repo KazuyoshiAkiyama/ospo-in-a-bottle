@@ -1,12 +1,29 @@
 import { loadPluginsFile } from "../server/config";
 import { AppError } from "../server/errors";
+import { azureBlobTarget, type AzureBlobDeps } from "./archive/azure-blob";
+import { localDirTarget } from "./archive/local-dir";
+import { sharePointTarget, type SharePointDeps } from "./archive/sharepoint";
 import { logNotifier } from "./notifier/log";
-import type { Notifier } from "./types";
+import type { ArchiveTarget, Notifier } from "./types";
 
 export function getNotifier(): Notifier {
   const { notifier } = loadPluginsFile();
   if (notifier === "log") return logNotifier;
   throw new AppError(`未対応の通知プラグインです: ${notifier}`, 500, "plugin");
+}
+
+export function archiveTargetById(
+  id: string,
+  options: { directory?: string; azure?: AzureBlobDeps; sharepoint?: SharePointDeps } = {},
+): ArchiveTarget {
+  if (id === "local-dir") return localDirTarget(options.directory);
+  if (id === "azure-blob") return azureBlobTarget(options.azure);
+  if (id === "sharepoint") return sharePointTarget(options.sharepoint);
+  throw new AppError(`未対応のアーカイブ先です: ${id}`, 500, "plugin");
+}
+
+export function getArchiveTarget(): ArchiveTarget {
+  return archiveTargetById(loadPluginsFile().archive);
 }
 
 export async function safeNotify(event: Parameters<Notifier["notify"]>[0]): Promise<void> {

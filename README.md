@@ -66,12 +66,23 @@ OSPO が手入力するか、CSV で取り込みます。画面の「サンプ�
 - `config/workflows/*.yaml` … 状態と遷移。`guard` で上長の要否と法務の要否を切り替えます。
 - `config/forms/*.json` … JSON Schema と画面のラベル。
 - `config/import-profiles/default.yaml` … CSVの列名。
-- `config/plugins.yaml` … 通知の実装。同梱しているのは `log`（画面のお知らせ）だけです。
+- `config/plugins.yaml` … 通知は `log`。年度の写しの保管先は `archive` で、`local-dir`（既定）、`azure-blob`、`sharepoint` から選びます。
+- `config/templates/` … 書き出しの Excel と Word。列と見出しは `export.yaml` です。
 - `config/auth.yaml` … `dev` または `oidc`。
 
 申請を作った時点の経路とフォームは、その申請に写して保存します。あとからファイルを変えても、進行中の申請は変わりません。
 
-通知、認証以外に、アーカイブ先・書き出し・リポジトリ参照の差し込み口だけを `src/plugins/types.ts` に置いてあります。年度アーカイブ、Excel / Word、Slack / Teams は入っていません。
+## 書き出しと年度アーカイブ
+
+OSPO と管理者は、申請の一覧と詳細から Excel、CSV、JSON を書き出せます。詳細からは、`config/templates/application.docx` を使った Word も出せます。一覧の Excel は `config/templates/applications.xlsx` の見出しを使います。書き出しに入れる個人の情報は、氏名、部署、ロールだけです。メールアドレスは入れません。
+
+管理者は設定画面から、その年度の写しを作れます。写しは Excel と Word を主にし、CSV、JSON、各ファイルの SHA-256 を書いた `manifest.json` を入れた zip です。ジョブは PostgreSQL の表を `FOR UPDATE SKIP LOCKED` で取ります。別のワーカーは置きません。写しを作っても、ポータルの申請は消えません。保持期間を過ぎた年度は、これまでどおり参照のみです。
+
+保管先は `config/plugins.yaml` の `archive` です。ローカルとデモは `local-dir` で、未設定なら一時ディレクトリの `ospo-archive` に置きます。`OSPO_ARCHIVE_DIR` で場所を変えられます。Azure VM の本番 profile は `azure-blob` で、マネージド ID を使い、年度ごとの不変コンテナー `archive-fyYYYY` へ送ります。不変期間は `deploy/azure-vm/terraform/retention.tf` だけにあります。`sharepoint` は Graph API の形を持っていますが、サイトとドライブが未設定なら TODO を返して保存しません。
+
+監査の正本はデータベースのハッシュ連鎖です。毎日の監査ダイジェストは、その写しとして同じ保管先へ `audit-digest` の目的で送ります。ダイジェストにもメールアドレスは入れません。
+
+通知とリポジトリ参照の差し込み口は `src/plugins/types.ts` にあります。Slack / Teams は入っていません。
 
 ## テスト
 
@@ -82,7 +93,7 @@ npm install
 npm test
 ```
 
-ワークフローの遷移、差戻しと再申請、権限、古いロックでの二重承認、デモモードを切ったときのロールと自己承認の拒否、CSVのエラーと重複、本番用のデモ無効と Cookie の Secure を見ています。
+ワークフローの遷移、差戻しと再申請、権限、古いロックでの二重承認、デモモードを切ったときのロールと自己承認の拒否、CSVのエラーと重複、本番用のデモ無効と Cookie の Secure、Excel / Word の書き出し、年度の写しと監査ダイジェストを見ています。Azure Blob と SharePoint の送信はモックです。
 
 ## 構成
 
@@ -91,7 +102,7 @@ npm test
 | app | 画面とAPIを一つのプロセスで配信 |
 | db | PostgreSQL 16 |
 
-Redis、オブジェクトストレージ、メッセージブローカー、Keycloak、ワーカーは使いません。セッションも監査ログも金額も PostgreSQL にあります。Azure VM の本番 profile だけ、この 2 つに小さな Caddy を足します。
+Redis、オブジェクトストレージ、メッセージブローカー、Keycloak、別プロセスのワーカーは使いません。セッションも監査ログも金額もジョブも PostgreSQL にあります。年度の写しのファイルだけ、設定した保管先へ出します。Azure VM の本番 profile だけ、この 2 つに小さな Caddy を足します。
 
 ## Azure VM への本番デプロイ
 
@@ -141,7 +152,7 @@ az storage container immutability-policy lock \
   --container-name archive-fy2026
 ```
 
-年度アーカイブの zip を作る機能は、まだアプリにありません。コンテナーだけ用意しています。ストレージアカウントは匿名の Blob アクセスを拒否します。VM がマネージド ID でアップロードできるよう、パブリックエンドポイント自体は残しています。プライベートエンドポイントは付けていません。SSH は `admin_source_cidrs` が空なら開きません。Bastion は既定で作りません。Azure の契約、Keycloak、SeaweedFS、Valkey、監視スタックは対象外です。
+年度の写しは、管理者が設定画面から作ります。本番の compose は `plugins.prod.yaml` を載せ、`archive: azure-blob` にします。アプリは `AZURE_STORAGE_ACCOUNT` と `AZURE_CLIENT_ID` を使い、マネージド ID で `archive-fyYYYY` へ送ります。不変期間はコンテナーのポリシーが付けます。ストレージアカウントは匿名の Blob アクセスを拒否します。VM がマネージド ID でアップロードできるよう、パブリックエンドポイント自体は残しています。プライベートエンドポイントは付けていません。SSH は `admin_source_cidrs` が空なら開きません。Bastion は既定で作りません。Azure の契約、Keycloak、SeaweedFS、Valkey、監視スタックは対象外です。この Azure 経路と SharePoint は、実環境ではまだ確かめていません。
 
 ### 静的な確認
 

@@ -43,11 +43,16 @@ services:
       OSPO_SEED_DEMO: "false"
       OSPO_BOOTSTRAP_ADMIN_EMAIL: ${OSPO_BOOTSTRAP_ADMIN_EMAIL:-}
       OSPO_BOOTSTRAP_ADMIN_NAME: ${OSPO_BOOTSTRAP_ADMIN_NAME:-}
+      AZURE_STORAGE_ACCOUNT: ${AZURE_STORAGE_ACCOUNT:-}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
+      SHAREPOINT_SITE_ID: ${SHAREPOINT_SITE_ID:-}
+      SHAREPOINT_DRIVE_ID: ${SHAREPOINT_DRIVE_ID:-}
       PORT: "3000"
       HOSTNAME: 0.0.0.0
     volumes:
       - ./config/auth.prod.yaml:/app/config/auth.yaml:ro
       - ./config/settings.prod.yaml:/app/config/settings.yaml:ro
+      - ./config/plugins.prod.yaml:/app/config/plugins.yaml:ro
       - /srv/ospo/attachments:/data/attachments
     depends_on:
       db:

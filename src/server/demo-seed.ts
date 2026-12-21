@@ -222,6 +222,9 @@ async function seedShowcase(): Promise<void> {
   });
 
   await insertHistorical(year);
+  const { requestYearlyArchive } = await import("./archive");
+  await requestYearlyArchive({ actor: actorOf("yamada"), fiscalYear: year });
+  await requestYearlyArchive({ actor: actorOf("yamada"), fiscalYear: year - settings.retentionYears });
 }
 
 function publication(overrides: Record<string, unknown>): Record<string, unknown> {

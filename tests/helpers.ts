@@ -11,6 +11,8 @@ export async function resetDb(): Promise<void> {
   await readyDatabase();
   await sql(`
     truncate table
+      archive_objects,
+      jobs,
       notifications,
       audit_events,
       contribution_notifications,

@@ -36,6 +36,8 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
     await resetDb();
     await sql(`
       truncate table
+        archive_objects,
+        jobs,
         notifications,
         audit_events,
         contribution_notifications,

@@ -1,7 +1,10 @@
+import { ArchiveForm } from "@/components/archive-form";
 import { RoleAssign } from "@/components/role-assign";
 import { SettingsForm } from "@/components/settings-form";
+import { listArchives } from "@/src/server/archive";
 import { verifyAuditChain } from "@/src/server/audit";
-import { fiscalWindow } from "@/src/server/fiscal";
+import { loadPluginsFile } from "@/src/server/config";
+import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
 import { listActiveUsers, loadRoles } from "@/src/server/users";
@@ -14,6 +17,9 @@ export default async function SettingsPage() {
   const windowInfo = fiscalWindow(settings);
   const admin = hasRole(actor, "admin");
   const chain = admin ? await verifyAuditChain() : null;
+  const archives = admin ? await listArchives() : [];
+  const years = yearChoices(settings, "search");
+  const localArchive = loadPluginsFile().archive === "local-dir";
   const people = admin
     ? await Promise.all(
         (await listActiveUsers()).map(async (user) => ({
@@ -60,11 +66,20 @@ export default async function SettingsPage() {
             <li>config/workflows/</li>
             <li>config/forms/</li>
             <li>config/import-profiles/default.yaml</li>
+            <li>config/templates/</li>
+            <li>config/plugins.yaml</li>
             <li>config/auth.yaml</li>
           </ul>
           {chain ? <p>{chain.ok ? `監査ログは連続しています（${chain.count}件）` : "監査ログの連鎖が壊れています"}</p> : null}
         </section>
       </div>
+      {admin ? (
+        <section className="card" style={{ marginTop: 16 }}>
+          <h2>年度アーカイブ</h2>
+          <p>その年度の申請を Excel、Word、CSV、JSON の写しにまとめます。ポータルの記録は削除せず、古い年度は参照のみのままです。</p>
+          <ArchiveForm years={years} current={windowInfo.current} archives={archives} localArchive={localArchive} />
+        </section>
+      ) : null}
       {admin ? <RoleAssign people={people} /> : null}
     </>
   );

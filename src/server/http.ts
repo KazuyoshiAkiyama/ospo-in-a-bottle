@@ -7,6 +7,17 @@ export function json(data: unknown, status = 200): Response {
   return Response.json(data, { status, headers: { "cache-control": "private, no-store" } });
 }
 
+export function download(body: Buffer, contentType: string, filename: string): Response {
+  const ascii = filename.replace(/[^\w.\-]+/g, "_");
+  return new Response(new Uint8Array(body), {
+    headers: {
+      "content-type": contentType,
+      "content-disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      "cache-control": "private, no-store",
+    },
+  });
+}
+
 export function assertSameOrigin(request: Request): Response | null {
   const method = request.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;

@@ -1,3 +1,5 @@
 # 通知の実装。log はデータベースにお知らせを残します。
 # Slack / Teams はここを差し替える前提で、本体には含めていません。
 notifier: log
+# 年度アーカイブと監査ダイジェストの保管先。local-dir / azure-blob / sharepoint。
+archive: local-dir

@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import { ApplicationEditor } from "@/components/application-editor";
 import { Badge } from "@/components/badge";
 import { DecisionBar } from "@/components/decision-bar";
+import { ExportLinks } from "@/components/export-links";
 import { RenewButton } from "@/components/renew-button";
 import { getApplication } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
 import { yearChoices } from "@/src/server/fiscal";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
+import { hasRole } from "@/src/server/workflow";
 import { fiscalYearLabel, formatDateTime } from "@/src/shared/format";
 
 export default async function ApplicationPage({
@@ -52,6 +54,16 @@ export default async function ApplicationPage({
           {detail.typeLabel} · {fiscalYearLabel(detail.fiscalYear)} · {detail.applicant.name} · 上長 {detail.manager.name}
         </p>
         <p className="muted">経路: {detail.route}</p>
+        {hasRole(actor, "ospo") || hasRole(actor, "admin") ? (
+          <ExportLinks
+            links={[
+              { href: `/api/applications/${detail.id}/export?format=docx`, label: "Word" },
+              { href: `/api/applications/${detail.id}/export?format=xlsx`, label: "Excel" },
+              { href: `/api/applications/${detail.id}/export?format=csv`, label: "CSV" },
+              { href: `/api/applications/${detail.id}/export?format=json`, label: "JSON" },
+            ]}
+          />
+        ) : null}
         <p className="banner">
           研修: {detail.training.label}
           {detail.training.guideUrl ? (

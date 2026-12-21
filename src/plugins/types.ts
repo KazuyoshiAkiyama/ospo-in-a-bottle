@@ -11,12 +11,29 @@ export interface Notifier {
   notify(event: NotifyEvent): Promise<void>;
 }
 
-/** 年度末のアーカイブ先。MVP では実装を同梱しない。 */
+export type ArchivePurpose = "yearly" | "audit-digest";
+
+export type ArchiveObject = {
+  purpose: ArchivePurpose;
+  fiscalYear: number | null;
+  filename: string;
+  bytes: Buffer;
+  contentType: string;
+};
+
+export type StoredArchive = {
+  key: string;
+  sha256: string;
+  bytes: number;
+};
+
+/** 年度の写しと監査ダイジェストの保管先。config/plugins.yaml の archive で選ぶ。 */
 export interface ArchiveTarget {
   readonly id: string;
+  put(object: ArchiveObject): Promise<StoredArchive>;
 }
 
-/** Excel / Word などの書き出し。MVP では実装を同梱しない。 */
+/** 書き出しの実体は config/templates と src/server/export.ts。 */
 export interface Exporter {
   readonly id: string;
 }

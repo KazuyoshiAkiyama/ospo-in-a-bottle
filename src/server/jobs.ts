@@ -1,0 +1,140 @@
+import { randomUUID } from "node:crypto";
+import { sql, withTransaction } from "./db";
+
+export type JobView = {
+  id: string;
+  kind: string;
+  payload: Record<string, unknown>;
+  status: string;
+  lastError: string;
+};
+
+type JobRow = {
+  id: string;
+  kind: string;
+  payload: unknown;
+  status: string;
+  last_error: string;
+};
+
+function payloadOf(value: unknown): Record<string, unknown> {
+  if (typeof value === "string") return JSON.parse(value) as Record<string, unknown>;
+  if (value && typeof value === "object") return value as Record<string, unknown>;
+  return {};
+}
+
+function view(row: JobRow): JobView {
+  return { id: row.id, kind: row.kind, payload: payloadOf(row.payload), status: row.status, lastError: row.last_error };
+}
+
+async function findOpenJob(kind: string, payload: Record<string, unknown>): Promise<string | null> {
+  if (kind === "yearly-archive") {
+    const rows = await sql<{ id: string }>(
+      `select id from jobs
+       where kind = 'yearly-archive' and payload->>'fiscalYear' = $1 and status in ('queued', 'running')
+       limit 1`,
+      [String(payload.fiscalYear)],
+    );
+    return rows[0]?.id ?? null;
+  }
+  if (kind === "audit-digest") {
+    const rows = await sql<{ id: string }>(
+      `select id from jobs
+       where kind = 'audit-digest' and payload->>'date' = $1 and status in ('queued', 'running', 'done')
+       limit 1`,
+      [String(payload.date)],
+    );
+    return rows[0]?.id ?? null;
+  }
+  return null;
+}
+
+export async function enqueueJob(kind: string, payload: Record<string, unknown>): Promise<{ id: string; created: boolean }> {
+  const existing = await findOpenJob(kind, payload);
+  if (existing) return { id: existing, created: false };
+  const id = randomUUID();
+  try {
+    await sql(`insert into jobs (id, kind, payload, status) values ($1, $2, $3::jsonb, 'queued')`, [id, kind, JSON.stringify(payload)]);
+    return { id, created: true };
+  } catch (error) {
+    const again = await findOpenJob(kind, payload);
+    if (again) return { id: again, created: false };
+    throw error;
+  }
+}
+
+export async function getJob(id: string): Promise<JobView | null> {
+  const rows = await sql<JobRow>("select id, kind, payload, status, last_error from jobs where id = $1", [id]);
+  return rows[0] ? view(rows[0]) : null;
+}
+
+export async function claimNextJob(): Promise<JobView | null> {
+  return withTransaction(async (tx) => {
+    await tx.query(
+      `update jobs
+       set status = 'failed', last_error = '時間内に終わらなかったため止めました', finished_at = now()
+       where status = 'running' and locked_at < now() - interval '15 minutes' and attempts >= 3`,
+    );
+    await tx.query(
+      `update jobs
+       set status = 'queued', locked_at = null
+       where status = 'running' and locked_at < now() - interval '15 minutes' and attempts < 3`,
+    );
+    const picked = await tx.query<{ id: string }>(
+      `select id from jobs
+       where status = 'queued' and run_at <= now()
+       order by created_at
+       for update skip locked
+       limit 1`,
+    );
+    const id = picked[0]?.id;
+    if (!id) return null;
+    const rows = await tx.query<JobRow>(
+      `update jobs
+       set status = 'running', locked_at = now(), attempts = attempts + 1
+       where id = $1
+       returning id, kind, payload, status, last_error`,
+      [id],
+    );
+    return rows[0] ? view(rows[0]) : null;
+  });
+}
+
+export async function finishJob(id: string): Promise<void> {
+  await sql("update jobs set status = 'done', finished_at = now(), last_error = '' where id = $1", [id]);
+}
+
+export async function failJob(id: string, message: string): Promise<void> {
+  await sql("update jobs set status = 'failed', finished_at = now(), last_error = $2 where id = $1", [id, message.slice(0, 500)]);
+}
+
+export async function runDueJobs(limit = 5): Promise<number> {
+  let ran = 0;
+  for (let index = 0; index < limit; index += 1) {
+    const job = await claimNextJob();
+    if (!job) break;
+    try {
+      const { performJob } = await import("./archive");
+      await performJob(job);
+      await finishJob(job.id);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "ジョブに失敗しました";
+      await failJob(job.id, message);
+    }
+    ran += 1;
+  }
+  return ran;
+}
+
+let loopStarted = false;
+
+export function startJobLoop(): void {
+  if (loopStarted) return;
+  loopStarted = true;
+  const timer = setInterval(() => {
+    runDueJobs().catch((error: unknown) => {
+      console.error(error instanceof Error ? error.message : "job failed");
+    });
+  }, 30_000);
+  timer.unref();
+}

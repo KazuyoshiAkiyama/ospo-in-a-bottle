@@ -20,6 +20,7 @@ services:
       - "3000:3000"
     environment:
       DATABASE_URL: postgres://ospo:ospo@db:5432/ospo
+      OSPO_ARCHIVE_DIR: /tmp/ospo-archive
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
     depends_on:
