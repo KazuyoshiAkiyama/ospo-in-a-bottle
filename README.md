@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# OSPO in a Bottle
+# <img src="public/icon.svg" alt="" width="48" height="48" align="top"> OSPO in a Bottle
 
 A self-hosted request portal for an open source program office (OSPO). Applicants file contribution and publication requests, and their manager, the OSPO, and legal review them in turn. The same app also handles project pre-review, contributor qualifications, training records, inquiries, events, sponsor amounts, fiscal-year archives, and project health metrics. It does not manage budgets.
 

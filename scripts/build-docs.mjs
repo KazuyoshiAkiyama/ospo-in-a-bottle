@@ -183,6 +183,9 @@ function layout(locale, title, body, current) {
   <title>${escapeHtml(title)} · OSPO in a Bottle</title>
   <link rel="alternate" hreflang="en" href="${enHref}">
   <link rel="alternate" hreflang="ja" href="${jaHref}">
+  <link rel="icon" type="image/svg+xml" href="${prefix}icon.svg">
+  <link rel="icon" href="${prefix}favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="${prefix}apple-touch-icon.png">
   <link rel="stylesheet" href="${prefix}site.css">
   <script>
     (function () {
@@ -200,7 +203,7 @@ function layout(locale, title, body, current) {
   <a class="skip" href="#main">${locale.skip}</a>
   <div class="shell">
     <aside>
-      <p class="brand">OSPO in a Bottle</p>
+      <p class="brand"><img src="${prefix}icon.svg" alt="" width="32" height="32">OSPO in a Bottle</p>
       <nav aria-label="${locale.navLabel}">${nav}</nav>
     </aside>
     <div class="content">
@@ -231,7 +234,8 @@ body { margin:0; font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Hiragino San
 .skip:focus { left:8px; top:8px; background:var(--surface); padding:8px; }
 .shell { display:grid; grid-template-columns: 240px minmax(0,1fr); min-height:100vh; }
 aside { background:var(--surface); border-right:1px solid var(--line); padding:24px 16px; }
-.brand { font-weight:700; margin:0 0 16px; }
+.brand { display:flex; align-items:center; gap:8px; font-weight:700; margin:0 0 16px; }
+.brand img { width:32px; height:32px; image-rendering:pixelated; }
 nav { display:grid; gap:8px; }
 nav a, footer a, main a { color:var(--accent); text-decoration:none; }
 nav a[aria-current="page"] { font-weight:700; }
@@ -287,6 +291,11 @@ for (const locale of Object.values(locales)) {
 
 if (existsSync(path.join(root, "THIRD_PARTY_NOTICES.md"))) {
   cpSync(path.join(root, "THIRD_PARTY_NOTICES.md"), path.join(outDir, "THIRD_PARTY_NOTICES.md"));
+}
+for (const name of ["icon.svg", "favicon.ico", "apple-touch-icon.png"]) {
+  const source = path.join(root, "public", name);
+  if (existsSync(source)) cpSync(source, path.join(outDir, name));
+  else missing.push(`public/${name}`);
 }
 if (existsSync(path.join(docsDir, "LICENSE"))) {
   cpSync(path.join(docsDir, "LICENSE"), path.join(outDir, "LICENSE"));

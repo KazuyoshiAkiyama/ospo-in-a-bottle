@@ -18,6 +18,9 @@ path = [
   "config/templates/*.docx",
   "config/templates/*.xlsx",
   "public/.gitkeep",
+  "public/icon.svg",
+  "public/favicon.ico",
+  "public/apple-touch-icon.png",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>"

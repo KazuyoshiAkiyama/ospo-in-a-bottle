@@ -66,7 +66,7 @@ export function AppChrome({
       </a>
       <aside className="sidebar">
         <Link className="brand" href="/">
-          <span className="mark">OS</span>
+          <img className="mark" src="/icon.svg" alt="" width={32} height={32} />
           <span>
             <strong>OSPO in a Bottle</strong>
             <small>{m.tagline}</small>
@@ -102,7 +102,7 @@ export function AppChrome({
           <span className="hamburger" />
         </button>
         <Link className="brand mobile-brand" href="/">
-          <span className="mark">OS</span>
+          <img className="mark" src="/icon.svg" alt="" width={32} height={32} />
           <strong>OSPO</strong>
         </Link>
         <div className="top-side">{top}</div>
