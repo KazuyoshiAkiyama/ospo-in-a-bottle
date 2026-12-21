@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppChrome } from "@/components/app-chrome";
 import { LanguageSwitch } from "@/components/language-switch";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { LogoutButton } from "@/components/logout-button";
 import { RoleSwitch } from "@/components/role-switch";
 import { listInbox } from "@/src/server/applications";
@@ -74,6 +75,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
             <span className="year-chip">{m.fiscalYear(windowInfo.current)}</span>
             {settings.demoMode ? <span className="demo-badge">{m.demoMode}</span> : null}
             <LanguageSwitch />
+            <ThemeSwitch />
             {people.length > 0 ? <RoleSwitch people={people} currentId={actor.id} /> : null}
             <div className="who">
               <b>{actor.name}</b>

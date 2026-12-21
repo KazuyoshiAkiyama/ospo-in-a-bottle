@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { LanguageSwitch } from "@/components/language-switch";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { LoginPanel } from "@/components/login-panel";
 import { getLocale } from "@/src/server/locale";
 import { getOptionalActor } from "@/src/server/page-actor";
@@ -20,7 +21,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     return (
       <div className="login-wrap">
         <section className="login-card">
-          <LanguageSwitch />
+          <div className="login-tools">
+            <LanguageSwitch />
+            <ThemeSwitch />
+          </div>
           <h1>{m.loginTitle}</h1>
           <p>{m.loginMissing}</p>
         </section>
@@ -31,7 +35,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     return (
       <div className="login-wrap">
         <section className="login-card stack">
-          <LanguageSwitch />
+          <div className="login-tools">
+            <LanguageSwitch />
+            <ThemeSwitch />
+          </div>
           <h1>{m.loginTitle}</h1>
           <p>{m.loginOidc}</p>
           {query.error ? <p className="error">{m.loginFailed}</p> : null}
@@ -55,7 +62,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div className="login-wrap">
       <section className="login-card">
-        <LanguageSwitch />
+        <div className="login-tools">
+          <LanguageSwitch />
+          <ThemeSwitch />
+        </div>
         <h1>{m.loginTitle}</h1>
         <p className="lede">{m.demoLede}</p>
         <LoginPanel people={people} failed={query.error === "1"} />

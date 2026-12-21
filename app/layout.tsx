@@ -3,7 +3,9 @@ import { LocaleProvider } from "@/components/locale";
 import { Shell } from "@/components/shell";
 import { getLocale } from "@/src/server/locale";
 import { getOptionalActor } from "@/src/server/page-actor";
+import { getThemePreference } from "@/src/server/theme";
 import { messages } from "@/src/shared/messages";
+import { THEME_BOOT } from "@/src/shared/theme";
 import type { Actor } from "@/src/server/types";
 import "./globals.css";
 
@@ -17,6 +19,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
+  const themePreference = await getThemePreference();
   const m = messages(locale);
   let actor: Actor | null = null;
   let failed = false;
@@ -27,7 +30,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     console.error(error instanceof Error ? error.message : "layout failed");
   }
   return (
-    <html lang={locale}>
+    <html
+      lang={locale}
+      data-theme={themePreference === "system" ? undefined : themePreference}
+      data-theme-pref={themePreference}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body>
         <LocaleProvider locale={locale}>
           {failed ? <p>{m.errorTitle}</p> : actor ? <Shell actor={actor}>{children}</Shell> : children}
