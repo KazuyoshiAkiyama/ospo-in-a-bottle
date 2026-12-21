@@ -1,6 +1,9 @@
 id: event_attendance
 version: 1
 applicationType: event_attendance
+label:
+  ja: 参加申請
+  en: Attendance request
 form: event_attendance.json
 transitions:
   - from: draft

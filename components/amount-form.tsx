@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { fiscalYearLabel } from "@/src/shared/format";
+import { useLocale, useMessages } from "@/components/locale";
+import { translateError } from "@/src/shared/messages";
 
 export function AmountForm({ years, defaultYear }: { years: number[]; defaultYear: number }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [fiscalYear, setFiscalYear] = useState(defaultYear);
   const [category, setCategory] = useState("sponsor");
   const [title, setTitle] = useState("");
@@ -38,7 +41,7 @@ export function AmountForm({ years, defaultYear }: { years: number[]; defaultYea
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     setPending(false);
     if (!response.ok) {
-      setMessage(body.error ?? "登録できませんでした");
+      setMessage(translateError(body.error ?? m.registerFailed, locale));
       return;
     }
     router.push("/amounts");
@@ -48,49 +51,49 @@ export function AmountForm({ years, defaultYear }: { years: number[]; defaultYea
   return (
     <form className="card stack" onSubmit={submit}>
       <div className="field">
-        <label htmlFor="fiscalYear">年度</label>
+        <label htmlFor="fiscalYear">{m.year}</label>
         <select id="fiscalYear" value={fiscalYear} onChange={(event) => setFiscalYear(Number(event.target.value))}>
           {years.map((year) => (
             <option key={year} value={year}>
-              {fiscalYearLabel(year)}
+              {m.fiscalYear(year)}
             </option>
           ))}
         </select>
       </div>
       <div className="field">
-        <label htmlFor="category">区分</label>
+        <label htmlFor="category">{m.category}</label>
         <select id="category" value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value="sponsor">協賛</option>
-          <option value="exhibit">展示</option>
+          <option value="sponsor">{m.sponsor}</option>
+          <option value="exhibit">{m.exhibit}</option>
         </select>
       </div>
       <div className="field">
-        <label htmlFor="title">件名</label>
+        <label htmlFor="title">{m.title}</label>
         <input id="title" value={title} required maxLength={200} onChange={(event) => setTitle(event.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="counterparty">相手先</label>
+        <label htmlFor="counterparty">{m.counterparty}</label>
         <input id="counterparty" value={counterparty} maxLength={200} onChange={(event) => setCounterparty(event.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="amount">金額（円）</label>
+        <label htmlFor="amount">{m.amountYen}</label>
         <input id="amount" type="number" min={0} required value={amount} onChange={(event) => setAmount(event.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="occurredOn">発生日</label>
+        <label htmlFor="occurredOn">{m.occurredOn}</label>
         <input id="occurredOn" type="date" required value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="referenceNo">伝票番号</label>
+        <label htmlFor="referenceNo">{m.referenceNo}</label>
         <input id="referenceNo" value={referenceNo} maxLength={80} onChange={(event) => setReferenceNo(event.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="note">備考</label>
+        <label htmlFor="note">{m.remarks}</label>
         <textarea id="note" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
       </div>
       {message ? <p className="error">{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>
-        登録する
+        {m.recordAction}
       </button>
     </form>
   );

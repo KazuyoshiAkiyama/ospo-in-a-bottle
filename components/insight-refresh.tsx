@@ -2,10 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLocale, useMessages } from "@/components/locale";
+import { translateError } from "@/src/shared/messages";
 
 export function InsightRefresh({ projectId }: { projectId: string }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
   const [pending, setPending] = useState(false);
 
   async function refresh() {
@@ -15,18 +20,20 @@ export function InsightRefresh({ projectId }: { projectId: string }) {
     const body = (await response.json().catch(() => ({}))) as { error?: string; failed?: boolean };
     setPending(false);
     if (!response.ok) {
-      setMessage(body.error ?? "更新できませんでした");
+      setOk(false);
+      setMessage(translateError(body.error ?? m.insightRetry, locale));
       return;
     }
-    setMessage(body.failed ? body.error || "取得を後で再試行します" : "指標を更新しました");
+    setOk(!body.failed);
+    setMessage(body.failed ? translateError(body.error || m.insightRetry, locale) : m.insightUpdated);
     router.refresh();
   }
 
   return (
     <div className="stack">
-      {message ? <p className={message === "指標を更新しました" ? "muted" : "error"}>{message}</p> : null}
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
       <button className="btn" type="button" disabled={pending} onClick={() => void refresh()}>
-        指標を更新
+        {m.refreshInsight}
       </button>
     </div>
   );

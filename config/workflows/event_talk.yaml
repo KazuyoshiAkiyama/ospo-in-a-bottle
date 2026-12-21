@@ -1,6 +1,9 @@
 id: event_talk
 version: 1
 applicationType: event_talk
+label:
+  ja: 登壇申請
+  en: Talk request
 form: event_talk.json
 transitions:
   - from: draft

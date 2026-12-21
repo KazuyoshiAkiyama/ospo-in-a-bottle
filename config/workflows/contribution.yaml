@@ -1,7 +1,9 @@
 id: contribution
 version: 1
 applicationType: contribution
-label: 貢献申請
+label:
+  ja: 貢献申請
+  en: Contribution request
 form: contribution.json
 transitions:
   - from: draft

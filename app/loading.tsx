@@ -1,3 +1,8 @@
+"use client";
+
+import { useMessages } from "@/components/locale";
+
 export default function Loading() {
-  return <p className="muted">読み込み中です。</p>;
+  const m = useMessages();
+  return <p className="muted">{m.loading}</p>;
 }

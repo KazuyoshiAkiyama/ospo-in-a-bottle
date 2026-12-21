@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useMessages } from "@/components/locale";
+import { translateError } from "@/src/shared/messages";
 
 export function TrainingForm({
   users,
@@ -11,10 +13,13 @@ export function TrainingForm({
   courseId: string;
 }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [selected, setSelected] = useState<string[]>([]);
   const [completedOn, setCompletedOn] = useState("");
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
   const [pending, setPending] = useState(false);
 
   function toggle(id: string) {
@@ -25,6 +30,7 @@ export function TrainingForm({
     event.preventDefault();
     setPending(true);
     setMessage("");
+    setOk(false);
     const response = await fetch("/api/training", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -33,21 +39,22 @@ export function TrainingForm({
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     setPending(false);
     if (!response.ok) {
-      setMessage(body.error ?? "登録できませんでした");
+      setMessage(translateError(body.error ?? m.registerFailed, locale));
       return;
     }
     setSelected([]);
     setNote("");
-    setMessage("登録しました");
+    setOk(true);
+    setMessage(m.recorded);
     router.refresh();
   }
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2>受講記録を登録</h2>
-      <p className="muted">複数人を選んで、同じ受講日でまとめて登録できます。自己申告は使いません。</p>
+      <h2>{m.recordTraining}</h2>
+      <p className="muted">{m.trainingFormHelp}</p>
       <fieldset className="stack">
-        <legend>利用者</legend>
+        <legend>{m.person}</legend>
         {users.map((user) => (
           <label className="check" key={user.id}>
             <input type="checkbox" checked={selected.includes(user.id)} onChange={() => toggle(user.id)} />
@@ -56,16 +63,16 @@ export function TrainingForm({
         ))}
       </fieldset>
       <div className="field">
-        <label htmlFor="completedOn">受講日</label>
+        <label htmlFor="completedOn">{m.completedOn}</label>
         <input id="completedOn" type="date" value={completedOn} onChange={(event) => setCompletedOn(event.target.value)} required />
       </div>
       <div className="field">
-        <label htmlFor="trainingNote">メモ</label>
+        <label htmlFor="trainingNote">{m.memo}</label>
         <input id="trainingNote" value={note} onChange={(event) => setNote(event.target.value)} />
       </div>
-      {message ? <p className={message === "登録しました" ? "muted" : "error"}>{message}</p> : null}
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>
-        登録する
+        {m.recordAction}
       </button>
     </form>
   );

@@ -3,12 +3,16 @@ import { notFound } from "next/navigation";
 import { InsightRefresh } from "@/components/insight-refresh";
 import { ProjectStaffForm, TierForm } from "@/components/prereview-forms";
 import { AppError } from "@/src/server/errors";
+import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { getProject } from "@/src/server/prereview";
 import { hasRole } from "@/src/server/workflow";
+import { messages, projectStatusLabel, tierLabel, warningText } from "@/src/shared/messages";
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireActor();
+  const locale = await getLocale();
+  const m = messages(locale);
   const { id } = await params;
   try {
     const project = await getProject(actor, id);
@@ -16,50 +20,50 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     return (
       <>
         <p className="eyebrow">
-          <Link href="/projects">プロジェクト</Link>
+          <Link href="/projects">{m.projects}</Link>
         </p>
         <h1>{project.name}</h1>
         <p className="lede">{project.repoUrl}</p>
         <section className="card" style={{ marginTop: 16 }}>
           <dl className="facts">
-            <dt>ティア</dt>
-            <dd>{project.tierLabel}</dd>
-            <dt>状態</dt>
-            <dd>{project.statusLabel}</dd>
-            <dt>期限</dt>
-            <dd>{project.expiresOn ?? "未確定"}</dd>
-            <dt>条件</dt>
-            <dd>{project.conditions || "—"}</dd>
-            <dt>禁止の理由</dt>
-            <dd>{project.prohibitionReason || "—"}</dd>
-            <dt>再審査</dt>
-            <dd>{project.rereviewReason || "—"}</dd>
-            <dt>Scorecard</dt>
-            <dd>{project.insight?.score ?? "未取得"}</dd>
-            <dt>ライセンス</dt>
+            <dt>{m.tier}</dt>
+            <dd>{tierLabel(project.tier, locale)}</dd>
+            <dt>{m.status}</dt>
+            <dd>{projectStatusLabel(project.effectiveStatus, locale)}</dd>
+            <dt>{m.due}</dt>
+            <dd>{project.expiresOn ?? m.unset}</dd>
+            <dt>{m.conditions}</dt>
+            <dd>{project.conditions || m.dash}</dd>
+            <dt>{m.prohibition}</dt>
+            <dd>{project.prohibitionReason || m.dash}</dd>
+            <dt>{m.rereview}</dt>
+            <dd>{project.rereviewReason || m.dash}</dd>
+            <dt>{m.scorecard}</dt>
+            <dd>{project.insight?.score ?? m.notFetched}</dd>
+            <dt>{m.license}</dt>
             <dd>
-              {project.insight?.license || "未確定"}
-              {project.insight?.licenseNote ? `（${project.insight.licenseNote}）` : ""}
+              {project.insight?.license || m.unset}
+              {project.insight?.licenseNote ? ` (${project.insight.licenseNote})` : ""}
             </dd>
-            <dt>最終更新</dt>
+            <dt>{m.lastActivity}</dt>
             <dd>
-              {project.insight?.lastActivityAt ? project.insight.lastActivityAt.slice(0, 10) : "未取得"}
-              {project.insight?.inactivityDays != null ? `（${project.insight.inactivityDays}日）` : ""}
+              {project.insight?.lastActivityAt ? project.insight.lastActivityAt.slice(0, 10) : m.notFetched}
+              {project.insight?.inactivityDays != null ? ` (${m.daysAgo(project.insight.inactivityDays)})` : ""}
             </dd>
-            <dt>脆弱性</dt>
+            <dt>{m.vulnerabilities}</dt>
             <dd>
               {project.insight && project.insight.vulnerabilities.length > 0
-                ? project.insight.vulnerabilities.map((item) => `${item.id} ${item.severity || ""} ${item.cvss ?? ""}`).join("、")
-                : "なし"}
+                ? project.insight.vulnerabilities.map((item) => `${item.id} ${item.severity || ""} ${item.cvss ?? ""}`).join(", ")
+                : m.none}
             </dd>
-            <dt>注意</dt>
-            <dd>{project.warnings.length > 0 ? project.warnings.map((item) => item.message).join(" / ") : "なし"}</dd>
+            <dt>{m.warnings}</dt>
+            <dd>{project.warnings.length > 0 ? project.warnings.map((item) => warningText(item.message, locale)).join(" / ") : m.none}</dd>
           </dl>
         </section>
         {ospo ? (
           <section className="card" style={{ marginTop: 16 }}>
-            <h2>指標</h2>
-            <p className="muted">Scorecard、deps.dev、GitHub、OSV、licensee から読み取ります。再審査にするかは設定ファイルです。</p>
+            <h2>{m.insight}</h2>
+            <p className="muted">{m.insightHelp}</p>
             <InsightRefresh projectId={project.id} />
           </section>
         ) : null}

@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLocale, useMessages } from "@/components/locale";
+import { ticketTargetLabel, translateError } from "@/src/shared/messages";
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string; id?: string; targetUrl?: string }> {
   const response = await fetch(url, {
@@ -15,6 +17,8 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
 
 export function TicketForm() {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [relatedRepoUrl, setRelatedRepoUrl] = useState("");
@@ -28,7 +32,7 @@ export function TicketForm() {
     const result = await post("/api/tickets", { title, body, relatedRepoUrl });
     setPending(false);
     if (!result.ok || !result.id) {
-      setMessage(result.error ?? "作成できませんでした");
+      setMessage(translateError(result.error ?? m.createFailed, locale));
       return;
     }
     router.push(`/tickets/${result.id}`);
@@ -37,22 +41,22 @@ export function TicketForm() {
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2>問い合わせを作成</h2>
+      <h2>{m.createTicket}</h2>
       <div className="field">
-        <label htmlFor="ticketTitle">件名</label>
+        <label htmlFor="ticketTitle">{m.title}</label>
         <input id="ticketTitle" value={title} onChange={(event) => setTitle(event.target.value)} required />
       </div>
       <div className="field">
-        <label htmlFor="ticketBody">内容</label>
+        <label htmlFor="ticketBody">{m.body}</label>
         <textarea id="ticketBody" value={body} onChange={(event) => setBody(event.target.value)} required />
       </div>
       <div className="field">
-        <label htmlFor="ticketRepo">関連するリポジトリURL</label>
+        <label htmlFor="ticketRepo">{m.relatedRepo}</label>
         <input id="ticketRepo" value={relatedRepoUrl} onChange={(event) => setRelatedRepoUrl(event.target.value)} placeholder="https://" />
       </div>
       {message ? <p className="error">{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>
-        送信する
+        {m.send}
       </button>
     </form>
   );
@@ -68,65 +72,70 @@ export function TicketActions({
   targets: { id: string; label: string; enabled: boolean }[];
 }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [answer, setAnswer] = useState("");
   const [target, setTarget] = useState(targets.find((item) => item.enabled)?.id ?? "");
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
   const [pending, setPending] = useState(false);
 
   async function run(action: string, extra: Record<string, string> = {}) {
     setPending(true);
     setMessage("");
+    setOk(false);
     const result = await post(`/api/tickets/${ticketId}`, { action, ...extra });
     setPending(false);
     if (!result.ok) {
-      setMessage(result.error ?? "更新できませんでした");
+      setMessage(translateError(result.error ?? m.updateFailed, locale));
       return;
     }
     if (result.targetUrl) {
       router.push(result.targetUrl);
       return;
     }
-    setMessage("更新しました");
+    setOk(true);
+    setMessage(m.updatedOk);
     router.refresh();
   }
 
   return (
     <div className="card stack">
-      <h2>対応</h2>
+      <h2>{m.handle}</h2>
       {status === "new" || status === "in_progress" ? (
         <>
           <button className="btn" type="button" disabled={pending} onClick={() => run("assign")}>
-            担当する
+            {m.assign}
           </button>
           <div className="field">
-            <label htmlFor="ticketAnswer">回答</label>
+            <label htmlFor="ticketAnswer">{m.answer}</label>
             <textarea id="ticketAnswer" value={answer} onChange={(event) => setAnswer(event.target.value)} />
           </div>
           <button className="btn primary" type="button" disabled={pending} onClick={() => run("answer", { answer })}>
-            回答する
+            {m.answerAction}
           </button>
           <div className="field">
-            <label htmlFor="ticketTarget">申請へ変換</label>
+            <label htmlFor="ticketTarget">{m.convertTo}</label>
             <select id="ticketTarget" value={target} onChange={(event) => setTarget(event.target.value)}>
               {targets.map((item) => (
                 <option key={item.id} value={item.id} disabled={!item.enabled}>
-                  {item.label}
-                  {item.enabled ? "" : "（未対応）"}
+                  {ticketTargetLabel(item.id, locale)}
+                  {item.enabled ? "" : ` (${m.unsupported})`}
                 </option>
               ))}
             </select>
           </div>
           <button className="btn primary" type="button" disabled={pending || !target} onClick={() => run("convert", { targetWorkflow: target })}>
-            変換する
+            {m.convert}
           </button>
         </>
       ) : null}
       {status === "answered" || status === "converted" ? (
         <button className="btn" type="button" disabled={pending} onClick={() => run("close")}>
-          クローズする
+          {m.closeTicket}
         </button>
       ) : null}
-      {message ? <p className={message === "更新しました" ? "muted" : "error"}>{message}</p> : null}
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
     </div>
   );
 }

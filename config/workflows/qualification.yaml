@@ -1,7 +1,9 @@
 id: qualification
 version: 1
 applicationType: qualification
-label: 貢献者資格
+label:
+  ja: 貢献者資格
+  en: Contributor qualification
 form: qualification.yaml
 transitions:
   - from: draft

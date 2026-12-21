@@ -2,31 +2,39 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useMessages } from "@/components/locale";
 import { formatDateTime } from "@/src/shared/format";
+import { translateError } from "@/src/shared/messages";
 
 type Duplicate = { filename: string; importedAt: string; rowCount: number };
 type CsvError = { row: number | null; message: string };
 
 export function ImportPanel() {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [file, setFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<CsvError[]>([]);
   const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
   const [pending, setPending] = useState(false);
 
   async function send(confirm: boolean, mode: "add" | "replace") {
     if (!file) {
-      setMessage("ファイルを選んでください");
+      setOk(false);
+      setMessage(m.chooseFile);
       return;
     }
     if (confirm && reason.trim().length === 0) {
-      setMessage("理由を記入してください");
+      setOk(false);
+      setMessage(m.reasonNeeded);
       return;
     }
     setPending(true);
     setMessage("");
+    setOk(false);
     setErrors([]);
     const body = new FormData();
     body.set("file", file);
@@ -51,23 +59,24 @@ export function ImportPanel() {
     if (!response.ok) {
       setDuplicate(null);
       setErrors(payload.errors ?? []);
-      setMessage(payload.error ?? "取り込めませんでした");
+      setMessage(translateError(payload.error ?? m.errorTitle, locale));
       return;
     }
     setDuplicate(null);
     setReason("");
-    setMessage(`${payload.rowCount ?? 0}件を取り込みました`);
+    setOk(true);
+    setMessage(m.importedRows(payload.rowCount ?? 0));
     router.refresh();
   }
 
   return (
     <section className="card stack">
-      <h2>CSVを取り込む</h2>
-      <p className="muted">1行でもエラーがあると、ファイル全体を取り込みません。</p>
+      <h2>{m.importCsv}</h2>
+      <p className="muted">{m.importHelp}</p>
       <div className="field">
-        <span id="file-label">ファイル</span>
+        <span id="file-label">{m.file}</span>
         <label className="btn file-btn">
-          {file ? file.name : "CSVを選ぶ"}
+          {file ? file.name : m.chooseCsv}
           <input
             id="file"
             type="file"
@@ -84,39 +93,39 @@ export function ImportPanel() {
       </div>
       <div className="form-actions">
         <button className="btn primary" type="button" disabled={pending} onClick={() => void send(false, "add")}>
-          取り込む
+          {m.importAction}
         </button>
         <a className="btn" href="/api/amounts/sample">
-          サンプル
+          {m.sample}
         </a>
         <a className="btn" href="/api/amounts/sample?kind=errors">
-          エラー例
+          {m.errorSample}
         </a>
       </div>
       {duplicate ? (
         <div className="banner">
-          <p>
-            同じ内容のファイルが {formatDateTime(duplicate.importedAt)} に取り込まれています（{duplicate.filename}、{duplicate.rowCount}件）。
-          </p>
+          <p>{m.duplicateImport(formatDateTime(duplicate.importedAt), duplicate.filename, duplicate.rowCount)}</p>
           <div className="field">
-            <label htmlFor="reason">もう一度取り込む理由</label>
+            <label htmlFor="reason">{m.reimportReason}</label>
             <textarea id="reason" value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
           </div>
           <div className="form-actions">
             <button className="btn" type="button" disabled={pending} onClick={() => void send(true, "replace")}>
-              前回分を置き換える
+              {m.replacePrevious}
             </button>
             <button className="btn" type="button" disabled={pending} onClick={() => void send(true, "add")}>
-              追加する
+              {m.addRows}
             </button>
           </div>
         </div>
       ) : null}
-      {message ? <p className={errors.length || message.includes("できません") || message.includes("選んで") || message.includes("記入") ? "error" : "muted"}>{message}</p> : null}
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
       {errors.length > 0 ? (
         <ul>
           {errors.map((error, index) => (
-            <li key={`${error.row}-${index}`}>{error.row ? `${error.row}行目: ${error.message}` : error.message}</li>
+            <li key={`${error.row}-${index}`}>
+              {error.row ? m.rowError(error.row, locale === "en" ? translateError(error.message, locale) : error.message) : locale === "en" ? translateError(error.message, locale) : error.message}
+            </li>
           ))}
         </ul>
       ) : null}

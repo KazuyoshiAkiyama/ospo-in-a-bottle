@@ -5,11 +5,13 @@ import { canCreate } from "@/src/server/applications";
 import { loadForm, loadWorkflow } from "@/src/server/config";
 import { getEvent } from "@/src/server/events";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
+import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings, policyFor } from "@/src/server/settings";
 import type { AppType } from "@/src/server/types";
-import { routeSummary } from "@/src/server/workflow";
-import { TYPE_LABEL } from "@/src/shared/labels";
+import { localizeFormUi } from "@/src/shared/form-ui";
+import { messages, routeText, typeLabel } from "@/src/shared/messages";
+import { textOf } from "@/src/shared/text";
 
 export default async function NewApplicationPage({
   searchParams,
@@ -18,6 +20,8 @@ export default async function NewApplicationPage({
 }) {
   const actor = await requireActor();
   if (!canCreate(actor)) redirect("/applications");
+  const locale = await getLocale();
+  const m = messages(locale);
   const { type, eventId } = await searchParams;
   if (type === "event_attendance" || type === "event_talk" || type === "sponsorship") {
     if (!eventId) redirect("/events");
@@ -28,15 +32,15 @@ export default async function NewApplicationPage({
   if (type !== "contribution" && type !== "publication") {
     return (
       <>
-        <h1>新しい申請</h1>
+        <h1>{m.newApplication}</h1>
         <div className="choices" style={{ marginTop: 16 }}>
           <Link className="choice" href="/applications/new?type=contribution">
-            <strong>貢献申請</strong>
-            <span className="muted">既存のOSSへコードや文書を出す</span>
+            <strong>{m.typeContribution}</strong>
+            <span className="muted">{m.contributionHint}</span>
           </Link>
           <Link className="choice" href="/applications/new?type=publication">
-            <strong>公開申請</strong>
-            <span className="muted">社内のコードを公開する</span>
+            <strong>{m.typePublication}</strong>
+            <span className="muted">{m.publicationHint}</span>
           </Link>
         </div>
       </>
@@ -52,6 +56,8 @@ async function FormFor({
   type: AppType;
   event?: { id: string; title: string; url: string; startsOn: string; fiscalYear: number };
 }) {
+  const locale = await getLocale();
+  const m = messages(locale);
   const workflow = loadWorkflow(type);
   const form = loadForm(workflow.form);
   const settings = await getSettings();
@@ -69,16 +75,16 @@ async function FormFor({
   return (
     <>
       <p className="eyebrow">
-        {event ? <Link href={`/events/${event.id}`}>イベント</Link> : <Link href="/applications/new">申請の種類</Link>}
+        {event ? <Link href={`/events/${event.id}`}>{m.events}</Link> : <Link href="/applications/new">{m.chooseKind}</Link>}
       </p>
-      <h1>{TYPE_LABEL[type]}</h1>
+      <h1>{textOf(workflow.label, locale, typeLabel(type, locale))}</h1>
       <div style={{ marginTop: 16 }}>
         <NewApplicationForm
           type={type}
-          ui={form.ui}
+          ui={localizeFormUi(form.ui, locale)}
           years={years}
           defaultYear={years.includes(current) ? current : years[years.length - 1]}
-          route={routeSummary(policyFor(type, settings))}
+          route={routeText(policyFor(type, settings), locale)}
           eventId={event?.id}
           initial={initial}
         />

@@ -2,19 +2,24 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ROLE_LABEL } from "@/src/shared/labels";
+import { useLocale, useMessages } from "@/components/locale";
+import { roleLabel, translateError } from "@/src/shared/messages";
 import type { Role } from "@/src/server/types";
 
 const ROLES: Role[] = ["developer", "manager", "ospo", "legal", "admin"];
 
 export function RoleAssign({ people }: { people: { id: string; name: string; roles: Role[] }[] }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [pending, setPending] = useState("");
   const [message, setMessage] = useState("");
+  const [saved, setSaved] = useState(false);
 
   async function save(id: string, roles: Role[]) {
     setPending(id);
     setMessage("");
+    setSaved(false);
     const response = await fetch(`/api/users/${id}/roles`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
@@ -23,18 +28,19 @@ export function RoleAssign({ people }: { people: { id: string; name: string; rol
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     setPending("");
     if (!response.ok) {
-      setMessage(body.error ?? "保存できませんでした");
+      setMessage(translateError(body.error ?? m.saveFailed, locale));
       return;
     }
-    setMessage("ロールを保存しました");
+    setSaved(true);
+    setMessage(m.rolesSaved);
     router.refresh();
   }
 
   return (
     <section className="card" style={{ marginTop: 16 }}>
-      <h2>ロール</h2>
-      <p className="muted">一人が複数のロールを持てます。デモモードを切ると、自分の申請は自分では承認できません。</p>
-      {message ? <p className={message.includes("保存しました") ? "muted" : "error"}>{message}</p> : null}
+      <h2>{m.roles}</h2>
+      <p className="muted">{m.rolesHelp}</p>
+      {message ? <p className={saved ? "muted" : "error"}>{message}</p> : null}
       {people.map((person) => (
         <RoleRow key={`${person.id}:${person.roles.join(",")}`} person={person} pending={pending === person.id} onSave={save} />
       ))}
@@ -51,6 +57,8 @@ function RoleRow({
   pending: boolean;
   onSave: (id: string, roles: Role[]) => void;
 }) {
+  const m = useMessages();
+  const locale = useLocale();
   const [roles, setRoles] = useState(person.roles);
   function toggle(role: Role) {
     setRoles((current) => (current.includes(role) ? current.filter((item) => item !== role) : [...current, role]));
@@ -68,12 +76,12 @@ function RoleRow({
         {ROLES.map((role) => (
           <label key={role} className="check">
             <input type="checkbox" checked={roles.includes(role)} onChange={() => toggle(role)} />
-            {ROLE_LABEL[role]}
+            {roleLabel(role, locale)}
           </label>
         ))}
       </div>
       <button className="btn" type="submit" disabled={pending}>
-        保存
+        {m.save}
       </button>
     </form>
   );

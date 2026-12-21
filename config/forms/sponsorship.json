@@ -4,30 +4,101 @@
   "schema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["title", "eventName", "kind", "purpose"],
+    "required": [
+      "title",
+      "eventName",
+      "kind",
+      "purpose"
+    ],
     "properties": {
-      "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-      "eventName": { "type": "string", "minLength": 1, "maxLength": 120 },
-      "eventUrl": { "type": "string", "maxLength": 300 },
-      "kind": { "type": "string", "enum": ["sponsor", "booth"] },
-      "purpose": { "type": "string", "minLength": 1, "maxLength": 4000 }
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "eventName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "eventUrl": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "sponsor",
+          "booth"
+        ]
+      },
+      "purpose": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      }
     }
   },
   "ui": {
-    "order": ["title", "eventName", "eventUrl", "kind", "purpose"],
+    "order": [
+      "title",
+      "eventName",
+      "eventUrl",
+      "kind",
+      "purpose"
+    ],
     "fields": {
-      "title": { "label": "件名", "widget": "text" },
-      "eventName": { "label": "イベント名", "widget": "text" },
-      "eventUrl": { "label": "URL", "widget": "text" },
+      "title": {
+        "label": {
+          "ja": "件名",
+          "en": "Title"
+        },
+        "widget": "text"
+      },
+      "eventName": {
+        "label": {
+          "ja": "イベント名",
+          "en": "Event name"
+        },
+        "widget": "text"
+      },
+      "eventUrl": {
+        "label": {
+          "ja": "URL",
+          "en": "URL"
+        },
+        "widget": "text"
+      },
       "kind": {
-        "label": "種別",
+        "label": {
+          "ja": "種別",
+          "en": "Kind"
+        },
         "widget": "select",
         "options": [
-          { "value": "sponsor", "label": "スポンサー" },
-          { "value": "booth", "label": "展示" }
+          {
+            "value": "sponsor",
+            "label": {
+              "ja": "スポンサー",
+              "en": "Sponsor"
+            }
+          },
+          {
+            "value": "booth",
+            "label": {
+              "ja": "展示",
+              "en": "Booth"
+            }
+          }
         ]
       },
-      "purpose": { "label": "目的", "widget": "textarea" }
+      "purpose": {
+        "label": {
+          "ja": "目的",
+          "en": "Purpose"
+        },
+        "widget": "textarea"
+      }
     }
   }
 }

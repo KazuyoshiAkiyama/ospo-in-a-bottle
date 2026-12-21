@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLocale, useMessages } from "@/components/locale";
+import { tierLabel, translateError } from "@/src/shared/messages";
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string; id?: string }> {
   const response = await fetch(url, {
@@ -15,6 +17,8 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
 
 export function ProjectForm() {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [name, setName] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
   const [message, setMessage] = useState("");
@@ -27,7 +31,7 @@ export function ProjectForm() {
     const result = await post("/api/projects", { name, repoUrl });
     setPending(false);
     if (!result.ok || !result.id) {
-      setMessage(result.error ?? "登録できませんでした");
+      setMessage(translateError(result.error ?? m.registerFailed, locale));
       return;
     }
     router.push(`/projects/${result.id}`);
@@ -36,18 +40,18 @@ export function ProjectForm() {
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2>プロジェクトを登録</h2>
+      <h2>{m.registerProject}</h2>
       <div className="field">
-        <label htmlFor="projectName">名前</label>
+        <label htmlFor="projectName">{m.name}</label>
         <input id="projectName" value={name} onChange={(event) => setName(event.target.value)} required />
       </div>
       <div className="field">
-        <label htmlFor="repoUrl">リポジトリURL</label>
+        <label htmlFor="repoUrl">{m.repoUrl}</label>
         <input id="repoUrl" value={repoUrl} onChange={(event) => setRepoUrl(event.target.value)} placeholder="https://" required />
       </div>
       {message ? <p className="error">{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>
-        候補として登録
+        {m.registerCandidate}
       </button>
     </form>
   );
@@ -55,47 +59,52 @@ export function ProjectForm() {
 
 export function TierForm({ projectId }: { projectId: string }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [tier, setTier] = useState("preapproved");
   const [conditions, setConditions] = useState("");
   const [prohibitionReason, setProhibitionReason] = useState("");
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
   const [pending, setPending] = useState(false);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setPending(true);
     setMessage("");
+    setOk(false);
     const result = await post(`/api/projects/${projectId}`, { action: "decide", tier, conditions, prohibitionReason });
     setPending(false);
-    setMessage(result.ok ? "確定しました" : (result.error ?? "確定できませんでした"));
+    setOk(result.ok);
+    setMessage(result.ok ? m.decided : translateError(result.error ?? m.decideFailed, locale));
     if (result.ok) router.refresh();
   }
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2>ティアを確定</h2>
+      <h2>{m.decideTier}</h2>
       <div className="field">
-        <label htmlFor="tier">ティア</label>
+        <label htmlFor="tier">{m.tier}</label>
         <select id="tier" value={tier} onChange={(event) => setTier(event.target.value)}>
-          <option value="preapproved">事前承認</option>
-          <option value="conditional">条件付き</option>
-          <option value="individual">個別の申請が必要</option>
-          <option value="prohibited">貢献禁止</option>
+          <option value="preapproved">{m.tierPreapproved}</option>
+          <option value="conditional">{m.tierConditional}</option>
+          <option value="individual">{m.tierIndividual}</option>
+          <option value="prohibited">{m.tierProhibited}</option>
         </select>
       </div>
       <div className="field">
-        <label htmlFor="conditions">条件</label>
+        <label htmlFor="conditions">{m.conditions}</label>
         <textarea id="conditions" value={conditions} onChange={(event) => setConditions(event.target.value)} />
       </div>
       {tier === "prohibited" ? (
         <div className="field">
-          <label htmlFor="prohibitionReason">禁止の理由</label>
+          <label htmlFor="prohibitionReason">{m.prohibition}</label>
           <textarea id="prohibitionReason" value={prohibitionReason} onChange={(event) => setProhibitionReason(event.target.value)} required />
         </div>
       ) : null}
-      {message ? <p className={message === "確定しました" ? "muted" : "error"}>{message}</p> : null}
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>
-        確定する
+        {m.decideAction}
       </button>
     </form>
   );
@@ -103,30 +112,35 @@ export function TierForm({ projectId }: { projectId: string }) {
 
 export function ProjectStaffForm({ projectId }: { projectId: string }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
 
   async function run(action: "rereview" | "exclude") {
     setMessage("");
+    setOk(false);
     const result = await post(`/api/projects/${projectId}`, { action, reason });
-    setMessage(result.ok ? "更新しました" : (result.error ?? "更新できませんでした"));
+    setOk(result.ok);
+    setMessage(result.ok ? m.updatedOk : translateError(result.error ?? m.updateFailed, locale));
     if (result.ok) router.refresh();
   }
 
   return (
     <div className="card stack">
-      <h2>見直し</h2>
+      <h2>{m.review}</h2>
       <div className="field">
-        <label htmlFor="rereviewReason">再審査の理由</label>
+        <label htmlFor="rereviewReason">{m.rereviewReason}</label>
         <textarea id="rereviewReason" value={reason} onChange={(event) => setReason(event.target.value)} />
       </div>
-      {message ? <p className={message === "更新しました" ? "muted" : "error"}>{message}</p> : null}
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
       <div className="row">
         <button className="btn" type="button" onClick={() => run("rereview")}>
-          再審査にする
+          {m.markRereview}
         </button>
         <button className="btn" type="button" onClick={() => run("exclude")}>
-          一覧から外す
+          {m.excludeProject}
         </button>
       </div>
     </div>
@@ -135,6 +149,8 @@ export function ProjectStaffForm({ projectId }: { projectId: string }) {
 
 export function QualificationApplyForm() {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [note, setNote] = useState("");
   const [accountUsageConfirmed, setAccountUsageConfirmed] = useState(false);
   const [conflictOfInterest, setConflictOfInterest] = useState(false);
@@ -149,7 +165,7 @@ export function QualificationApplyForm() {
     const result = await post("/api/qualifications", { note, accountUsageConfirmed, conflictOfInterest, claSigningAuthority });
     setPending(false);
     if (!result.ok || !result.id) {
-      setMessage(result.error ?? "申請できませんでした");
+      setMessage(translateError(result.error ?? m.applyFailed, locale));
       return;
     }
     router.push(`/qualifications/${result.id}`);
@@ -158,27 +174,27 @@ export function QualificationApplyForm() {
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2>資格を申請</h2>
-      <p className="muted">必須研修の受講記録が必要です。上長の同意のあと、OSPO が付与します。</p>
+      <h2>{m.applyQualification}</h2>
+      <p className="muted">{m.qualificationHelp}</p>
       <label className="check">
         <input type="checkbox" checked={accountUsageConfirmed} onChange={(event) => setAccountUsageConfirmed(event.target.checked)} />
-        アカウントは業務で使います
+        {m.accountWork}
       </label>
       <label className="check">
         <input type="checkbox" checked={conflictOfInterest} onChange={(event) => setConflictOfInterest(event.target.checked)} />
-        利益相反があります
+        {m.hasConflict}
       </label>
       <label className="check">
         <input type="checkbox" checked={claSigningAuthority} onChange={(event) => setClaSigningAuthority(event.target.checked)} />
-        CLA に署名する権限があります
+        {m.canSignCla}
       </label>
       <div className="field">
-        <label htmlFor="qualificationNote">補足</label>
+        <label htmlFor="qualificationNote">{m.note}</label>
         <textarea id="qualificationNote" value={note} onChange={(event) => setNote(event.target.value)} />
       </div>
       {message ? <p className="error">{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>
-        申請する
+        {m.apply}
       </button>
     </form>
   );
@@ -189,47 +205,62 @@ export function QualificationActions({
   lockVersion,
   choices,
   canRenew,
+  status,
 }: {
   qualificationId: string;
   lockVersion: number;
   choices: { action: string; label: string; comment: boolean }[];
   canRenew: boolean;
+  status: string;
 }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [comment, setComment] = useState("");
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
   const [pending, setPending] = useState(false);
   const needsComment = choices.some((choice) => choice.comment);
+
+  function labelFor(action: string): string {
+    if (action === "submit") return m.submitQualification;
+    if (action === "send_back") return m.sendBackQualification;
+    if (action === "reject") return m.rejectQualification;
+    if (action === "approve") return status === "manager_consent" ? m.consent : m.grant;
+    return action;
+  }
 
   async function run(action: string) {
     setPending(true);
     setMessage("");
+    setOk(false);
     const result = await post(`/api/qualifications/${qualificationId}`, { action, comment, lockVersion });
     setPending(false);
-    setMessage(result.ok ? "更新しました" : (result.error ?? "更新できませんでした"));
+    setOk(result.ok);
+    setMessage(result.ok ? m.updatedOk : translateError(result.error ?? m.updateFailed, locale));
     if (result.ok) router.refresh();
   }
 
   if (choices.length === 0 && !canRenew) return null;
   return (
     <div className="card stack">
-      <h2>判断</h2>
+      <h2>{m.decision}</h2>
       {needsComment ? (
         <div className="field">
-          <label htmlFor="qualificationComment">コメント</label>
+          <label htmlFor="qualificationComment">{m.comment}</label>
           <textarea id="qualificationComment" value={comment} onChange={(event) => setComment(event.target.value)} />
         </div>
       ) : null}
-      {message ? <p className={message === "更新しました" ? "muted" : "error"}>{message}</p> : null}
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
       <div className="row">
         {choices.map((choice) => (
           <button key={choice.action} className="btn primary" type="button" disabled={pending} onClick={() => run(choice.action)}>
-            {choice.label}
+            {labelFor(choice.action)}
           </button>
         ))}
         {canRenew ? (
           <button className="btn primary" type="button" disabled={pending} onClick={() => run("renew")}>
-            更新を申請する
+            {m.renewQualification}
           </button>
         ) : null}
       </div>
@@ -237,53 +268,58 @@ export function QualificationActions({
   );
 }
 
-export function NoteForm({ projects }: { projects: { id: string; name: string; tierLabel: string }[] }) {
+export function NoteForm({ projects }: { projects: { id: string; name: string; tier: string }[] }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   const [content, setContent] = useState("");
   const [outOfScope, setOutOfScope] = useState(false);
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
   const [pending, setPending] = useState(false);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setPending(true);
     setMessage("");
+    setOk(false);
     const result = await post("/api/contribution-notes", { projectId, content, outOfScope });
     setPending(false);
     if (!result.ok) {
-      setMessage(result.error ?? "提出できませんでした");
+      setMessage(translateError(result.error ?? m.submitFailed, locale));
       return;
     }
     setContent("");
-    setMessage("提出しました");
+    setOk(true);
+    setMessage(m.submitted);
     router.refresh();
   }
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2>貢献を届け出る</h2>
+      <h2>{m.fileNote}</h2>
       <div className="field">
-        <label htmlFor="noteProject">プロジェクト</label>
+        <label htmlFor="noteProject">{m.projects}</label>
         <select id="noteProject" value={projectId} onChange={(event) => setProjectId(event.target.value)} required>
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
-              {project.name}（{project.tierLabel}）
+              {project.name} ({tierLabel(project.tier, locale)})
             </option>
           ))}
         </select>
       </div>
       <div className="field">
-        <label htmlFor="noteContent">内容</label>
+        <label htmlFor="noteContent">{m.body}</label>
         <textarea id="noteContent" value={content} onChange={(event) => setContent(event.target.value)} required />
       </div>
       <label className="check">
         <input type="checkbox" checked={outOfScope} onChange={(event) => setOutOfScope(event.target.checked)} />
-        新しい公開、ライセンス変更、大規模、または機密に近い変更です
+        {m.outOfScope}
       </label>
-      {message ? <p className={message === "提出しました" ? "muted" : "error"}>{message}</p> : null}
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending || projects.length === 0}>
-        届け出る
+        {m.fileAction}
       </button>
     </form>
   );
@@ -291,12 +327,16 @@ export function NoteForm({ projects }: { projects: { id: string; name: string; t
 
 export function NoteStaffButtons({ noteId, lockVersion, status }: { noteId: string; lockVersion: number; status: string }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [message, setMessage] = useState("");
+  const [ok, setOk] = useState(false);
   if (status !== "notified" && status !== "recorded") return null;
 
   async function run(action: "record" | "convert") {
     const result = await post(`/api/contribution-notes/${noteId}`, { action, lockVersion });
-    setMessage(result.ok ? "更新しました" : (result.error ?? "更新できませんでした"));
+    setOk(result.ok);
+    setMessage(result.ok ? m.updatedOk : translateError(result.error ?? m.updateFailed, locale));
     if (result.ok) router.refresh();
   }
 
@@ -304,13 +344,13 @@ export function NoteStaffButtons({ noteId, lockVersion, status }: { noteId: stri
     <div className="row">
       {status === "notified" ? (
         <button className="btn" type="button" onClick={() => run("record")}>
-          記録済みにする
+          {m.markRecorded}
         </button>
       ) : null}
       <button className="btn" type="button" onClick={() => run("convert")}>
-        通常申請へ切り替える
+        {m.convertNote}
       </button>
-      {message ? <p className={message === "更新しました" ? "muted" : "error"}>{message}</p> : null}
+      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { loadExportTemplate, type ExportColumn } from "./config";
 import { sql } from "./db";
 import { AppError } from "./errors";
 import { displayValue } from "./forms";
+import { textOf } from "../shared/text";
 import { formatDateTime, fiscalYearLabel } from "../shared/format";
 import { ACTION_LABEL, ROLE_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
 import type { Actor, FormSnapshot, Policy } from "./types";
@@ -77,7 +78,7 @@ function templatePath(name: string): string {
 function summaryOf(form: FormSnapshot | null, data: Record<string, unknown>): string {
   if (!form) return "";
   return form.ui.order
-    .map((key) => `${form.ui.fields[key]?.label ?? key}: ${displayValue(form, key, data[key])}`)
+    .map((key) => `${textOf(form.ui.fields[key]?.label, "ja", key)}: ${displayValue(form, key, data[key])}`)
     .join("\n");
 }
 

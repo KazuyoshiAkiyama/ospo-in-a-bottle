@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ACTION_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
+import { textOf } from "../shared/text";
 import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
 import { appendAudit } from "./audit";
@@ -432,9 +433,9 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     data,
     fields: form.ui.order.map((key) => ({
       key,
-      label: form.ui.fields[key]?.label ?? key,
+      label: textOf(form.ui.fields[key]?.label, "ja", key),
       value: displayValue(form, key, data[key]),
-      help: form.ui.fields[key]?.help,
+      help: form.ui.fields[key]?.help ? textOf(form.ui.fields[key]?.help, "ja") : undefined,
     })),
     diff,
     versions: versions.map((item) => ({

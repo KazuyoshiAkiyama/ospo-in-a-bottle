@@ -4,23 +4,65 @@
   "schema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["title", "projectName", "license", "description", "purpose", "containsCompanyCode", "thirdPartyCode"],
+    "required": [
+      "title",
+      "projectName",
+      "license",
+      "description",
+      "purpose",
+      "containsCompanyCode",
+      "thirdPartyCode"
+    ],
     "properties": {
-      "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-      "projectName": { "type": "string", "minLength": 1, "maxLength": 120 },
-      "repositoryUrl": { "type": "string", "maxLength": 300 },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "projectName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "repositoryUrl": {
+        "type": "string",
+        "maxLength": 300
+      },
       "license": {
         "type": "string",
-        "enum": ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "other"]
+        "enum": [
+          "MIT",
+          "Apache-2.0",
+          "BSD-3-Clause",
+          "ISC",
+          "other"
+        ]
       },
-      "description": { "type": "string", "minLength": 1, "maxLength": 4000 },
-      "purpose": { "type": "string", "minLength": 1, "maxLength": 4000 },
-      "containsCompanyCode": { "type": "boolean" },
+      "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "purpose": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "containsCompanyCode": {
+        "type": "boolean"
+      },
       "thirdPartyCode": {
         "type": "string",
-        "enum": ["none", "dependency", "vendored"]
+        "enum": [
+          "none",
+          "dependency",
+          "vendored"
+        ]
       },
-      "plannedDate": { "type": "string", "maxLength": 10 }
+      "plannedDate": {
+        "type": "string",
+        "maxLength": 10
+      }
     }
   },
   "ui": {
@@ -36,31 +78,143 @@
       "thirdPartyCode"
     ],
     "fields": {
-      "title": { "label": "件名", "widget": "text", "placeholder": "例: 社内CLIの公開" },
-      "projectName": { "label": "プロジェクト名", "widget": "text" },
-      "repositoryUrl": { "label": "公開予定URL", "widget": "text", "placeholder": "https://" },
+      "title": {
+        "label": {
+          "ja": "件名",
+          "en": "Title"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "例: 社内CLIの公開",
+          "en": "Example: publish the internal CLI"
+        }
+      },
+      "projectName": {
+        "label": {
+          "ja": "プロジェクト名",
+          "en": "Project name"
+        },
+        "widget": "text"
+      },
+      "repositoryUrl": {
+        "label": {
+          "ja": "公開予定URL",
+          "en": "Planned URL"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "https://",
+          "en": "https://"
+        }
+      },
       "license": {
-        "label": "ライセンス",
+        "label": {
+          "ja": "ライセンス",
+          "en": "License"
+        },
         "widget": "select",
         "options": [
-          { "value": "MIT", "label": "MIT" },
-          { "value": "Apache-2.0", "label": "Apache-2.0" },
-          { "value": "BSD-3-Clause", "label": "BSD-3-Clause" },
-          { "value": "ISC", "label": "ISC" },
-          { "value": "other", "label": "その他（法務に相談）" }
+          {
+            "value": "MIT",
+            "label": {
+              "ja": "MIT",
+              "en": "MIT"
+            }
+          },
+          {
+            "value": "Apache-2.0",
+            "label": {
+              "ja": "Apache-2.0",
+              "en": "Apache-2.0"
+            }
+          },
+          {
+            "value": "BSD-3-Clause",
+            "label": {
+              "ja": "BSD-3-Clause",
+              "en": "BSD-3-Clause"
+            }
+          },
+          {
+            "value": "ISC",
+            "label": {
+              "ja": "ISC",
+              "en": "ISC"
+            }
+          },
+          {
+            "value": "other",
+            "label": {
+              "ja": "その他（法務に相談）",
+              "en": "Other (ask legal)"
+            }
+          }
         ]
       },
-      "plannedDate": { "label": "公開予定日", "widget": "date" },
-      "description": { "label": "概要", "widget": "textarea", "placeholder": "何を公開するか" },
-      "purpose": { "label": "公開の目的", "widget": "textarea", "placeholder": "誰の何が楽になるか" },
-      "containsCompanyCode": { "label": "自社のコードを含む", "widget": "checkbox" },
+      "plannedDate": {
+        "label": {
+          "ja": "公開予定日",
+          "en": "Planned date"
+        },
+        "widget": "date"
+      },
+      "description": {
+        "label": {
+          "ja": "概要",
+          "en": "Summary"
+        },
+        "widget": "textarea",
+        "placeholder": {
+          "ja": "何を公開するか",
+          "en": "What will be published"
+        }
+      },
+      "purpose": {
+        "label": {
+          "ja": "公開の目的",
+          "en": "Purpose of publication"
+        },
+        "widget": "textarea",
+        "placeholder": {
+          "ja": "誰の何が楽になるか",
+          "en": "Who benefits, and how"
+        }
+      },
+      "containsCompanyCode": {
+        "label": {
+          "ja": "自社のコードを含む",
+          "en": "Includes company code"
+        },
+        "widget": "checkbox"
+      },
       "thirdPartyCode": {
-        "label": "第三者のコード",
+        "label": {
+          "ja": "第三者のコード",
+          "en": "Third-party code"
+        },
         "widget": "select",
         "options": [
-          { "value": "none", "label": "含まない" },
-          { "value": "dependency", "label": "依存関係のみ" },
-          { "value": "vendored", "label": "同梱している" }
+          {
+            "value": "none",
+            "label": {
+              "ja": "含まない",
+              "en": "None"
+            }
+          },
+          {
+            "value": "dependency",
+            "label": {
+              "ja": "依存関係のみ",
+              "en": "Dependencies only"
+            }
+          },
+          {
+            "value": "vendored",
+            "label": {
+              "ja": "同梱している",
+              "en": "Vendored"
+            }
+          }
         ]
       }
     }

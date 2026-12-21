@@ -1,8 +1,9 @@
 "use client";
 
-import { ROLE_LABEL } from "@/src/shared/labels";
+import { useMessages, roleLabelClient } from "@/components/locale";
 
 export function RoleSwitch({ people, currentId }: { people: { id: string; role: string }[]; currentId: string }) {
+  const m = useMessages();
   async function act(userId: string) {
     if (userId === currentId) return;
     const response = await fetch("/api/auth/act-as", {
@@ -14,10 +15,10 @@ export function RoleSwitch({ people, currentId }: { people: { id: string; role: 
   }
 
   return (
-    <div className="roles" role="group" aria-label="操作ロール">
+    <div className="roles" role="group" aria-label={m.roleAdmin}>
       {people.map((person) => (
         <button key={person.id} type="button" aria-pressed={person.id === currentId} onClick={() => act(person.id)}>
-          {ROLE_LABEL[person.role] ?? person.role}
+          {roleLabelClient(person.role, m)}
         </button>
       ))}
     </div>

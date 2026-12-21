@@ -1,20 +1,26 @@
 import { redirect } from "next/navigation";
+import { LanguageSwitch } from "@/components/language-switch";
 import { LoginPanel } from "@/components/login-panel";
+import { getLocale } from "@/src/server/locale";
 import { getOptionalActor } from "@/src/server/page-actor";
 import { resolveAuthMode } from "@/src/server/session";
 import { listActiveUsers } from "@/src/server/users";
+import { messages, roleLabel } from "@/src/shared/messages";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const actor = await getOptionalActor();
   if (actor) redirect("/");
+  const locale = await getLocale();
+  const m = messages(locale);
   const mode = resolveAuthMode();
   const query = await searchParams;
   if (mode === "cursor") {
     return (
       <div className="login-wrap">
         <section className="login-card">
-          <h1>OSPO in a Bottle</h1>
-          <p>サインイン情報を確認できません。</p>
+          <LanguageSwitch />
+          <h1>{m.loginTitle}</h1>
+          <p>{m.loginMissing}</p>
         </section>
       </div>
     );
@@ -23,11 +29,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     return (
       <div className="login-wrap">
         <section className="login-card stack">
-          <h1>OSPO in a Bottle</h1>
-          <p>会社のアカウントで入ります。</p>
-          {query.error ? <p className="error">ログインできませんでした</p> : null}
+          <LanguageSwitch />
+          <h1>{m.loginTitle}</h1>
+          <p>{m.loginOidc}</p>
+          {query.error ? <p className="error">{m.loginFailed}</p> : null}
           <a className="btn primary" href="/api/auth/oidc/start">
-            ログイン
+            {m.login}
           </a>
         </section>
       </div>
@@ -39,15 +46,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       id: user.id,
       name: user.name,
       role: user.role,
+      roleLabel: roleLabel(user.role, locale),
       department: user.department,
     }))
     .sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role));
   return (
     <div className="login-wrap">
       <section className="login-card">
-        <p className="eyebrow">ローカルデモ</p>
-        <h1>OSPO in a Bottle</h1>
-        <p className="lede">名前を選ぶと、そのロールで入れます。</p>
+        <LanguageSwitch />
+        <h1>{m.loginTitle}</h1>
+        <p className="lede">{m.demoLede}</p>
         <LoginPanel people={people} failed={query.error === "1"} />
       </section>
     </div>

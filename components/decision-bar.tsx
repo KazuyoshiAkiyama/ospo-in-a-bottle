@@ -2,11 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useMessages } from "@/components/locale";
+import { translateError } from "@/src/shared/messages";
 
 type Action = { action: "approve" | "send_back" | "reject"; label: string; comment: "required" | "optional" };
 
 export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVersion: number; actions: Action[] }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [comment, setComment] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -15,7 +19,7 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
   async function run(action: Action["action"]) {
     const chosen = actions.find((item) => item.action === action);
     if (chosen?.comment === "required" && comment.trim().length === 0) {
-      setMessage("コメントを記入してください");
+      setMessage(m.commentNeeded);
       return;
     }
     setPending(true);
@@ -28,22 +32,24 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
     const body = (await response.json().catch(() => ({}))) as { error?: string; warning?: string };
     setPending(false);
     if (!response.ok) {
-      setMessage(body.error ?? "操作できませんでした");
+      setMessage(translateError(body.error ?? m.errorTitle, locale));
       return;
     }
     setComment("");
-    if (body.warning) setMessage(body.warning);
+    if (body.warning) setMessage(translateError(body.warning, locale));
     router.refresh();
   }
 
+  const labels = { approve: m.approve, send_back: m.sendBack, reject: m.reject };
+
   return (
     <section className="card decision-box">
-      <h2>判断</h2>
+      <h2>{m.decision}</h2>
       <div className="field">
-        <label htmlFor="comment">{needsComment ? "コメント（差戻しと却下は必須）" : "コメント（任意）"}</label>
+        <label htmlFor="comment">{needsComment ? m.commentRequired : m.comment}</label>
         <textarea id="comment" value={comment} maxLength={1000} onChange={(event) => setComment(event.target.value)} />
       </div>
-      {message ? <p className={message.startsWith("デモモード") ? "banner" : "error"}>{message}</p> : null}
+      {message ? <p className={message.includes("デモ") || message.toLowerCase().includes("demo") ? "banner" : "error"}>{message}</p> : null}
       <div className="decision">
         {actions.map((item) => (
           <button
@@ -53,7 +59,7 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
             disabled={pending}
             onClick={() => void run(item.action)}
           >
-            {item.label}
+            {labels[item.action]}
           </button>
         ))}
       </div>

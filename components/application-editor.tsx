@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DynamicForm, toPayload, type FormView } from "@/components/dynamic-form";
-import { fiscalYearLabel } from "@/src/shared/format";
+import { useLocale, useMessages } from "@/components/locale";
+import { translateError, translateFieldErrors } from "@/src/shared/messages";
 
 export function ApplicationEditor({
   id,
@@ -23,6 +24,8 @@ export function ApplicationEditor({
   canSubmit: boolean;
 }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [values, setValues] = useState(initial);
   const [year, setYear] = useState(fiscalYear);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -41,8 +44,8 @@ export function ApplicationEditor({
     const body = (await saved.json().catch(() => ({}))) as { lockVersion?: number; error?: string; fields?: Record<string, string> };
     if (!saved.ok || !body.lockVersion) {
       setPending(false);
-      setErrors(body.fields ?? {});
-      setMessage(body.error ?? "保存できませんでした");
+      setErrors(translateFieldErrors(body.fields ?? {}, Object.fromEntries(ui.order.map((key) => [key, ui.fields[key]?.label ?? key])), locale));
+      setMessage(translateError(body.error ?? m.errorTitle, locale));
       return;
     }
     if (!submit) {
@@ -58,8 +61,8 @@ export function ApplicationEditor({
     const submittedBody = (await submitted.json().catch(() => ({}))) as { error?: string; fields?: Record<string, string> };
     setPending(false);
     if (!submitted.ok) {
-      setErrors(submittedBody.fields ?? {});
-      setMessage(submittedBody.error ?? "申請できませんでした");
+      setErrors(translateFieldErrors(submittedBody.fields ?? {}, Object.fromEntries(ui.order.map((key) => [key, ui.fields[key]?.label ?? key])), locale));
+      setMessage(translateError(submittedBody.error ?? m.errorTitle, locale));
       router.refresh();
       return;
     }
@@ -74,14 +77,14 @@ export function ApplicationEditor({
         void save(true);
       }}
     >
-      <h2>内容</h2>
+      <h2>{m.contents}</h2>
       <div className="field">
-        <label htmlFor="fiscalYear">年度</label>
+        <label htmlFor="fiscalYear">{m.year}</label>
         <select id="fiscalYear" value={year} onChange={(event) => setYear(Number(event.target.value))}>
-          {years.includes(year) ? null : <option value={year}>{fiscalYearLabel(year)}</option>}
+          {years.includes(year) ? null : <option value={year}>{m.fiscalYear(year)}</option>}
           {years.map((item) => (
             <option key={item} value={item}>
-              {fiscalYearLabel(item)}
+              {m.fiscalYear(item)}
             </option>
           ))}
         </select>
@@ -90,11 +93,11 @@ export function ApplicationEditor({
       {message ? <p className="error">{message}</p> : null}
       <div className="form-actions">
         <button className="btn" type="button" disabled={pending} onClick={() => void save(false)}>
-          下書き保存
+          {m.saveDraft}
         </button>
         {canSubmit ? (
           <button className="btn primary" type="submit" disabled={pending}>
-            申請する
+            {m.submit}
           </button>
         ) : null}
       </div>

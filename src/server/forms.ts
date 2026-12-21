@@ -1,6 +1,11 @@
 import Ajv, { type ErrorObject } from "ajv";
 import { AppError } from "./errors";
+import { textOf } from "../shared/text";
 import type { FormSnapshot } from "./types";
+
+function fieldLabel(form: FormSnapshot, key: string): string {
+  return textOf(form.ui.fields[key]?.label, "ja", key);
+}
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 const compiled = new Map<string, ReturnType<Ajv["compile"]>>();
@@ -27,7 +32,7 @@ export function normalizeFormData(form: FormSnapshot, input: unknown): Record<st
       if (raw === "") continue;
       const numeric = typeof raw === "number" ? raw : Number(String(raw).trim());
       if (!Number.isFinite(numeric)) {
-        throw new AppError(`${hint.label}は数値で入力してください`, 400, "validation", { fields: { [key]: `${hint.label}は数値で入力してください` } });
+        throw new AppError(`${fieldLabel(form, key)}は数値で入力してください`, 400, "validation", { fields: { [key]: `${fieldLabel(form, key)}は数値で入力してください` } });
       }
       data[key] = numeric;
       continue;
@@ -35,7 +40,7 @@ export function normalizeFormData(form: FormSnapshot, input: unknown): Record<st
     const text = String(raw).trim();
     if (!text) continue;
     if (hint.widget === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-      throw new AppError(`${hint.label}は日付で入力してください`, 400, "validation", { fields: { [key]: `${hint.label}は日付で入力してください` } });
+      throw new AppError(`${fieldLabel(form, key)}は日付で入力してください`, 400, "validation", { fields: { [key]: `${fieldLabel(form, key)}は日付で入力してください` } });
     }
     data[key] = text;
   }
@@ -77,16 +82,16 @@ function fieldErrors(form: FormSnapshot, errors: ErrorObject[]): FieldErrors {
 }
 
 function labelOf(form: FormSnapshot, key: string): string {
-  return form.ui.fields[key]?.label ?? key;
+  return textOf(form.ui.fields[key]?.label, "ja", key);
 }
 
-export function displayValue(form: FormSnapshot, key: string, value: unknown): string {
+export function displayValue(form: FormSnapshot, key: string, value: unknown, locale: "ja" | "en" = "ja"): string {
   const hint = form.ui.fields[key];
   if (!hint) return value == null ? "" : String(value);
-  if (hint.widget === "checkbox") return value === true ? "はい" : "いいえ";
+  if (hint.widget === "checkbox") return value === true ? (locale === "en" ? "Yes" : "はい") : locale === "en" ? "No" : "いいえ";
   if (value == null || value === "") return "—";
   const option = hint.options?.find((item) => item.value === value);
-  if (option) return option.label;
+  if (option) return textOf(option.label, locale, option.value);
   return String(value);
 }
 
@@ -96,7 +101,7 @@ export function diffData(form: FormSnapshot, before: Record<string, unknown>, af
   const keys = form.ui.order.filter((key) => displayValue(form, key, before[key]) !== displayValue(form, key, after[key]));
   return keys.map((key) => ({
     field: key,
-    label: form.ui.fields[key]?.label ?? key,
+    label: textOf(form.ui.fields[key]?.label, "ja", key),
     before: displayValue(form, key, before[key]),
     after: displayValue(form, key, after[key]),
   }));

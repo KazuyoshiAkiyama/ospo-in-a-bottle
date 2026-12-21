@@ -1,7 +1,9 @@
 id: publication
 version: 1
 applicationType: publication
-label: 公開申請
+label:
+  ja: 公開申請
+  en: Publication request
 form: publication.json
 transitions:
   - from: draft

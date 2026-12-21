@@ -4,23 +4,83 @@
   "schema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["title", "eventName", "talkTitle", "abstract"],
+    "required": [
+      "title",
+      "eventName",
+      "talkTitle",
+      "abstract"
+    ],
     "properties": {
-      "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-      "eventName": { "type": "string", "minLength": 1, "maxLength": 120 },
-      "eventUrl": { "type": "string", "maxLength": 300 },
-      "talkTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
-      "abstract": { "type": "string", "minLength": 1, "maxLength": 4000 }
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "eventName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "eventUrl": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "talkTitle": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "abstract": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      }
     }
   },
   "ui": {
-    "order": ["title", "eventName", "eventUrl", "talkTitle", "abstract"],
+    "order": [
+      "title",
+      "eventName",
+      "eventUrl",
+      "talkTitle",
+      "abstract"
+    ],
     "fields": {
-      "title": { "label": "件名", "widget": "text" },
-      "eventName": { "label": "イベント名", "widget": "text" },
-      "eventUrl": { "label": "URL", "widget": "text" },
-      "talkTitle": { "label": "発表タイトル", "widget": "text" },
-      "abstract": { "label": "概要", "widget": "textarea" }
+      "title": {
+        "label": {
+          "ja": "件名",
+          "en": "Title"
+        },
+        "widget": "text"
+      },
+      "eventName": {
+        "label": {
+          "ja": "イベント名",
+          "en": "Event name"
+        },
+        "widget": "text"
+      },
+      "eventUrl": {
+        "label": {
+          "ja": "URL",
+          "en": "URL"
+        },
+        "widget": "text"
+      },
+      "talkTitle": {
+        "label": {
+          "ja": "発表タイトル",
+          "en": "Talk title"
+        },
+        "widget": "text"
+      },
+      "abstract": {
+        "label": {
+          "ja": "概要",
+          "en": "Summary"
+        },
+        "widget": "textarea"
+      }
     }
   }
 }

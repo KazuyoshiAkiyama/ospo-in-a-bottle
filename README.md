@@ -1,26 +1,24 @@
 # OSPO in a Bottle
 
-オープンソース窓口（OSPO）の申請ポータルです。貢献申請と公開申請を、上長・OSPO・法務の順に処理します。協賛金と展示費は会計から受け取った記録として取り込みます。予算の管理はしません。
+オープンソース窓口（OSPO）の申請ポータルです。貢献申請と公開申請を、上長・OSPO・法務の順に処理します。事前審査、資格、研修、問い合わせ、イベント、金額の取込、年度の写し、プロジェクト指標までを、アプリと PostgreSQL だけで扱います。予算の管理はしません。
 
-ローカルではアプリと PostgreSQL の2コンテナだけです。設定なしで起動します。
+## ローカルですぐ動かす
 
-## 起動
-
-Docker があれば、これだけです。
+Docker と Make があれば、デモはこれだけです。
 
 ```bash
-docker compose up --build
+make demo
 ```
 
-ブラウザで <http://localhost:3000> を開きます。初回はイメージのビルドと初期データの投入で少し待ちます。
+`make demo` は `.env` が無ければランダムな `POSTGRES_PASSWORD` を書き、デモモードとデモデータの投入を明示して起動します。パスワードは `docker-compose.yml` には書きません。ブラウザで <http://localhost:3000> を開きます。
 
-止めるときは `docker compose down` です。データは残ります。最初からやり直すときは `docker compose down -v` です。
+デモを使わない起動は、`.env.example` を `.env` にコピーして `POSTGRES_PASSWORD` を自分で決め、`docker compose up --build` です。この起動ではデモモードはオフで、空のデータベースにデモの利用者は入りません。
+
+止めるときは `docker compose down` です。データは残ります。最初からやり直すときは `docker compose down -v` です。既にあるデータベースのボリュームを使うときは、`.env` のパスワードを、そのボリュームを作ったときの値に合わせてください。
 
 ## デモの入り方
 
-初期状態はデモモードです。画面に「デモモード」と出ます。ログイン画面で名前を選ぶと、そのロールで入れます。画面上部のボタンでいつでも切り替えられ、申請から承認までを一人で進められます。自分の申請を自分で判断したときは、止めずに警告だけ出します。Azure VM の本番 profile ではデモモードを切り、このデモデータは入れません。
-
-本番では設定のデモモードをオフにします。ロールの切替は消え、各人は利用者に割り当てたロールだけを持ちます。管理者は設定画面で複数のロールを割り当てられます。申請者は、ほかのロールを持っていても、自分の申請を承認できません。
+`make demo` のときだけ、画面に「デモモード」と出ます。ログイン画面で名前を選ぶと、そのロールで入れます。画面上部のボタンで切り替えられ、申請から承認までを一人で進められます。自分の申請を自分で判断したときは、止めずに警告だけ出します。
 
 | 名前 | ロール | メール |
 | --- | --- | --- |
@@ -30,9 +28,11 @@ docker compose up --build
 | 高橋 葵 | 法務 | takahashi@example.com |
 | 山田 一郎 | 管理者 | yamada@example.com |
 
-パスワードログインも使えます。初期パスワードは `demo` です。変えたいときは `DEV_LOGIN_PASSWORD` をアプリの環境変数に渡して、空のデータベースで起動してください。
+パスワードログインも使えます。初期パスワードは `demo` です。変えたいときは `DEV_LOGIN_PASSWORD` を渡します。
 
-このログインはローカル用です。外に出すときは `config/auth.yaml` の `provider` を `oidc` にし、`issuer` と `clientId` を入れます。クライアントシークレットは環境変数 `OIDC_CLIENT_SECRET`（名前は `clientSecretEnv` で変更できます）です。リダイレクトURLは `http://localhost:3000/api/auth/oidc/callback` で、公開時の基底URLは `APP_BASE_URL` で指定します。登録済みのメールアドレスだけが入れます。
+この名前ログインは開発用です。`config/auth.yaml` の `provider` はローカルでは `dev` のままです。本番の Azure VM では、このファイルを `deploy/azure-vm/config/auth.prod.yaml` で置き換え、`provider: oidc` にします。`issuer` と `clientId` は IdP の値です。クライアントシークレットは環境変数 `OIDC_CLIENT_SECRET` だけに置きます。`provider` が `oidc` のあいだは、値が空でも開発用の名前ログインには戻りません。リダイレクトURLは `/api/auth/oidc/callback` で、公開時の基底URLは `APP_BASE_URL` です。登録済みのメールアドレスだけが入れます。
+
+出荷時の `config/settings.yaml` は `demoMode: false` です。デモモードを出すのは `OSPO_DEMO_MODE=true` のときだけです。デモの利用者と申請を入れるのは `OSPO_SEED_DEMO=true` のときだけです。既に利用者がいるデータベースは、投入処理が書き換えません。
 
 ## 申請の流れ
 
@@ -43,7 +43,7 @@ docker compose up --build
 
 差戻しは同じ申請の新しい版を作ります。申請者が直して再申請すると、変更点が詳細画面に出ます。古いロックのまま二重に承認することはできません。
 
-初期データに、下書き・各審査中・差戻し・完了・参照のみの旧年度が入っています。公開申請と、初めての貢献申請は、OSPO が登録した必須研修の受講記録がないと提出できません。有効な貢献者資格がある初回の貢献は、研修を免除します。
+デモデータには、下書き・各審査中・差戻し・完了・参照のみの旧年度が入っています。公開申請と、初めての貢献申請は、OSPO が登録した必須研修の受講記録がないと提出できません。有効な貢献者資格がある初回の貢献は、研修を免除します。
 
 事前承認のプロジェクトと有効な資格があれば、範囲内の貢献は申請ではなく届け出です。条件を満たさないときは、内容を引き継いだ貢献申請の下書きに切り替わります。貢献禁止のプロジェクトは、禁止の理由を出して提出を止めます。問い合わせは OSPO が申請の下書きに変換できます。下書きの申請者は依頼者で、変換した人は監査ログに残ります。参加・登壇・スポンサーも同じ窓口です。開発者がイベントを推薦し、OSPO が公開します。法務へ回すかは OSPO が申請ごとに決めます。スポンサーと展示だけ、設定で最初から法務必須にもできます。承認のあと、申請者が事後報告を書くと完了します。
 
@@ -57,22 +57,50 @@ OSPO が手入力するか、CSV で取り込みます。画面の「サンプ�
 
 ## 年度
 
-初期値は4月始まり、保持5年、デモモードはオンです。いまの年度から5年分は更新でき、それより前は消さずに参照のみになります。変更は管理者の設定画面から行い、以降の新しい申請に反映されます。デモモードのオンとオフは保存した直後に反映されます。初期値のファイルは `config/settings.yaml` です。
+初期値は4月始まり、保持5年、デモモードはオフです。いまの年度から5年分は更新でき、それより前は消さずに参照のみになります。変更は管理者の設定画面から行い、以降の新しい申請に反映されます。初期値のファイルは `config/settings.yaml` です。初回起動のときだけデータベースにコピーされます。
 
-## 経路とフォームを変える
+## 設定で変える
 
-コードを変えずにファイルを差し替えます。
+コードを変えずに `config/` を差し替えます。
 
-- `config/workflows/*.yaml` … 状態と遷移。`guard` で上長の要否と法務の要否を切り替えます。
-- `config/forms/*.json` … JSON Schema と画面のラベル。
+- `config/workflows/*.yaml` … 状態と遷移。`guard` は名前付きで、`managerRequired`、`managerSkipped`、`legalRequired`、`legalSkipped`、`always` です。式は書きません。`label` は申請種別の表示名です。
+- `config/forms/*.json` … JSON Schema と画面のラベル。`label`、`placeholder`、`help`、選択肢の `label` を置けます。
+- `config/settings.yaml` … 保持年数、年度の開始月、承認の要否、研修、事前審査、イベント。
 - `config/import-profiles/default.yaml` … CSVの列名。
-- `config/plugins.yaml` … 通知は `log`。年度の写しの保管先は `archive` で、`local-dir`（既定）、`azure-blob`、`sharepoint` から選びます。
 - `config/templates/` … 書き出しの Excel と Word。列と見出しは `export.yaml` です。
 - `config/project-insight.yaml` … 指標の取得先、しきい値、キャッシュ、上限、再試行。
 - `config/project-review.yaml` … 注意を再審査にするかどうか。
-- `config/auth.yaml` … `dev` または `oidc`。
+- `config/plugins.yaml` … 通知は `log`。年度の写しの保管先は `archive` です。
+- `config/auth.yaml` … 開発は `dev`。本番の OIDC は `deploy/azure-vm/config/auth.prod.yaml` です。
 
 申請を作った時点の経路とフォームは、その申請に写して保存します。あとからファイルを変えても、進行中の申請は変わりません。
+
+## 表示言語
+
+画面右上の `JA / EN` で日本語と英語を切り替えます。選んだ言語は Cookie `ospo_lang` とブラウザの localStorage に残り、再読み込みしても続きます。初期値は日本語です。
+
+ワークフローの `label` と、フォームの `label` / `placeholder` / `help` / 選択肢の `label` は、次のどちらかで書けます。
+
+```yaml
+label: 公開申請
+```
+
+```yaml
+label:
+  ja: 公開申請
+  en: Publication request
+```
+
+片方だけのマップも読めます。その言語が空なら、もう一方を出します。文字列だけの組織設定も、これまでどおり動きます。画面の固定文言はアプリ側の辞書です。書き出しとサーバーの検証メッセージは日本語のままです。
+
+## 差し替え口
+
+通知、保管先、指標、リポジトリ参照の差し込み口は `src/plugins/types.ts` にあります。
+
+- 通知は `config/plugins.yaml` の `notifier` です。同梱は `log` だけです。Slack / Teams は入っていません。
+- 年度の写しの保管先は `ArchiveTarget` です。`local-dir`（既定）、`azure-blob`、`sharepoint` から選びます。
+- プロジェクト指標は読み取り専用の `ProjectInsightProvider` です。リポジトリ参照とは別です。取得先のオンとオフは `config/project-insight.yaml` です。
+- 認証は開発の名前ログイン、本番の OIDC、公開先のサインインを分けています。
 
 ## 書き出しと年度アーカイブ
 
@@ -92,18 +120,19 @@ OSPO と管理者は、申請の一覧と詳細から Excel、CSV、JSON を書�
 
 Scorecard が 2.0 以上下がったとき、CVSS 9.0 以上または critical の脆弱性があるとき、最終更新から 365 日以上たっているときは、スナップショットの `warnings` に残り、同じトランザクションで `ProjectInsightDegraded` を記録します。画面の一覧、詳細、ホームの「プロジェクトの注意」に出ます。再審査にするかは `config/project-review.yaml` の `rereview.*.enabled` だけが決めます。既定ではどれも注意の表示だけで、再審査にはしません。取得が 5 回続くか 60 分失敗し続けると `ProjectInsightFetchFailed` を記録します。
 
-通知、指標、リポジトリ参照の差し込み口は `src/plugins/types.ts` にあります。指標の取得はリポジトリ参照とは別です。Slack / Teams は入っていません。Scorecard、deps.dev、GitHub、OSV、licensee の確認はモックです。
+デモデータでは、健全なプロジェクトと、注意のあるプロジェクトの両方を出します。Scorecard、deps.dev、GitHub、OSV、licensee の確認はモックです。
 
 ## テスト
 
-Node.js 22 です。データベースは使いません。
+Node.js 22 です。テストはメモリ上のデータベースを使います。
 
 ```bash
 npm install
 npm test
+npx tsc --noEmit
 ```
 
-ワークフローの遷移、差戻しと再申請、権限、古いロックでの二重承認、デモモードを切ったときのロールと自己承認の拒否、CSVのエラーと重複、本番用のデモ無効と Cookie の Secure、Excel / Word の書き出し、年度の写しと監査ダイジェスト、プロジェクト指標のしきい値と再審査の切り替えを見ています。Azure Blob、SharePoint、Scorecard、deps.dev、GitHub、OSV、licensee はモックです。
+ワークフローの遷移、差戻しと再申請、権限、古いロックでの二重承認、デモモードを切ったときのロールと自己承認の拒否、CSVのエラーと重複、出荷時のデモモードとデモ投入がオフであること、明示したデモの投入、Cookie の Secure、Excel / Word の書き出し、年度の写しと監査ダイジェスト、プロジェクト指標のしきい値と再審査の切り替え、表示言語と設定ファイルの ja/en マップを見ています。Azure Blob、SharePoint、Scorecard、deps.dev、GitHub、OSV、licensee はモックです。
 
 ## 構成
 
@@ -120,7 +149,7 @@ Redis、オブジェクトストレージ、メッセージブローカー、Key
 
 本番では次のようになります。
 
-- 認証は OIDC です。`provider: oidc` のあいだは、issuer が空でも開発用の名前ログインには戻りません。
+- 認証は OIDC です。`deploy/azure-vm/config/auth.prod.yaml` の `provider: oidc` のあいだは、issuer が空でも開発用の名前ログインには戻りません。ローカルの `config/auth.yaml` は `dev` のままです。
 - `OSPO_DEMO_MODE=false` でデモモードはオフです。設定画面でオンにしても、この環境変数が優先されます。
 - `OSPO_SEED_DEMO=false` と OIDC では、空のデータベースにデモの利用者と申請を入れません。
 - `APP_BASE_URL` が `https://` のときは、Cookie に Secure が付きます。compose は `COOKIE_SECURE=true` も渡します。

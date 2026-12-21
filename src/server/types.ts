@@ -56,11 +56,11 @@ export type FormSnapshot = {
     fields: Record<
       string,
       {
-        label: string;
+        label: string | { ja?: string; en?: string };
         widget: FieldWidget;
-        placeholder?: string;
-        help?: string;
-        options?: { value: string; label: string }[];
+        placeholder?: string | { ja?: string; en?: string };
+        help?: string | { ja?: string; en?: string };
+        options?: { value: string; label: string | { ja?: string; en?: string } }[];
       }
     >;
   };

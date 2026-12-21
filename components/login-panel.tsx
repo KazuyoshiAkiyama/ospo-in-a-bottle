@@ -1,18 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { ROLE_LABEL } from "@/src/shared/labels";
+import { useLocale, useMessages } from "@/components/locale";
+import { translateError } from "@/src/shared/messages";
 
 export function LoginPanel({
   people,
   failed,
 }: {
-  people: { id: string; name: string; role: string; department: string }[];
+  people: { id: string; name: string; role: string; roleLabel: string; department: string }[];
   failed: boolean;
 }) {
+  const m = useMessages();
+  const locale = useLocale();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState(failed ? "ログインできませんでした" : "");
+  const [message, setMessage] = useState(failed ? m.loginFailed : "");
   const [pending, setPending] = useState(false);
 
   async function enter(body: Record<string, string>) {
@@ -26,7 +29,7 @@ export function LoginPanel({
     const payload = (await response.json().catch(() => ({}))) as { error?: string };
     if (!response.ok) {
       setPending(false);
-      setMessage(payload.error ?? "ログインできませんでした");
+      setMessage(translateError(payload.error ?? m.loginFailed, locale));
       return;
     }
     window.location.href = "/";
@@ -41,7 +44,7 @@ export function LoginPanel({
             <br />
             <small>{person.department}</small>
           </span>
-          <span>{ROLE_LABEL[person.role]}</span>
+          <span>{person.roleLabel}</span>
         </button>
       ))}
       <form
@@ -52,15 +55,15 @@ export function LoginPanel({
         }}
       >
         <div className="field">
-          <label htmlFor="email">メールアドレス</label>
+          <label htmlFor="email">{m.email}</label>
           <input id="email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="password">パスワード</label>
+          <label htmlFor="password">{m.password}</label>
           <input id="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
         </div>
         <button className="btn" type="submit" disabled={pending}>
-          パスワードで入る
+          {m.passwordLogin}
         </button>
       </form>
       {message ? <p className="error">{message}</p> : null}

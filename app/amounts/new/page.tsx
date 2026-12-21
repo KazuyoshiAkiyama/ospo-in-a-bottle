@@ -2,16 +2,19 @@ import Link from "next/link";
 import { AmountForm } from "@/components/amount-form";
 import { canWriteAmounts } from "@/src/server/amounts";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
+import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
+import { messages } from "@/src/shared/messages";
 
 export default async function NewAmountPage() {
   const actor = await requireActor();
+  const m = messages(await getLocale());
   if (!canWriteAmounts(actor)) {
     return (
       <>
-        <h1>金額の手入力</h1>
-        <p>登録できるのは OSPO と管理者です。</p>
+        <h1>{m.manualAmountTitle}</h1>
+        <p>{m.amountsWriters}</p>
       </>
     );
   }
@@ -21,9 +24,9 @@ export default async function NewAmountPage() {
   return (
     <>
       <p className="eyebrow">
-        <Link href="/amounts">金額</Link>
+        <Link href="/amounts">{m.amounts}</Link>
       </p>
-      <h1>手入力</h1>
+      <h1>{m.manualEntry}</h1>
       <div style={{ maxWidth: 640, marginTop: 16 }}>
         <AmountForm years={years} defaultYear={years.includes(current) ? current : years[0]} />
       </div>

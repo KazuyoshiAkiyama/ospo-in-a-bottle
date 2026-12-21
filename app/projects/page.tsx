@@ -1,47 +1,53 @@
 import Link from "next/link";
 import { ProjectForm } from "@/components/prereview-forms";
+import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { listProjects } from "@/src/server/prereview";
 import { hasRole } from "@/src/server/workflow";
+import { messages, projectStatusLabel, tierLabel, warningText } from "@/src/shared/messages";
 
 export default async function ProjectsPage() {
   const actor = await requireActor();
+  const locale = await getLocale();
+  const m = messages(locale);
   const projects = await listProjects(actor);
   const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
   return (
     <>
-      <h1>プロジェクト</h1>
-      <p className="lede">貢献先の審査状況です。事前承認なら、条件を満たす貢献は届け出で足ります。</p>
+      <h1>{m.projects}</h1>
+      <p className="lede">{m.projectsLede}</p>
       {ospo ? (
         <div style={{ marginTop: 16 }}>
           <ProjectForm />
         </div>
       ) : null}
       <section className="card" style={{ marginTop: 16 }}>
-        <h2>一覧</h2>
-        {projects.length === 0 ? <p className="muted">まだ登録がありません。</p> : null}
+        <h2>{m.list}</h2>
+        {projects.length === 0 ? <p className="muted">{m.empty}</p> : null}
         {projects.length > 0 ? (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>名前</th>
-                  <th>ティア</th>
-                  <th>状態</th>
-                  <th>期限</th>
-                  <th>注意</th>
+                  <th>{m.name}</th>
+                  <th>{m.tier}</th>
+                  <th>{m.status}</th>
+                  <th>{m.due}</th>
+                  <th>{m.warnings}</th>
                 </tr>
               </thead>
               <tbody>
                 {projects.map((project) => (
                   <tr key={project.id}>
-                    <td>
+                    <td data-label={m.name}>
                       <Link href={`/projects/${project.id}`}>{project.name}</Link>
                     </td>
-                    <td>{project.tierLabel}</td>
-                    <td>{project.statusLabel}</td>
-                    <td>{project.expiresOn ?? "—"}</td>
-                    <td>{project.warnings.length > 0 ? project.warnings.map((item) => item.message).join(" / ") : "—"}</td>
+                    <td data-label={m.tier}>{tierLabel(project.tier, locale)}</td>
+                    <td data-label={m.status}>{projectStatusLabel(project.effectiveStatus, locale)}</td>
+                    <td data-label={m.due}>{project.expiresOn ?? m.dash}</td>
+                    <td data-label={m.warnings}>
+                      {project.warnings.length > 0 ? project.warnings.map((item) => warningText(item.message, locale)).join(" / ") : m.dash}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -8,10 +8,14 @@ import { RenewButton } from "@/components/renew-button";
 import { getApplication } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
 import { yearChoices } from "@/src/server/fiscal";
+import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
 import { hasRole } from "@/src/server/workflow";
-import { fiscalYearLabel, formatDateTime } from "@/src/shared/format";
+import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
+import { formatDateTime } from "@/src/shared/format";
+import { actionLabel, messages, routeText, statusLabel, stepLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
+import { textOf } from "@/src/shared/text";
 
 export default async function ApplicationPage({
   params,
@@ -21,6 +25,8 @@ export default async function ApplicationPage({
   searchParams: Promise<{ version?: string }>;
 }) {
   const actor = await requireActor();
+  const locale = await getLocale();
+  const m = messages(locale);
   const { id } = await params;
   const query = await searchParams;
   const version = query.version ? Number(query.version) : undefined;
@@ -44,89 +50,96 @@ export default async function ApplicationPage({
     return (
       <>
         <p className="eyebrow">
-          <Link href="/applications">申請</Link>
+          <Link href="/applications">{m.applications}</Link>
         </p>
         <div className="page-head">
           <h1>{detail.title}</h1>
-          <Badge status={detail.status}>{detail.statusLabel}</Badge>
+          <Badge status={detail.status}>{statusLabel(detail.status, locale)}</Badge>
         </div>
-        <p className="muted">
-          {detail.typeLabel} · {fiscalYearLabel(detail.fiscalYear)} · {detail.applicant.name} · 上長 {detail.manager.name}
+        <p className="meta">
+          <span>{typeLabel(detail.type, locale)}</span>
+          <span>{m.fiscalYear(detail.fiscalYear)}</span>
+          <span>{detail.applicant.name}</span>
+          <span>
+            {m.roleManager} {detail.manager.name}
+          </span>
         </p>
-        <p className="muted">経路: {detail.route}</p>
+        <p className="muted">{routeText(detail.policy, locale)}</p>
         {hasRole(actor, "ospo") || hasRole(actor, "admin") ? (
           <ExportLinks
             links={[
-              { href: `/api/applications/${detail.id}/export?format=docx`, label: "Word" },
-              { href: `/api/applications/${detail.id}/export?format=xlsx`, label: "Excel" },
-              { href: `/api/applications/${detail.id}/export?format=csv`, label: "CSV" },
-              { href: `/api/applications/${detail.id}/export?format=json`, label: "JSON" },
+              { href: `/api/applications/${detail.id}/export?format=docx`, label: m.exportWord },
+              { href: `/api/applications/${detail.id}/export?format=xlsx`, label: m.exportExcel },
+              { href: `/api/applications/${detail.id}/export?format=csv`, label: m.exportCsv },
+              { href: `/api/applications/${detail.id}/export?format=json`, label: m.exportJson },
             ]}
           />
         ) : null}
         <p className="banner">
-          研修: {detail.training.label}
+          {m.trainingStatus}: {trainingLabel(detail.training.state, locale)}
           {detail.training.guideUrl ? (
             <>
               {" "}
-              <a href={detail.training.guideUrl}>案内</a>
+              <a href={detail.training.guideUrl}>{m.guide}</a>
             </>
           ) : null}
         </p>
         {detail.eventId ? (
           <p className="muted">
-            対象のイベント: <Link href={`/events/${detail.eventId}`}>イベントを開く</Link>
+            {m.eventTarget}: <Link href={`/events/${detail.eventId}`}>{m.openEvent}</Link>
           </p>
         ) : null}
         {detail.sourceTicketId ? (
           <p className="muted">
-            元の問い合わせ: <Link href={`/tickets/${detail.sourceTicketId}`}>チケットを開く</Link>
+            {m.sourceTicket}: <Link href={`/tickets/${detail.sourceTicketId}`}>{m.openTicket}</Link>
           </p>
         ) : null}
         {detail.renewedFrom ? (
           <p className="muted">
-            再申請元: <Link href={`/applications/${detail.renewedFrom}`}>元の申請</Link>
+            {m.renewedFrom}: <Link href={`/applications/${detail.renewedFrom}`}>{m.originalApplication}</Link>
           </p>
         ) : null}
         {detail.status === "completed" && actor.id === detail.applicant.id ? <RenewButton id={detail.id} /> : null}
         <ol className="steps">
           {detail.steps.map((step) => (
             <li key={step.key} className={step.state}>
-              {step.label}
+              {stepLabel(step.key, locale)}
             </li>
           ))}
         </ol>
-        {detail.fiscalYearLocked ? <p className="banner locked">この年度は参照のみです。変更や承認はできません。</p> : null}
+        {detail.fiscalYearLocked ? <p className="banner locked">{m.yearLocked}</p> : null}
         {detail.viewingVersion !== detail.currentVersion ? (
-          <p className="banner">版{detail.viewingVersion}を表示しています。最新は版{detail.currentVersion}です。</p>
+          <p className="banner">{m.viewingVersion(detail.viewingVersion, detail.currentVersion)}</p>
         ) : null}
-        {detail.status === "returned" && returned?.comment ? <p className="banner">差戻し: {returned.comment}</p> : null}
-        {settings.demoMode && actor.id === detail.applicant.id && review.length > 0 ? (
-          <p className="banner">デモモードです。自分の申請でも判断できます。</p>
+        {detail.status === "returned" && returned?.comment ? (
+          <p className="banner">
+            {m.returnedNote}: {returned.comment}
+          </p>
         ) : null}
+        {settings.demoMode && actor.id === detail.applicant.id && review.length > 0 ? <p className="banner">{m.demoSelfReview}</p> : null}
         {review.length > 0 ? <DecisionBar key={`${detail.lockVersion}-${detail.status}`} id={detail.id} lockVersion={detail.lockVersion} actions={review} /> : null}
         {detail.versions.length > 1 ? (
-          <div className="versions" aria-label="版">
+          <div className="versions" aria-label={m.versions}>
             {detail.versions.map((item) => (
               <Link
                 key={item.number}
                 href={item.number === detail.currentVersion ? `/applications/${detail.id}` : `/applications/${detail.id}?version=${item.number}`}
                 aria-current={item.number === detail.viewingVersion}
               >
-                版{item.number}
+                {m.versionN(item.number)}
               </Link>
             ))}
           </div>
         ) : null}
         {detail.viewingVersion > 1 ? (
           <section className="card">
-            <h2>版{detail.viewingVersion - 1}からの変更</h2>
-            {detail.diff.length === 0 ? <p className="muted">まだ変更はありません。</p> : null}
+            <h2>{m.changesFrom(detail.viewingVersion - 1)}</h2>
+            {detail.diff.length === 0 ? <p className="muted">{m.noChanges}</p> : null}
             {detail.diff.map((change) => (
               <div className="diff-row" key={change.field}>
-                <strong>{change.label}</strong>
-                <s>{change.before}</s>
-                <span>{change.after}</span>
+                <strong>{textOf(detail.form.ui.fields[change.field]?.label, locale, change.field)}</strong>
+                <s>{localizeDisplayValue(detail.form.ui.fields[change.field], change.before, locale)}</s>
+                <span>{localizeDisplayValue(detail.form.ui.fields[change.field], change.after, locale)}</span>
               </div>
             ))}
           </section>
@@ -135,7 +148,7 @@ export default async function ApplicationPage({
           <ApplicationEditor
             key={`${detail.lockVersion}-${detail.viewingVersion}`}
             id={detail.id}
-            ui={detail.form.ui}
+            ui={localizeFormUi(detail.form.ui, locale)}
             initial={initial}
             fiscalYear={detail.fiscalYear}
             years={years}
@@ -144,25 +157,25 @@ export default async function ApplicationPage({
           />
         ) : (
           <section className="card">
-            <h2>内容</h2>
+            <h2>{m.contents}</h2>
             <dl className="facts">
               {detail.fields.map((field) => (
                 <div key={field.key} style={{ display: "contents" }}>
-                  <dt>{field.label}</dt>
-                  <dd>{field.value}</dd>
+                  <dt>{textOf(detail.form.ui.fields[field.key]?.label, locale, field.key)}</dt>
+                  <dd>{localizeDisplayValue(detail.form.ui.fields[field.key], field.value, locale)}</dd>
                 </div>
               ))}
             </dl>
           </section>
         )}
         <section className="card" style={{ marginTop: 16 }}>
-          <h2>履歴</h2>
+          <h2>{m.history}</h2>
           <ol className="history">
             {detail.history.map((item) => (
               <li key={item.id}>
                 <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
                 <div>
-                  <strong>{item.actorName}</strong> {item.label}
+                  <strong>{item.actorName}</strong> {actionLabel(item.action, locale)}
                   {item.comment ? <p style={{ margin: "4px 0 0" }}>{item.comment}</p> : null}
                 </div>
               </li>
@@ -173,7 +186,7 @@ export default async function ApplicationPage({
     );
   } catch (error) {
     if (error instanceof AppError && error.status === 404) notFound();
-    if (error instanceof AppError && error.status === 403) return <p>この申請を見る権限がありません。</p>;
+    if (error instanceof AppError && error.status === 403) return <p>{m.forbiddenView}</p>;
     throw error;
   }
 }

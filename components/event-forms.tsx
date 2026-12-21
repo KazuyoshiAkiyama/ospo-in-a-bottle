@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLocale, useMessages } from "@/components/locale";
+import { translateError } from "@/src/shared/messages";
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string; id?: string }> {
   const response = await fetch(url, {
@@ -15,6 +17,8 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
 
 export function EventRecommendForm({ publish }: { publish: boolean }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [startsOn, setStartsOn] = useState("");
@@ -29,7 +33,7 @@ export function EventRecommendForm({ publish }: { publish: boolean }) {
     const result = await post("/api/events", { title, url, startsOn, location });
     setPending(false);
     if (!result.ok || !result.id) {
-      setMessage(result.error ?? "保存できませんでした");
+      setMessage(translateError(result.error ?? m.saveFailed, locale));
       return;
     }
     router.push(`/events/${result.id}`);
@@ -38,9 +42,9 @@ export function EventRecommendForm({ publish }: { publish: boolean }) {
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2>{publish ? "イベントを公開" : "イベントを推薦"}</h2>
+      <h2>{publish ? m.eventPublish : m.eventRecommend}</h2>
       <div className="field">
-        <label htmlFor="eventTitle">イベント名</label>
+        <label htmlFor="eventTitle">{m.eventName}</label>
         <input id="eventTitle" value={title} onChange={(event) => setTitle(event.target.value)} required />
       </div>
       <div className="field">
@@ -48,16 +52,16 @@ export function EventRecommendForm({ publish }: { publish: boolean }) {
         <input id="eventUrl" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" required />
       </div>
       <div className="field">
-        <label htmlFor="eventStarts">開催日</label>
+        <label htmlFor="eventStarts">{m.date}</label>
         <input id="eventStarts" type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="eventLocation">場所</label>
+        <label htmlFor="eventLocation">{m.location}</label>
         <input id="eventLocation" value={location} onChange={(event) => setLocation(event.target.value)} />
       </div>
       {message ? <p className="error">{message}</p> : null}
       <button className="btn primary" type="submit" disabled={pending}>
-        {publish ? "公開する" : "推薦する"}
+        {publish ? m.publish : m.recommend}
       </button>
     </form>
   );
@@ -65,6 +69,8 @@ export function EventRecommendForm({ publish }: { publish: boolean }) {
 
 export function EventActions({ eventId, status }: { eventId: string; status: string }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -74,7 +80,7 @@ export function EventActions({ eventId, status }: { eventId: string; status: str
     const result = await post(`/api/events/${eventId}`, { action });
     setPending(false);
     if (!result.ok) {
-      setMessage(result.error ?? "操作できませんでした");
+      setMessage(translateError(result.error ?? m.actionFailed, locale));
       return;
     }
     router.refresh();
@@ -85,16 +91,16 @@ export function EventActions({ eventId, status }: { eventId: string; status: str
       {status === "candidate" ? (
         <>
           <button className="btn primary" type="button" disabled={pending} onClick={() => void run("publish")}>
-            公開する
+            {m.publish}
           </button>
           <button className="btn" type="button" disabled={pending} onClick={() => void run("reject")}>
-            不採用
+            {m.rejectEvent}
           </button>
         </>
       ) : null}
       {status === "published" ? (
         <button className="btn" type="button" disabled={pending} onClick={() => void run("archive")}>
-          終了にする
+          {m.archiveEvent}
         </button>
       ) : null}
       {message ? <p className="error">{message}</p> : null}

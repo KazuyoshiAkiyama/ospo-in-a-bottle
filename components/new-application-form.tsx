@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DynamicForm, defaultValues, toPayload, type FormView } from "@/components/dynamic-form";
-import { fiscalYearLabel } from "@/src/shared/format";
+import { useLocale, useMessages } from "@/components/locale";
+import { translateError, translateFieldErrors } from "@/src/shared/messages";
 
 export function NewApplicationForm({
   type,
@@ -23,6 +24,8 @@ export function NewApplicationForm({
   initial?: Record<string, string>;
 }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const [values, setValues] = useState(() => ({ ...defaultValues(ui), ...initial }));
   const [fiscalYear, setFiscalYear] = useState(defaultYear);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -41,8 +44,8 @@ export function NewApplicationForm({
     const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string; fields?: Record<string, string> };
     setPending(false);
     if (!response.ok || !body.id) {
-      setErrors(body.fields ?? {});
-      setMessage(body.error ?? "保存できませんでした");
+      setErrors(translateFieldErrors(body.fields ?? {}, Object.fromEntries(ui.order.map((key) => [key, ui.fields[key]?.label ?? key])), locale));
+      setMessage(translateError(body.error ?? m.errorTitle, locale));
       return;
     }
     router.push(`/applications/${body.id}`);
@@ -57,13 +60,13 @@ export function NewApplicationForm({
         void send(true);
       }}
     >
-      <p className="muted">経路: {route}</p>
+      <p className="muted">{route}</p>
       <div className="field">
-        <label htmlFor="fiscalYear">年度</label>
+        <label htmlFor="fiscalYear">{m.year}</label>
         <select id="fiscalYear" value={fiscalYear} onChange={(event) => setFiscalYear(Number(event.target.value))}>
           {years.map((year) => (
             <option key={year} value={year}>
-              {fiscalYearLabel(year)}
+              {m.fiscalYear(year)}
             </option>
           ))}
         </select>
@@ -72,10 +75,10 @@ export function NewApplicationForm({
       {message ? <p className="error">{message}</p> : null}
       <div className="form-actions">
         <button className="btn" type="button" disabled={pending} onClick={() => void send(false)}>
-          下書き保存
+          {m.saveDraft}
         </button>
         <button className="btn primary" type="submit" disabled={pending}>
-          申請する
+          {m.submit}
         </button>
       </div>
     </form>

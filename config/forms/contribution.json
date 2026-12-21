@@ -4,18 +4,52 @@
   "schema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["title", "projectName", "contributionType", "description", "purpose"],
+    "required": [
+      "title",
+      "projectName",
+      "contributionType",
+      "description",
+      "purpose"
+    ],
     "properties": {
-      "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-      "projectName": { "type": "string", "minLength": 1, "maxLength": 120 },
-      "repositoryUrl": { "type": "string", "maxLength": 300 },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "projectName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "repositoryUrl": {
+        "type": "string",
+        "maxLength": 300
+      },
       "contributionType": {
         "type": "string",
-        "enum": ["bugfix", "feature", "docs", "other"]
+        "enum": [
+          "bugfix",
+          "feature",
+          "docs",
+          "other"
+        ]
       },
-      "description": { "type": "string", "minLength": 1, "maxLength": 4000 },
-      "purpose": { "type": "string", "minLength": 1, "maxLength": 4000 },
-      "estimatedHours": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "purpose": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "estimatedHours": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000
+      }
     }
   },
   "ui": {
@@ -29,22 +63,113 @@
       "purpose"
     ],
     "fields": {
-      "title": { "label": "件名", "widget": "text", "placeholder": "例: READMEの誤記を直す" },
-      "projectName": { "label": "プロジェクト名", "widget": "text", "placeholder": "例: example-cli" },
-      "repositoryUrl": { "label": "リポジトリURL", "widget": "text", "placeholder": "https://" },
+      "title": {
+        "label": {
+          "ja": "件名",
+          "en": "Title"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "例: READMEの誤記を直す",
+          "en": "Example: fix a README typo"
+        }
+      },
+      "projectName": {
+        "label": {
+          "ja": "プロジェクト名",
+          "en": "Project name"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "例: example-cli",
+          "en": "Example: example-cli"
+        }
+      },
+      "repositoryUrl": {
+        "label": {
+          "ja": "リポジトリURL",
+          "en": "Repository URL"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "https://",
+          "en": "https://"
+        }
+      },
       "contributionType": {
-        "label": "貢献の種類",
+        "label": {
+          "ja": "貢献の種類",
+          "en": "Contribution type"
+        },
         "widget": "select",
         "options": [
-          { "value": "bugfix", "label": "不具合修正" },
-          { "value": "feature", "label": "機能追加" },
-          { "value": "docs", "label": "ドキュメント" },
-          { "value": "other", "label": "その他" }
+          {
+            "value": "bugfix",
+            "label": {
+              "ja": "不具合修正",
+              "en": "Bug fix"
+            }
+          },
+          {
+            "value": "feature",
+            "label": {
+              "ja": "機能追加",
+              "en": "Feature"
+            }
+          },
+          {
+            "value": "docs",
+            "label": {
+              "ja": "ドキュメント",
+              "en": "Documentation"
+            }
+          },
+          {
+            "value": "other",
+            "label": {
+              "ja": "その他",
+              "en": "Other"
+            }
+          }
         ]
       },
-      "estimatedHours": { "label": "想定時間", "widget": "number", "placeholder": "時間", "help": "空欄でも申請できます" },
-      "description": { "label": "内容", "widget": "textarea", "placeholder": "何を出すかを短く" },
-      "purpose": { "label": "業務上の理由", "widget": "textarea", "placeholder": "なぜ今それが必要か" }
+      "estimatedHours": {
+        "label": {
+          "ja": "想定時間",
+          "en": "Estimated hours"
+        },
+        "widget": "number",
+        "placeholder": {
+          "ja": "時間",
+          "en": "Hours"
+        },
+        "help": {
+          "ja": "空欄でも申請できます",
+          "en": "You can submit this blank"
+        }
+      },
+      "description": {
+        "label": {
+          "ja": "内容",
+          "en": "Details"
+        },
+        "widget": "textarea",
+        "placeholder": {
+          "ja": "何を出すかを短く",
+          "en": "Briefly, what you will contribute"
+        }
+      },
+      "purpose": {
+        "label": {
+          "ja": "業務上の理由",
+          "en": "Business reason"
+        },
+        "widget": "textarea",
+        "placeholder": {
+          "ja": "なぜ今それが必要か",
+          "en": "Why this is needed now"
+        }
+      }
     }
   }
 }

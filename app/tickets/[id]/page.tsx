@@ -3,44 +3,53 @@ import { notFound } from "next/navigation";
 import { TicketActions } from "@/components/ticket-forms";
 import { loadTicketConversion } from "@/src/server/config";
 import { AppError } from "@/src/server/errors";
+import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { TICKET_TARGETS, getTicket } from "@/src/server/tickets";
 import { hasRole } from "@/src/server/workflow";
+import { messages, ticketStatusLabel, ticketTargetLabel } from "@/src/shared/messages";
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireActor();
+  const locale = await getLocale();
+  const m = messages(locale);
   const { id } = await params;
   try {
     const ticket = await getTicket(actor, id);
     const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
     const file = loadTicketConversion();
-    const targets = TICKET_TARGETS.map(([targetId, label]) => ({
+    const targets = TICKET_TARGETS.map(([targetId]) => ({
       id: targetId,
-      label,
+      label: ticketTargetLabel(targetId, locale),
       enabled: file.targets[targetId]?.enabled === true,
     }));
     return (
       <>
         <p className="eyebrow">
-          <Link href="/tickets">問い合わせ</Link>
+          <Link href="/tickets">{m.tickets}</Link>
         </p>
         <h1>{ticket.title}</h1>
-        <p className="lede">
-          {ticket.statusLabel} · {ticket.requesterName}
-          {ticket.assigneeName ? ` · 担当 ${ticket.assigneeName}` : ""}
+        <p className="meta">
+          <span>{ticketStatusLabel(ticket.status, locale)}</span>
+          <span>{ticket.requesterName}</span>
+          {ticket.assigneeName ? (
+            <span>
+              {m.assignee} {ticket.assigneeName}
+            </span>
+          ) : null}
         </p>
         <section className="card" style={{ marginTop: 16 }}>
           <p>{ticket.body}</p>
           {ticket.relatedRepoUrl ? <p className="muted">{ticket.relatedRepoUrl}</p> : null}
           {ticket.answer ? (
             <>
-              <h2>回答</h2>
+              <h2>{m.answer}</h2>
               <p>{ticket.answer}</p>
             </>
           ) : null}
           {ticket.targetUrl ? (
             <p>
-              <Link href={ticket.targetUrl}>変換した下書きを開く</Link>
+              <Link href={ticket.targetUrl}>{m.openDraft}</Link>
             </p>
           ) : null}
         </section>

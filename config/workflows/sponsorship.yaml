@@ -1,6 +1,9 @@
 id: sponsorship
 version: 1
 applicationType: sponsorship
+label:
+  ja: スポンサー・展示
+  en: Sponsorship or booth
 form: sponsorship.json
 transitions:
   - from: draft

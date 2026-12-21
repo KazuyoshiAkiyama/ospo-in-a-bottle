@@ -3,12 +3,15 @@ import { notFound } from "next/navigation";
 import { EventActions } from "@/components/event-forms";
 import { AppError } from "@/src/server/errors";
 import { getEvent } from "@/src/server/events";
+import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
-import { fiscalYearLabel } from "@/src/shared/format";
 import { hasRole } from "@/src/server/workflow";
+import { eventStatusLabel, messages } from "@/src/shared/messages";
 
 export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireActor();
+  const locale = await getLocale();
+  const m = messages(locale);
   const { id } = await params;
   const event = await getEvent(actor, id).catch((error: unknown) => {
     if (error instanceof AppError && error.status === 404) return null;
@@ -20,32 +23,37 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   return (
     <>
       <p className="eyebrow">
-        <Link href="/events">イベント</Link>
+        <Link href="/events">{m.events}</Link>
       </p>
       <h1>{event.title}</h1>
-      <p className="muted">
-        {event.statusLabel} · {fiscalYearLabel(event.fiscalYear)}
-        {event.startsOn ? ` · ${event.startsOn}` : ""}
-        {event.location ? ` · ${event.location}` : ""}
+      <p className="meta">
+        <span>{eventStatusLabel(event.status, locale)}</span>
+        <span>{m.fiscalYear(event.fiscalYear)}</span>
+        {event.startsOn ? <span>{event.startsOn}</span> : null}
+        {event.location ? <span>{event.location}</span> : null}
       </p>
       <p>
         <a href={event.url}>{event.url}</a>
       </p>
-      {event.recommendedByName ? <p className="muted">推薦: {event.recommendedByName}</p> : null}
+      {event.recommendedByName ? (
+        <p className="muted">
+          {m.recommendedBy}: {event.recommendedByName}
+        </p>
+      ) : null}
       {ospo ? <EventActions eventId={event.id} status={event.status} /> : null}
       {canApply ? (
         <div className="choices" style={{ marginTop: 16 }}>
           <Link className="choice" href={`/applications/new?type=event_attendance&eventId=${event.id}`}>
-            <strong>参加を申請</strong>
-            <span className="muted">イベントの情報を引き継ぎます</span>
+            <strong>{m.applyAttendance}</strong>
+            <span className="muted">{m.applyAttendanceHint}</span>
           </Link>
           <Link className="choice" href={`/applications/new?type=event_talk&eventId=${event.id}`}>
-            <strong>登壇を申請</strong>
-            <span className="muted">発表のタイトルと概要を書きます</span>
+            <strong>{m.applyTalk}</strong>
+            <span className="muted">{m.applyTalkHint}</span>
           </Link>
           <Link className="choice" href={`/applications/new?type=sponsorship&eventId=${event.id}`}>
-            <strong>スポンサー・展示</strong>
-            <span className="muted">協賛か展示かを選びます</span>
+            <strong>{m.applySponsor}</strong>
+            <span className="muted">{m.applySponsorHint}</span>
           </Link>
         </div>
       ) : null}
