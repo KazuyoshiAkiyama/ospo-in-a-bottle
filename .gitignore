@@ -18,3 +18,4 @@ coverage
 *.tsbuildinfo
 docs-site
 .suikou
+.static-demo-stage

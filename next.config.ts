@@ -2,19 +2,34 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  output: "standalone",
-  serverExternalPackages: ["exceljs", "docxtemplater", "pizzip", "nodemailer"],
-  outputFileTracingIncludes: {
-    "*": [
-      "./config/**/*",
-      "./db/migrations/**/*",
-      "./samples/**/*",
-      "./node_modules/generator-function/**/*",
-      "./node_modules/async-function/**/*",
-    ],
-  },
-  poweredByHeader: false,
-};
+const staticDemo = process.env.STATIC_DEMO === "1";
+const basePath = staticDemo ? "/ospo-in-a-bottle/demo" : undefined;
+
+const nextConfig: NextConfig = staticDemo
+  ? {
+      output: "export",
+      basePath,
+      trailingSlash: true,
+      images: { unoptimized: true },
+      env: {
+        NEXT_PUBLIC_STATIC_DEMO: "1",
+        NEXT_PUBLIC_BASE_PATH: basePath ?? "",
+      },
+      poweredByHeader: false,
+    }
+  : {
+      output: "standalone",
+      serverExternalPackages: ["exceljs", "docxtemplater", "pizzip", "nodemailer"],
+      outputFileTracingIncludes: {
+        "*": [
+          "./config/**/*",
+          "./db/migrations/**/*",
+          "./samples/**/*",
+          "./node_modules/generator-function/**/*",
+          "./node_modules/async-function/**/*",
+        ],
+      },
+      poweredByHeader: false,
+    };
 
 export default nextConfig;

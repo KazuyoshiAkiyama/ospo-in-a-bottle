@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, cpSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -267,6 +268,7 @@ document.getElementById("theme-toggle")?.addEventListener("click", () => {
 `;
 
 mkdirSync(outDir, { recursive: true });
+writeFileSync(path.join(outDir, ".nojekyll"), "");
 writeFileSync(path.join(outDir, "site.css"), css);
 writeFileSync(path.join(outDir, "site.js"), js);
 
@@ -301,17 +303,15 @@ if (existsSync(path.join(docsDir, "LICENSE"))) {
   cpSync(path.join(docsDir, "LICENSE"), path.join(outDir, "LICENSE"));
 }
 
-const demoSrc = path.join(root, "demo");
 const demoOut = path.join(outDir, "demo");
-for (const name of ["index.html", "demo.css", "demo.js"]) {
-  const source = path.join(demoSrc, name);
-  if (!existsSync(source)) missing.push(`demo/${name}`);
-}
 if (missing.length === 0) {
-  mkdirSync(demoOut, { recursive: true });
-  for (const name of ["index.html", "demo.css", "demo.js"]) {
-    cpSync(path.join(demoSrc, name), path.join(demoOut, name));
-  }
+  execFileSync(process.execPath, [path.join(root, "scripts", "build-static-demo.mjs")], {
+    cwd: root,
+    stdio: "inherit",
+  });
+}
+if (!existsSync(path.join(demoOut, "index.html")) || !existsSync(path.join(demoOut, "_next", "static"))) {
+  missing.push("demo/index.html (_next static export)");
 }
 
 function linkExists(fromDir, target) {
@@ -321,7 +321,7 @@ function linkExists(fromDir, target) {
   return existsSync(path.join(resolved, "index.html"));
 }
 
-const htmlFiles = [...outputs, "demo/index.html"];
+const htmlFiles = [...outputs];
 for (const href of htmlFiles) {
   const file = path.join(outDir, href);
   if (!existsSync(file)) {

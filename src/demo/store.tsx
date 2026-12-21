@@ -1,0 +1,427 @@
+"use client";
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Locale } from "@/src/shared/locale";
+import {
+  createInitialDemoState,
+  SEED_APPLICATION_IDS,
+  SEED_EVENT_IDS,
+  SEED_TICKET_IDS,
+  type DemoAmount,
+  type DemoApplication,
+  type DemoEvent,
+  type DemoNote,
+  type DemoProject,
+  type DemoQualification,
+  type DemoSettings,
+  type DemoState,
+  type DemoTicket,
+  type DemoUser,
+} from "./seed";
+
+const STORAGE_KEY = "ospo_static_demo_v1";
+const LANG_KEY = "ospo_demo_lang";
+
+export function appHref(id: string): string {
+  return (SEED_APPLICATION_IDS as readonly string[]).includes(id)
+    ? "/applications/" + id
+    : "/applications/view?id=" + encodeURIComponent(id);
+}
+
+export function eventHref(id: string): string {
+  return (SEED_EVENT_IDS as readonly string[]).includes(id)
+    ? "/events/" + id
+    : "/events/view?id=" + encodeURIComponent(id);
+}
+
+export function ticketHref(id: string): string {
+  return (SEED_TICKET_IDS as readonly string[]).includes(id)
+    ? "/tickets/" + id
+    : "/tickets/view?id=" + encodeURIComponent(id);
+}
+
+export function inboxForActor(state: DemoState, actor: DemoUser): DemoApplication[] {
+  const roles = new Set(actor.roles);
+  return state.applications.filter((item) => {
+    if (roles.has("admin")) return ["manager_review", "ospo_review", "legal_review"].includes(item.status);
+    if (roles.has("manager") && item.status === "manager_review") return true;
+    if (roles.has("ospo") && item.status === "ospo_review") return true;
+    if (roles.has("legal") && item.status === "legal_review") return true;
+    if (roles.has("developer") && item.applicantId === actor.id && (item.status === "draft" || item.status === "returned")) {
+      return true;
+    }
+    return false;
+  });
+}
+
+export function canDecide(actor: DemoUser, app: DemoApplication): boolean {
+  if (actor.roles.includes("admin")) return ["manager_review", "ospo_review", "legal_review"].includes(app.status);
+  if (actor.roles.includes("manager") && app.status === "manager_review") return true;
+  if (actor.roles.includes("ospo") && app.status === "ospo_review") return true;
+  if (actor.roles.includes("legal") && app.status === "legal_review") return true;
+  return false;
+}
+
+type DemoContextValue = {
+  state: DemoState;
+  actor: DemoUser;
+  locale: Locale;
+  setLocale: (next: Locale) => void;
+  setActorId: (id: string) => void;
+  resetDemo: () => void;
+  createApplication: (input: {
+    type: DemoApplication["type"];
+    title: string;
+    fiscalYear: number;
+    submit: boolean;
+    data: Record<string, string | number | boolean>;
+  }) => string;
+  transitionApplication: (id: string, action: "submit" | "approve" | "send_back" | "reject", comment?: string) => void;
+  createNote: (input: { projectName: string; title: string; url: string }) => void;
+  createProject: (input: { name: string; repoUrl: string; tier: DemoProject["tier"]; conditions: string }) => void;
+  refreshInsight: (id: string) => void;
+  applyQualification: (input: { platforms: string[]; scopes: string[] }) => void;
+  decideQualification: (id: string, status: DemoQualification["effectiveStatus"]) => void;
+  recordTraining: (userId: string) => void;
+  createEvent: (input: { title: string; startsOn: string; location: string; url: string; description: string; publish: boolean }) => string;
+  publishEvent: (id: string) => void;
+  createTicket: (input: { title: string; category: string; body: string }) => string;
+  updateTicket: (id: string, status: DemoTicket["status"], reply: string) => void;
+  createAmount: (input: Omit<DemoAmount, "id">) => void;
+  updateSettings: (patch: Partial<DemoSettings>) => void;
+};
+
+const DemoContext = createContext<DemoContextValue | null>(null);
+
+export function DemoProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<DemoState>(() => createInitialDemoState());
+  const [locale, setLocaleState] = useState<Locale>("en");
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as DemoState;
+        if (parsed && Array.isArray(parsed.applications) && Array.isArray(parsed.users)) {
+          setState(parsed);
+        }
+      }
+      const params = new URLSearchParams(window.location.search);
+      const qLang = params.get("lang");
+      if (qLang === "ja" || qLang === "en") {
+        setLocaleState(qLang);
+        localStorage.setItem(LANG_KEY, qLang);
+        document.documentElement.lang = qLang;
+      } else {
+        const storedLang = localStorage.getItem(LANG_KEY);
+        const resolved: Locale = storedLang === "ja" ? "ja" : "en";
+        setLocaleState(resolved);
+        document.documentElement.lang = resolved;
+      }
+    } catch {
+      /* storage unavailable */
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [state, hydrated]);
+
+  const setLocale = useCallback((next: Locale) => {
+    setLocaleState(next);
+    document.documentElement.lang = next;
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  const actor = useMemo(
+    () => state.users.find((u) => u.id === state.actorId) ?? state.users[0],
+    [state.users, state.actorId],
+  );
+
+  const setActorId = useCallback((id: string) => {
+    setState((prev) => (prev.users.some((u) => u.id === id) ? { ...prev, actorId: id } : prev));
+  }, []);
+
+  const resetDemo = useCallback(() => {
+    const fresh = createInitialDemoState();
+    setState(fresh);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  const createApplication = useCallback<DemoContextValue["createApplication"]>(
+    (input) => {
+      const id = "app-" + Date.now();
+      const now = new Date().toISOString();
+      const legalRequired = input.type === "publication" && state.settings.legalPublication;
+      const managerRequired = state.settings.managerApproval;
+      const initialStatus: DemoApplication["status"] = !input.submit
+        ? "draft"
+        : managerRequired
+          ? "manager_review"
+          : "ospo_review";
+      const next: DemoApplication = {
+        id,
+        type: input.type,
+        status: initialStatus,
+        fiscalYear: input.fiscalYear,
+        title: input.title,
+        applicantId: actor.id,
+        applicantName: actor.name,
+        managerName: "Sho Suzuki",
+        updatedAt: now,
+        policy: { managerRequired, legalRequired },
+        data: input.data,
+        history: [
+          { at: now, actorName: actor.name, action: "create" },
+          ...(input.submit ? [{ at: now, actorName: actor.name, action: "submit" }] : []),
+        ],
+      };
+      setState((prev) => ({ ...prev, applications: [next, ...prev.applications] }));
+      return id;
+    },
+    [actor, state.settings.legalPublication, state.settings.managerApproval],
+  );
+
+  const transitionApplication = useCallback<DemoContextValue["transitionApplication"]>(
+    (id, action, comment) => {
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        applications: prev.applications.map((item) => {
+          if (item.id !== id) return item;
+          let status = item.status;
+          if (action === "submit") {
+            status = item.policy.managerRequired ? "manager_review" : "ospo_review";
+          } else if (action === "send_back") {
+            status = "returned";
+          } else if (action === "reject") {
+            status = "rejected";
+          } else if (action === "approve") {
+            if (item.status === "manager_review") status = "ospo_review";
+            else if (item.status === "ospo_review") status = item.policy.legalRequired ? "legal_review" : "approved";
+            else if (item.status === "legal_review") status = "approved";
+          }
+          return {
+            ...item,
+            status,
+            updatedAt: now,
+            history: [...item.history, { at: now, actorName: actor.name, action, comment: comment?.trim() || undefined }],
+          };
+        }),
+      }));
+    },
+    [actor.name],
+  );
+
+  const createNote = useCallback<DemoContextValue["createNote"]>(
+    (input) => {
+      const next: DemoNote = {
+        id: "note-" + Date.now(),
+        projectName: input.projectName,
+        title: input.title,
+        url: input.url,
+        status: "recorded",
+        authorName: actor.name,
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({ ...prev, notes: [next, ...prev.notes] }));
+    },
+    [actor.name],
+  );
+
+  const createProject = useCallback<DemoContextValue["createProject"]>((input) => {
+    const next: DemoProject = {
+      id: "proj-" + Date.now(),
+      name: input.name,
+      repoUrl: input.repoUrl,
+      tier: input.tier,
+      effectiveStatus: input.tier === "prohibited" ? "excluded" : "approved",
+      expiresOn: input.tier === "prohibited" ? null : "2027-03-31",
+      conditions: input.conditions,
+      prohibitionReason: input.tier === "prohibited" ? input.conditions : "",
+      rereviewReason: "",
+      license: "Apache-2.0",
+      scorecard: "7.8 / 10",
+      lastActivityDays: 2,
+      vulnerabilities: 0,
+      warnings: [],
+    };
+    setState((prev) => ({ ...prev, projects: [next, ...prev.projects] }));
+  }, []);
+
+  const refreshInsight = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => (p.id === id ? { ...p, lastActivityDays: 0 } : p)),
+    }));
+  }, []);
+
+  const applyQualification = useCallback<DemoContextValue["applyQualification"]>(
+    (input) => {
+      const next: DemoQualification = {
+        id: "qual-" + Date.now(),
+        userId: actor.id,
+        developerName: actor.name,
+        effectiveStatus: "pending",
+        trainingState: "satisfied",
+        platforms: input.platforms,
+        scopes: input.scopes,
+        expiresOn: null,
+      };
+      setState((prev) => ({ ...prev, qualifications: [next, ...prev.qualifications] }));
+    },
+    [actor.id, actor.name],
+  );
+
+  const decideQualification = useCallback((id: string, status: DemoQualification["effectiveStatus"]) => {
+    setState((prev) => ({
+      ...prev,
+      qualifications: prev.qualifications.map((q) =>
+        q.id === id ? { ...q, effectiveStatus: status, expiresOn: status === "qualified" ? "2027-03-31" : null } : q,
+      ),
+    }));
+  }, []);
+
+  const recordTraining = useCallback((userId: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setState((prev) => ({
+      ...prev,
+      trainings: prev.trainings.map((t) =>
+        t.userId === userId ? { ...t, state: "satisfied", completedOn: today, expiresOn: "2027-03-31" } : t,
+      ),
+    }));
+  }, []);
+
+  const createEvent = useCallback<DemoContextValue["createEvent"]>((input) => {
+    const id = "evt-" + Date.now();
+    const next: DemoEvent = {
+      id,
+      title: input.title,
+      status: input.publish ? "published" : "recommended",
+      fiscalYear: 2026,
+      startsOn: input.startsOn,
+      location: input.location,
+      url: input.url,
+      description: input.description,
+    };
+    setState((prev) => ({ ...prev, events: [next, ...prev.events] }));
+    return id;
+  }, []);
+
+  const publishEvent = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      events: prev.events.map((e) => (e.id === id ? { ...e, status: "published" } : e)),
+    }));
+  }, []);
+
+  const createTicket = useCallback<DemoContextValue["createTicket"]>(
+    (input) => {
+      const id = "tkt-" + Date.now();
+      const next: DemoTicket = {
+        id,
+        title: input.title,
+        category: input.category,
+        status: "new",
+        requesterId: actor.id,
+        requesterName: actor.name,
+        body: input.body,
+        reply: "",
+        updatedAt: new Date().toISOString(),
+      };
+      setState((prev) => ({ ...prev, tickets: [next, ...prev.tickets] }));
+      return id;
+    },
+    [actor.id, actor.name],
+  );
+
+  const updateTicket = useCallback((id: string, status: DemoTicket["status"], reply: string) => {
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id === id ? { ...t, status, reply, updatedAt: new Date().toISOString() } : t,
+      ),
+    }));
+  }, []);
+
+  const createAmount = useCallback<DemoContextValue["createAmount"]>((input) => {
+    const next: DemoAmount = { ...input, id: "amt-" + Date.now() };
+    setState((prev) => ({ ...prev, amounts: [next, ...prev.amounts] }));
+  }, []);
+
+  const updateSettings = useCallback<DemoContextValue["updateSettings"]>((patch) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+  }, []);
+
+  const value = useMemo<DemoContextValue>(
+    () => ({
+      state,
+      actor,
+      locale,
+      setLocale,
+      setActorId,
+      resetDemo,
+      createApplication,
+      transitionApplication,
+      createNote,
+      createProject,
+      refreshInsight,
+      applyQualification,
+      decideQualification,
+      recordTraining,
+      createEvent,
+      publishEvent,
+      createTicket,
+      updateTicket,
+      createAmount,
+      updateSettings,
+    }),
+    [
+      state,
+      actor,
+      locale,
+      setLocale,
+      setActorId,
+      resetDemo,
+      createApplication,
+      transitionApplication,
+      createNote,
+      createProject,
+      refreshInsight,
+      applyQualification,
+      decideQualification,
+      recordTraining,
+      createEvent,
+      publishEvent,
+      createTicket,
+      updateTicket,
+      createAmount,
+      updateSettings,
+    ],
+  );
+
+  return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
+}
+
+export function useDemo(): DemoContextValue {
+  const ctx = useContext(DemoContext);
+  if (!ctx) throw new Error("useDemo must be used within DemoProvider");
+  return ctx;
+}
