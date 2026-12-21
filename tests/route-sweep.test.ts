@@ -399,7 +399,7 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
       const applied = await check.query("select name from schema_migrations where name >= '012' order by name");
       assert.deepEqual(
         applied.rows.map((row: { name: string }) => row.name),
-        ["012_qualification_accounts.sql", "013_tanaka_qualification.sql", "014_qualification_upgrade_repair.sql", "015_demo_impersonation.sql"],
+        ["012_qualification_accounts.sql", "013_tanaka_qualification.sql", "014_qualification_upgrade_repair.sql", "015_demo_impersonation.sql", "016_portal_admin_name.sql"],
       );
     } finally {
       await check.end();

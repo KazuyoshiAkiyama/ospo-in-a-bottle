@@ -6,7 +6,7 @@ import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
 import { getSettings } from "./settings";
 import type { Actor, AppType } from "./types";
-import { actorOf } from "./users";
+import { actorOf, sanitizeDisplayName } from "./users";
 import { hasRole } from "./workflow";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,7 +79,7 @@ function view(row: EventRow): EventView {
     status: row.status,
     statusLabel: STATUS_LABEL[row.status] ?? row.status,
     recommendedBy: row.recommended_by,
-    recommendedByName: row.recommended_by_name ?? "",
+    recommendedByName: row.recommended_by_name ? sanitizeDisplayName(row.recommended_by_name) : "",
     fiscalYear: Number(row.fiscal_year),
     createdAt: asIso(row.created_at),
   };

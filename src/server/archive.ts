@@ -14,6 +14,7 @@ import type { JobView } from "./jobs";
 import { enqueueJob, getJob, runDueJobs } from "./jobs";
 import { getSettings } from "./settings";
 import type { Actor } from "./types";
+import { sanitizeDisplayName } from "./users";
 import { hasRole } from "./workflow";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -130,7 +131,7 @@ export async function buildAuditDigest(date: string): Promise<Buffer> {
       action: event.action,
       entityType: event.entity_type,
       entityId: event.entity_id,
-      actorName: event.actor_name ?? "",
+      actorName: event.actor_name ? sanitizeDisplayName(event.actor_name) : "",
       actorDepartment: event.actor_department ?? "",
       actorRole: event.actor_role ?? "",
       fromStatus: event.from_status,

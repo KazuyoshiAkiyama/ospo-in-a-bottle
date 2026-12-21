@@ -3,7 +3,7 @@ import { appendAudit } from "./audit";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import type { Actor, AppType, StoredSettings } from "./types";
-import { DEMO_USERS } from "./users";
+import { DEMO_USERS, PORTAL_ADMIN_NAME, sanitizeDisplayName } from "./users";
 import { hasRole } from "./workflow";
 
 export type TrainingState = "satisfied" | "missing" | "expired" | "exempt" | "not_required";
@@ -137,12 +137,12 @@ export async function listTraining(actor: Actor): Promise<TrainingRecord[]> {
   return rows.map((row) => ({
     id: String(row.id),
     userId: String(row.user_id),
-    userName: String(row.user_name),
+    userName: sanitizeDisplayName(String(row.user_name)),
     courseId: String(row.course_id),
     completedOn: String(row.completed_on),
     expiresOn: String(row.expires_on),
     note: String(row.note ?? ""),
-    recordedByName: String(row.recorded_by_name),
+    recordedByName: sanitizeDisplayName(String(row.recorded_by_name)),
     createdAt: asIso(row.created_at),
   }));
 }
@@ -224,6 +224,237 @@ export async function updateTraining(input: {
       payload: { completedOn, expiresOn },
     });
   });
+}
+
+export type TrainingRosterStatus = "missing" | "satisfied" | "expired";
+
+export type TrainingRosterRow = {
+  id: string;
+  name: string;
+  email: string;
+  department: string;
+  status: TrainingRosterStatus;
+  recordId: string | null;
+  completedOn: string | null;
+  expiresOn: string | null;
+};
+
+export type TrainingRosterQuery = {
+  q?: string;
+  status?: string;
+  department?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type TrainingRoster = {
+  rows: TrainingRosterRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  departments: string[];
+  summary: { targeted: number; completed: number; incomplete: number; expired: number; rate: number };
+};
+
+const ROSTER_PAGE_SIZE = 25;
+
+export async function listTrainingRoster(actor: Actor, query: TrainingRosterQuery = {}): Promise<TrainingRoster> {
+  if (!canRecordTraining(actor)) throw new AppError("受講記録を見られるのは OSPO と管理者です", 403, "forbidden");
+  const settings = await (await import("./settings")).getSettings();
+  const today = tokyoToday();
+  const people = await rosterPeople(settings.education.courseId, today);
+  const summary = summarizeRoster(people);
+  const departments = [...new Set(people.map((person) => person.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
+  const filtered = filterRoster(people, query);
+  const pageSize = Math.min(100, Math.max(1, query.pageSize ?? ROSTER_PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const page = Math.min(pageCount, Math.max(1, query.page ?? 1));
+  const start = (page - 1) * pageSize;
+  return {
+    rows: filtered.slice(start, start + pageSize),
+    total: filtered.length,
+    page,
+    pageSize,
+    departments,
+    summary,
+  };
+}
+
+export async function exportTrainingRoster(actor: Actor, query: TrainingRosterQuery = {}): Promise<string> {
+  if (!canRecordTraining(actor)) throw new AppError("受講記録を見られるのは OSPO と管理者です", 403, "forbidden");
+  const settings = await (await import("./settings")).getSettings();
+  const people = filterRoster(await rosterPeople(settings.education.courseId, tokyoToday()), query);
+  const header = ["name", "email", "department", "status", "completed_on", "expires_on"];
+  const lines = [header.join(",")];
+  for (const row of people) {
+    lines.push([row.name, row.email, row.department, row.status, row.completedOn ?? "", row.expiresOn ?? ""].map(csvCell).join(","));
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function sampleTrainingCsv(): string {
+  return "email,completed_on,note\ntanaka@example.com,2026-04-01,\n";
+}
+
+export async function importTrainingCsv(input: { actor: Actor; bytes: Uint8Array }): Promise<{ count: number }> {
+  assertRecorder(input.actor);
+  const text = new TextDecoder("utf-8").decode(input.bytes).replace(/^\uFEFF/, "");
+  const rows = parseCsv(text);
+  if (rows.length < 2) throw new AppError("CSVに受講記録がありません", 400, "validation");
+  const header = rows[0].map((cell) => cell.trim().toLowerCase());
+  const emailAt = headerIndex(header, ["email", "メール", "メールアドレス"]);
+  const dateAt = headerIndex(header, ["completed_on", "受講日"]);
+  const noteAt = headerIndex(header, ["note", "メモ"]);
+  if (emailAt < 0 || dateAt < 0) throw new AppError("CSVの列は email と completed_on です", 400, "validation");
+  const entries = rows.slice(1).filter((row) => row.some((cell) => cell.trim() !== ""));
+  if (entries.length === 0 || entries.length > 2000) throw new AppError("CSVは1行から2000行までです", 400, "validation");
+  const settings = await (await import("./settings")).getSettings();
+  const prepared: { userId: string; completedOn: string; note: string; expiresOn: string }[] = [];
+  for (const [index, row] of entries.entries()) {
+    const email = (row[emailAt] ?? "").trim();
+    const completedOn = (row[dateAt] ?? "").trim();
+    const note = noteAt >= 0 ? (row[noteAt] ?? "").trim() : "";
+    if (!email || !/^\d{4}-\d{2}-\d{2}$/.test(completedOn)) {
+      throw new AppError(`${index + 2}行目のメールまたは受講日が不正です`, 400, "validation");
+    }
+    if (note.length > 500) throw new AppError(`${index + 2}行目のメモが長すぎます`, 400, "validation");
+    const users = await sql<{ id: string }>("select id from users where lower(email) = lower($1) and active = true", [email]);
+    if (!users[0]) throw new AppError(`${index + 2}行目の利用者が見つかりません`, 400, "validation");
+    prepared.push({
+      userId: users[0].id,
+      completedOn,
+      note,
+      expiresOn: addMonths(completedOn, settings.education.validityMonths),
+    });
+  }
+  await withTransaction(async (tx) => {
+    for (const entry of prepared) {
+      const id = randomUUID();
+      await tx.query(
+        `insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note)
+         values ($1,$2,$3,$4,$5,$6,$7)`,
+        [id, entry.userId, settings.education.courseId, entry.completedOn, entry.expiresOn, input.actor.id, entry.note],
+      );
+      await appendAudit(tx, {
+        entityType: "training_record",
+        entityId: id,
+        actorUserId: input.actor.id,
+        viewerSub: input.actor.viewerSub,
+        action: "training_record",
+        payload: { userId: entry.userId, courseId: settings.education.courseId, completedOn: entry.completedOn, expiresOn: entry.expiresOn },
+      });
+    }
+  });
+  return { count: prepared.length };
+}
+
+async function rosterPeople(courseId: string, today: string): Promise<TrainingRosterRow[]> {
+  const rows = await sql<{
+    id: string;
+    name: string;
+    email: string;
+    department: string;
+    record_id: string | null;
+    completed_on: string | null;
+    expires_on: string | null;
+  }>(
+    `select u.id, u.name, u.email, u.department,
+            latest.id as record_id, latest.completed_on::text as completed_on, latest.expires_on::text as expires_on
+     from users u
+     left join training_records latest on latest.id = (
+       select t.id from training_records t
+       where t.user_id = u.id and t.course_id = $1
+       order by t.expires_on desc, t.created_at desc
+       limit 1
+     )
+     where u.active = true
+       and u.name <> $2
+       and position('マフマフ' in u.name) = 0
+     order by u.name`,
+    [courseId, PORTAL_ADMIN_NAME],
+  );
+  return rows.map((row) => {
+    const expiresOn = row.expires_on ? String(row.expires_on).slice(0, 10) : null;
+    const status: TrainingRosterStatus = !expiresOn ? "missing" : expiresOn < today ? "expired" : "satisfied";
+    return {
+      id: row.id,
+      name: sanitizeDisplayName(row.name),
+      email: row.email,
+      department: row.department,
+      status,
+      recordId: row.record_id,
+      completedOn: row.completed_on ? String(row.completed_on).slice(0, 10) : null,
+      expiresOn,
+    };
+  });
+}
+
+function summarizeRoster(people: TrainingRosterRow[]): TrainingRoster["summary"] {
+  const completed = people.filter((person) => person.status === "satisfied").length;
+  const incomplete = people.filter((person) => person.status === "missing").length;
+  const expired = people.filter((person) => person.status === "expired").length;
+  const targeted = people.length;
+  return {
+    targeted,
+    completed,
+    incomplete,
+    expired,
+    rate: targeted === 0 ? 0 : Math.round((completed / targeted) * 100),
+  };
+}
+
+function filterRoster(people: TrainingRosterRow[], query: TrainingRosterQuery): TrainingRosterRow[] {
+  const q = (query.q ?? "").trim().toLowerCase();
+  const status = query.status === "missing" || query.status === "satisfied" || query.status === "expired" ? query.status : "";
+  const department = (query.department ?? "").trim();
+  return people.filter((person) => {
+    if (status && person.status !== status) return false;
+    if (department && person.department !== department) return false;
+    if (!q) return true;
+    return [person.name, person.email, person.department].some((value) => value.toLowerCase().includes(q));
+  });
+}
+
+function headerIndex(header: string[], names: string[]): number {
+  return header.findIndex((cell) => names.includes(cell));
+}
+
+function csvCell(value: string): string {
+  if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
+  return value;
+}
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quoted) {
+      if (char === '"' && text[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (char === '"') quoted = false;
+      else cell += char;
+      continue;
+    }
+    if (char === '"') quoted = true;
+    else if (char === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (char === "\n") {
+      row.push(cell.replace(/\r$/, ""));
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += char;
+  }
+  if (cell || row.length > 0) {
+    row.push(cell.replace(/\r$/, ""));
+    rows.push(row);
+  }
+  return rows;
 }
 
 export async function seedDemoTraining(): Promise<void> {

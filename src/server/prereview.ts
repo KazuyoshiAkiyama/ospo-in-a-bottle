@@ -12,7 +12,7 @@ import { latestInsight } from "./insight";
 import { getSettings } from "./settings";
 import { addMonths, assertCourseRecord, tokyoToday } from "./training";
 import type { Actor, Policy, StoredSettings, WorkflowAction } from "./types";
-import { actorOf, defaultManagerId, findUserById, toActor } from "./users";
+import { actorOf, defaultManagerId, findUserById, isPortalOperator, sanitizeDisplayName, toActor } from "./users";
 import { actorAllows, availableTransitions, findTransition, hasRole, selfApproval, SELF_APPROVAL_WARNING } from "./workflow";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -261,9 +261,9 @@ function qualificationView(row: QualificationRow, today: string): QualificationV
   return {
     id: row.id,
     developerId: row.developer_id,
-    developerName: row.developer_name,
+    developerName: sanitizeDisplayName(row.developer_name),
     managerId: row.manager_id,
-    managerName: row.manager_name,
+    managerName: sanitizeDisplayName(row.manager_name),
     status: row.status,
     effectiveStatus: effective,
     statusLabel: QUALIFICATION_STATUS_LABEL[effective] ?? effective,
@@ -277,7 +277,7 @@ function qualificationView(row: QualificationRow, today: string): QualificationV
     renewedFrom: row.renewed_from,
     scopes: [],
     reviewNotes: row.review_notes ?? "",
-    approverName: row.approver_name ?? "",
+    approverName: row.approver_name ? sanitizeDisplayName(row.approver_name) : "",
     accounts: [],
     trainingState: "missing",
     trainingExpiresOn: null,
@@ -308,7 +308,7 @@ function noteView(row: NoteRow): NoteView {
   return {
     id: row.id,
     developerId: row.developer_id,
-    developerName: row.developer_name,
+    developerName: sanitizeDisplayName(row.developer_name),
     projectId: row.project_id,
     projectName: row.project_name,
     repoUrl: row.repo_url,
@@ -521,7 +521,8 @@ export async function listQualifications(actor: Actor): Promise<QualificationVie
      order by q.created_at desc`,
     params,
   );
-  return withProfiles(rows.map((row) => qualificationView(row, today)));
+  const views = await withProfiles(rows.map((row) => qualificationView(row, today)));
+  return views.filter((item) => item.developerId === actor.id || !isPortalOperator(item.developerName));
 }
 
 export async function getQualificationRecord(actor: Actor, id: string): Promise<QualificationView> {
@@ -817,16 +818,16 @@ function noticesFor(
 ): NotifyEvent[] {
   const href = `/qualifications/${row.id}`;
   if (status === "manager_consent") {
-    return [{ userId: row.manager_id, title: "資格の同意のお願い", body: row.developer_name, href }];
+    return [{ userId: row.manager_id, title: "資格の同意のお願い", body: sanitizeDisplayName(row.developer_name), href }];
   }
   if (status === "ospo_review") {
-    return [{ role: "ospo", title: "資格確認のお願い", body: row.developer_name, href }];
+    return [{ role: "ospo", title: "資格確認のお願い", body: sanitizeDisplayName(row.developer_name), href }];
   }
   if (status === "qualified") {
-    return [{ userId: row.developer_id, title: "資格が付与されました", body: row.developer_name, href }];
+    return [{ userId: row.developer_id, title: "資格が付与されました", body: sanitizeDisplayName(row.developer_name), href }];
   }
   if (status === "returned" || action === "send_back") {
-    return [{ userId: row.developer_id, title: "資格が差し戻されました", body: row.developer_name, href }];
+    return [{ userId: row.developer_id, title: "資格が差し戻されました", body: sanitizeDisplayName(row.developer_name), href }];
   }
   return [];
 }

@@ -8,6 +8,24 @@ import { hasRole } from "./workflow";
 
 const ROLE_ORDER: Role[] = ["developer", "manager", "ospo", "legal", "admin"];
 
+export const PORTAL_ADMIN_NAME = "Portal Admin";
+const OWNER_HANDLE = "マフマフ";
+
+export function sanitizeDisplayName(name: string): string {
+  return name.includes(OWNER_HANDLE) ? PORTAL_ADMIN_NAME : name;
+}
+
+export function isPortalOperator(name: string): boolean {
+  const display = sanitizeDisplayName(name);
+  return display === PORTAL_ADMIN_NAME || name.includes(OWNER_HANDLE);
+}
+
+async function presentUser(row: UserRow): Promise<UserRow> {
+  if (!row.name.includes(OWNER_HANDLE)) return row;
+  await sql("update users set name = $1 where id = $2 and position($3 in name) > 0", [PORTAL_ADMIN_NAME, row.id, OWNER_HANDLE]);
+  return { ...row, name: PORTAL_ADMIN_NAME };
+}
+
 export const DEMO_USERS = {
   tanaka: {
     id: "11111111-1111-4111-8111-111111111111",
@@ -196,10 +214,11 @@ export async function ensureAdminRole(userId: string): Promise<UserRow> {
 }
 
 export async function findOrCreateAccount(email: string, name: string): Promise<UserRow> {
-  const existing = await findUserByEmail(email);
-  if (existing) return existing;
+  const existingRows = await sql<UserRow>("select * from users where lower(email) = lower($1) and active = true", [email.trim()]);
+  const existing = existingRows[0];
+  if (existing) return presentUser(existing);
   const id = randomUUID();
-  const display = name.trim() || email;
+  const display = sanitizeDisplayName(name.trim() || email);
   await sql(
     `insert into users (id, email, name, role, department, password_hash) values ($1, $2, $3, 'developer', '', null)`,
     [id, email.trim(), display],
@@ -212,7 +231,7 @@ export async function findOrCreateAccount(email: string, name: string): Promise<
 
 export async function findUserById(id: string): Promise<UserRow | null> {
   const rows = await sql<UserRow>("select * from users where id = $1 and active = true", [id]);
-  return rows[0] ?? null;
+  return rows[0] ? presentUser(rows[0]) : null;
 }
 
 const DEMO_NAME_UPDATES: { email: string; previous: string; name: string }[] = [
@@ -233,13 +252,18 @@ export async function renameDemoUsers(): Promise<void> {
   }
 }
 
+export async function sanitizeOwnerDisplayNames(): Promise<void> {
+  await sql("update users set name = $1 where position($2 in name) > 0", [PORTAL_ADMIN_NAME, OWNER_HANDLE]);
+}
+
 export async function findUserByEmail(email: string): Promise<UserRow | null> {
   const rows = await sql<UserRow>("select * from users where lower(email) = lower($1) and active = true", [email.trim()]);
-  return rows[0] ?? null;
+  return rows[0] ? presentUser(rows[0]) : null;
 }
 
 export async function listActiveUsers(): Promise<UserRow[]> {
-  return sql<UserRow>("select * from users where active = true order by name");
+  const rows = await sql<UserRow>("select * from users where active = true order by name");
+  return Promise.all(rows.map(presentUser));
 }
 
 export async function defaultManagerId(): Promise<string> {

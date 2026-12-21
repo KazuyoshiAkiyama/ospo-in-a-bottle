@@ -12,7 +12,7 @@ import { diffData, displayValue, normalizeFormData, titleFrom, validateForSubmit
 import { getSettings, policyFor } from "./settings";
 import type { Actor, AppStatus, AppType, FormSnapshot, Policy, StoredSettings, WorkflowAction } from "./types";
 import { assertTrainingAllowsSubmit, describeTraining } from "./training";
-import { defaultManagerId } from "./users";
+import { defaultManagerId, sanitizeDisplayName } from "./users";
 import {
   actorAllows,
   availableTransitions,
@@ -424,8 +424,8 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     lockVersion: Number(row.lock_version),
     currentVersion: Number(row.current_version),
     viewingVersion: viewing,
-    applicant: { id: row.applicant_id, name: row.applicant_name },
-    manager: { id: row.manager_id, name: row.manager_name },
+    applicant: { id: row.applicant_id, name: sanitizeDisplayName(row.applicant_name) },
+    manager: { id: row.manager_id, name: sanitizeDisplayName(row.manager_name) },
     policy,
     route: routeSummary(policy),
     steps: routeSteps(row.status, policy),
@@ -451,7 +451,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
       action: item.action,
       label: ACTION_LABEL[item.action] ?? item.action,
       comment: item.comment,
-      actorName: item.actor_name ?? "—",
+      actorName: item.actor_name ? sanitizeDisplayName(item.actor_name) : "—",
       createdAt: asIso(item.created_at),
     })),
     createdAt: asIso(row.created_at),
@@ -660,7 +660,7 @@ async function queryList(where: string, params: unknown[]): Promise<ApplicationL
     status: row.status,
     statusLabel: STATUS_LABEL[row.status] ?? row.status,
     fiscalYear: Number(row.fiscal_year),
-    applicantName: row.applicant_name,
+    applicantName: sanitizeDisplayName(row.applicant_name),
     updatedAt: asIso(row.updated_at),
   }));
 }

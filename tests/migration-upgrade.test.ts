@@ -52,6 +52,7 @@ test("既存DBで同じ開発者に資格が2件あっても、012以降の移�
     assert.equal(applied.includes("013_tanaka_qualification.sql"), true);
     assert.equal(applied.includes("014_qualification_upgrade_repair.sql"), true);
     assert.equal(applied.includes("015_demo_impersonation.sql"), true);
+    assert.equal(applied.includes("016_portal_admin_name.sql"), true);
     const sessionColumns = (await db.query<{ column_name: string }>(
       "select column_name from information_schema.columns where table_name = 'sessions'",
     )).rows.map((row) => row.column_name);

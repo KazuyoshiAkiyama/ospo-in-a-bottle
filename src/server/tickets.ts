@@ -5,7 +5,7 @@ import { appendAudit } from "./audit";
 import { asIso, sql, withTransaction } from "./db";
 import { AppError } from "./errors";
 import type { Actor } from "./types";
-import { actorOf } from "./users";
+import { actorOf, sanitizeDisplayName } from "./users";
 import { hasRole } from "./workflow";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,10 +87,10 @@ function view(row: TicketRow): TicketView {
     body: row.body,
     category: row.category,
     requesterId: row.requester_id,
-    requesterName: row.requester_name,
+    requesterName: sanitizeDisplayName(row.requester_name),
     relatedRepoUrl: row.related_repo_url,
     assigneeId: row.assignee_id,
-    assigneeName: row.assignee_name ?? "",
+    assigneeName: row.assignee_name ? sanitizeDisplayName(row.assignee_name) : "",
     status: row.status,
     statusLabel: STATUS_LABEL[row.status] ?? row.status,
     answer: row.answer,
