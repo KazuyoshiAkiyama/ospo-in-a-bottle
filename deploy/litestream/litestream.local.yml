@@ -1,0 +1,5 @@
+dbs:
+  - path: /data/ospo.sqlite
+    replicas:
+      - type: file
+        path: /data/litestream

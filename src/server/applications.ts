@@ -585,7 +585,7 @@ async function lockRow(tx: Queryable, id: string): Promise<AppRow> {
   const rows = await tx.query<AppRow>(
     `update applications as a set lock_version = a.lock_version
      where a.id = $1
-     returning a.*`,
+     returning *`,
     [id],
   );
   const row = rows[0];

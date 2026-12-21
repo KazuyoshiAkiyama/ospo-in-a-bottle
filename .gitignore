@@ -2,6 +2,7 @@ node_modules
 var/
 .next
 .pglite
+data/
 *.log
 .env
 .env.*

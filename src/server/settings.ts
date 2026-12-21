@@ -34,7 +34,7 @@ function mapSettings(row: SettingsRow): StoredSettings {
     requireManagerApproval: Boolean(row.require_manager_approval),
     requireLegalForPublication: Boolean(row.require_legal_for_publication),
     contributionSimpleRoute: Boolean(row.contribution_simple_route),
-    demoMode: resolveDemoMode(row.demo_mode === true),
+    demoMode: resolveDemoMode(Boolean(row.demo_mode)),
     education: educationFrom(extra.education),
     prereview: prereviewFrom(extra.prereview),
     events: eventsFrom(extra.events),

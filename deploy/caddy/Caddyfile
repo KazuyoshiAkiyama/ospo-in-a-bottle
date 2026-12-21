@@ -1,0 +1,4 @@
+{$OSPO_SITE:http://localhost} {
+	encode gzip
+	reverse_proxy app:3000
+}

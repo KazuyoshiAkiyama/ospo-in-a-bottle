@@ -41,9 +41,10 @@ test("出荷時のデモモードはオフで、明示したときだけオン�
 
 test("compose はデータベースのパスワードをファイルに書かない", () => {
   const compose = readFileSync("docker-compose.yml", "utf8");
-  assert.equal(compose.includes("POSTGRES_PASSWORD: ospo"), false);
-  assert.equal(compose.includes("postgres://ospo:ospo@"), false);
-  assert.match(compose, /\$\{POSTGRES_PASSWORD:\?/);
+  assert.equal(compose.includes("POSTGRES_PASSWORD"), false);
+  assert.equal(compose.includes("postgres://"), false);
+  assert.match(compose, /OSPO_DB_PATH/);
+  assert.match(compose, /\/data\/ospo\.sqlite/);
 });
 
 test("本番の環境変数ではデモデータを入れず、デモモードを切る", async () => {
@@ -60,34 +61,11 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
   try {
     assert.equal(resolveDemoMode(true), false);
     await resetDb();
-    await sql(`
-      truncate table
-        project_insight_snapshots,
-        project_insight_failures,
-        project_insight_usage,
-        archive_objects,
-        jobs,
-        notifications,
-        audit_events,
-        contribution_notifications,
-        tickets,
-        qualifications,
-        projects,
-        domain_events,
-        training_records,
-        application_versions,
-        applications,
-        events,
-        amounts,
-        amount_imports,
-        viewer_actors,
-        sessions,
-        oidc_states,
-        app_owner,
-        user_roles,
-        users
-      restart identity cascade
-    `);
+    await resetDb();
+    await sql("pragma foreign_keys = OFF");
+    await sql("delete from user_roles");
+    await sql("delete from users");
+    await sql("pragma foreign_keys = ON");
     await seedDemoIfEmpty();
     const users = await sql<{ email: string; role: string }>("select email, role from users order by email");
     assert.deepEqual(users, [{ email: "admin@example.com", role: "admin" }]);
@@ -122,7 +100,10 @@ test("デモの投入は OSPO_SEED_DEMO=true のときだけ行い、既存の�
   delete process.env.OSPO_BOOTSTRAP_ADMIN_EMAIL;
   try {
     await resetDb();
-    await sql("truncate table user_roles, users restart identity cascade");
+    await sql("pragma foreign_keys = OFF");
+    await sql("delete from user_roles");
+    await sql("delete from users");
+    await sql("pragma foreign_keys = ON");
     await seedDemoIfEmpty();
     const empty = await sql<{ n: number }>("select count(*)::int as n from users");
     assert.equal(Number(empty[0]?.n), 0);

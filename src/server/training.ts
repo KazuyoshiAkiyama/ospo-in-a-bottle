@@ -510,8 +510,8 @@ function asDate(value: unknown): string {
 }
 
 async function exemptByQualification(tx: Queryable, userId: string, today: string): Promise<boolean> {
-  const found = await tx.query<{ rel: string | null }>("select to_regclass('public.qualifications') as rel");
-  if (!found[0]?.rel) return false;
+  const found = await tx.query<{ name: string }>("select name from sqlite_master where type = 'table' and name = 'qualifications'");
+  if (!found[0]?.name) return false;
   const rows = await tx.query<{ n: number }>(
     `select 1 as n from qualifications
      where developer_id = $1 and status = 'qualified' and expires_at::date >= $2::date

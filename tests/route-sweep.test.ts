@@ -3,7 +3,8 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import pg from "pg";
+import { mkdirSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 
 type Jar = Map<string, string>;
 
@@ -28,23 +29,21 @@ async function assertNoServerError(response: Response, label: string): Promise<s
 }
 
 async function prepareDatabase(name: string): Promise<string> {
-  const configured = process.env.OSPO_ROUTE_DATABASE_URL?.trim();
-  const url = configured || `postgres://ospo:repro@127.0.0.1:5433/${name}`;
-  if (configured) return url;
-  const admin = new pg.Client({ connectionString: "postgres://ospo:repro@127.0.0.1:5433/postgres" });
-  try {
-    await admin.connect();
-    await admin.query(`drop database if exists ${name}`);
-    await admin.query(`create database ${name}`);
-    return url;
-  } catch {
-    return "";
-  } finally {
-    await admin.end().catch(() => undefined);
+  const dir = path.join("/tmp", `ospo-${name}`);
+  mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, "ospo.sqlite");
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      const { unlinkSync } = await import("node:fs");
+      unlinkSync(file + suffix);
+    } catch {
+      // Fresh file for this sweep.
+    }
   }
+  return file;
 }
 
-function startServer(port: number, databaseUrl: string, demoMode: boolean): { child: ChildProcess; log: () => string } {
+function startServer(port: number, databasePath: string, demoMode: boolean): { child: ChildProcess; log: () => string } {
   const nextBin = path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -52,10 +51,11 @@ function startServer(port: number, databaseUrl: string, demoMode: boolean): { ch
     PORT: String(port),
     OSPO_DEMO_MODE: demoMode ? "true" : "false",
     OSPO_SEED_DEMO: "true",
-    DATABASE_URL: databaseUrl,
+    OSPO_DB_PATH: databasePath,
     CURSOR_APP_ID: "",
   };
   delete env.OSPO_DB;
+  delete env.DATABASE_URL;
   const child = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
     env,
     stdio: ["ignore", "pipe", "pipe"],
@@ -150,6 +150,7 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
       for (const pathName of PAGES) {
         const response = await hit(base, jar, pathName);
         const body = await assertNoServerError(response, `${lang} GET ${pathName}`);
+        assert.equal(response.status, 200, `${lang} GET ${pathName} -> ${response.status}`);
         if (pathName === "/") assert.equal(body.includes("田中 美咲"), false);
       }
     }
@@ -229,6 +230,34 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     await assertNoServerError(back, "POST act-as back to admin");
     assert.equal(back.status, 200);
 
+    const roles = [
+      ["developer", "11111111-1111-4111-8111-111111111111"],
+      ["manager", "22222222-2222-4222-8222-222222222222"],
+      ["ospo", "33333333-3333-4333-8333-333333333333"],
+      ["legal", "44444444-4444-4444-8444-444444444444"],
+      ["admin", "55555555-5555-4555-8555-555555555555"],
+    ] as const;
+    for (const [role, userId] of roles) {
+      const roleJar: Jar = new Map();
+      const roleLogin = await hit(base, roleJar, "/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      await assertNoServerError(roleLogin, `${role} login`);
+      assert.equal(roleLogin.status, 200);
+      for (const lang of ["ja", "en"] as const) {
+        roleJar.set("ospo_lang", lang);
+        for (const pathName of ["/", "/training", "/qualifications", "/events", "/amounts", "/projects", "/tickets", "/settings"]) {
+          const response = await hit(base, roleJar, pathName);
+          await assertNoServerError(response, `${lang} ${role} ${pathName}`);
+          if (pathName !== "/settings" || role === "admin") {
+            assert.equal(response.status, 200, `${lang} ${role} ${pathName} -> ${response.status}`);
+          }
+        }
+      }
+    }
+
     const applicant: Jar = new Map();
     const applicantLogin = await hit(base, applicant, "/api/auth/login", {
       method: "POST",
@@ -302,46 +331,61 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
   }
   const port = 3464;
   const base = `http://127.0.0.1:${port}`;
-  const databaseUrl = await prepareDatabase("sweep_upgrade");
-  if (!databaseUrl) {
-    t.skip("移行確認用の PostgreSQL がありません");
-    return;
-  }
-  const admin = new pg.Client({ connectionString: databaseUrl });
-  await admin.connect();
-  try {
-    const { readdir, readFile } = await import("node:fs/promises");
-    const names = (await readdir(path.join(process.cwd(), "migrations")))
-      .filter((file) => file.endsWith(".sql") && file < "012_qualification_accounts.sql")
-      .sort();
-    await admin.query("create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())");
-    for (const file of names) {
-      await admin.query(await readFile(path.join(process.cwd(), "migrations", file), "utf8"));
-      await admin.query("insert into schema_migrations (name) values ($1)", [file]);
+  const databasePath = await prepareDatabase("sweep_upgrade");
+  const { readdir, readFile } = await import("node:fs/promises");
+  const names = (await readdir(path.join(process.cwd(), "db", "migrations")))
+    .filter((file) => file.endsWith(".sql") && file < "012_qualification_accounts.sql")
+    .sort();
+  const admin = new DatabaseSync(databasePath);
+  admin.function("now", () => new Date().toISOString());
+  admin.function("ago", () => new Date(Date.now() - 86400000).toISOString());
+  admin.function("ahead", () => new Date(Date.now() + 86400000).toISOString());
+  admin.exec("pragma foreign_keys = ON");
+  admin.exec("create table if not exists schema_migrations (name text primary key, applied_at text not null default (''))");
+  for (const file of names) {
+    const sqlText = await readFile(path.join(process.cwd(), "db", "migrations", file), "utf8");
+    let current = "";
+    let depth = 0;
+    const statements: string[] = [];
+    for (const line of sqlText.split("\n")) {
+      current += `${line}\n`;
+      if (/\bbegin\b/i.test(line)) depth += 1;
+      if (/\bend\b/i.test(line)) depth = Math.max(0, depth - 1);
+      if (depth === 0 && line.trim().endsWith(";")) {
+        const statement = current.trim().replace(/;$/, "").trim();
+        if (statement.replace(/--.*$/gm, "").trim()) statements.push(statement);
+        current = "";
+      }
     }
-    await admin.query(`
-      insert into users (id, email, name, role, department, manager_id) values
-        ('11111111-1111-4111-8111-111111111111', 'tanaka@example.com', 'Misaki Tanaka', 'developer', '開発部', '22222222-2222-4222-8222-222222222222'),
-        ('22222222-2222-4222-8222-222222222222', 'suzuki@example.com', 'Sho Suzuki', 'manager', '開発部', null),
-        ('33333333-3333-4333-8333-333333333333', 'sato@example.com', 'Ren Sato', 'ospo', 'オープンソース推進室', null),
-        ('44444444-4444-4444-8444-444444444444', 'takahashi@example.com', 'Aoi Takahashi', 'legal', '法務部', null),
-        ('55555555-5555-4555-8555-555555555555', 'yamada@example.com', 'Ichiro Yamada', 'admin', '情報システム部', null)
-    `);
-    await admin.query(`
-      insert into qualifications (id, developer_id, status, manager_id, note, account_usage_confirmed, granted_at, expires_at, created_at)
-      values
-        ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', '11111111-1111-4111-8111-111111111111', 'qualified', '22222222-2222-4222-8222-222222222222', '最初の資格', true, now() - interval '13 months', now() - interval '1 month', now() - interval '13 months'),
-        ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', '11111111-1111-4111-8111-111111111111', 'qualified', '22222222-2222-4222-8222-222222222222', '更新した資格', true, now(), now() + interval '11 months', now())
-    `);
-    await admin.query(`
-      insert into amounts (id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on, reference_no, note, source_kind, source_label, imported_at, created_by)
-      values ('cccccccc-cccc-4ccc-8ccc-ccccccccccc1', 2026, 'sponsor', '漏れてはいけない協賛', 'Example', 88000, '2026-05-01', 'R-1', '', 'manual', '手入力', now(), '33333333-3333-4333-8333-333333333333')
-    `);
-  } finally {
-    await admin.end();
+    for (const statement of statements) {
+      const body = statement.replace(/^\s*--.*$/gm, "").trim();
+      if (!body) continue;
+      const add = /^alter\s+table\s+(\w+)\s+add\s+column\s+(?:if\s+not\s+exists\s+)?(\w+)/i.exec(body);
+      if (add) {
+        const columns = admin.prepare(`pragma table_info(${add[1]})`).all() as { name: string }[];
+        if (columns.some((column) => column.name === add[2])) continue;
+      }
+      admin.exec(add ? body.replace(/\bif\s+not\s+exists\b/i, "") : statement);
+    }
+    admin.prepare("insert into schema_migrations (name, applied_at) values (?, ?)").run(file, new Date().toISOString());
   }
+  admin.exec(`
+    insert into users (id, email, name, role, department, manager_id) values
+      ('11111111-1111-4111-8111-111111111111', 'tanaka@example.com', 'Misaki Tanaka', 'developer', '開発部', '22222222-2222-4222-8222-222222222222'),
+      ('22222222-2222-4222-8222-222222222222', 'suzuki@example.com', 'Sho Suzuki', 'manager', '開発部', null),
+      ('33333333-3333-4333-8333-333333333333', 'sato@example.com', 'Ren Sato', 'ospo', 'オープンソース推進室', null),
+      ('44444444-4444-4444-8444-444444444444', 'takahashi@example.com', 'Aoi Takahashi', 'legal', '法務部', null),
+      ('55555555-5555-4555-8555-555555555555', 'yamada@example.com', 'Ichiro Yamada', 'admin', '情報システム部', null);
+    insert into qualifications (id, developer_id, status, manager_id, note, account_usage_confirmed, granted_at, expires_at, created_at)
+    values
+      ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', '11111111-1111-4111-8111-111111111111', 'qualified', '22222222-2222-4222-8222-222222222222', '最初の資格', 1, '2025-11-21T00:00:00.000Z', '2026-11-21T00:00:00.000Z', '2025-11-21T00:00:00.000Z'),
+      ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', '11111111-1111-4111-8111-111111111111', 'qualified', '22222222-2222-4222-8222-222222222222', '更新した資格', 1, '2026-12-21T00:00:00.000Z', '2027-11-21T00:00:00.000Z', '2026-12-21T00:00:00.000Z');
+    insert into amounts (id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on, reference_no, note, source_kind, source_label, imported_at, created_by)
+    values ('cccccccc-cccc-4ccc-8ccc-ccccccccccc1', 2026, 'sponsor', '漏れてはいけない協賛', 'Example', 88000, '2026-05-01', 'R-1', '', 'manual', '手入力', '2026-05-01T00:00:00.000Z', '33333333-3333-4333-8333-333333333333');
+  `);
+  admin.close();
 
-  const { child, log } = startServer(port, databaseUrl, false);
+  const { child, log } = startServer(port, databasePath, false);
   try {
     await waitForServer(child, base);
     const health = await fetch(`${base}/api/health`);
@@ -393,16 +437,15 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
       assert.equal(created.status, allowed ? 200 : 403);
     }
 
-    const check = new pg.Client({ connectionString: databaseUrl });
-    await check.connect();
+    const check = new DatabaseSync(databasePath);
     try {
-      const applied = await check.query("select name from schema_migrations where name >= '012' order by name");
+      const applied = check.prepare("select name from schema_migrations where name >= '012' order by name").all() as { name: string }[];
       assert.deepEqual(
-        applied.rows.map((row: { name: string }) => row.name),
+        applied.map((row) => row.name),
         ["012_qualification_accounts.sql", "013_tanaka_qualification.sql", "014_qualification_upgrade_repair.sql", "015_demo_impersonation.sql", "016_portal_admin_name.sql"],
       );
     } finally {
-      await check.end();
+      check.close();
     }
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : error}\n${log().slice(-1500)}`);

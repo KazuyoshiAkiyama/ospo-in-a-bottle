@@ -118,7 +118,7 @@ export async function buildAuditDigest(date: string): Promise<Buffer> {
             u.name as actor_name, u.department as actor_department, u.role as actor_role
      from audit_events e
      left join users u on u.id = e.actor_user_id
-     where (e.event_at::timestamptz at time zone 'Asia/Tokyo')::date = $1::date
+     where date(e.event_at, '+9 hours') = $1
      order by e.seq`,
     [date],
   );

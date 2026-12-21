@@ -1,36 +1,70 @@
 services:
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: ospo
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      POSTGRES_DB: ospo
+  data-init:
+    image: node:22-alpine
+    user: "0:0"
     volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ospo -d ospo"]
-      interval: 2s
-      timeout: 3s
-      retries: 30
-    restart: unless-stopped
+      - ./data:/data
+    command: ["sh", "-c", "mkdir -p /data/archives /data/litestream && chown -R 1000:1000 /data"]
+    restart: "no"
 
   app:
     build: .
     ports:
       - "3000:3000"
     environment:
-      DATABASE_URL: postgres://ospo:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/ospo
-      OSPO_ARCHIVE_DIR: /tmp/ospo-archive
+      OSPO_IN_CONTAINER: "1"
+      OSPO_DB_PATH: /data/ospo.sqlite
+      OSPO_ARCHIVE_DIR: /data/archives
       OSPO_DEMO_MODE: ${OSPO_DEMO_MODE:-false}
       OSPO_SEED_DEMO: ${OSPO_SEED_DEMO:-false}
       OSPO_ADMIN_EMAILS: ${OSPO_ADMIN_EMAILS:-}
       OSPO_ADMIN_SUBS: ${OSPO_ADMIN_SUBS:-}
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
+    volumes:
+      - ./data:/data
     depends_on:
-      db:
-        condition: service_healthy
+      data-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  litestream:
+    image: litestream/litestream:0.3.13
+    entrypoint: ["/bin/sh", "/etc/litestream/run.sh"]
+    environment:
+      LITESTREAM_BUCKET: ${LITESTREAM_BUCKET:-}
+      LITESTREAM_PATH: ${LITESTREAM_PATH:-ospo}
+      LITESTREAM_ENDPOINT: ${LITESTREAM_ENDPOINT:-}
+      LITESTREAM_REGION: ${LITESTREAM_REGION:-us-east-1}
+      LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:-}
+      LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY:-}
+      LITESTREAM_FORCE_PATH_STYLE: ${LITESTREAM_FORCE_PATH_STYLE:-false}
+    volumes:
+      - ./data:/data
+      - ./deploy/litestream:/etc/litestream:ro
+    depends_on:
+      data-init:
+        condition: service_completed_successfully
+      app:
+        condition: service_started
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      OSPO_SITE: ${OSPO_SITE:-http://localhost}
+      CADDY_EMAIL: ${CADDY_EMAIL:-}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
     restart: unless-stopped
 
 volumes:
-  pgdata:
+  caddy_data:
+  caddy_config:

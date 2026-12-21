@@ -1,5 +1,6 @@
 node_modules
 .next
+data
 .pglite
 .git
 tests
@@ -9,3 +10,4 @@ tests
 .terraform
 *.tfstate
 *.tfstate.*
+deploy/azure-vm/terraform/.terraform

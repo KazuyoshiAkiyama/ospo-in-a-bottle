@@ -1,42 +1,88 @@
-import { readdir, readFile } from "node:fs/promises";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import pg from "pg";
+import { DatabaseSync } from "node:sqlite";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export async function migrate() {
-  const url = process.env.DATABASE_URL?.trim() ?? "";
-  const files = (await readdir(path.join(root, "migrations")).catch(() => [])).filter((file) => file.endsWith(".sql")).sort();
-  if (url === "" || files.length === 0) {
-    console.log("migrate: nothing to do");
-    return;
-  }
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL_UNPOOLED?.trim() || url });
-  await client.connect();
-  try {
-    await client.query("set lock_timeout = '60s'");
-    await client.query("select pg_advisory_lock(7272741)");
-    await client.query(
-      "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
-    );
-    const done = new Set((await client.query("select name from schema_migrations")).rows.map((row) => row.name));
-    for (const file of files.filter((name) => !done.has(name))) {
-      await client.query("begin");
-      try {
-        await client.query(await readFile(path.join(root, "migrations", file), "utf8"));
-        await client.query("insert into schema_migrations (name) values ($1)", [file]);
-        await client.query("commit");
-        console.log(`migrate: applied ${file}`);
-      } catch (error) {
-        await client.query("rollback");
-        throw error;
-      }
+function shiftIso(spec, direction) {
+  const match = /^(\d+)\s+(minute|minutes|day|days|month|months)$/i.exec(spec.trim());
+  if (!match) throw new Error(`unsupported interval ${spec}`);
+  const amount = Number(match[1]) * direction;
+  const unit = match[2].toLowerCase();
+  const date = new Date();
+  if (unit.startsWith("minute")) date.setUTCMinutes(date.getUTCMinutes() + amount);
+  else if (unit.startsWith("day")) date.setUTCDate(date.getUTCDate() + amount);
+  else date.setUTCMonth(date.getUTCMonth() + amount);
+  return date.toISOString();
+}
+
+function databasePath() {
+  if (process.env.OSPO_DB === "memory") return ":memory:";
+  const configured = process.env.OSPO_DB_PATH?.trim();
+  if (configured) return configured;
+  if (process.env.OSPO_IN_CONTAINER === "1") return "/data/ospo.sqlite";
+  return path.join(root, "data", "ospo.sqlite");
+}
+
+function splitSql(sql) {
+  const parts = [];
+  let current = "";
+  let depth = 0;
+  for (const line of sql.split("\n")) {
+    current += `${line}\n`;
+    if (/\bbegin\b/i.test(line)) depth += 1;
+    if (/\bend\b/i.test(line)) depth = Math.max(0, depth - 1);
+    if (depth === 0 && line.trim().endsWith(";")) {
+      const statement = current.trim().replace(/;$/, "").trim();
+      if (statement.replace(/--.*$/gm, "").trim()) parts.push(statement);
+      current = "";
     }
-  } finally {
-    await client.query("select pg_advisory_unlock(7272741)").catch(() => undefined);
-    await client.end();
   }
+  const tail = current.trim().replace(/;$/, "").trim();
+  if (tail.replace(/--.*$/gm, "").trim()) parts.push(tail);
+  return parts;
+}
+
+function columnExists(db, table, column) {
+  return db.prepare(`pragma table_info(${table})`).all().some((row) => row.name === column);
+}
+
+export async function migrate() {
+  const file = databasePath();
+  if (file !== ":memory:") mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.function("now", () => new Date().toISOString());
+  db.function("ago", (spec) => shiftIso(String(spec), -1));
+  db.function("ahead", (spec) => shiftIso(String(spec), 1));
+  db.exec("pragma journal_mode = WAL");
+  db.exec("pragma synchronous = NORMAL");
+  db.exec("pragma busy_timeout = 5000");
+  db.exec("pragma foreign_keys = ON");
+  db.exec("create table if not exists schema_migrations (name text primary key, applied_at text not null default (''))");
+  const done = new Set(db.prepare("select name from schema_migrations").all().map((row) => row.name));
+  const files = readdirSync(path.join(root, "db", "migrations")).filter((name) => name.endsWith(".sql")).sort();
+  if (files.length === 0) throw new Error("migrations are missing");
+  for (const name of files.filter((item) => !done.has(item))) {
+    const migration = readFileSync(path.join(root, "db", "migrations", name), "utf8");
+    db.exec("begin immediate");
+    try {
+      for (const statement of splitSql(migration)) {
+        const body = statement.replace(/^\s*--.*$/gm, "").trim();
+        if (!body) continue;
+        const add = /^alter\s+table\s+(\w+)\s+add\s+column\s+(?:if\s+not\s+exists\s+)?(\w+)/i.exec(body);
+        if (add && columnExists(db, add[1], add[2])) continue;
+        db.exec(add ? body.replace(/\bif\s+not\s+exists\b/i, "") : statement);
+      }
+      db.prepare("insert into schema_migrations (name, applied_at) values (?, ?)").run(name, new Date().toISOString());
+      db.exec("commit");
+      console.log(`migrate: applied ${name}`);
+    } catch (error) {
+      db.exec("rollback");
+      throw error;
+    }
+  }
+  db.close();
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

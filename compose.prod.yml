@@ -1,0 +1,11 @@
+services:
+  app:
+    ports: !override []
+    environment:
+      OSPO_DEMO_MODE: "false"
+      OSPO_SEED_DEMO: "false"
+      COOKIE_SECURE: "true"
+
+  caddy:
+    environment:
+      OSPO_SITE: ${OSPO_SITE:?OSPO_SITE is required}

@@ -133,7 +133,7 @@ function daysSince(iso: string | null, now: Date): number | null {
 }
 
 function asSnapshot(value: unknown): InsightSnapshot | null {
-  if (!value || typeof value !== "object") return null;
+  if (!value) return null;
   let parsed: InsightSnapshot;
   try {
     parsed = typeof value === "string" ? (JSON.parse(value) as InsightSnapshot) : (value as InsightSnapshot);
@@ -155,9 +155,11 @@ export async function latestInsight(projectId: string): Promise<InsightSnapshot 
 
 export async function latestInsights(): Promise<Map<string, InsightSnapshot>> {
   const rows = await sql<{ project_id: string; payload: unknown }>(
-    `select distinct on (project_id) project_id, payload
-     from project_insight_snapshots
-     order by project_id, fetched_at desc`,
+    `select s.project_id, s.payload
+     from project_insight_snapshots s
+     where s.fetched_at = (
+       select max(s2.fetched_at) from project_insight_snapshots s2 where s2.project_id = s.project_id
+     )`,
   );
   const map = new Map<string, InsightSnapshot>();
   for (const row of rows) {
@@ -383,12 +385,12 @@ export async function enqueueDueInsights(now = new Date()): Promise<number> {
   const rows = await sql<{ id: string }>(
     `select p.id
      from projects p
-     left join lateral (
-       select expires_at from project_insight_snapshots s
+     left join project_insight_snapshots latest on latest.id = (
+       select s.id from project_insight_snapshots s
        where s.project_id = p.id
        order by s.fetched_at desc
        limit 1
-     ) latest on true
+     )
      where p.status <> 'excluded'
        and (latest.expires_at is null or latest.expires_at <= $1)`,
     [now.toISOString()],
@@ -423,12 +425,12 @@ export async function listInsightAlerts(): Promise<{ id: string; name: string; w
   const rows = await sql<{ id: string; name: string; payload: unknown }>(
     `select p.id, p.name, latest.payload
      from projects p
-     join lateral (
-       select payload from project_insight_snapshots s
+     join project_insight_snapshots latest on latest.id = (
+       select s.id from project_insight_snapshots s
        where s.project_id = p.id
        order by s.fetched_at desc
        limit 1
-     ) latest on true
+     )
      where p.status <> 'excluded'
      order by p.name`,
   );

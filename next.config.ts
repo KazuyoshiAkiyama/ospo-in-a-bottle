@@ -1,12 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  ...(process.env.DOCKER_BUILD === "1" ? { output: "standalone" as const } : {}),
-  serverExternalPackages: ["@electric-sql/pglite", "pg", "exceljs", "docxtemplater", "pizzip"],
+  output: "standalone",
+  serverExternalPackages: ["exceljs", "docxtemplater", "pizzip"],
   outputFileTracingIncludes: {
     "*": [
       "./config/**/*",
-      "./migrations/**/*",
+      "./db/migrations/**/*",
       "./samples/**/*",
       "./node_modules/generator-function/**/*",
       "./node_modules/async-function/**/*",

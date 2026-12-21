@@ -19,7 +19,7 @@ test("表示名のマフマフは Portal Admin になり、管理者ロールと
       [id],
     );
     await sql("insert into user_roles (user_id, role) values ($1, 'admin')", [id]);
-    const migration = readFileSync("migrations/016_portal_admin_name.sql", "utf8");
+    const migration = readFileSync("db/migrations/016_portal_admin_name.sql", "utf8");
     await sql(migration);
     await sql(migration);
     const stored = await sql<{ id: string; email: string; name: string; role: string }>(

@@ -30,6 +30,14 @@ const HANDLE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,78}$/;
 
 function scopesOf(value: unknown): string[] {
   if (Array.isArray(value)) return value.map(String);
+  if (typeof value === "string" && value.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
   if (typeof value === "string" && value.startsWith("{")) {
     return value
       .slice(1, -1)
@@ -125,10 +133,14 @@ export async function trainingFor(userIds: string[]): Promise<Map<string, Traini
   const settings = await getSettings();
   const today = tokyoToday();
   const rows = await sql<{ user_id: string; expires_on: string }>(
-    `select distinct on (user_id) user_id, expires_on::text as expires_on
-     from training_records
-     where course_id = $1 and user_id = any($2::uuid[])
-     order by user_id, expires_on desc`,
+    `select t.user_id, t.expires_on
+     from training_records t
+     where t.course_id = $1
+       and t.user_id in (select value from json_each($2))
+       and t.expires_on = (
+         select max(t2.expires_on) from training_records t2
+         where t2.user_id = t.user_id and t2.course_id = t.course_id
+       )`,
     [settings.education.courseId, userIds],
   );
   for (const id of userIds) map.set(id, { state: "missing", expiresOn: null });

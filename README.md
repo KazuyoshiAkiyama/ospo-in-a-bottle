@@ -1,6 +1,6 @@
 # OSPO in a Bottle
 
-オープンソース窓口（OSPO）の申請ポータルです。貢献申請と公開申請を、上長・OSPO・法務の順に処理します。事前審査、資格、研修、問い合わせ、イベント、金額の取込、年度の写し、プロジェクト指標までを、アプリと PostgreSQL だけで扱います。予算の管理はしません。
+オープンソース窓口（OSPO）の申請ポータルです。貢献申請と公開申請を、上長・OSPO・法務の順に処理します。事前審査、資格、研修、問い合わせ、イベント、金額の取込、年度の写し、プロジェクト指標までを、1台のアプリと SQLite で扱います。予算の管理はしません。
 
 ## ローカルですぐ動かす
 
@@ -10,11 +10,13 @@ Docker と Make があれば、デモはこれだけです。
 make demo
 ```
 
-`make demo` は `.env` が無ければランダムな `POSTGRES_PASSWORD` を書き、デモモードとデモデータの投入を明示して起動します。パスワードは `docker-compose.yml` には書きません。ブラウザで <http://localhost:3000> を開きます。
+`make demo` はデモモードとデモデータの投入を明示して起動します。データは `./data/ospo.sqlite` です。ブラウザで <http://localhost:3000> を開きます。Caddy を通すときは <http://localhost> です。
 
-デモを使わない起動は、`.env.example` を `.env` にコピーして `POSTGRES_PASSWORD` を自分で決め、`docker compose up --build` です。この起動ではデモモードはオフで、空のデータベースにデモの利用者は入りません。
+デモを使わない起動は、`.env.example` を `.env` にコピーして `docker compose up --build` です。この起動ではデモモードはオフで、空のデータベースにデモの利用者は入りません。
 
-止めるときは `docker compose down` です。データは残ります。最初からやり直すときは `docker compose down -v` です。既にあるデータベースのボリュームを使うときは、`.env` のパスワードを、そのボリュームを作ったときの値に合わせてください。
+止めるときは `docker compose down` です。`./data` は残ります。最初からやり直すときは、止めたあと `./data` の中身を消します。
+
+公開デモのディスクは再起動で消えます。デモモードがオンなら、起動時にデモデータを入れ直します。`DATABASE_URL` は使いません。
 
 ## デモの入り方
 
@@ -106,7 +108,7 @@ label:
 
 OSPO と管理者は、申請の一覧と詳細から Excel、CSV、JSON を書き出せます。詳細からは、`config/templates/application.docx` を使った Word も出せます。一覧の Excel は `config/templates/applications.xlsx` の見出しを使います。書き出しに入れる個人の情報は、氏名、部署、ロールだけです。メールアドレスは入れません。
 
-管理者は設定画面から、その年度の写しを作れます。写しは Excel と Word を主にし、CSV、JSON、各ファイルの SHA-256 を書いた `manifest.json` を入れた zip です。ジョブは PostgreSQL の表を `FOR UPDATE SKIP LOCKED` で取ります。別のワーカーは置きません。写しを作っても、ポータルの申請は消えません。保持期間を過ぎた年度は、これまでどおり参照のみです。
+管理者は設定画面から、その年度の写しを作れます。写しは Excel と Word を主にし、CSV、JSON、各ファイルの SHA-256 を書いた `manifest.json` を入れた zip です。ジョブは SQLite の `BEGIN IMMEDIATE` で1件ずつ取ります。別のワーカーは置きません。写しを作っても、ポータルの申請は消えません。保持期間を過ぎた年度は、これまでどおり参照のみです。
 
 保管先は `config/plugins.yaml` の `archive` です。ローカルとデモは `local-dir` で、未設定なら一時ディレクトリの `ospo-archive` に置きます。`OSPO_ARCHIVE_DIR` で場所を変えられます。Azure VM の本番 profile は `azure-blob` で、マネージド ID を使い、年度ごとの不変コンテナー `archive-fyYYYY` へ送ります。不変期間は `deploy/azure-vm/terraform/retention.tf` だけにあります。`sharepoint` は Graph API の形を持っていますが、サイトとドライブが未設定なら TODO を返して保存しません。
 
@@ -116,7 +118,7 @@ OSPO と管理者は、申請の一覧と詳細から Excel、CSV、JSON を書�
 
 事前審査のプロジェクトは、Scorecard、deps.dev、GitHub、OSV、licensee から読み取り専用で指標を集めます。GitLab は既定では切り、ScanCode は `license.detector` を `scancode` にしたときだけ使います。licensee が入っていない環境では、ライセンスを空のまま残して収集自体は続けます。
 
-結果は PostgreSQL にキャッシュし、期限が切れたものは既存の `SKIP LOCKED` ジョブで取り直します。OSPO と管理者はプロジェクト画面の「指標を更新」でも取り直せます。取得先ごとの同時実行数と 1 日の上限、失敗時の待ち時間は `config/project-insight.yaml` です。
+結果は SQLite にキャッシュし、期限が切れたものは既存のジョブで取り直します。OSPO と管理者はプロジェクト画面の「指標を更新」でも取り直せます。取得先ごとの同時実行数と 1 日の上限、失敗時の待ち時間は `config/project-insight.yaml` です。
 
 Scorecard が 2.0 以上下がったとき、CVSS 9.0 以上または critical の脆弱性があるとき、最終更新から 365 日以上たっているときは、スナップショットの `warnings` に残り、同じトランザクションで `ProjectInsightDegraded` を記録します。画面の一覧、詳細、ホームの「プロジェクトの注意」に出ます。再審査にするかは `config/project-review.yaml` の `rereview.*.enabled` だけが決めます。既定ではどれも注意の表示だけで、再審査にはしません。取得が 5 回続くか 60 分失敗し続けると `ProjectInsightFetchFailed` を記録します。
 
@@ -138,10 +140,26 @@ npx tsc --noEmit
 
 | コンテナ | 役割 |
 | --- | --- |
-| app | 画面とAPIを一つのプロセスで配信 |
-| db | PostgreSQL 16 |
+| app | 画面とAPIを一つのプロセスで配信。SQLite は `/data/ospo.sqlite` |
+| litestream | `ospo.sqlite` を S3 互換の保管先へ連続複製 |
+| caddy | HTTPS を終端し、`app:3000` へ転送 |
 
-Redis、オブジェクトストレージ、メッセージブローカー、Keycloak、別プロセスのワーカーは使いません。セッションも監査ログも金額もジョブも PostgreSQL にあります。年度の写しのファイルだけ、設定した保管先へ出します。Azure VM の本番 profile だけ、この 2 つに小さな Caddy を足します。
+Redis、メッセージブローカー、Keycloak、別プロセスのワーカー、別のデータベースサーバーは使いません。セッションも監査ログも金額もジョブも SQLite にあります。年度の写しのファイルだけ、設定した保管先へ出します。
+
+## 1台の VM への本番デプロイ
+
+AWS Lightsail、Azure VM、GCP Compute Engine、手元の Linux で同じ手順です。詳細は `deploy/single-vm/README.md` です。
+
+1. Docker と Compose を入れ、リポジトリを置きます。
+2. `.env.example` を `.env` にコピーし、`OSPO_SITE` を公開ホスト名にし、Litestream のバケットと鍵を入れます。
+3. `docker compose -f docker-compose.yml -f compose.prod.yml up -d --build` で起動します。外に出るのは Caddy の 80 と 443 です。
+4. データはホストの `./data` に残ります。コンテナを入れ替えても、このディレクトリは消しません。
+
+Litestream は `ospo.sqlite` を送り続けます。戻すときはアプリを止め、`litestream restore` で `./data/ospo.sqlite` を書き戻します。
+
+## 以前の Azure VM profile
+
+`deploy/azure-vm/` は、PostgreSQL を載せていた以前の profile です。新しい本番は上の1台構成です。
 
 ## Azure VM への本番デプロイ
 

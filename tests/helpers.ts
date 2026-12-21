@@ -9,35 +9,37 @@ export { actorOf };
 
 export async function resetDb(): Promise<void> {
   await readyDatabase();
-  await sql(`
-    truncate table
-      project_insight_snapshots,
-      project_insight_failures,
-      project_insight_usage,
-      archive_objects,
-      jobs,
-      notifications,
-      audit_events,
-      contribution_notifications,
-      tickets,
-      qualification_accounts,
-      qualifications,
-      projects,
-      domain_events,
-      training_records,
-      application_versions,
-      applications,
-      events,
-      amounts,
-      amount_imports,
-      viewer_actors,
-      sessions,
-      oidc_states,
-      app_owner,
-      user_roles,
-      users
-    restart identity cascade
-  `);
+  await sql("pragma foreign_keys = OFF");
+  for (const table of [
+    "project_insight_snapshots",
+    "project_insight_failures",
+    "project_insight_usage",
+    "archive_objects",
+    "jobs",
+    "notifications",
+    "audit_events",
+    "contribution_notifications",
+    "tickets",
+    "qualification_accounts",
+    "qualifications",
+    "projects",
+    "domain_events",
+    "training_records",
+    "application_versions",
+    "applications",
+    "events",
+    "amounts",
+    "amount_imports",
+    "viewer_actors",
+    "sessions",
+    "oidc_states",
+    "app_owner",
+    "user_roles",
+    "users",
+  ]) {
+    await sql(`delete from ${table}`);
+  }
+  await sql("pragma foreign_keys = ON");
   await sql("update audit_chain set last_hash = 'GENESIS' where id = 1");
   await ensureDefaultSettings();
   const defaults = loadSettingsFile();
