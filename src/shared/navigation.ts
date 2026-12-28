@@ -9,7 +9,7 @@ export type NavItem = {
 };
 
 export type NavGroup = {
-  id: "core" | "catalog" | "events" | "admin";
+  id: "core" | "catalog" | "events" | "content" | "admin";
   label: string;
   items: NavItem[];
 };
@@ -33,6 +33,9 @@ export type NavCopy = {
   history: string;
   toReview: string;
   list: string;
+  contentGroup?: string;
+  blog?: string;
+  library?: string;
 };
 
 export function isApprover(roles: readonly string[]): boolean {
@@ -47,7 +50,14 @@ export function isStaff(roles: readonly string[]): boolean {
   return roles.includes("ospo") || roles.includes("admin");
 }
 
-export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCount = 0): NavGroup[] {
+export type ContentFeatures = { blog?: boolean; library?: boolean };
+
+export function navigationFor(
+  roles: readonly string[],
+  copy: NavCopy,
+  reviewCount = 0,
+  features: ContentFeatures = {},
+): NavGroup[] {
   const groups: NavGroup[] = [
     {
       id: "core",
@@ -77,6 +87,12 @@ export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCou
       ],
     },
   ];
+  const contentItems: NavItem[] = [];
+  if (features.blog !== false && copy.blog) contentItems.push({ href: "/blog", label: copy.blog });
+  if (features.library !== false && copy.library) contentItems.push({ href: "/library", label: copy.library });
+  if (contentItems.length > 0) {
+    groups.push({ id: "content", label: copy.contentGroup ?? "", items: contentItems });
+  }
   const adminItems: NavItem[] = [];
   if (isStaff(roles)) adminItems.push({ href: "/amounts", label: copy.amounts });
   if (roles.includes("admin")) adminItems.push({ href: "/settings", label: copy.settings });

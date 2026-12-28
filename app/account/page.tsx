@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { PasswordForm } from "@/components/password-form";
+import { BlogSubscriptionToggle } from "@/components/content-actions";
+import { getBlogSubscription } from "@/src/server/blog-mail";
+import { featureEnabled } from "@/src/server/features";
 import { ownPasswordState } from "@/src/server/accounts";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -19,6 +22,11 @@ export default async function AccountPage() {
         <div style={{ marginTop: 16 }}>
           <PasswordForm available={state.available} />
         </div>
+        {featureEnabled("blog") ? (
+          <div style={{ marginTop: 16 }}>
+            <BlogSubscriptionToggle initial={(await getBlogSubscription(actor)).optedIn} mailConfigured={(await getBlogSubscription(actor)).mailConfigured} />
+          </div>
+        ) : null}
       </>
     );
   });

@@ -27,6 +27,7 @@ import {
 import { isStaff } from "@/src/shared/navigation";
 import type { DemoProject, DemoTicket } from "./seed";
 import { eventHref, ticketHref, useDemo } from "./store";
+import { DemoBlogSubscription } from "./views-content";
 
 const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>";
 
@@ -958,6 +959,7 @@ export function AccountView() {
           <dd>{actor.roles.map((r) => roleLabel(r, locale)).join(", ")}</dd>
         </dl>
       </section>
+      <DemoBlogSubscription />
     </>
   );
 }

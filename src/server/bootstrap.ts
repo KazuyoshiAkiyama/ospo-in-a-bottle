@@ -37,6 +37,8 @@ async function bootstrap(): Promise<void> {
     await seedDemoInsights();
     await ensureInsightSweep();
   }
+  const { ensureStarterArticles } = await import("./article-seed");
+  await ensureStarterArticles();
   startJobLoop();
   await runDueJobs();
 }

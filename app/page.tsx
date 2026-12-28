@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Badge } from "@/components/badge";
 import { Callout } from "@/components/callout";
 import { Icon } from "@/components/icons";
+import { isArticleEditor, listArticles, listPublicationRequests } from "@/src/server/articles";
+import { kindEnabled } from "@/src/server/articles";
 import { canCreate, listInbox, listInProgress, type ApplicationListItem } from "@/src/server/applications";
 import { listInsightAlerts } from "@/src/server/insight";
 import { getLocale } from "@/src/server/locale";
@@ -53,6 +55,14 @@ export default async function HomePage() {
       staff ? listInsightAlerts() : Promise.resolve([]),
       staff ? listTickets(actor) : Promise.resolve([]),
     ]);
+    const blogOn = kindEnabled("blog");
+    const libraryOn = kindEnabled("library");
+    const [articleRequests, latestBlog, libraryPicks] = await Promise.all([
+      staff ? listPublicationRequests(actor) : Promise.resolve([]),
+      blogOn ? listArticles(actor, { kind: "blog", limit: 3 }) : Promise.resolve([]),
+      libraryOn ? listArticles(actor, { kind: "library", limit: 3 }) : Promise.resolve([]),
+    ]);
+    void isArticleEditor;
     const reviews = inbox.filter((item) => (REVIEW_STATUSES as readonly string[]).includes(item.status));
     const attention = inbox.filter((item) => item.status === "draft" || item.status === "returned");
     const openTickets = tickets.filter((ticket) => ticket.status === "new" || ticket.status === "in_progress");
@@ -165,6 +175,65 @@ export default async function HomePage() {
               </>
             ) : null}
           </section>
+        ) : null}
+
+        {staff && articleRequests.length > 0 ? (
+          <section className="card content-requests" style={{ marginTop: 20 }} aria-label={m.contentRequestsTitle}>
+            <h2>
+              {m.contentRequestsTitle}
+              <span className="count">{articleRequests.length}</span>
+            </h2>
+            {articleRequests.map((item) => (
+              <Link key={item.id} className="notice" href={`/${item.kind}/${encodeURIComponent(item.slug)}`}>
+                <strong>{item.title}</strong>
+                <span>
+                  {item.kind === "blog" ? m.navBlog : m.navLibrary} · {item.authorName}
+                </span>
+              </Link>
+            ))}
+          </section>
+        ) : null}
+
+        {blogOn || libraryOn ? (
+          <div className="grid-2 content-home" style={{ marginTop: 24 }}>
+            {blogOn ? (
+              <section className="card">
+                <div className="heading-row content-home-head">
+                  <h2>{m.contentLatestBlog}</h2>
+                  <Link href="/blog/new" className="btn content-write-small">
+                    {m.contentWrite}
+                  </Link>
+                  <Link href="/blog" className="content-see-all">
+                    {m.contentSeeAll} ›
+                  </Link>
+                </div>
+                {latestBlog.length === 0 ? <p className="muted">{m.contentBlogEmpty}</p> : null}
+                {latestBlog.map((item) => (
+                  <Link key={item.id} className="notice" href={`/blog/${encodeURIComponent(item.slug)}`}>
+                    <strong>{item.title}</strong>
+                    <span>{item.summary}</span>
+                  </Link>
+                ))}
+              </section>
+            ) : null}
+            {libraryOn ? (
+              <section className="card">
+                <div className="heading-row content-home-head">
+                  <h2>{m.contentLibraryPicks}</h2>
+                  <Link href="/library" className="content-see-all">
+                    {m.contentSeeAll} ›
+                  </Link>
+                </div>
+                {libraryPicks.length === 0 ? <p className="muted">{m.contentEmpty}</p> : null}
+                {libraryPicks.map((item) => (
+                  <Link key={item.id} className="notice" href={`/library/${encodeURIComponent(item.slug)}`}>
+                    <strong>{item.title}</strong>
+                    <span>{item.summary}</span>
+                  </Link>
+                ))}
+              </section>
+            ) : null}
+          </div>
         ) : null}
 
         <section className="card" style={{ marginTop: 24 }}>

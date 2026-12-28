@@ -31,6 +31,9 @@ function copyFrom(m: ReturnType<typeof messages>): NavCopy {
     history: m.navHistory,
     toReview: m.navToReview,
     list: m.navList,
+    contentGroup: m.navContentGroup,
+    blog: m.navBlog,
+    library: m.navLibrary,
   };
 }
 

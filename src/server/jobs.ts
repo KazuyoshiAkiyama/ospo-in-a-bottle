@@ -139,7 +139,11 @@ export async function runDueJobs(limit = 5): Promise<number> {
     const job = await claimNextJob();
     if (!job) break;
     try {
-      if (job.kind === "project-insight" || job.kind === "project-insight-sweep") {
+      if (job.kind === "blog-mail") {
+        const { performBlogMailJob } = await import("./blog-mail");
+        await performBlogMailJob(String(job.payload.mailingId ?? ""));
+        await finishJob(job.id);
+      } else if (job.kind === "project-insight" || job.kind === "project-insight-sweep") {
         const { performInsightJob } = await import("./insight");
         const outcome = await performInsightJob(job);
         if (outcome.deferUntil) await deferJob(job.id, outcome.deferUntil, outcome.error ?? "");
