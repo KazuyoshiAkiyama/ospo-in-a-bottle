@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { PasswordForm } from "@/components/password-form";
+import { McpAccountSection } from "@/components/mcp-account-section";
+import { mcpEnabled } from "@/src/server/features";
+import { portalBaseUrl } from "@/src/server/mcp/base-url";
+import { listOwnTokens } from "@/src/server/mcp/tokens";
 import { ownPasswordState } from "@/src/server/accounts";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -19,6 +23,11 @@ export default async function AccountPage() {
         <div style={{ marginTop: 16 }}>
           <PasswordForm available={state.available} />
         </div>
+        {mcpEnabled() ? (
+          <div style={{ marginTop: 16 }}>
+            <McpAccountSection initialTokens={await listOwnTokens(actor)} baseUrl={await portalBaseUrl()} />
+          </div>
+        ) : null}
       </>
     );
   });

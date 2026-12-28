@@ -1,0 +1,84 @@
+"use client";
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+
+import { McpTokensPanel, type McpTokenItem } from "@/components/mcp-tokens-panel";
+import { useDemo } from "./store";
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Clearly fake values: the static demo has no server and no live MCP endpoint. */
+const FAKE_TOKEN = "ospo_mcp_DEMO-FAKE-TOKEN-NOT-VALID";
+
+function fakeTokens(actorId: string, now: number): McpTokenItem[] {
+  return [
+    {
+      id: `${actorId}-demo-1`,
+      name: "Laptop assistant",
+      hint: "ospo_mcp_DEMO…",
+      scope: "read",
+      expiresAt: new Date(now + 62 * DAY).toISOString(),
+      lastUsedAt: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
+      revokedAt: null,
+      createdAt: new Date(now - 28 * DAY).toISOString(),
+      expired: false,
+    },
+    {
+      id: `${actorId}-demo-2`,
+      name: "Draft helper",
+      hint: "ospo_mcp_FAKE…",
+      scope: "write",
+      expiresAt: new Date(now + 12 * DAY).toISOString(),
+      lastUsedAt: null,
+      revokedAt: null,
+      createdAt: new Date(now - 18 * DAY).toISOString(),
+      expired: false,
+    },
+    {
+      id: `${actorId}-demo-3`,
+      name: "Old script",
+      hint: "ospo_mcp_NOPE…",
+      scope: "read",
+      expiresAt: new Date(now - 5 * DAY).toISOString(),
+      lastUsedAt: new Date(now - 40 * DAY).toISOString(),
+      revokedAt: new Date(now - 9 * DAY).toISOString(),
+      createdAt: new Date(now - 95 * DAY).toISOString(),
+      expired: true,
+    },
+  ];
+}
+
+export function DemoMcpSection() {
+  const { actor } = useDemo();
+  const now = Date.now();
+  return (
+    <McpTokensPanel
+      key={actor.id}
+      demo
+      demoToken={FAKE_TOKEN}
+      initialTokens={fakeTokens(actor.id, now)}
+      baseUrl="https://portal.example.com"
+      api={{
+        create: async (input) => ({
+          token: FAKE_TOKEN,
+          record: {
+            id: `${actor.id}-demo-${now}`,
+            name: input.name,
+            hint: "ospo_mcp_DEMO…",
+            scope: input.scope,
+            expiresAt: new Date(now + input.expiresInDays * DAY).toISOString(),
+            lastUsedAt: null,
+            revokedAt: null,
+            createdAt: new Date(now).toISOString(),
+            expired: false,
+          },
+        }),
+        revoke: async (id) => ({
+          ...fakeTokens(actor.id, now).find((item) => item.id === id)!,
+          id,
+          revokedAt: new Date(now).toISOString(),
+        }),
+      }}
+    />
+  );
+}

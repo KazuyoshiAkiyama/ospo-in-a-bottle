@@ -63,6 +63,21 @@ Approvers open a request from the pending approvals on the home screen or from t
 
 Managers decide the requests they supervise. The OSPO decides next. Legal decides requests that reached legal review. General users cannot approve their own requests.
 
+## Use the portal from an MCP client
+
+When an administrator enables MCP, the account page shows "MCP access tokens". MCP lets an MCP client, such as an AI assistant, use the portal. A token acts as you, with the same permissions as your current roles.
+
+1. Open "Account" at the top of the screen.
+2. Select "Create token". Enter a name, and choose the access and the expiry.
+3. Select "Create token". The token is shown only once, so store it somewhere safe.
+4. Open "Client setup". Copy the endpoint and the example configuration into your MCP client. Replace `YOUR_TOKEN` with the token you created.
+
+Access is either "Read only" or "Read and create drafts". Read only lets you search and read your applications, projects, events, your training, and the inquiries you may see. Read and create drafts also creates application drafts and inquiries. MCP never submits a draft. Review it and submit it from the portal. Approvals, submissions, role changes, settings changes, and deletions are not available through MCP.
+
+The list shows each token's name, its first characters, access, expiry, and last use. Select "Revoke" to disable a token you no longer use. Expired and revoked tokens stop working. When an account is disabled, that person's tokens stop working too.
+
+Use an MCP client that can send an `Authorization: Bearer <token>` header. Clients that can only connect with OAuth are not supported yet.
+
 ## Verify
 
 After an operation, check that the item you submitted appears on your screen. Then check that the number of pending approvals appears on the approver's home screen. Also check that action buttons you have no permission for do not appear.

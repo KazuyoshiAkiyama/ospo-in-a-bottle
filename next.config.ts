@@ -19,7 +19,7 @@ const nextConfig: NextConfig = staticDemo
     }
   : {
       output: "standalone",
-      serverExternalPackages: ["exceljs", "docxtemplater", "pizzip", "nodemailer"],
+      serverExternalPackages: ["@modelcontextprotocol/server", "exceljs", "docxtemplater", "pizzip", "nodemailer"],
       outputFileTracingIncludes: {
         "*": [
           "./config/**/*",

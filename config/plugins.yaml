@@ -7,3 +7,8 @@
 notifier: log
 # 年度アーカイブと監査ダイジェストの保管先。local-dir / azure-blob / sharepoint。
 archive: local-dir
+# 追加機能の切り替え。キーがない機能は有効です。mcp だけは新しい入口になるため、既定で無効です。
+# Optional features. A feature whose key is missing is enabled, except mcp, which is off by default
+# because it opens a new way into the portal.
+features:
+  mcp: false

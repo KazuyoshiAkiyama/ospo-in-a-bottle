@@ -11,6 +11,7 @@ import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { LicensesBoard, type NoticePackage } from "@/components/licenses-board";
 import notices from "@/src/generated/third-party-notices.json";
+import { DemoMcpSection } from "./mcp-demo";
 import { formatDateTime, formatYen } from "@/src/shared/format";
 import {
   categoryLabel,
@@ -958,6 +959,9 @@ export function AccountView() {
           <dd>{actor.roles.map((r) => roleLabel(r, locale)).join(", ")}</dd>
         </dl>
       </section>
+      <div style={{ marginTop: 16 }}>
+        <DemoMcpSection />
+      </div>
     </>
   );
 }

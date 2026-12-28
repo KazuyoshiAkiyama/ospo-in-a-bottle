@@ -32,6 +32,7 @@ export async function resetDb(): Promise<void> {
     "events",
     "amounts",
     "amount_imports",
+    "mcp_tokens",
     "viewer_actors",
     "sessions",
     "oidc_states",

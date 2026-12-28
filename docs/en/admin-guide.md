@@ -57,6 +57,16 @@ Open the fiscal-year archive section on the settings screen. Select the fiscal y
 
 The archive centers on Excel and Word files. It is a zip file that also contains CSV, JSON, and `manifest.json`. Creating an archive does not delete requests from the portal. The storage target is `archive` in `config/plugins.yaml`. The default on a single VM is `local-dir`.
 
+## Operate the MCP server
+
+MCP is off by default. The setup guide explains how to enable it.
+
+Users create and revoke their own tokens on their account page. Administrators cannot see other people's tokens on screen. The token value is never stored; only a hash is stored.
+
+Token creation, revocation, and writes through MCP (creating drafts and inquiries) are recorded in the audit log. The audit `entity_type` is `mcp_token`, and the `action` is `mcp_token_create`, `mcp_token_revoke`, or `mcp_write`. The token value is never written to the audit log.
+
+When a user is disabled, that person's tokens stop working, just like their sessions.
+
 ## Operate demo mode
 
 Demo mode appears only when `OSPO_DEMO_MODE=true`. Demo users and requests are loaded only when `OSPO_SEED_DEMO=true`.
