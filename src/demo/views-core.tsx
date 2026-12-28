@@ -25,6 +25,7 @@ import {
 import { isApplicant, isApprover, isStaff, REVIEW_STATUSES } from "@/src/shared/navigation";
 import type { DemoApplication } from "./seed";
 import { appHref, canDecide, inboxForActor, ticketHref, useDemo } from "./store";
+import { DemoCommunityHomeCard } from "./community-view";
 
 function Queue({ items }: { items: DemoApplication[] }) {
   const { locale } = useDemo();
@@ -173,6 +174,8 @@ export function HomeView() {
           ) : null}
         </section>
       ) : null}
+
+      <DemoCommunityHomeCard />
 
       <section className="card" style={{ marginTop: 24 }}>
         <h2>{m.notices}</h2>

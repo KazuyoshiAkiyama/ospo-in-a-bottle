@@ -21,6 +21,8 @@ import {
   type DemoUser,
 } from "./seed";
 
+import { createInitialCommunity, type DemoCommunityState } from "./community";
+
 const STORAGE_KEY = "ospo_static_demo_v1";
 const LANG_KEY = "ospo_demo_lang";
 
@@ -91,6 +93,8 @@ type DemoContextValue = {
   updateTicket: (id: string, status: DemoTicket["status"], reply: string) => void;
   createAmount: (input: Omit<DemoAmount, "id">) => void;
   updateSettings: (patch: Partial<DemoSettings>) => void;
+  community: DemoCommunityState;
+  updateCommunity: (fn: (community: DemoCommunityState) => DemoCommunityState) => void;
 };
 
 const DemoContext = createContext<DemoContextValue | null>(null);
@@ -144,6 +148,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     } catch {
       /* storage unavailable */
     }
+  }, []);
+
+  const community = useMemo(() => state.community ?? createInitialCommunity(), [state.community]);
+
+  const updateCommunity = useCallback((fn: (community: DemoCommunityState) => DemoCommunityState) => {
+    setState((prev) => ({ ...prev, community: fn(prev.community ?? createInitialCommunity()) }));
   }, []);
 
   const actor = useMemo(
@@ -392,6 +402,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       updateTicket,
       createAmount,
       updateSettings,
+      community,
+      updateCommunity,
     }),
     [
       state,
@@ -414,6 +426,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       updateTicket,
       createAmount,
       updateSettings,
+      community,
+      updateCommunity,
     ],
   );
 

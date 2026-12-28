@@ -139,6 +139,7 @@ export type DemoState = {
   tickets: DemoTicket[];
   notes: DemoNote[];
   amounts: DemoAmount[];
+  community?: import("./community").DemoCommunityState;
 };
 
 export const SEED_APPLICATION_IDS = ["app-1", "app-2", "app-3", "app-4", "app-5", "app-6"] as const;

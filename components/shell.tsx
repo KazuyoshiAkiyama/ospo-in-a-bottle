@@ -8,6 +8,8 @@ import { LogoutButton } from "@/components/logout-button";
 import { RoleSwitch } from "@/components/role-switch";
 import { listInbox } from "@/src/server/applications";
 import { fiscalWindow } from "@/src/server/fiscal";
+import { communityUnreadCount } from "@/src/server/community";
+import { featureEnabled } from "@/src/server/features";
 import { getLocale } from "@/src/server/locale";
 import { getSettings } from "@/src/server/settings";
 import { messages, roleLabel } from "@/src/shared/messages";
@@ -37,6 +39,7 @@ function copyFrom(m: ReturnType<typeof messages>): NavCopy {
     history: m.navHistory,
     toReview: m.navToReview,
     list: m.navList,
+    community: m.navCommunity,
   };
 }
 
@@ -64,8 +67,13 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   const windowInfo = fiscalWindow(settings);
   const pending = reviewCount(inbox);
   const copy = copyFrom(m);
-  const groups = navigationFor(actor.roles, copy, pending);
-  const tabs = mobileTabs(actor.roles, copy, pending);
+  const features = { community: featureEnabled("community") };
+  const unread = features.community ? await communityUnreadCount(actor) : 0;
+  const groups = navigationFor(actor.roles, copy, pending, features);
+  const tabs = mobileTabs(actor.roles, copy, pending, features);
+  for (const item of [...groups.flatMap((group) => group.items), ...tabs]) {
+    if (item.href === "/community" && unread > 0) item.badge = unread;
+  }
 
   return (
     <Suspense>

@@ -33,7 +33,10 @@ export type NavCopy = {
   history: string;
   toReview: string;
   list: string;
+  community?: string;
 };
+
+export type NavFeatures = { community?: boolean };
 
 export function isApprover(roles: readonly string[]): boolean {
   return roles.some((role) => role === "manager" || role === "legal" || role === "ospo" || role === "admin");
@@ -47,7 +50,7 @@ export function isStaff(roles: readonly string[]): boolean {
   return roles.includes("ospo") || roles.includes("admin");
 }
 
-export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCount = 0): NavGroup[] {
+export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCount = 0, features: NavFeatures = {}): NavGroup[] {
   const groups: NavGroup[] = [
     {
       id: "core",
@@ -56,6 +59,7 @@ export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCou
         { href: "/", label: copy.home },
         { href: "/applications/new", label: copy.ask },
         { href: "/applications", label: copy.requests, badge: isApprover(roles) && reviewCount > 0 ? reviewCount : undefined },
+        ...(features.community !== false && copy.community ? [{ href: "/community", label: copy.community }] : []),
       ],
     },
     {
@@ -84,9 +88,11 @@ export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCou
   return groups;
 }
 
-export function mobileTabs(roles: readonly string[], copy: NavCopy, reviewCount = 0): NavItem[] {
+export function mobileTabs(roles: readonly string[], copy: NavCopy, reviewCount = 0, features: NavFeatures = {}): NavItem[] {
+  const community: NavItem[] = features.community !== false && copy.community ? [{ href: "/community", label: copy.community }] : [];
   if (isApprover(roles) && !isApplicant(roles)) {
     return [
+      ...community,
       { href: "/applications?queue=review", label: copy.toReview, badge: reviewCount > 0 ? reviewCount : undefined },
       { href: "/applications", label: copy.list },
       { href: "/", label: copy.home },
@@ -94,6 +100,7 @@ export function mobileTabs(roles: readonly string[], copy: NavCopy, reviewCount 
   }
   return [
     { href: "/", label: copy.home },
+    ...community,
     { href: "/applications/new", label: copy.apply },
     { href: "/applications", label: copy.history },
   ];

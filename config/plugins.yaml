@@ -7,3 +7,6 @@
 notifier: log
 # 年度アーカイブと監査ダイジェストの保管先。local-dir / azure-blob / sharepoint。
 archive: local-dir
+# 機能ごとの切り替え。features や項目がなければ有効です。false にすると、メニューから消え、画面と API は 404 になります。
+features:
+  community: true
