@@ -1,0 +1,107 @@
+/* SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> */
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Event board and CFP workspace. */
+.ev-glyph { width: 16px; height: 16px; flex: 0 0 auto; }
+.ev-board { margin-top: var(--space-5); display: grid; gap: var(--space-6); }
+.ev-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ev-search, .ev-month {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
+  background: var(--surface); border: 0.5px solid var(--separator); border-radius: var(--radius-md); color: var(--label-secondary);
+}
+.ev-search { flex: 1 1 260px; }
+.ev-search input, .ev-month select { border: 0; background: transparent; min-height: 42px; width: 100%; color: var(--label); outline: none; }
+.ev-month select { width: auto; }
+.ev-seg { display: inline-flex; padding: 3px; background: var(--fill); border-radius: var(--radius-md); gap: 2px; }
+.ev-seg button, .ev-toggle, .ev-clear {
+  border: 0; background: transparent; min-height: 38px; padding: 6px 12px; border-radius: 9px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-footnote); color: var(--label);
+}
+.ev-seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); font-weight: 600; }
+.ev-toggles { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.ev-toggle { background: var(--surface); box-shadow: inset 0 0 0 0.5px var(--separator); border-radius: 999px; }
+.ev-toggle[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.ev-clear { color: var(--accent); }
+.ev-section { display: grid; gap: var(--space-4); }
+.ev-section-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-title-2); letter-spacing: var(--tracking-snug); }
+.ev-past > summary { cursor: pointer; list-style: revert; }
+.ev-past[open] > summary { margin-bottom: var(--space-4); }
+.ev-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--space-4); }
+.ev-card {
+  display: grid; grid-template-columns: 64px 1fr; gap: var(--space-4); padding: var(--space-4) var(--space-5);
+  background: var(--surface); border: 0.5px solid var(--separator); border-radius: var(--radius-lg); text-decoration: none; min-height: 88px;
+}
+.ev-card:hover { box-shadow: var(--shadow); }
+.ev-card-mine { box-shadow: inset 3px 0 0 var(--accent); }
+.ev-date { display: grid; align-content: center; justify-items: center; background: var(--fill); border-radius: var(--radius-md); padding: 6px 4px; line-height: 1.1; }
+.ev-date-month { font-size: var(--text-caption); color: var(--danger); font-weight: 600; text-transform: uppercase; }
+.ev-date-day { font-size: 1.5rem; font-weight: 700; letter-spacing: var(--tracking-tight); }
+.ev-date-week { font-size: var(--text-caption); color: var(--label-secondary); }
+.ev-card-body { display: grid; gap: 6px; align-content: center; min-width: 0; }
+.ev-card-title { font-size: var(--text-headline); letter-spacing: var(--tracking-snug); overflow-wrap: anywhere; }
+.ev-card-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--label-secondary); font-size: var(--text-footnote); }
+.ev-card-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.ev-card-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ev-chip {
+  display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 9px; font-size: var(--text-caption);
+  background: var(--fill); color: var(--label); white-space: nowrap;
+}
+.ev-chip .ev-glyph { width: 13px; height: 13px; }
+.ev-cfp { background: rgba(0, 122, 255, 0.12); color: var(--badge-review); }
+.ev-cfp-soon { background: rgba(255, 149, 0, 0.18); color: var(--warn); }
+.ev-cfp-closed { background: var(--fill); color: var(--label-secondary); }
+.ev-cfp-draft { background: rgba(88, 86, 214, 0.14); color: var(--badge-legal); }
+.ev-state-approved, .ev-state-speaking { background: rgba(52, 199, 89, 0.16); color: var(--ok); }
+.ev-state-returned { background: rgba(255, 149, 0, 0.16); color: var(--warn); }
+.ev-state-rejected { background: rgba(255, 59, 48, 0.12); color: var(--danger); }
+.ev-state-applied, .ev-state-draft { background: rgba(0, 122, 255, 0.12); color: var(--badge-review); }
+.ev-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-5); }
+.ev-action {
+  display: grid; gap: 6px; justify-items: start; text-align: left; padding: var(--space-5); border-radius: var(--radius-lg);
+  background: var(--surface); border: 0.5px solid var(--separator); text-decoration: none; color: var(--label); cursor: pointer; min-height: 96px;
+}
+.ev-action .ev-glyph { width: 28px; height: 28px; color: var(--accent); }
+.ev-action strong { font-size: var(--text-headline); }
+.ev-action small { color: var(--label-secondary); font-size: var(--text-footnote); }
+.ev-action[disabled] { opacity: 0.5; cursor: wait; }
+.ev-action-row { display: flex; align-items: center; gap: 6px; }
+.ev-hero { display: grid; grid-template-columns: 72px 1fr; gap: var(--space-5); align-items: center; margin-top: var(--space-3); }
+.ev-hero .ev-date { min-height: 72px; }
+.ev-progress { display: grid; gap: 8px; margin-top: var(--space-5); }
+.ev-progress-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--separator); }
+.ev-progress-item:last-child { border-bottom: 0; }
+.ev-steps { display: inline-flex; gap: 4px; align-items: center; }
+.ev-steps i { width: 22px; height: 6px; border-radius: 3px; background: var(--fill); display: inline-block; }
+.ev-steps i.on { background: var(--accent); }
+.ev-steps i.bad { background: var(--danger); }
+.cfp-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: var(--space-6); align-items: start; margin-top: var(--space-5); }
+.cfp-field { display: grid; gap: 6px; }
+.cfp-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cfp-field label { font-size: var(--text-footnote); color: var(--label-secondary); }
+.cfp-copy { border: 0; background: var(--fill); border-radius: 999px; min-height: 32px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-caption); cursor: pointer; }
+.cfp-count { font-size: var(--text-caption); color: var(--label-secondary); justify-self: end; }
+.cfp-count.over { color: var(--danger); font-weight: 600; }
+.cfp-side { display: grid; gap: var(--space-5); }
+.cfp-check { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; min-height: 44px; }
+.cfp-check input { width: 20px; height: 20px; margin-top: 2px; flex: 0 0 auto; }
+.cfp-results { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 3px; background: var(--fill); border-radius: var(--radius-md); }
+.cfp-results button { border: 0; background: transparent; min-height: 38px; border-radius: 9px; cursor: pointer; font-size: var(--text-footnote); padding: 4px; }
+.cfp-results button[aria-pressed="true"] { background: var(--surface); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.cfp-comment { display: grid; gap: 2px; padding: 8px 0; border-bottom: 0.5px solid var(--separator); }
+.cfp-savebar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center;  }
+html[data-theme="dark"] .ev-cfp, html[data-theme="dark"] .ev-state-applied, html[data-theme="dark"] .ev-state-draft { color: #64a8ff; }
+html[data-theme="dark"] .ev-date-month { color: #ff6961; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .ev-cfp, html:not([data-theme]) .ev-state-applied, html:not([data-theme]) .ev-state-draft { color: #64a8ff; }
+  html:not([data-theme]) .ev-date-month { color: #ff6961; }
+}
+@media (max-width: 1279px) {
+  .ev-list { grid-template-columns: 1fr; }
+  .ev-filters { display: grid; grid-template-columns: 1fr; }
+  .ev-seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .ev-seg button { justify-content: center; }
+  .ev-actions { grid-template-columns: 1fr; }
+  .ev-action { grid-template-columns: 32px 1fr; align-items: center; min-height: 64px; column-gap: 12px; }
+  .ev-action small { grid-column: 2; }
+  .cfp-layout { grid-template-columns: 1fr; }
+  .cfp-results { grid-template-columns: repeat(2, 1fr); }
+  }

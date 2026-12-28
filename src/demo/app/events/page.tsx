@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { EventsView } from "@/src/demo/views-catalog";
+import { DemoEventsView } from "@/src/demo/event-views";
 
 export default function DemoEventsPage() {
-  return <EventsView />;
+  return <DemoEventsView />;
 }

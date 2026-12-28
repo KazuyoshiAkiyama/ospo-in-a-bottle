@@ -10,6 +10,7 @@ import { messages } from "@/src/shared/messages";
 import { THEME_BOOT } from "@/src/shared/theme";
 import type { Actor } from "@/src/server/types";
 import "./globals.css";
+import "./events-board.css";
 
 export const dynamic = "force-dynamic";
 

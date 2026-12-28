@@ -7,9 +7,11 @@ import type { Locale } from "@/src/shared/locale";
 import {
   createInitialDemoState,
   SEED_APPLICATION_IDS,
+  SEED_CFP_IDS,
   SEED_EVENT_IDS,
   SEED_TICKET_IDS,
   type DemoAmount,
+  type DemoCfpDraft,
   type DemoApplication,
   type DemoEvent,
   type DemoNote,
@@ -34,6 +36,12 @@ export function eventHref(id: string): string {
   return (SEED_EVENT_IDS as readonly string[]).includes(id)
     ? "/events/" + id
     : "/events/view?id=" + encodeURIComponent(id);
+}
+
+export function cfpHref(id: string): string {
+  return (SEED_CFP_IDS as readonly string[]).includes(id)
+    ? "/cfp/" + id
+    : "/cfp/view?id=" + encodeURIComponent(id);
 }
 
 export function ticketHref(id: string): string {
@@ -91,6 +99,17 @@ type DemoContextValue = {
   updateTicket: (id: string, status: DemoTicket["status"], reply: string) => void;
   createAmount: (input: Omit<DemoAmount, "id">) => void;
   updateSettings: (patch: Partial<DemoSettings>) => void;
+  updateApplicationData: (id: string, patch: Record<string, string | number | boolean>) => void;
+  updateEventCatalog: (id: string, patch: Partial<DemoEvent>) => void;
+  saveCfpDraft: (eventId: string, patch: Partial<DemoCfpDraft>, bioAsDefault?: boolean) => string;
+  shareCfpDraft: (id: string, userId: string, remove: boolean) => void;
+  commentCfpDraft: (id: string, body: string) => void;
+  linkCfpApplication: (id: string, applicationId: string) => void;
+  createEventApplication: (input: {
+    eventId: string;
+    type: "event_attendance" | "event_talk";
+    data: Record<string, string | number | boolean>;
+  }) => string;
 };
 
 const DemoContext = createContext<DemoContextValue | null>(null);
@@ -370,6 +389,126 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
   }, []);
 
+  const updateApplicationData = useCallback<DemoContextValue["updateApplicationData"]>((id, patch) => {
+    setState((prev) => ({
+      ...prev,
+      applications: prev.applications.map((item) =>
+        item.id === id && item.applicantId === actor.id && (item.status === "draft" || item.status === "returned")
+          ? { ...item, data: { ...item.data, ...patch }, updatedAt: new Date().toISOString() }
+          : item,
+      ),
+    }));
+  }, [actor.id]);
+
+  const updateEventCatalog = useCallback<DemoContextValue["updateEventCatalog"]>((id, patch) => {
+    setState((prev) => ({ ...prev, events: prev.events.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
+  }, []);
+
+  const createEventApplication = useCallback<DemoContextValue["createEventApplication"]>(
+    (input) => {
+      const open = state.applications.find(
+        (item) => item.eventId === input.eventId && item.type === input.type && item.applicantId === actor.id && item.status !== "rejected",
+      );
+      if (open) return open.id;
+      const event = state.events.find((e) => e.id === input.eventId);
+      const id = "app-" + Date.now();
+      const now = new Date().toISOString();
+      const next: DemoApplication = {
+        id,
+        type: input.type,
+        status: "draft",
+        fiscalYear: event?.fiscalYear ?? 2026,
+        title: event?.title ?? "Event",
+        applicantId: actor.id,
+        applicantName: actor.name,
+        managerName: "Sho Suzuki",
+        updatedAt: now,
+        policy: { managerRequired: state.settings.managerApproval, legalRequired: false },
+        data: {
+          eventName: event?.title ?? "",
+          eventUrl: event?.url ?? "",
+          startsOn: event?.startsOn ?? "",
+          ...input.data,
+        },
+        history: [{ at: now, actorName: actor.name, action: "create" }],
+        eventId: input.eventId,
+      };
+      setState((prev) => ({ ...prev, applications: [next, ...prev.applications] }));
+      return id;
+    },
+    [actor, state.applications, state.events, state.settings.managerApproval],
+  );
+
+  const saveCfpDraft = useCallback<DemoContextValue["saveCfpDraft"]>(
+    (eventId, patch, bioAsDefault) => {
+      const existing = (state.cfpDrafts ?? []).find((d) => d.eventId === eventId && d.userId === actor.id);
+      const id = existing?.id ?? "cfp-" + Date.now();
+      const now = new Date().toISOString();
+      setState((prev) => {
+        const list = prev.cfpDrafts ?? [];
+        const found = list.find((d) => d.id === id);
+        const base: DemoCfpDraft = found ?? {
+          id,
+          eventId,
+          userId: actor.id,
+          ownerName: actor.name,
+          title: "",
+          abstract: "",
+          audience: "",
+          takeaways: "",
+          outline: "",
+          bio: prev.speakerBios?.[actor.id] ?? "",
+          talkLength: "",
+          talkFormat: "",
+          checklist: {},
+          result: "preparing",
+          applicationId: null,
+          sharedWith: [],
+          comments: [],
+          updatedAt: now,
+        };
+        const next = { ...base, ...patch, id, eventId, userId: actor.id, updatedAt: now };
+        const bios = { ...(prev.speakerBios ?? {}) };
+        if (bioAsDefault) bios[actor.id] = next.bio;
+        return { ...prev, cfpDrafts: found ? list.map((d) => (d.id === id ? next : d)) : [next, ...list], speakerBios: bios };
+      });
+      return id;
+    },
+    [actor, state.cfpDrafts],
+  );
+
+  const shareCfpDraft = useCallback<DemoContextValue["shareCfpDraft"]>((id, userId, remove) => {
+    setState((prev) => ({
+      ...prev,
+      cfpDrafts: (prev.cfpDrafts ?? []).map((d) =>
+        d.id === id ? { ...d, sharedWith: remove ? d.sharedWith.filter((u) => u !== userId) : [...new Set([...d.sharedWith, userId])] } : d,
+      ),
+    }));
+  }, []);
+
+  const commentCfpDraft = useCallback<DemoContextValue["commentCfpDraft"]>(
+    (id, body) => {
+      const text = body.trim();
+      if (!text) return;
+      setState((prev) => ({
+        ...prev,
+        cfpDrafts: (prev.cfpDrafts ?? []).map((d) =>
+          d.id === id
+            ? { ...d, comments: [...d.comments, { id: "cfpc-" + Date.now(), authorId: actor.id, authorName: actor.name, body: text, at: new Date().toISOString() }] }
+            : d,
+        ),
+      }));
+    },
+    [actor.id, actor.name],
+  );
+
+  const linkCfpApplication = useCallback<DemoContextValue["linkCfpApplication"]>((id, applicationId) => {
+    setState((prev) => ({
+      ...prev,
+      cfpDrafts: (prev.cfpDrafts ?? []).map((d) => (d.id === id ? { ...d, applicationId } : d)),
+    }));
+  }, []);
+
   const value = useMemo<DemoContextValue>(
     () => ({
       state,
@@ -392,6 +531,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       updateTicket,
       createAmount,
       updateSettings,
+      updateApplicationData,
+      updateEventCatalog,
+      saveCfpDraft,
+      shareCfpDraft,
+      commentCfpDraft,
+      linkCfpApplication,
+      createEventApplication,
     }),
     [
       state,
@@ -414,6 +560,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       updateTicket,
       createAmount,
       updateSettings,
+      updateApplicationData,
+      updateEventCatalog,
+      saveCfpDraft,
+      shareCfpDraft,
+      commentCfpDraft,
+      linkCfpApplication,
+      createEventApplication,
     ],
   );
 

@@ -33,6 +33,8 @@ With `make demo`, pick a name on the login screen to sign in with that role:
 
 Password login works only when `DEV_LOGIN_PASSWORD` is set.
 
+Events include a browsable event list with search, filters, CFP deadline countdowns, and your own request status; one-tap attendance and talk requests; CFP drafts with character limits, a submission checklist, sharing, feedback, and deadline reminders; and an organizer view for the OSPO.
+
 ## Architecture
 
 | Container | Role |

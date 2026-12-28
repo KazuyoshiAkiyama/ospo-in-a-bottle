@@ -135,6 +135,12 @@ export async function deferJob(id: string, runAt: Date, message: string): Promis
 
 export async function runDueJobs(limit = 5): Promise<number> {
   let ran = 0;
+  try {
+    const { ensureCfpReminderSweep } = await import("./cfp");
+    await ensureCfpReminderSweep();
+  } catch {
+    // Reminder scheduling must not stop other jobs.
+  }
   for (let index = 0; index < limit; index += 1) {
     const job = await claimNextJob();
     if (!job) break;
@@ -144,6 +150,10 @@ export async function runDueJobs(limit = 5): Promise<number> {
         const outcome = await performInsightJob(job);
         if (outcome.deferUntil) await deferJob(job.id, outcome.deferUntil, outcome.error ?? "");
         else await finishJob(job.id);
+      } else if (job.kind === "cfp-reminder-sweep") {
+        const { runCfpReminderSweep } = await import("./cfp");
+        await runCfpReminderSweep(typeof job.payload.date === "string" ? job.payload.date : undefined);
+        await finishJob(job.id);
       } else {
         const { performJob } = await import("./archive");
         await performJob(job);

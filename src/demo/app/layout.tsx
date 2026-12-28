@@ -5,6 +5,7 @@ import { DemoShell } from "@/src/demo/shell";
 import { DemoProvider } from "@/src/demo/store";
 import { THEME_BOOT } from "@/src/shared/theme";
 import "@/app/globals.css";
+import "@/app/events-board.css";
 
 const BASE = "/ospo-in-a-bottle/demo";
 

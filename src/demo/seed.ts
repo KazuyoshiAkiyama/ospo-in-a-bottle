@@ -32,6 +32,7 @@ export type DemoApplication = {
   policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean };
   data: Record<string, string | number | boolean>;
   history: DemoHistoryEntry[];
+  eventId?: string;
 };
 
 export type DemoProject = {
@@ -80,6 +81,12 @@ export type DemoEvent = {
   location: string;
   url: string;
   description: string;
+  endsOn?: string;
+  organizer?: string;
+  format?: "online" | "onsite" | "hybrid" | "";
+  cfpDeadline?: string;
+  cfpUrl?: string;
+  cfpLimits?: { title?: number; abstract?: number; bio?: number };
 };
 
 export type DemoTicket = {
@@ -139,12 +146,38 @@ export type DemoState = {
   tickets: DemoTicket[];
   notes: DemoNote[];
   amounts: DemoAmount[];
+  cfpDrafts?: DemoCfpDraft[];
+  speakerBios?: Record<string, string>;
+};
+
+export type DemoCfpComment = { id: string; authorId: string; authorName: string; body: string; at: string };
+
+export type DemoCfpDraft = {
+  id: string;
+  eventId: string;
+  userId: string;
+  ownerName: string;
+  title: string;
+  abstract: string;
+  audience: string;
+  takeaways: string;
+  outline: string;
+  bio: string;
+  talkLength: string;
+  talkFormat: string;
+  checklist: Record<string, boolean>;
+  result: "preparing" | "submitted" | "accepted" | "declined";
+  applicationId: string | null;
+  sharedWith: string[];
+  comments: DemoCfpComment[];
+  updatedAt: string;
 };
 
 export const SEED_APPLICATION_IDS = ["app-1", "app-2", "app-3", "app-4", "app-5", "app-6"] as const;
 export const SEED_PROJECT_IDS = ["proj-1", "proj-2", "proj-3", "proj-4"] as const;
 export const SEED_QUALIFICATION_IDS = ["qual-1", "qual-2"] as const;
-export const SEED_EVENT_IDS = ["evt-1", "evt-2"] as const;
+export const SEED_EVENT_IDS = ["evt-1", "evt-2", "evt-3", "evt-4", "evt-5", "evt-6"] as const;
+export const SEED_CFP_IDS = ["cfp-1", "cfp-2"] as const;
 export const SEED_TICKET_IDS = ["tkt-1", "tkt-2"] as const;
 
 export const INITIAL_DEMO_USERS: DemoUser[] = [
@@ -358,6 +391,51 @@ export function createInitialDemoState(): DemoState {
           },
         ],
       },
+      {
+        id: "app-7",
+        type: "event_attendance",
+        status: "approved",
+        fiscalYear: 2026,
+        title: "Example Developer Conference 2026 (fictional)",
+        applicantId: INITIAL_DEMO_USERS[0].id,
+        applicantName: "Misaki Tanaka",
+        managerName: "Sho Suzuki",
+        updatedAt: "2026-11-01T02:00:00Z",
+        policy: { managerRequired: true, legalRequired: false },
+        data: { eventName: "Example Developer Conference 2026 (fictional)", purpose: "Learn maintainer practices." },
+        history: [{ at: "2026-10-20T02:00:00Z", actorName: "Misaki Tanaka", action: "submit" }],
+        eventId: "evt-6",
+      },
+      {
+        id: "app-8",
+        type: "event_talk",
+        status: "ospo_review",
+        fiscalYear: 2026,
+        title: "Sample Cloud Native Meetup (fictional)",
+        applicantId: INITIAL_DEMO_USERS[0].id,
+        applicantName: "Misaki Tanaka",
+        managerName: "Sho Suzuki",
+        updatedAt: "2026-12-19T02:00:00Z",
+        policy: { managerRequired: true, legalRequired: false },
+        data: { eventName: "Sample Cloud Native Meetup (fictional)", talkTitle: "Tracing a small service", abstract: "A short tour of tracing basics." },
+        history: [{ at: "2026-12-19T02:00:00Z", actorName: "Misaki Tanaka", action: "submit" }],
+        eventId: "evt-3",
+      },
+      {
+        id: "app-9",
+        type: "event_attendance",
+        status: "manager_review",
+        fiscalYear: 2026,
+        title: "Fictional Docs Community Day (fictional)",
+        applicantId: INITIAL_DEMO_USERS[1].id,
+        applicantName: "Sho Suzuki",
+        managerName: "Sho Suzuki",
+        updatedAt: "2026-12-21T02:00:00Z",
+        policy: { managerRequired: true, legalRequired: false },
+        data: { eventName: "Fictional Docs Community Day (fictional)", purpose: "Meet documentation maintainers." },
+        history: [{ at: "2026-12-21T02:00:00Z", actorName: "Sho Suzuki", action: "submit" }],
+        eventId: "evt-4",
+      },
     ],
     projects: [
       {
@@ -457,25 +535,113 @@ export function createInitialDemoState(): DemoState {
     events: [
       {
         id: "evt-1",
-        title: "OSS Summit Tokyo 2026",
+        title: "Sample Open Source Summit 2026 (fictional)",
         status: "published",
         fiscalYear: 2026,
-        startsOn: "2026-12-28",
-        location: "Tokyo, Japan",
-        url: "https://example.com/oss-summit-tokyo",
-        description: "Annual open source summit with maintainer tracks and OSPO roundtable sessions.",
+        startsOn: "2027-02-04",
+        endsOn: "2027-02-05",
+        location: "Osaka, Japan",
+        organizer: "Example Open Source Group",
+        url: "https://example.com/sample-oss-summit",
+        description: "Fictional summit with maintainer tracks and OSPO roundtable sessions.",
+        format: "hybrid",
+        cfpDeadline: "2027-01-03",
+        cfpUrl: "https://example.com/sample-oss-summit/cfp",
+        cfpLimits: { title: 70, abstract: 1200, bio: 400 },
       },
       {
         id: "evt-2",
-        title: "Cloud Native Community Day",
+        title: "Placeholder Frontend Fest (fictional)",
         status: "recommended",
         fiscalYear: 2026,
-        startsOn: "2027-02-14",
-        location: "Osaka, Japan",
-        url: "https://example.com/cncd-osaka",
-        description: "Community-organized engineering talks on observability and cloud-native tooling.",
+        startsOn: "2027-03-14",
+        location: "Fukuoka, Japan",
+        organizer: "Placeholder Frontend Club",
+        url: "https://example.com/placeholder-frontend-fest",
+        description: "Fictional community-organized talks on frontend tooling.",
+        format: "onsite",
+      },
+      {
+        id: "evt-3",
+        title: "Sample Cloud Native Meetup (fictional)",
+        status: "published",
+        fiscalYear: 2026,
+        startsOn: "2026-12-31",
+        location: "Online",
+        organizer: "Sample Community",
+        url: "https://example.com/sample-cn-meetup",
+        description: "Fictional online meetup on observability and cloud-native tooling.",
+        format: "online",
+        cfpDeadline: "2026-12-25",
+        cfpUrl: "https://example.com/sample-cn-meetup/cfp",
+      },
+      {
+        id: "evt-4",
+        title: "Fictional Docs Community Day (fictional)",
+        status: "published",
+        fiscalYear: 2026,
+        startsOn: "2027-03-20",
+        location: "Kyoto, Japan",
+        organizer: "Fictional Docs Guild",
+        url: "https://example.com/fictional-docs-day",
+        description: "Fictional day of documentation talks and writing sprints.",
+        format: "onsite",
+        cfpDeadline: "2027-01-21",
+        cfpUrl: "https://example.com/fictional-docs-day/cfp",
+      },
+      {
+        id: "evt-5",
+        title: "Demo Security Conference (fictional)",
+        status: "published",
+        fiscalYear: 2026,
+        startsOn: "2027-04-16",
+        endsOn: "2027-04-17",
+        location: "Tokyo, Japan",
+        organizer: "Demo Security Forum",
+        url: "https://example.com/demo-security-conf",
+        description: "Fictional conference on supply chain security.",
+        format: "onsite",
+      },
+      {
+        id: "evt-6",
+        title: "Example Developer Conference 2026 (fictional)",
+        status: "published",
+        fiscalYear: 2026,
+        startsOn: "2026-11-12",
+        endsOn: "2026-11-13",
+        location: "Tokyo, Japan",
+        organizer: "Example Foundation",
+        url: "https://example.com/example-devconf",
+        description: "Fictional developer conference held in November.",
+        format: "hybrid",
+        cfpDeadline: "2026-09-30",
       },
     ],
+    cfpDrafts: [
+      {
+        id: "cfp-1",
+        eventId: "evt-1",
+        userId: INITIAL_DEMO_USERS[0].id,
+        ownerName: "Misaki Tanaka",
+        title: "Shipping license checks in CI without slowing developers",
+        abstract: "How our team added automated license checks to CI and kept feedback fast enough that developers did not bypass it.",
+        audience: "Engineers who maintain CI pipelines",
+        takeaways: "A small policy file format\nHow to cache scan results",
+        outline: "1. The problem\n2. The check\n3. Results\n4. Lessons",
+        bio: "Misaki Tanaka is a software engineer who maintains internal build tooling and contributes to open source CLIs.",
+        talkLength: "30 min",
+        talkFormat: "Session",
+        checklist: { confidentiality: true, employer: false, license: true, bio: true, reviewed: false },
+        result: "preparing",
+        applicationId: null,
+        sharedWith: [INITIAL_DEMO_USERS[1].id],
+        comments: [
+          { id: "cfpc-1", authorId: INITIAL_DEMO_USERS[1].id, authorName: "Sho Suzuki", body: "Add one concrete number from the pilot, and the abstract will be stronger.", at: "2026-12-20T05:00:00Z" },
+        ],
+        updatedAt: "2026-12-20T05:10:00Z",
+      },
+    ],
+    speakerBios: {},
     tickets: [
       {
         id: "tkt-1",

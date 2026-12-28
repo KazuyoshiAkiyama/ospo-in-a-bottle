@@ -26,6 +26,11 @@ export async function POST(request: Request) {
     ) {
       throw new AppError("申請種別が不正です", 400, "validation");
     }
+    if ((body.type === "event_attendance" || body.type === "event_talk") && body.eventId && body.submit !== true) {
+      const { findOpenEventApplication } = await import("@/src/server/event-board");
+      const open = await findOpenEventApplication(actor, body.eventId, body.type);
+      if (open) return json({ id: open, existing: true });
+    }
     const created = await createApplication({
       actor,
       type: body.type as AppType,
