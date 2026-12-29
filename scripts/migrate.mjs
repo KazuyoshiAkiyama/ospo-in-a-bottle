@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 
+const SQLITE_BUSY = 5;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function shiftIso(spec, direction) {
@@ -57,6 +58,19 @@ function columnExists(db, table, column) {
   return db.prepare(`pragma table_info(${table})`).all().some((row) => row.name === column);
 }
 
+/** SQLite does not apply busy_timeout when several processes change a new file to WAL. */
+function enableWal(db) {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      db.exec("pragma journal_mode = WAL");
+      return;
+    } catch (error) {
+      if (tries === 100 || error.errcode !== SQLITE_BUSY) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
 export async function migrate() {
   const file = databasePath();
   if (file !== ":memory:") mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
@@ -64,9 +78,9 @@ export async function migrate() {
   db.function("now", () => new Date().toISOString());
   db.function("ago", (spec) => shiftIso(String(spec), -1));
   db.function("ahead", (spec) => shiftIso(String(spec), 1));
-  db.exec("pragma journal_mode = WAL");
-  db.exec("pragma synchronous = NORMAL");
   db.exec("pragma busy_timeout = 5000");
+  enableWal(db);
+  db.exec("pragma synchronous = NORMAL");
   db.exec("pragma foreign_keys = ON");
   db.exec("create table if not exists schema_migrations (name text primary key, applied_at text not null default (''))");
   const done = new Set(db.prepare("select name from schema_migrations").all().map((row) => row.name));
@@ -76,6 +90,11 @@ export async function migrate() {
     const migration = readFileSync(path.join(root, "db", "migrations", name), "utf8");
     db.exec("begin immediate");
     try {
+      // Another process may have applied it since the list was read.
+      if (db.prepare("select 1 from schema_migrations where name = ?").get(name)) {
+        db.exec("commit");
+        continue;
+      }
       for (const statement of splitSql(migration)) {
         const body = statement.replace(/^\s*--.*$/gm, "").trim();
         if (!body) continue;

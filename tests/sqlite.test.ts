@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { closeDatabase, pragmaValue, readyDatabase, sql } from "../src/server/db";
 
@@ -63,3 +65,31 @@ test("移行は再実行しても増えず、再起動しても行が残る", as
     closeDatabase();
   }
 });
+
+for (const [name, args] of [
+  ["アプリ", ["--import", "tsx", "--input-type=module", "-e", 'const { readyDatabase } = await import("./src/server/db.ts"); process.stdin.once("data", () => readyDatabase().then(() => process.exit(0))); console.log("ready");']],
+  ["移行のスクリプト", ["--input-type=module", "-e", 'const { migrate } = await import("./scripts/migrate.mjs"); process.stdin.once("data", () => migrate().then(() => process.exit(0))); console.log("ready");']],
+] as const) {
+  test(`移行前の同じDBを複数のプロセスが同時に開いても、${name}はどれも失敗しない`, { timeout: 60_000 }, async () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "ospo-parallel-")), "ospo.sqlite");
+    const children = Array.from({ length: 8 }, () => {
+      const child = spawn(process.execPath, args, { env: { ...process.env, OSPO_DB: "", OSPO_DB_PATH: file } });
+      let errors = "";
+      child.stderr.on("data", (chunk) => (errors += String(chunk)));
+      return {
+        child,
+        ready: new Promise((resolve) => child.stdout.once("data", resolve)),
+        done: new Promise<string>((resolve) => child.on("close", (code) => resolve(code === 0 ? "ok" : (/Error: .*/.exec(errors)?.[0] ?? errors)))),
+      };
+    });
+    await Promise.all(children.map((item) => item.ready));
+    for (const { child } of children) child.stdin.write("go\n");
+    assert.deepEqual(await Promise.all(children.map((item) => item.done)), children.map(() => "ok"));
+    const db = new DatabaseSync(file);
+    assert.deepEqual(
+      db.prepare("select name from schema_migrations order by name").all().map((row) => row.name),
+      readdirSync("db/migrations").filter((item) => item.endsWith(".sql")).sort(),
+    );
+    db.close();
+  });
+}

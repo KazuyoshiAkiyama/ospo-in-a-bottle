@@ -261,12 +261,12 @@ test("既存のデモ利用者名は、データを消さずにローマ字へ�
 
 test("上長がいない申請は 500 ではなく入力エラーになる", async () => {
   await resetDb();
-  const { defaultManagerId } = await import("../src/server/users");
+  const { actorOf, defaultManagerId } = await import("../src/server/users");
   const { AppError } = await import("../src/server/errors");
   await sql("update users set manager_id = null");
   await sql("delete from user_role_assignments where role_id = 'manager'");
   await assert.rejects(
-    () => defaultManagerId(),
+    () => defaultManagerId(actorOf("tanaka").id),
     (error: unknown) => error instanceof AppError && error.status === 409 && error.code === "manager_missing",
   );
 });

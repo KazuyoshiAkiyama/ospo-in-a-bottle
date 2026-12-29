@@ -402,6 +402,64 @@ test("デモモードがオフの本番サーバーはロール切替を 403 に
   }
 });
 
+test("押すと拒まれる操作は、権限が1つだけの利用者の画面に出ない", { timeout: 120_000 }, async (t) => {
+  if (!existsSync(".next/BUILD_ID")) {
+    t.skip("先に npm run build が必要です");
+    return;
+  }
+  const port = 3463;
+  const base = `http://127.0.0.1:${port}`;
+  const databasePath = await prepareDatabase("sweep_capability");
+  const { child, log } = startServer(port, databasePath, false);
+  let db: DatabaseSync | undefined;
+  try {
+    await waitForServer(child, base);
+    const jar: Jar = new Map([["ospo_lang", "ja"]]);
+    const login = await hit(base, jar, "/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ userId: "44444444-4444-4444-8444-444444444444" }),
+    });
+    assert.equal(login.status, 200);
+    db = new DatabaseSync(databasePath);
+    db.function("now", () => new Date().toISOString());
+    db.exec(`
+      pragma busy_timeout = 5000;
+      insert into roles (id, label_ja, label_en, customized) values ('single', '単独', 'Single', 1);
+      update user_role_assignments set role_id = 'single' where user_id = '44444444-4444-4444-8444-444444444444';
+      insert into tickets (id, title, body, requester_id, status)
+        values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '相談', '本文', '11111111-1111-4111-8111-111111111111', 'new');
+      insert into contribution_notifications (id, developer_id, project_id, content, status, fiscal_year)
+        select 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '11111111-1111-4111-8111-111111111111', id, '届け出', 'notified', 2026 from projects limit 1;
+    `);
+    const hold = db.prepare("insert into role_capabilities (role_id, capability_id) values ('single', ?)");
+    const cases = [
+      ["/tickets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "ticket.manage", 'id="ticketAnswer"', "application.create.on_behalf", 'id="ticketTarget"'],
+      ["/contribution-notes", "note.manage", ">記録済みにする<", "application.create.on_behalf", ">通常申請へ切り替える<"],
+      ["/amounts/import", "amounts.read", 'href="/amounts"', "amounts.manage", 'type="file"'],
+      ["/settings", "users.manage", "tanaka@example.com", "users.roles.assign", 'id="newName"'],
+    ] as const;
+    const refused: string[] = [];
+    for (const [pathName, capability, always, second, offered] of cases) {
+      const page = async () => assertNoServerError(await hit(base, jar, pathName), pathName);
+      db.exec("delete from role_capabilities where role_id = 'single'");
+      hold.run(capability);
+      const alone = await page();
+      assert.equal(alone.includes(always), true, `${pathName} ${always}`);
+      if (alone.includes(offered)) refused.push(pathName);
+      hold.run(second);
+      const both = await page();
+      assert.equal(both.includes(offered), true, `${pathName} ${offered} with ${second}`);
+    }
+    assert.deepEqual(refused, []);
+  } catch (error) {
+    throw new Error(`${error instanceof Error ? error.message : error}\n${log().slice(-1500)}`);
+  } finally {
+    db?.close();
+    child.kill("SIGKILL");
+  }
+});
+
 test("資格が複数ある既存DBへ上げても本番サーバーは 500 を返さず、金額一覧は権限で止まる", { timeout: 180_000 }, async (t) => {
   if (!existsSync(".next/BUILD_ID")) {
     t.skip("先に npm run build が必要です");

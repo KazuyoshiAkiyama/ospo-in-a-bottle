@@ -123,7 +123,7 @@ export async function createDraftFromTicket(dto: TicketDraftRequest): Promise<Ti
 
   if (dto.targetWorkflow === "contributor_qualification") {
     const id = randomUUID();
-    const managerId = applicant.managerId ?? (await defaultManagerId());
+    const managerId = applicant.managerId ?? (await defaultManagerId(applicant.id));
     return {
       result: "ok",
       draftId: id,

@@ -341,7 +341,17 @@ export function NoteForm({ projects }: { projects: { id: string; name: string; t
   );
 }
 
-export function NoteStaffButtons({ noteId, lockVersion, status }: { noteId: string; lockVersion: number; status: string }) {
+export function NoteStaffButtons({
+  noteId,
+  lockVersion,
+  status,
+  canConvert,
+}: {
+  noteId: string;
+  lockVersion: number;
+  status: string;
+  canConvert: boolean;
+}) {
   const router = useRouter();
   const m = useMessages();
   const locale = useLocale();
@@ -363,9 +373,11 @@ export function NoteStaffButtons({ noteId, lockVersion, status }: { noteId: stri
           {m.markRecorded}
         </button>
       ) : null}
-      <button className="btn" type="button" onClick={() => run("convert")}>
-        {m.convertNote}
-      </button>
+      {canConvert ? (
+        <button className="btn" type="button" onClick={() => run("convert")}>
+          {m.convertNote}
+        </button>
+      ) : null}
       {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
     </div>
   );

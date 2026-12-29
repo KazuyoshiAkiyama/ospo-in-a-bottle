@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, test } from "node:test";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import defaultRoles from "../src/generated/default-roles.json";
 import { recipientsFor } from "../src/plugins/notifier/smtp";
 import { saveNotification } from "../src/plugins/notifier/store";
@@ -16,11 +16,13 @@ import { can } from "../src/server/authorize";
 import { loadAllWorkflows, loadRolesFile, parseRoles, parseWorkflow } from "../src/server/config";
 import { sql, withTransaction } from "../src/server/db";
 import { AppError } from "../src/server/errors";
+import { archiveEvent, getEvent, listEvents, publishEvent, recommendEvent } from "../src/server/events";
+import { listInsightAlerts } from "../src/server/insight";
 import { listNotices } from "../src/server/notices";
-import { applyQualification, registerProject, submitContributionNote } from "../src/server/prereview";
+import { applyQualification, getProject, listProjects, registerProject, submitContributionNote } from "../src/server/prereview";
 import { effectiveCapabilities, loadRoles, syncRoles, writeUserRoles } from "../src/server/roles";
 import { actAs, actorFromSession, createSession } from "../src/server/session";
-import { createTicket, listTickets } from "../src/server/tickets";
+import { convertTicket, createTicket, listTickets } from "../src/server/tickets";
 import type { Actor } from "../src/server/types";
 import { actorFromRow, defaultManagerId, findUserById, setUserRoles } from "../src/server/users";
 import { actorAllows, selfApproval } from "../src/server/workflow";
@@ -173,6 +175,46 @@ test("起動時の同期は繰り返しても変わらず、変更したロー�
   assert.deepEqual(await sql("select id from capabilities where id = 'gone.read'"), []);
 });
 
+async function syncWithRoles(roles: { id: string; capabilities: Capability[] }[]): Promise<void> {
+  const root = process.cwd();
+  const dir = mkdtempSync(path.join(tmpdir(), "ospo-roles-"));
+  cpSync("config", path.join(dir, "config"), { recursive: true });
+  const raw = rawRoles();
+  raw.roles.push(...roles.map((role) => ({ ...role, label: { ja: role.id, en: role.id } })));
+  writeFileSync(path.join(dir, "config", "roles.yaml"), stringify(raw));
+  process.chdir(dir);
+  try {
+    await syncRoles();
+  } finally {
+    process.chdir(root);
+  }
+}
+
+test("roles.yaml から消したロールは、次の同期で権限を失う。画面で変えたロールは失わない", async () => {
+  await syncWithRoles([{ id: "exporter", capabilities: ["export.run"] }, { id: "edited", capabilities: ["amounts.read"] }]);
+  await customRole("local", ["archive.manage"]);
+  await sql("update roles set customized = 1 where id = 'edited'");
+  assert.equal(can(await assign("tanaka", ["exporter", "edited", "local"]), "export.run"), true);
+  await syncRoles();
+  const tanaka = await stored("tanaka");
+  assert.equal(can(tanaka, "export.run"), false);
+  assert.equal(can(tanaka, "amounts.read"), true);
+  assert.equal(can(tanaka, "archive.manage"), true);
+  await syncWithRoles([{ id: "exporter", capabilities: ["export.run"] }]);
+  assert.equal(can(await stored("tanaka"), "export.run"), true);
+});
+
+test("roles.yaml の変更で権限を管理できる利用者がいなくなるなら、同期は何も変えずに止まる", async () => {
+  const keeper = { id: "keeper", capabilities: ["users.manage", "users.roles.assign", "roles.manage"] as Capability[] };
+  await syncWithRoles([keeper]);
+  await assign("yamada", ["keeper"]);
+  await assert.rejects(() => syncRoles(), (error: unknown) => error instanceof AppError && error.code === "roles");
+  assert.equal(can(await stored("yamada"), "roles.manage"), true);
+  await assign("sato", ["admin"]);
+  await syncRoles();
+  assert.equal(can(await stored("yamada"), "roles.manage"), false);
+});
+
 const STAGES: Record<string, string[]> = {
   draft: ["applicant", "admin"],
   returned: ["applicant", "admin"],
@@ -235,6 +277,22 @@ test("ワークフローの権限は1つの書き方だけを受け付け、未�
   }
 });
 
+test("旧い定義の管理者は、その段階のロールが並ぶときだけ段階の権限になる", async () => {
+  const read = (applicationType: string, from: string, roles: string[]) =>
+    parseWorkflow({ id: "x", applicationType, form: "x.json", transitions: [{ from, action: "approve", to: "completed", guard: "always", roles }] })
+      .transitions[0];
+  const ref = { applicantId: actorOf("tanaka").id, managerId: actorOf("suzuki").id };
+  const allowed = (type: string, from: string, roles: string[]) =>
+    (["tanaka", "suzuki", "sato", "takahashi", "yamada"] as const).filter((key) => actorAllows(actorOf(key), ref, read(type, from, roles)));
+  assert.deepEqual(allowed("publication", "ospo_review", ["admin"]), ["yamada"]);
+  assert.deepEqual(allowed("publication", "ospo_review", ["legal", "admin"]), ["takahashi", "yamada"]);
+  assert.deepEqual(allowed("publication", "ospo_review", ["admin", "ospo"]), ["sato", "yamada"]);
+  assert.deepEqual(allowed("publication", "legal_review", ["admin"]), ["yamada"]);
+  assert.deepEqual(allowed("publication", "legal_review", ["ospo", "admin"]), ["sato", "yamada"]);
+  assert.deepEqual(allowed("publication", "legal_review", ["legal", "admin"]), ["takahashi", "yamada"]);
+  assert.deepEqual(allowed("qualification", "ospo_review", ["admin"]), ["yamada"]);
+});
+
 test("進行中の申請が持つ旧い定義はそのまま残り、判断できる", async () => {
   const id = await submitted(actorOf("tanaka"));
   const rows = await sql<{ workflow_snapshot: { transitions: { from: string }[] } }>("select workflow_snapshot from applications where id = $1", [id]);
@@ -282,11 +340,31 @@ test("ロールあてに保存した旧い通知は、そのロールの人に�
 });
 
 test("既定の上長には、上長の仕事をする人だけを選ぶ", async () => {
-  assert.equal(await defaultManagerId(), actorOf("suzuki").id);
+  assert.equal(await defaultManagerId(actorOf("tanaka").id), actorOf("suzuki").id);
   await assign("suzuki", ["developer"]);
-  await assert.rejects(() => defaultManagerId(), (error: unknown) => error instanceof AppError && error.code === "manager_missing");
+  await assert.rejects(() => defaultManagerId(actorOf("tanaka").id), (error: unknown) => error instanceof AppError && error.code === "manager_missing");
   await assign("takahashi", ["manager"]);
-  assert.equal(await defaultManagerId(), actorOf("takahashi").id);
+  assert.equal(await defaultManagerId(actorOf("tanaka").id), actorOf("takahashi").id);
+});
+
+test("上長が決まっていない申請者には、自分以外の上長を先に選ぶ", async () => {
+  await assign("takahashi", ["manager"]);
+  await sql("update users set manager_id = null");
+  const managerOf = async (key: "suzuki" | "takahashi") => {
+    const actor = await stored(key);
+    const { id } = await createApplication({ actor, type: "publication", fiscalYear: await fiscalYearNow(), submit: false, data: {} });
+    const qualification = await applyQualification({ actor });
+    const rows = await sql<{ manager_id: string }>("select manager_id from qualifications where id = $1", [qualification.id]);
+    const ticket = await createTicket({ actor, title: "資格の相談", body: "本文" });
+    const draft = await convertTicket({ actor: await stored("sato"), ticketId: ticket.id, targetWorkflow: "contributor_qualification" });
+    const drafted = await sql<{ manager_id: string }>("select manager_id from qualifications where id = $1", [draft.draftId]);
+    return [(await getApplication(actor, id)).manager.id, rows[0].manager_id, drafted[0].manager_id];
+  };
+  const [suzuki, takahashi] = [actorOf("suzuki").id, actorOf("takahashi").id];
+  assert.deepEqual(await managerOf("takahashi"), [suzuki, suzuki, suzuki]);
+  assert.deepEqual(await managerOf("suzuki"), [takahashi, takahashi, takahashi]);
+  await assign("takahashi", ["developer"]);
+  assert.deepEqual(await managerOf("suzuki"), [suzuki, suzuki, suzuki]);
 });
 
 test("自分が持たない権限は付与できず、自分より強い利用者は変更できない", async () => {
@@ -413,6 +491,66 @@ test("受信箱は、自分の下書き、担当する段階、担当外も含�
   assert.deepEqual(await ids(actorOf("sato")), []);
   await sql("update applications set status = 'returned', applicant_id = $2 where id = $1", [id, actorOf("sato").id]);
   assert.deepEqual(await ids(actorOf("sato")), [id]);
+});
+
+test("段階の判断だけを持つ人は、判断できる間の申請を開いて判断できる", async () => {
+  const id = await submitted(actorOf("tanaka"));
+  await customRole("reviewer", []);
+  await assign("takahashi", ["reviewer"]);
+  const open = async (status: string, capability: Capability) => {
+    await sql("update applications set status = $2 where id = $1", [id, status]);
+    await sql("delete from role_capabilities where role_id = 'reviewer'");
+    await sql("insert into role_capabilities (role_id, capability_id) values ('reviewer', $1)", [capability]);
+    return getApplication(await stored("takahashi"), id);
+  };
+  const stages: [string, Capability][] = [
+    ["manager_review", "application.approve.manager.any"],
+    ["ospo_review", "application.approve.ospo"],
+    ["legal_review", "application.approve.legal"],
+  ];
+  for (const [status, capability] of stages) {
+    const detail = await open(status, capability);
+    assert.equal(detail.actions.some((item) => item.action === "approve"), true, capability);
+    for (const other of [...stages.map(([stage]) => stage), "draft", "completed"].filter((stage) => stage !== status)) {
+      await assert.rejects(() => open(other, capability), forbidden, `${capability} ${other}`);
+    }
+  }
+  await assert.rejects(() => open("manager_review", "application.approve.manager"), forbidden);
+  await assert.rejects(() => open("draft", "application.transition.on_behalf"), forbidden);
+  await sql("update applications set manager_id = $2 where id = $1", [id, actorOf("takahashi").id]);
+  assert.equal((await open("manager_review", "application.approve.manager")).id, id);
+  const legal = await open("legal_review", "application.approve.legal");
+  const done = await transitionApplication({ actor: await stored("takahashi"), applicationId: id, action: "approve", lockVersion: legal.lockVersion });
+  assert.equal(done.status, "completed");
+});
+
+test("イベントの管理だけを持つ人は、候補を一覧と詳細で見て登録できる", async () => {
+  const { id } = await recommendEvent({ actor: actorOf("tanaka"), title: "候補の会議", url: "https://example.com/conf" });
+  assert.equal((await listEvents(await stored("takahashi"))).length, 0);
+  await customRole("events", ["events.manage"]);
+  const manager = await assign("takahashi", ["events"]);
+  assert.deepEqual((await listEvents(manager)).map((item) => item.id), [id]);
+  assert.equal((await getEvent(manager, id)).status, "candidate");
+  await publishEvent({ actor: manager, eventId: id });
+  await archiveEvent({ actor: manager, eventId: id });
+  assert.equal((await getEvent(manager, id)).status, "archived");
+});
+
+test("指標の管理だけを持つ人は、警告が出たプロジェクトを開ける", async () => {
+  const { id } = await registerProject({ actor: actorOf("tanaka"), name: "候補", repoUrl: "https://example.com/alerted" });
+  await sql(
+    "insert into project_insight_snapshots (id, project_id, payload, fetched_at, expires_at) values ('alert', $1, $2, now(), now())",
+    [id, JSON.stringify({ repoUrl: "https://example.com/alerted", vulnerabilities: [], sources: [], warnings: [{ condition: "inactivity", message: "最終更新から 400 日たっています" }] })],
+  );
+  await customRole("metrics", ["insight.manage"]);
+  const before = await stored("takahashi");
+  await assert.rejects(() => getProject(before, id), (error: unknown) => error instanceof AppError && error.status === 404);
+  const watcher = await assign("takahashi", ["metrics"]);
+  assert.deepEqual((await listInsightAlerts()).map((item) => item.id), [id]);
+  assert.equal((await getProject(watcher, id)).warnings.length, 1);
+  assert.equal((await listProjects(watcher)).some((item) => item.id === id), true);
+  await sql("update projects set status = 'excluded' where id = $1", [id]);
+  await assert.rejects(() => getProject(watcher, id), (error: unknown) => error instanceof AppError && error.status === 404);
 });
 
 test("どのロールでも、自分の申請・候補・資格・届け出・問い合わせを作って見られる", async () => {

@@ -26,6 +26,7 @@ export async function syncRoles(): Promise<void> {
   const file = loadRolesFile();
   const catalogue = CAPABILITIES.map((item) => item.id);
   await withTransaction(async (tx) => {
+    const administered = await hasAdministrator(tx);
     const known = new Set((await tx.query<{ id: string }>("select id from capabilities")).map((row) => row.id));
     for (const { id, label } of CAPABILITIES) {
       await tx.query(
@@ -53,8 +54,18 @@ export async function syncRoles(): Promise<void> {
         await tx.query("insert into role_capabilities (role_id, capability_id) values ($1, $2) on conflict do nothing", [role.id, capability]);
       }
     }
+    // A role that left the file. One edited on the screen belongs to the administrators and stays.
+    await tx.query(
+      `delete from role_capabilities where role_id in (
+         select id from roles where builtin = 1 and customized = 0 and id not in (select value from json_each($1))
+       )`,
+      [file.roles.map((role) => role.id)],
+    );
     for (const [table, column] of [["role_capabilities", "capability_id"], ["user_capabilities", "capability_id"], ["capabilities", "id"]]) {
       await tx.query(`delete from ${table} where ${column} not in (select value from json_each($1))`, [catalogue]);
+    }
+    if (administered && !(await hasAdministrator(tx))) {
+      throw new AppError("config/roles.yaml の変更で、権限を管理できる利用者がいなくなります", 500, "roles");
     }
   });
 }
@@ -208,17 +219,21 @@ export async function assertWithinActor(tx: Queryable, actor: Actor, userId: str
   }
 }
 
-/** Call after the change, in the same transaction. */
-export async function assertAdministrationRemains(tx: Queryable, actor: Actor): Promise<void> {
-  const own = await effectiveCapabilities(tx, actor.id);
-  if (ADMINISTRATION.some((capability) => can(actor, capability) && !own.has(capability))) {
-    throw new AppError("自分の管理権限は外せません", 400, "validation");
-  }
+async function hasAdministrator(tx: Queryable): Promise<boolean> {
   const holders = await tx.query(
     `select h.user_id from (${HOLDINGS}) h join users u on u.id = h.user_id
      where u.active = true and h.expires_at is null and h.capability_id in (select value from json_each($1))
      group by h.user_id having count(distinct h.capability_id) = $2 limit 1`,
     [ADMINISTRATION, ADMINISTRATION.length],
   );
-  if (!holders[0]) throw new AppError("権限を管理できる利用者がいなくなる変更はできません", 400, "validation");
+  return Boolean(holders[0]);
+}
+
+/** Call after the change, in the same transaction. */
+export async function assertAdministrationRemains(tx: Queryable, actor: Actor): Promise<void> {
+  const own = await effectiveCapabilities(tx, actor.id);
+  if (ADMINISTRATION.some((capability) => can(actor, capability) && !own.has(capability))) {
+    throw new AppError("自分の管理権限は外せません", 400, "validation");
+  }
+  if (!(await hasAdministrator(tx))) throw new AppError("権限を管理できる利用者がいなくなる変更はできません", 400, "validation");
 }

@@ -341,6 +341,7 @@ const PROJECT_COLUMNS = `id, name, repo_url, tier, conditions, prohibition_reaso
 
 function canSeeProject(actor: Actor, row: { status: string; requested_by: string | null }, effectiveStatus: string): boolean {
   if (can(actor, "project.manage")) return true;
+  if (can(actor, "insight.manage")) return row.status !== "excluded";
   if (!can(actor, "project.read")) return false;
   if (effectiveStatus === "approved" || effectiveStatus === "rereview") return true;
   return row.status === "candidate" && row.requested_by === actor.id;
@@ -577,17 +578,17 @@ export async function getQualificationRecord(actor: Actor, id: string): Promise<
 export function qualificationChoices(
   actor: Actor,
   view: QualificationView,
-  managerConsent: boolean,
+  settings: StoredSettings,
 ): { action: WorkflowAction; label: string; comment: boolean }[] {
-  const policy = { managerRequired: managerConsent, legalRequired: false };
   const labels: Record<string, string> = {
     submit: "提出する",
     send_back: "差し戻す",
     reject: "却下する",
     approve: view.status === "manager_consent" ? "同意する" : "付与する",
   };
-  return availableTransitions(qualificationWorkflow(), view.status, policy)
+  return availableTransitions(qualificationWorkflow(), view.status, qualificationPolicy(settings))
     .filter((item) => actorAllows(actor, { applicantId: view.developerId, managerId: view.managerId }, item))
+    .filter((item) => item.action === "submit" || settings.demoMode || actor.id !== view.developerId)
     .map((item) => ({ action: item.action, label: labels[item.action] ?? item.action, comment: item.comment === "required" }));
 }
 
@@ -633,7 +634,7 @@ export async function applyQualification(input: {
 }): Promise<{ id: string; status: string; lockVersion: number; warning: string | null }> {
   requireCapability(input.actor, "qualification.apply", "資格を申請する権限がありません");
   const settings = await getSettings();
-  const managerId = input.actor.managerId ?? (await defaultManagerId());
+  const managerId = input.actor.managerId ?? (await defaultManagerId(input.actor.id));
   const id = randomUUID();
   const outcome = await withTransaction(async (tx) => {
     await assertCourseRecord(tx, input.actor.id, settings);

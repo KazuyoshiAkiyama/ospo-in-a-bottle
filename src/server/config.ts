@@ -261,7 +261,7 @@ const RELATIONS = new Set<unknown>(["applicant", "assigned_manager"]);
 const LEGACY_ROLES = new Set(["applicant", "manager", "ospo", "legal", "admin"]);
 
 /** Workflows and saved applications from before the capabilities name roles. */
-function legacyRequirement(role: string, transition: { from: string; action: string }, qualification: boolean): Requirement {
+function legacyRequirement(role: string, transition: { from: string; action: string; roles: string[] }, qualification: boolean): Requirement {
   if (role === "applicant") {
     if (qualification) return { capability: "qualification.apply", relation: "applicant" };
     return { capability: transition.action === "report" ? "application.report" : "application.submit", relation: "applicant" };
@@ -273,8 +273,9 @@ function legacyRequirement(role: string, transition: { from: string; action: str
   if (role === "legal") return { capability: "application.approve.legal" };
   if (transition.from === "manager_review") return { capability: "application.approve.manager.any" };
   if (transition.from === "manager_consent") return { capability: "qualification.review.manager.any" };
-  if (transition.from === "ospo_review") return legacyRequirement("ospo", transition, qualification);
-  if (transition.from === "legal_review") return legacyRequirement("legal", transition, qualification);
+  // A stage whose own role is not listed was closed to that role, so its capability must not open it.
+  if (transition.from === "ospo_review" && transition.roles.includes("ospo")) return legacyRequirement("ospo", transition, qualification);
+  if (transition.from === "legal_review" && transition.roles.includes("legal")) return legacyRequirement("legal", transition, qualification);
   return { capability: "application.transition.on_behalf" };
 }
 
@@ -288,7 +289,7 @@ function requirements(item: RawTransition, qualification: boolean): Requirement[
   }
   if (item.roles !== undefined) {
     if (list.some((role) => !LEGACY_ROLES.has(role))) throw new AppError("ワークフローのロール定義が不正です", 500, "workflow");
-    const transition = { from: String(item.from), action: String(item.action) };
+    const transition = { from: String(item.from), action: String(item.action), roles: list };
     return list.map((role: string) => legacyRequirement(role, transition, qualification));
   }
   const entries = item.capabilities === undefined ? list : list.map((capability) => ({ capability }));

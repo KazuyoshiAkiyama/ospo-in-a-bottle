@@ -5,6 +5,8 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { bindParams, shiftIso, toSqlite } from "./sqlite-sql";
 
+const SQLITE_BUSY = 5;
+
 type Row = Record<string, unknown>;
 
 export type Queryable = {
@@ -121,13 +123,26 @@ function openDatabase(): DatabaseSync {
   db.function("now", () => new Date().toISOString());
   db.function("ago", (spec) => shiftIso(String(spec), -1));
   db.function("ahead", (spec) => shiftIso(String(spec), 1));
-  db.exec("pragma journal_mode = WAL");
-  db.exec("pragma synchronous = NORMAL");
   db.exec("pragma busy_timeout = 5000");
+  enableWal(db);
+  db.exec("pragma synchronous = NORMAL");
   db.exec("pragma foreign_keys = ON");
   cache.sqlite = db;
   cache.sqlitePath = file;
   return db;
+}
+
+/** SQLite does not apply busy_timeout when several processes change a new file to WAL. */
+function enableWal(db: DatabaseSync): void {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      db.exec("pragma journal_mode = WAL");
+      return;
+    } catch (error) {
+      if (tries === 100 || (error as { errcode?: number }).errcode !== SQLITE_BUSY) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
 }
 
 function applyMigrations(db: DatabaseSync): void {
@@ -140,8 +155,11 @@ function applyMigrations(db: DatabaseSync): void {
     const migration = readMigration(file);
     db.exec("begin immediate");
     try {
-      execMigration(db, migration);
-      db.prepare("insert into schema_migrations (name, applied_at) values (?, ?)").run(file, new Date().toISOString());
+      // Another process may have applied it since the list was read.
+      if (!db.prepare("select 1 from schema_migrations where name = ?").get(file)) {
+        execMigration(db, migration);
+        db.prepare("insert into schema_migrations (name, applied_at) values (?, ?)").run(file, new Date().toISOString());
+      }
       db.exec("commit");
     } catch (error) {
       db.exec("rollback");

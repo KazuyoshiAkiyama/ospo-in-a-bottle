@@ -51,6 +51,8 @@ You can put only permissions that you have into a role. An individual permission
 
 ### Approval steps and notifications
 
+A role that you remove from `config/roles.yaml` loses its permissions at the next startup. If you put the role back in the file, its permissions return. If a change would leave no user who can manage permissions, the app reports an error at startup and does not apply the change.
+
 The files in `config/workflows/` name the permissions that each approval step needs.
 
 ```yaml
@@ -139,6 +141,12 @@ To restore:
 4. Start the app. Check that `/api/health` returns 200.
 
 Restoring from a Litestream replica is safer than copying a running SQLite file by hand. The exact commands are in [deploy/single-vm/README.md](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/blob/main/deploy/single-vm/README.md).
+
+### Return to an earlier version
+
+Take a backup before you upgrade the app. To return to the earlier version, install that version and also restore the backup that you took before the upgrade. You lose everything that users entered after the upgrade.
+
+Versions from before the permission system write role changes only to the old table. If you run such a version on the upgraded database, a role that you remove there comes back at the next upgrade.
 
 ## Verify
 
