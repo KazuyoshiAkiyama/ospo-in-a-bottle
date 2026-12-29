@@ -731,7 +731,7 @@ fieldset.checks, .permission-group { margin: 0; padding: 0; border: 0; min-width
   .table-wrap tr { display: grid; gap: 4px; padding: 12px 0; border-bottom: 0.5px solid var(--separator); }
   .table-wrap td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 2px 0; text-align: right; overflow-wrap: anywhere; }
   .table-wrap td.nowrap, .num { white-space: normal; }
-  .table-wrap td::before { content: attr(data-label); color: var(--label-secondary); font-size: var(--text-caption); text-align: left; letter-spacing: var(--tracking-wide); }
+  .table-wrap td::before { content: attr(data-label); flex: none; color: var(--label-secondary); font-size: var(--text-caption); text-align: left; letter-spacing: var(--tracking-wide); }
   .training-table td { flex-direction: column; align-items: stretch; text-align: left; gap: 2px; }
   .training-table td::before { white-space: nowrap; }
   .training-table td, .training-table strong, .training-table .muted { overflow-wrap: break-word; word-break: normal; }
