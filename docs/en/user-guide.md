@@ -13,7 +13,7 @@ You need a registered account. Depending on your organization's settings, you si
 
 Switch the display language with `JA / EN` in the top right of the screen. The portal remembers your choice the next time you open it.
 
-The menu shows projects, qualifications, training, events, inquiries, and contribution notes to everyone. Amounts and settings appear only for users who have permission. With the standard roles, the OSPO and administrators can see amounts, and administrators can see settings. Where this guide names a role, such as "the OSPO and administrators", it describes the standard roles.
+The menu shows projects, qualifications, training, events, inquiries, and contribution notes to everyone. Community, Blog, and Library appear when your organization has turned the feature on and you have permission to read it. Amounts and settings appear only for users who have permission. With the standard roles, the OSPO and administrators can see amounts, and administrators can see settings. Where this guide names a role, such as "the OSPO and administrators", it describes the standard roles.
 
 ## Sign in
 
@@ -68,6 +68,14 @@ If you already have a request for the same event that was not rejected, the exis
 You can follow the request on the event page under **Request progress** and in the request list.
 The current request flow has no withdrawal action.
 
+### Report after approval
+
+After an attendance, talk, or sponsorship request is approved, the applicant reports the result to complete it.
+
+1. Open the approved request.
+2. Under **What you report**, enter the result, such as what you learned or presented.
+3. Press **Report and complete**.
+
 ## CFP drafts
 
 Select **CFP draft** on an event page to open your draft for that event. You can write the talk title, abstract, intended audience, takeaways, outline, speaker bio, talk length, and talk format.
@@ -86,24 +94,72 @@ Create a contribution or publication request from **New request**. Approvers can
 
 You can fix and resubmit a request that was returned. A prohibited project shows the reason and blocks submission.
 
+## Blog and library
+
+**Blog** has posts from your organization. **Library** has contribution case studies, articles on OSS licenses, and guides. In both, you can filter by search text, language, and tag.
+
+### Write an article
+
+1. Open **Blog** or **Library** and press **Write**.
+2. Enter the title, summary, and body. In the library, also choose a category.
+3. To continue later, press **Save draft**. When the article is ready, press **Ask to publish**.
+
+Only you and the users who have permission to edit or publish articles can see your draft. With the standard roles, those users are the OSPO and administrators. Your drafts are under **My articles**. If an article is returned, fix it and ask again. Only users who have permission to edit articles by others can edit a published article.
+
+### Receive blog posts by email
+
+Open **Account** at the top of the screen and turn on **Email me new blog posts**. It is off by default. To stop the emails, turn it off on the same screen or open the **Unsubscribe** link in an email. The link works without signing in.
+
+## Community
+
+In **Community**, users talk to each other in short posts and replies.
+
+- To post, enter the text, choose tags such as **Question** if you need them, and press **Post**.
+- To reply, open the thread of the post.
+- To notify someone, write `@` and the part of their email address before the `@`. Suggestions appear while you type.
+- To react, press an icon below the post. Press it again to remove the reaction.
+- To change your own post, use **Edit** or **Delete**.
+
+You receive a notice when someone replies to your thread or your reply. Press **Mute notifications** to stop the notices for one thread. You cannot reply to a locked thread.
+
+To report an inappropriate post, press **Report** and enter the reason. The report is added to **Inquiries**. Only you and the users who have permission to view community reports can see it.
+
 ## Decide approvals
 
-The home screen shows approvers their pending approvals first. On a phone, the tabs are the pending approvals, the list, and home. Open a request from the pending approvals or from the request screen. Review the contents. Choose approve, return, or reject. Write a comment when you return or reject.
+The home screen shows approvers their pending approvals first. On a phone, the tabs are the pending approvals, the list, and home. When the community is on, it has a tab too.
+
+Open a request from the pending approvals or from the request screen. Review the contents. Choose approve, return, or reject. Write a comment when you return or reject.
 
 Managers decide the requests they supervise. The OSPO decides next. Legal decides requests that reached legal review. Administrators can decide at every stage, whoever is assigned. Except in demo mode, nobody can approve their own request.
 
 ## Use the portal from an MCP client
 
-When an administrator enables MCP, the account page shows "MCP access tokens". MCP lets an MCP client, such as an AI assistant, use the portal. A token acts as you, with the same permissions as your current roles.
+When an administrator enables MCP, the account page shows **MCP access tokens**. MCP lets an MCP client, such as an AI assistant, use the portal. A token acts as you. It can use only the permissions that you chose for it and that you still have.
 
-1. Open "Account" at the top of the screen.
-2. Select "Create token". Enter a name, and choose the access and the expiry.
-3. Select "Create token". The token is shown only once, so store it somewhere safe.
-4. Open "Client setup". Copy the endpoint and the example configuration into your MCP client. Replace `YOUR_TOKEN` with the token you created.
+1. Open **Account** at the top of the screen.
+2. Press **Create token**. Enter a name, and choose the access for each area and the expiry.
+3. Press **Create token**. The token is shown only once, so store it somewhere safe.
+4. Open **Client setup**. Copy the endpoint and the example configuration into your MCP client. Replace `YOUR_TOKEN` with the token you created.
 
-Access is either "Read only" or "Read and create drafts". Read only lets you search and read your applications, projects, events, your training, and the inquiries you may see. Read and create drafts also creates application drafts and inquiries. MCP never submits a draft. Review it and submit it from the portal. Approvals, submissions, role changes, settings changes, and deletions are not available through MCP.
+For each area, choose **Read**, **Create**, or both. The form offers only the permissions that you have, for the features that are on. At first, every **Read** is selected.
 
-The list shows each token's name, its first characters, access, expiry, and last use. Select "Revoke" to disable a token you no longer use. Expired and revoked tokens stop working. When an account is disabled, that person's tokens stop working too.
+| Area | Read | Create |
+| --- | --- | --- |
+| Requests | Search your own requests, and open the requests you may see | Request drafts |
+| Projects | Projects you may see | None |
+| Training | Your training | None |
+| Inquiries | Your inquiries | Inquiries |
+| Events | Events | None |
+| CFP | None | Read, create, and update your CFP drafts |
+| Blog | Published posts | Post drafts |
+| Library | Published articles | Article drafts |
+| Community | Posts and replies | None |
+
+**Create** for CFP includes **Read** for events. Review each draft, then submit it or ask for publication in the portal. A token cannot approve, submit, publish, post in the community, change roles or settings, or delete.
+
+The list shows each token's name, its first characters, access, expiry, and last use. You can have up to 10 active tokens.
+
+Press **Revoke** to disable a token you no longer use. Expired and revoked tokens stop working. A person's tokens also stop working when the account is disabled or the person loses permission to create tokens.
 
 Use an MCP client that can send an `Authorization: Bearer <token>` header. Clients that can only connect with OAuth are not supported yet.
 

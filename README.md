@@ -3,7 +3,7 @@
 
 # <img src="public/icon.svg" alt="" width="48" height="48" align="top"> OSPO in a Bottle
 
-A self-hosted request portal for an open source program office (OSPO). Applicants file contribution and publication requests, and their manager, the OSPO, and legal review them in turn. The same app also handles project pre-review, contributor qualifications, training records, inquiries, events, sponsor amounts, fiscal-year archives, and project health metrics. It does not manage budgets. When enabled, an optional MCP server at `/api/mcp` lets each user connect an MCP client with a personal access token and act as themselves.
+A self-hosted request portal for an open source program office (OSPO). Applicants file contribution and publication requests, and their manager, the OSPO, and legal review them in turn. The same app also handles project pre-review, contributor qualifications, training records, inquiries, events, CFP drafts, a blog with email delivery, an article library, a community timeline, sponsor amounts, fiscal-year archives, and project health metrics. It does not manage budgets. When enabled, an optional MCP server at `/api/mcp` lets each user connect an MCP client with a personal access token that has only the permissions they choose for it.
 
 - [Live static demo](https://kazuyoshiakiyama.github.io/ospo-in-a-bottle/demo/)
 - [Documentation (English)](https://kazuyoshiakiyama.github.io/ospo-in-a-bottle/)
@@ -58,7 +58,7 @@ For authentication, set `provider: oidc` in `config/auth.yaml`. Keep `OSPO_DEMO_
 
 ## Configuration
 
-Workflows, forms, settings, CSV column mapping, export templates, notifications, and authentication live in `config/`. Change these files without touching code. A request keeps the workflow and form it was created with.
+Roles, feature switches, workflows, forms, settings, CSV column mapping, export templates, notifications, and authentication live in `config/`. Change these files without touching code. A request keeps the workflow and form it was created with.
 
 The UI switches between Japanese and English with the `JA / EN` control. Labels in workflows and forms accept either a plain string or a `ja` and `en` map.
 

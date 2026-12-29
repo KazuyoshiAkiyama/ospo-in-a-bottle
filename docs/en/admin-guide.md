@@ -21,7 +21,9 @@ Changes apply to new requests from then on. Requests in progress keep the route 
 
 ## Roles and permissions
 
-Permissions decide what a user can do. Role names do not. Every active user has the baseline permissions. With them, users create and see their own requests, project candidates, qualifications, contribution notes, and inquiries. Roles add permissions to the baseline. A user with several roles has the permissions of all of them.
+Permissions decide what a user can do. Role names do not. Every active user has the baseline permissions. With them, users create and see their own requests, project candidates, qualifications, contribution notes, and inquiries. The baseline also covers drafts for CFPs, the blog, and the library, community posts, blog email, and MCP tokens.
+
+Roles add permissions to the baseline. A user with several roles has the permissions of all of them.
 
 The standard roles add these permissions.
 
@@ -29,7 +31,7 @@ The standard roles add these permissions.
 |---|---|
 | `developer` (applicant) | None |
 | `manager` | View and decide assigned requests, and consent to assigned qualifications |
-| `ospo` | View all requests, decide at the OSPO stage, create requests on behalf of others, grant qualifications, manage projects, training, events, contribution notes, inquiries, amounts, and metrics, and export |
+| `ospo` | View all requests, decide at the OSPO stage, create requests on behalf of others, grant qualifications, manage projects, training, events, contribution notes, inquiries, amounts, and metrics, export, view and comment on all CFP drafts, edit and publish blog and library articles, send blog posts by email, moderate the community, and view community reports |
 | `legal` | View all requests and decide at the legal stage |
 | `admin` | Every permission, including the manager stage of any request, settings, accounts, and archives |
 
@@ -68,6 +70,10 @@ The files in `config/workflows/` name the permissions that each approval step ne
 A user who meets any one entry of `anyOf` can take the action. `relation` is `applicant` for the person who made the request, or `assigned_manager` for the assigned manager. If the relation does not matter, use the short form, such as `capabilities: [application.approve.ospo]`. The earlier form, `roles: [ospo, admin]`, still works. Use only one of `anyOf`, `capabilities`, and `roles` in a transition.
 
 Notifications such as approval requests go to the users who have the permission. They do not go to users who have it only through the administrator role.
+
+### Send a request to legal
+
+At the OSPO stage of an attendance, talk, or sponsorship request, press **Send to legal** to add legal review. It works even when the settings do not require legal review. You need permission to decide at the OSPO stage. Legal then approves, returns, or rejects the request.
 
 ## Account management
 
@@ -117,8 +123,37 @@ The screen never shows the password. It shows only whether authentication is con
 
 The OSPO and administrators can see **Organizer view** on an event page. It lists attendance requests, speakers and talk requests, sponsorship requests, and CFP drafts with their status.
 Under **Event details and CFP settings**, you can set the format (in person, online, or in person + online), the end date, the CFP site URL, the CFP deadline, and the character limits for the CFP title, abstract, and bio.
-The CFP draft feature is switched with `features.cfp` in `config/plugins.yaml`. When it is `false`, CFP entry points disappear and CFP pages and APIs return not found. A missing key means enabled. The event list, attendance requests, and talk requests are not affected.
+The CFP draft feature is switched with `features.cfp` in `config/plugins.yaml`. The event list, attendance requests, and talk requests still work when it is `false`.
 CFP deadline notices use the existing job processing and notification mechanism. When the notifier is `smtp`, they are also sent by email.
+
+## Publish articles and send them by email
+
+Users who have permission to publish see the requests under **Article publication requests** on the home screen. The blog and the library have separate permissions.
+
+1. Open the requested article.
+2. To publish it, press **Publish**. For a blog post, press **Publish and email** to send it by email too, or **Publish without email**.
+3. If the article needs changes, enter the reason and press **Return**.
+
+To turn a published article back into a draft, press **Unpublish**.
+
+Sending email needs its own permission and a working SMTP configuration. Each email goes to one active user who turned the emails on and has permission to read the blog. To send a post that is already published, press **Send by email**.
+
+Each post is sent once. **Email delivery** on the post shows the counts. **Not delivered** means that the mailing ended before any email was sent, for example because email is not set up. Fix the cause and press **Send by email** to send it again. You cannot send a **Delivered** post again, even if some recipients failed.
+
+## Moderate the community
+
+Users who have permission to moderate can take these actions.
+
+| Action | Result |
+| --- | --- |
+| **Pin** | Shows the thread at the top of the list |
+| **Hide** | Only moderators can read the post. **Restore** shows it again |
+| **Lock thread** | Stops replies. **Unlock thread** allows them again |
+| **Delete** | Deletes the post. You cannot undo it |
+
+The audit log records these actions.
+
+A report about a post becomes an inquiry. It quotes the post, so only the person who reported it and the users who have permission to view community reports can see it. To answer or close it, you need that permission and permission to handle all inquiries.
 
 ## Create and download a fiscal-year archive
 
@@ -130,11 +165,13 @@ The archive centers on Excel and Word files. It is a zip file that also contains
 
 MCP is off by default. The setup guide explains how to enable it.
 
-Users create and revoke their own tokens on their account page. Administrators cannot see other people's tokens on screen. The token value is never stored; only a hash is stored.
+Users create and revoke their own tokens on their account page. A token can use only the permissions chosen for it that the user still has. Administrators cannot see other people's tokens on screen. The token value is never stored; only a hash is stored.
 
-Token creation, revocation, and writes through MCP (creating drafts and inquiries) are recorded in the audit log. The audit `entity_type` is `mcp_token`, and the `action` is `mcp_token_create`, `mcp_token_revoke`, or `mcp_write`. The token value is never written to the audit log.
+Token creation, revocation, and writes through MCP (creating and updating drafts, and creating inquiries) are recorded in the audit log. The audit `entity_type` is `mcp_token`, and the `action` is `mcp_token_create`, `mcp_token_revoke`, or `mcp_write`. The token value is never written to the audit log.
 
-When a user is disabled, that person's tokens stop working, just like their sessions.
+When a user is disabled, that person's tokens stop working, just like their sessions. A user who loses permission to create MCP tokens cannot use existing tokens either.
+
+A token from a version without permissions per area works only for requests, projects, training, inquiries, and events. To use CFP drafts, the blog, the library, or the community, the user creates a new token.
 
 ## Operate demo mode
 

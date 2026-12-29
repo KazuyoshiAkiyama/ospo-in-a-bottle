@@ -63,6 +63,22 @@ Create the first administrator in an empty database with one of these methods.
 
 If you use OIDC, register the administrator's email address first. After startup, an administrator can register it on the account management screen.
 
+## Turn features on and off
+
+Under `features` in `config/plugins.yaml`, set each feature to `true` or `false`.
+
+| Name | Feature | When the key is missing |
+| --- | --- | --- |
+| `blog` | Blog and its email | On |
+| `library` | Library | On |
+| `cfp` | CFP drafts and deadline notices | On |
+| `community` | Community | On |
+| `mcp` | MCP server | Off |
+
+A feature that is off disappears from the menu and the screens, and its API returns 404. Its stored data remains. The container image includes `config/`, so rebuild the image with the command under **Start** to apply a change.
+
+The `OSPO_FEATURES` environment variable overrides the file only in tests and development, for example `OSPO_FEATURES="mcp=on,blog=off"`. Production builds ignore it.
+
 ## SMTP email notifications
 
 Choose the notification implementation with `notifier` in `config/plugins.yaml`. `log` only stores in-app notices. `smtp` stores the notices and also sends email.
@@ -83,13 +99,15 @@ Choose the notification implementation with `notifier` in `config/plugins.yaml`.
 
 `SMTP_PASS` never appears in logs or on screen. If SMTP is not configured, requests, approvals, and in-app notices still work.
 
+Blog email needs these settings too. The app sends it only when `notifier` is `smtp` and both `SMTP_HOST` and `SMTP_FROM` are set. The links to the post and to unsubscribe start with `APP_BASE_URL`, so set it to a public URL that users can open.
+
 ## MCP server
 
 The MCP server runs inside the Next.js app at `/api/mcp`. It needs no separate service. It speaks MCP Streamable HTTP and answers both the 2026-07-28 revision and clients that use the 2025-era `initialize` handshake.
 
-1. Set `features.mcp` to `true` in `config/plugins.yaml`. When the key is missing, MCP is off.
+1. Set `features.mcp` to `true` in `config/plugins.yaml`.
 2. Set `APP_BASE_URL` to the portal's public URL. The client setup on the account page and the Origin check use it.
-3. Restart the app.
+3. Rebuild the image and start the app.
 
 While MCP is off, the account page shows no token section, and `/api/mcp` and the token API return 404.
 
@@ -100,7 +118,9 @@ While MCP is off, the account page shows no token section, and `/api/mcp` and th
 | `OSPO_MCP_WRITE_RATE_LIMIT` | Write calls per token per minute. Defaults to `20` |
 | `OSPO_MCP_AUTH_FAILURE_LIMIT` | Failed authentication attempts per client address per minute. Defaults to `30` |
 
-Authentication uses personal access tokens that each user creates. Clients send `Authorization: Bearer <token>`. No OAuth authorization server is included.
+`docker-compose.yml` does not pass these variables to the app. To change a value, also add the variable to `environment` of the `app` service.
+
+Authentication uses personal access tokens that each user creates. The user chooses the permissions of each token by area. Clients send `Authorization: Bearer <token>`. No OAuth authorization server is included.
 
 `scripts/mcp-e2e.mjs` checks a running server with the official MCP client. Set `MCP_TOKEN` to a token and run it. The token is not printed.
 
