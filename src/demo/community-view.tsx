@@ -59,7 +59,7 @@ function useDemoBackend(): { backend: CommunityBackend; community: DemoCommunity
       timelineHref: (q) => "/community" + query(q),
       list: async (q) => {
         const d = current();
-        return demoListCommunity(d.community, d.state.users, d.actor, q) as unknown as CommunityTimeline;
+        return demoListCommunity(d.community, d.state.users, d.actor, q);
       },
       thread: async (id) => {
         let thread: unknown;
@@ -105,7 +105,7 @@ export function DemoCommunityTimeline() {
   const params = useSearchParams();
   const { backend, community, users, actor } = useDemoBackend();
   const q = { tag: params.get("tag") ?? undefined, q: params.get("q") ?? undefined, page: Number(params.get("page") ?? 1) || 1 };
-  const initial = demoListCommunity(community, users, actor, q) as unknown as CommunityTimeline;
+  const initial = demoListCommunity(community, users, actor, q);
   return <Timeline backend={backend} initial={initial} query={q} />;
 }
 
@@ -115,7 +115,7 @@ export function DemoCommunityThread() {
   const { backend, community, users, actor } = useDemoBackend();
   const loaded = useMemo(() => {
     try {
-      return demoGetThread(community, users, actor, id, false).thread as unknown as CommunityThread;
+      return demoGetThread(community, users, actor, id, false).thread;
     } catch {
       return null;
     }

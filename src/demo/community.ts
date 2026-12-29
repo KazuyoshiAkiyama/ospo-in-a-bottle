@@ -6,6 +6,8 @@ import type { DemoActor } from "./store";
 import { INITIAL_DEMO_USERS, type DemoUser } from "./seed";
 
 export const DEMO_COMMUNITY_TAGS = ["question", "introduction", "event", "release", "help"] as const;
+type Tag = (typeof DEMO_COMMUNITY_TAGS)[number];
+const isTag = (tag: string): tag is Tag => (DEMO_COMMUNITY_TAGS as readonly string[]).includes(tag);
 export const DEMO_COMMUNITY_REACTIONS = ["like", "thanks", "celebrate", "idea"] as const;
 
 export type DemoCommunityPost = {
@@ -15,7 +17,7 @@ export type DemoCommunityPost = {
   replyToId: string | null;
   authorId: string;
   body: string;
-  tags: string[];
+  tags: Tag[];
   pinned: boolean;
   locked: boolean;
   hidden: boolean;
@@ -43,7 +45,7 @@ export type DemoPostView = {
   isRoot: boolean;
   author: Person;
   body: string;
-  tags: string[];
+  tags: Tag[];
   createdAt: string;
   editedAt: string | null;
   deleted: boolean;
@@ -181,11 +183,11 @@ function cleanBody(input: unknown): string {
   return body;
 }
 
-function cleanTags(input: unknown): string[] {
+function cleanTags(input: unknown): Tag[] {
   if (input === undefined || input === null) return [];
   if (!Array.isArray(input)) fail("タグの指定が不正です");
   const tags = [...new Set((input as unknown[]).map(String))];
-  if (tags.some((tag) => !(DEMO_COMMUNITY_TAGS as readonly string[]).includes(tag))) fail("タグの指定が不正です");
+  if (!tags.every(isTag)) return fail("タグの指定が不正です");
   if (tags.length > 3) fail("タグは3つまでです");
   return tags;
 }
@@ -281,7 +283,8 @@ export function demoListCommunity(
   roots = roots.filter(
     (post) => !post.deleted || c.posts.some((reply) => reply.threadId === post.id && reply.parentId !== null && !reply.deleted),
   );
-  if (query.tag && (DEMO_COMMUNITY_TAGS as readonly string[]).includes(query.tag)) roots = roots.filter((post) => post.tags.includes(query.tag!));
+  const { tag } = query;
+  if (tag && isTag(tag)) roots = roots.filter((post) => post.tags.includes(tag));
   if (q) {
     roots = roots.filter((post) => {
       const hit = (p: DemoCommunityPost) => p.body.toLowerCase().includes(q) || person(users, p.authorId).name.toLowerCase().includes(q);

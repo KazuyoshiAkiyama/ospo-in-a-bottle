@@ -41,10 +41,9 @@ function withBreaks(nodes: ReactNode[], source: MdInline[], keyPrefix: string): 
   nodes.forEach((node, index) => {
     const original = source[index];
     if (original?.type === "text" && original.text.includes("\n")) {
-      original.text.split("\n").forEach((part, partIndex, parts) => {
+      original.text.split("\n").forEach((part, partIndex) => {
         if (partIndex > 0) out.push(<br key={keyPrefix + "-br-" + index + "-" + partIndex} />);
         if (part) out.push(<Fragment key={keyPrefix + "-t-" + index + "-" + partIndex}>{part}</Fragment>);
-        void parts;
       });
     } else {
       out.push(node);

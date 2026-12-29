@@ -48,7 +48,7 @@ const POLL_MS = 8000;
 import { GlyphIcon, type Glyph } from "@/components/community-glyphs";
 
 function useCopy() {
-  const m = useMessages() as unknown as Record<string, unknown>;
+  const m = useMessages() as Record<string, unknown>;
   return m;
 }
 
