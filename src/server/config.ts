@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import { AppError } from "./errors";
 import { BUILTIN_ROLES, isCapability, type Capability, type RoleDefaults } from "../shared/capabilities";
 import { safeHttpUrl } from "../shared/safe-url";
+import { WORKFLOW_ACTIONS } from "../shared/workflow-actions";
 import type { AppType, EducationSettings, EventSettings, FormSnapshot, Guard, PrereviewSettings, Relation, Requirement, WorkflowAction } from "./types";
 
 export type SettingsFile = {
@@ -246,7 +247,7 @@ export function loadExportTemplate(): ExportTemplate {
   };
 }
 
-const ACTIONS = new Set(["submit", "approve", "send_back", "reject", "to_legal", "report"]);
+const ACTIONS = new Set<string>(WORKFLOW_ACTIONS);
 const WORKFLOW_TYPES = new Set(["contribution", "publication", "qualification", "event_attendance", "event_talk", "sponsorship"]);
 const GUARDS = new Set([
   "always",

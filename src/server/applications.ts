@@ -96,7 +96,7 @@ export type ApplicationDetail = {
   fields: { key: string; label: string; value: string; help?: string }[];
   diff: { field: string; label: string; before: string; after: string }[];
   versions: { number: number; reason: string; comment: string; createdAt: string }[];
-  actions: { action: WorkflowAction; label: string; comment: "required" | "optional" }[];
+  actions: { action: WorkflowAction; comment: "required" | "optional" }[];
   canEdit: boolean;
   history: {
     id: string;
@@ -408,8 +408,8 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     ? []
     : availableTransitions(workflow, row.status, policy)
         .filter((item) => actorAllows(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item))
-        .filter((item) => item.action === "submit" || settings.demoMode || actor.id !== row.applicant_id)
-        .map((item) => ({ action: item.action, label: actionButton(item.action), comment: item.comment }));
+        .filter((item) => selfApproval(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item.action, settings.demoMode) !== "block")
+        .map((item) => ({ action: item.action, comment: item.comment }));
   const history = await sql<{ id: string; action: string; comment: string; actor_name: string | null; created_at: unknown }>(
     `select e.id, e.action, e.comment, u.name as actor_name, e.created_at
      from audit_events e
@@ -677,15 +677,6 @@ async function queryList(where: string, params: unknown[]): Promise<ApplicationL
     applicantName: sanitizeDisplayName(row.applicant_name),
     updatedAt: asIso(row.updated_at),
   }));
-}
-
-function actionButton(action: WorkflowAction): string {
-  if (action === "submit") return "申請する";
-  if (action === "approve") return "承認する";
-  if (action === "send_back") return "差戻す";
-  if (action === "to_legal") return "法務へ回す";
-  if (action === "report") return "事後報告を記録する";
-  return "却下する";
 }
 
 function parseJson<T>(value: unknown): T {

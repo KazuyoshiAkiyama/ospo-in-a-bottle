@@ -5,6 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import defaultRoles from "@/src/generated/default-roles.json";
 import { defaultCapabilities, permissionOrigins, type Capability, type HeldPermission, type RoleDefaults } from "@/src/shared/capabilities";
+import type { DecisionAction, WorkflowAction } from "@/src/shared/workflow-actions";
 import type { Locale } from "@/src/shared/locale";
 import {
   createInitialDemoState,
@@ -69,6 +70,14 @@ export function inboxForActor(state: DemoState, actor: DemoActor): DemoApplicati
   );
 }
 
+/** The buttons of the decision box, in the order of the server. */
+export function decisionsFor(actor: DemoActor, app: DemoApplication): DecisionAction[] {
+  const event = app.type !== "contribution" && app.type !== "publication";
+  if (canDecide(actor, app)) return ["approve", ...(event && app.status === "ospo_review" ? (["to_legal"] as const) : []), "send_back", "reject"];
+  const reports = (app.applicantId === actor.id && actor.capabilities.has("application.report")) || actor.capabilities.has("application.transition.on_behalf");
+  return event && app.status === "approved" && reports ? ["report"] : [];
+}
+
 export function canDecide(actor: DemoActor, app: DemoApplication): boolean {
   if (app.status === "manager_review") return actor.capabilities.has("application.approve.manager");
   if (app.status === "ospo_review") return actor.capabilities.has("application.approve.ospo");
@@ -90,7 +99,7 @@ type DemoContextValue = {
     submit: boolean;
     data: Record<string, string | number | boolean>;
   }) => string;
-  transitionApplication: (id: string, action: "submit" | "approve" | "send_back" | "reject", comment?: string) => void;
+  transitionApplication: (id: string, action: WorkflowAction, comment?: string) => void;
   createNote: (input: { projectName: string; title: string; url: string }) => void;
   createProject: (input: { name: string; repoUrl: string; tier: DemoProject["tier"]; conditions: string }) => void;
   refreshInsight: (id: string) => void;
@@ -239,7 +248,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         applications: prev.applications.map((item) => {
           if (item.id !== id) return item;
           let status = item.status;
-          if (action === "submit") {
+          let policy = item.policy;
+          if (action === "to_legal") {
+            status = "legal_review";
+            policy = { ...policy, legalRequired: true };
+          } else if (action === "report") {
+            status = "completed";
+          } else if (action === "submit") {
             status = item.policy.managerRequired ? "manager_review" : "ospo_review";
           } else if (action === "send_back") {
             status = "returned";
@@ -253,6 +268,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           return {
             ...item,
             status,
+            policy,
             updatedAt: now,
             history: [...item.history, { at: now, actorName: actor.name, action, comment: comment?.trim() || undefined }],
           };

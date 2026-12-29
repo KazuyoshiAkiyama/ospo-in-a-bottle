@@ -4,12 +4,25 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Icon } from "@/components/icons";
+import { Icon, type IconName } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { useLocale, useMessages } from "@/components/locale";
-import { translateError } from "@/src/shared/messages";
+import { translateError, type Messages } from "@/src/shared/messages";
+import type { DecisionAction } from "@/src/shared/workflow-actions";
 
-type Action = { action: "approve" | "send_back" | "reject"; label: string; comment: "required" | "optional" };
+type Action = { action: DecisionAction; comment: "required" | "optional" };
+
+const DECISION_ICONS: Record<DecisionAction, IconName> = {
+  approve: "approve",
+  to_legal: "shield",
+  send_back: "sendBack",
+  reject: "reject",
+  report: "check",
+};
+
+export function decisionLabels(m: Messages): Record<DecisionAction, string> {
+  return { approve: m.approve, to_legal: m.sendToLegal, send_back: m.sendBack, reject: m.reject, report: m.reportAndComplete };
+}
 
 export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVersion: number; actions: Action[] }) {
   const router = useRouter();
@@ -56,17 +69,17 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
     router.refresh();
   }
 
-  const labels = { approve: m.approve, send_back: m.sendBack, reject: m.reject };
-  const icons = { approve: "approve", send_back: "sendBack", reject: "reject" } as const;
+  const labels = decisionLabels(m);
+  const reporting = actions.every((item) => item.action === "report");
 
   return (
     <section className="card decision-box">
       <div className="heading-row">
-        <h2>{m.decision}</h2>
-        <InfoTip text={m.sendBackHint} />
+        <h2>{reporting ? m.actionReport : m.decision}</h2>
+        {reporting ? null : <InfoTip text={m.sendBackHint} />}
       </div>
       <div className="field">
-        <label htmlFor="comment">{needsComment ? m.commentRequired : m.comment}</label>
+        <label htmlFor="comment">{reporting ? m.reportContents : needsComment ? m.commentRequired : m.comment}</label>
         <textarea id="comment" value={comment} maxLength={1000} onChange={(event) => setComment(event.target.value)} />
       </div>
       {message ? <p className={message.includes("デモ") || message.toLowerCase().includes("demo") ? "banner" : "error"}>{message}</p> : null}
@@ -74,12 +87,12 @@ export function DecisionBar({ id, lockVersion, actions }: { id: string; lockVers
         {actions.map((item) => (
           <button
             key={item.action}
-            className={item.action === "approve" ? "btn primary" : item.action === "reject" ? "btn danger" : "btn"}
+            className={item.action === "approve" || item.action === "report" ? "btn primary" : item.action === "reject" ? "btn danger" : "btn"}
             type="button"
             disabled={pending}
             onClick={() => void run(item.action)}
           >
-            <Icon name={icons[item.action]} />
+            <Icon name={DECISION_ICONS[item.action]} />
             {labels[item.action]}
           </button>
         ))}

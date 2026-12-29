@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import type { BuiltinRole, Capability } from "../shared/capabilities";
+import type { WorkflowAction } from "../shared/workflow-actions";
+
+export type { WorkflowAction };
 
 export type AppType = "contribution" | "publication" | "event_attendance" | "event_talk" | "sponsorship";
 export type AppStatus =
@@ -12,7 +15,6 @@ export type AppStatus =
   | "approved"
   | "completed"
   | "rejected";
-export type WorkflowAction = "submit" | "approve" | "send_back" | "reject" | "to_legal" | "report";
 export type Guard =
   | "always"
   | "managerRequired"

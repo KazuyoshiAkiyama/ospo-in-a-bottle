@@ -3,9 +3,9 @@
 import { transitionApplication } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
-import type { WorkflowAction } from "@/src/server/types";
+import { WORKFLOW_ACTIONS, type WorkflowAction } from "@/src/shared/workflow-actions";
 
-const ACTIONS = new Set(["submit", "approve", "send_back", "reject"]);
+const ACTIONS = new Set<string>(WORKFLOW_ACTIONS);
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

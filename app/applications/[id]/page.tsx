@@ -42,11 +42,7 @@ export default async function ApplicationPage({
     const settings = await getSettings();
     const years = yearChoices(settings, "edit");
     const nextId = nextReviewId(await listInbox(actor), detail.id);
-    const review = detail.actions.filter((item) => item.action !== "submit") as {
-      action: "approve" | "send_back" | "reject";
-      label: string;
-      comment: "required" | "optional";
-    }[];
+    const review = detail.actions.flatMap(({ action, comment }) => (action === "submit" ? [] : [{ action, comment }]));
     const canSubmit = detail.actions.some((item) => item.action === "submit");
     const returned = detail.versions.find((item) => item.number === detail.currentVersion && item.reason === "send_back");
     const initial: Record<string, string | boolean> = {};

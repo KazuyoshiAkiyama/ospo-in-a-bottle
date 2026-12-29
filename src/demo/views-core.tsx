@@ -8,6 +8,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Badge } from "@/components/badge";
 import { Callout } from "@/components/callout";
 import { ExternalLink } from "@/components/external-link";
+import { decisionLabels } from "@/components/decision-bar";
+import type { DecisionAction } from "@/src/shared/workflow-actions";
 import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { formatDateTime } from "@/src/shared/format";
@@ -24,7 +26,7 @@ import {
 } from "@/src/shared/messages";
 import { REVIEW_STATUSES, reviewsApplications } from "@/src/shared/navigation";
 import type { DemoApplication } from "./seed";
-import { appHref, canDecide, inboxForActor, ticketHref, useDemo } from "./store";
+import { appHref, decisionsFor, inboxForActor, ticketHref, useDemo } from "./store";
 import { DemoContentHome } from "./views-content";
 import { DemoCommunityHomeCard } from "./community-view";
 
@@ -420,10 +422,12 @@ export function ApplicationDetailView({ id }: { id?: string }) {
   }
 
   const canSubmit = (detail.status === "draft" || detail.status === "returned") && (detail.applicantId === actor.id || actor.capabilities.has("application.transition.on_behalf"));
-  const showDecision = canDecide(actor, detail);
+  const decisions = decisionsFor(actor, detail);
+  const reporting = decisions.includes("report");
+  const labels = decisionLabels(m);
 
-  function decide(action: "approve" | "send_back" | "reject") {
-    if ((action === "send_back" || action === "reject") && !comment.trim()) {
+  function decide(action: DecisionAction) {
+    if (action !== "approve" && action !== "to_legal" && !comment.trim()) {
       setError(m.commentNeeded);
       return;
     }
@@ -480,24 +484,25 @@ export function ApplicationDetailView({ id }: { id?: string }) {
         </section>
       ) : null}
 
-      {showDecision ? (
+      {decisions.length > 0 ? (
         <section className="card stack" style={{ marginTop: 16 }}>
-          <h2>{m.decision}</h2>
+          <h2>{reporting ? m.actionReport : m.decision}</h2>
           <div className="field">
-            <label htmlFor="demo-comment">{m.commentRequired}</label>
+            <label htmlFor="demo-comment">{reporting ? m.reportContents : m.commentRequired}</label>
             <textarea id="demo-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
           </div>
           {error ? <p className="error">{error}</p> : null}
           <div className="form-actions">
-            <button type="button" className="btn primary" onClick={() => decide("approve")}>
-              {m.approve}
-            </button>
-            <button type="button" className="btn" onClick={() => decide("send_back")}>
-              {m.sendBack}
-            </button>
-            <button type="button" className="btn danger" onClick={() => decide("reject")}>
-              {m.reject}
-            </button>
+            {decisions.map((action) => (
+              <button
+                key={action}
+                type="button"
+                className={action === "approve" || action === "report" ? "btn primary" : action === "reject" ? "btn danger" : "btn"}
+                onClick={() => decide(action)}
+              >
+                {labels[action]}
+              </button>
+            ))}
           </div>
         </section>
       ) : null}
