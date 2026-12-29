@@ -114,6 +114,12 @@ To restore:
 
 Restoring from a Litestream replica is safer than copying a running SQLite file by hand. The exact commands are in [deploy/single-vm/README.md](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/blob/main/deploy/single-vm/README.md).
 
+### Return to an earlier version
+
+Take a backup before you upgrade the app. To return to the earlier version, install that version and also restore the backup that you took before the upgrade. You lose everything that users entered after the upgrade.
+
+Versions from before the permission system write role changes only to the old table. If you run such a version on the upgraded database, a role that you remove there comes back at the next upgrade.
+
 ## Verify
 
 After an administrative operation, check that the added user appears on screen. Check that a disabled user cannot sign in. Check that you still have your own admin role. Check that the test email result appears on screen. Check that you can download the fiscal-year archive.
