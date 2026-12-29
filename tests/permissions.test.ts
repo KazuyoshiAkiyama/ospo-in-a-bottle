@@ -177,3 +177,16 @@ test("デモ利用者はパスワードで入れる", async () => {
   );
   assert.equal(hashPassword("demo", 1024).startsWith("scrypt$"), true);
 });
+
+test("上長の一覧でも、絞り込みと検索は自分の申請に効く", async () => {
+  const fiscalYear = await fiscalYearNow();
+  const own = await createApplication({ actor: actorOf("suzuki"), type: "publication", fiscalYear, data: publication({ title: "上長の下書き" }), submit: false });
+  const team = await createApplication({ actor: actorOf("tanaka"), type: "publication", fiscalYear, data: publication({ title: "担当する申請" }), submit: true });
+  await sql("update applications set manager_id = $2 where id = $1", [own.id, actorOf("yamada").id]);
+  const ids = async (filters: Parameters<typeof listApplications>[1]) => (await listApplications(actorOf("suzuki"), filters)).map((item) => item.id).sort();
+  assert.deepEqual(await ids({}), [own.id, team.id].sort());
+  assert.deepEqual(await ids({ status: "manager_review" }), [team.id]);
+  assert.deepEqual(await ids({ status: "draft" }), [own.id]);
+  assert.deepEqual(await ids({ q: "担当する" }), [team.id]);
+  assert.deepEqual(await ids({ fiscalYear: fiscalYear - 1 }), []);
+});

@@ -637,7 +637,7 @@ function scopeClause(actor: Actor, params: unknown[]): string {
   if (can(actor, "application.read.own")) parts.push(`a.applicant_id = ${mark}`);
   if (can(actor, "application.read.team")) parts.push(`a.manager_id = ${mark}`);
   if (parts.length === 0) return "false";
-  return parts.map((part) => `(${part})`).join(" or ");
+  return `(${parts.join(" or ")})`;
 }
 
 function detailSelect(): string {
