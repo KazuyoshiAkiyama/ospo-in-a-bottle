@@ -25,6 +25,7 @@ import {
 import { REVIEW_STATUSES, reviewsApplications } from "@/src/shared/navigation";
 import type { DemoApplication } from "./seed";
 import { appHref, canDecide, inboxForActor, ticketHref, useDemo } from "./store";
+import { DemoContentHome } from "./views-content";
 
 function Queue({ items }: { items: DemoApplication[] }) {
   const { locale } = useDemo();
@@ -169,7 +170,8 @@ export function HomeView() {
         </section>
       ) : null}
 
-      <section className="card" style={{ marginTop: 24 }}>
+      <DemoContentHome />
+        <section className="card" style={{ marginTop: 24 }}>
         <h2>{m.notices}</h2>
         {state.applications.slice(0, 3).map((item) => (
           <Link key={item.id} className="notice" href={appHref(item.id)}>

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { CAPABILITIES, type Capability } from "./capabilities";
+import type { FeatureFlags } from "./features";
 
 export const REVIEW_STATUSES = ["manager_review", "ospo_review", "legal_review"] as const;
 
@@ -11,7 +12,7 @@ export type NavItem = {
 };
 
 export type NavGroup = {
-  id: "core" | "catalog" | "events" | "admin";
+  id: "core" | "catalog" | "events" | "content" | "admin";
   label: string;
   items: NavItem[];
 };
@@ -35,6 +36,9 @@ export type NavCopy = {
   history: string;
   toReview: string;
   list: string;
+  contentGroup: string;
+  blog: string;
+  library: string;
 };
 
 type Held = ReadonlySet<Capability>;
@@ -47,7 +51,7 @@ export function opensSettings(held: Held): boolean {
   return CAPABILITIES.some((item) => item.area === "administration" && held.has(item.id));
 }
 
-export function navigationFor(held: Held, copy: NavCopy, reviewCount = 0): NavGroup[] {
+export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, features: FeatureFlags): NavGroup[] {
   const groups: NavGroup[] = [
     {
       id: "core",
@@ -77,6 +81,12 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount = 0): NavGr
       ],
     },
   ];
+  const contentItems: NavItem[] = [];
+  if (features.blog && held.has("blog.read")) contentItems.push({ href: "/blog", label: copy.blog });
+  if (features.library && held.has("library.read")) contentItems.push({ href: "/library", label: copy.library });
+  if (contentItems.length > 0) {
+    groups.push({ id: "content", label: copy.contentGroup, items: contentItems });
+  }
   const adminItems: NavItem[] = [];
   if (held.has("amounts.read")) adminItems.push({ href: "/amounts", label: copy.amounts });
   if (opensSettings(held)) adminItems.push({ href: "/settings", label: copy.settings });

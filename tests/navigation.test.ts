@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { messages } from "../src/shared/messages";
 import { loadRolesFile } from "../src/server/config";
 import { defaultCapabilities } from "../src/shared/capabilities";
+import { ALL_FEATURES } from "../src/shared/features";
 import { mobileTabs, navigationFor, nextReviewId, type NavCopy } from "../src/shared/navigation";
 
 const copy: NavCopy = {
@@ -27,14 +28,17 @@ const copy: NavCopy = {
   history: "History",
   toReview: "To review",
   list: "List",
+  contentGroup: "Read",
+  blog: "Blog",
+  library: "Library",
 };
 
 function holding(...roles: string[]) {
   return defaultCapabilities(loadRolesFile(), roles);
 }
 
-function hrefs(roles: string[]): string[] {
-  return navigationFor(holding(...roles), copy).flatMap((group) => group.items.map((item) => item.href));
+function hrefs(roles: string[], features = ALL_FEATURES): string[] {
+  return navigationFor(holding(...roles), copy, 0, features).flatMap((group) => group.items.map((item) => item.href));
 }
 
 test("申請者と上長と法務には金額と設定を出さず、事前確認と相談は出す", () => {
@@ -55,7 +59,7 @@ test("申請者と上長と法務には金額と設定を出さず、事前確�
 });
 
 test("OSPO の管理には設定を含めず、管理者だけ設定を出す", () => {
-  const ospo = navigationFor(holding("ospo"), copy);
+  const ospo = navigationFor(holding("ospo"), copy, 0, ALL_FEATURES);
   assert.equal(ospo.some((group) => group.id === "admin"), true);
   assert.equal(ospo.flatMap((group) => group.items.map((item) => item.href)).includes("/settings"), false);
   assert.equal(hrefs(["admin"]).includes("/settings"), true);

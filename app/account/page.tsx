@@ -3,6 +3,10 @@
 import { InfoTip } from "@/components/info-tip";
 import { PasswordForm } from "@/components/password-form";
 import { PermissionList } from "@/components/permission-list";
+import { BlogSubscriptionToggle } from "@/components/content-actions";
+import { getBlogSubscription } from "@/src/server/blog-mail";
+import { featureEnabled } from "@/src/server/features";
+import { can } from "@/src/server/authorize";
 import { ownPasswordState } from "@/src/server/accounts";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -17,6 +21,7 @@ export default async function AccountPage() {
     const m = messages(locale);
     const state = await ownPasswordState(actor);
     const { permissions } = await userPermissions(actor, actor.id);
+    const subscription = featureEnabled("blog") && can(actor, "blog.subscribe") ? await getBlogSubscription(actor) : null;
     return (
       <>
         <h1>{m.accountTitle}</h1>
@@ -30,6 +35,11 @@ export default async function AccountPage() {
           </div>
           <PermissionList permissions={permissions} />
         </section>
+        {subscription ? (
+          <div style={{ marginTop: 16 }}>
+            <BlogSubscriptionToggle initial={subscription.optedIn} mailConfigured={subscription.mailConfigured} />
+          </div>
+        ) : null}
       </>
     );
   });

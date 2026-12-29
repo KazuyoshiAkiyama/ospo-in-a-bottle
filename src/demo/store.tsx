@@ -162,6 +162,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setState(fresh);
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem("ospo_static_demo_content_v1");
     } catch {
       /* storage unavailable */
     }

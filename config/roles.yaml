@@ -17,6 +17,11 @@ baseline:
   - events.read
   - events.recommend
   - events.apply
+  - blog.read
+  - blog.write
+  - blog.subscribe
+  - library.read
+  - library.write
 roles:
   - id: developer
     label:
@@ -46,6 +51,11 @@ roles:
       - ticket.manage
       - events.manage
       - events.organizer.read
+      - blog.edit.any
+      - blog.publish
+      - blog.mail.send
+      - library.edit.any
+      - library.publish
       - amounts.read
       - amounts.manage
       - insight.manage
@@ -93,6 +103,16 @@ roles:
       - events.apply
       - events.manage
       - events.organizer.read
+      - blog.read
+      - blog.write
+      - blog.subscribe
+      - library.read
+      - library.write
+      - blog.edit.any
+      - blog.publish
+      - blog.mail.send
+      - library.edit.any
+      - library.publish
       - amounts.read
       - amounts.manage
       - insight.manage

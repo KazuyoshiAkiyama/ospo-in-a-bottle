@@ -11,6 +11,7 @@ import { fiscalWindow } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { getSettings } from "@/src/server/settings";
 import { messages, roleLabel } from "@/src/shared/messages";
+import { loadFeatureFlags } from "@/src/server/features";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
 import type { Actor } from "@/src/server/types";
 import { DEMO_USERS, listActiveUsers } from "@/src/server/users";
@@ -37,6 +38,9 @@ function copyFrom(m: ReturnType<typeof messages>): NavCopy {
     history: m.navHistory,
     toReview: m.navToReview,
     list: m.navList,
+    contentGroup: m.navContentGroup,
+    blog: m.navBlog,
+    library: m.navLibrary,
   };
 }
 
@@ -64,7 +68,8 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   const windowInfo = fiscalWindow(settings);
   const pending = reviewCount(inbox);
   const copy = copyFrom(m);
-  const groups = navigationFor(actor.capabilities, copy, pending);
+  const features = loadFeatureFlags();
+  const groups = navigationFor(actor.capabilities, copy, pending, features);
   const tabs = mobileTabs(actor.capabilities, copy, pending);
 
   return (

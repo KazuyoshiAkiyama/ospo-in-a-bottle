@@ -7,3 +7,8 @@
 notifier: log
 # 年度アーカイブと監査ダイジェストの保管先。local-dir / azure-blob / sharepoint。
 archive: local-dir
+# 機能ごとのオン・オフ。false にすると、その機能のメニューが消え、画面とAPIは「見つかりません」になります。
+# 書かれていない項目はオンとして扱います。
+features:
+  blog: true
+  library: true

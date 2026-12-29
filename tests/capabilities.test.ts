@@ -574,7 +574,8 @@ test("カタログのすべての権限は、どこかで判定に使われる",
   const used = [...sources(), ...readdirSync("config/workflows").map((file) => path.join("config/workflows", file))]
     .filter((file) => file !== "src/shared/capabilities.ts" && !file.startsWith("src/demo/"))
     .map((file) => readFileSync(file, "utf8"))
-    .join("\n");
+    .join("\n")
+    .replace(/`\$\{[\w.]*kind\}(\.[\w.]+)`/gi, '"blog$1" "library$1"');
   const unused = CAPABILITIES.filter(({ id }) => !used.includes(`"${id}"`) && !new RegExp(`[\\[ ]${id.replaceAll(".", "\\.")}[\\],\\s]`).test(used));
   assert.deepEqual(unused.map((item) => item.id), []);
 });
@@ -596,6 +597,7 @@ const ROLE_NAMES_ALLOWED: Record<string, RegExp> = {
   "src/shared/messages.ts": /return m\.role/, // display name
   "src/shared/capabilities.ts": /BUILTIN_ROLES = /, // ids of the builtin roles
   "src/shared/navigation.ts": /id: ("core" \||"admin", label)/, // id of a menu group
+  "src/demo/content-store.ts": /const ospo = /, // author of the first articles
   "src/demo/seed.ts": /(DemoRole = |roles?: )/, // data of the demo users
   "src/server/users.ts": /(role: "\w+" as const|'developer', ''|writeUserRoles\()/, // demo users, new accounts, allow-listed admins
   "src/server/demo-seed.ts": /('admin', ''|writeUserRoles\()/, // first administrator

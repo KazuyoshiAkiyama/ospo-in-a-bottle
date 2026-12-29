@@ -28,6 +28,7 @@ import {
 } from "@/src/shared/messages";
 import type { DemoProject, DemoTicket } from "./seed";
 import { DEMO_ROLES, demoPermissions, eventHref, ticketHref, useDemo } from "./store";
+import { DemoBlogSubscription } from "./views-content";
 
 const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>";
 
@@ -982,6 +983,7 @@ export function AccountView() {
         </div>
         <PermissionList permissions={demoPermissions(actor)} />
       </section>
+      <DemoBlogSubscription />
     </>
   );
 }
