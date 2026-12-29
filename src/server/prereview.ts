@@ -633,7 +633,7 @@ export async function applyQualification(input: {
 }): Promise<{ id: string; status: string; lockVersion: number; warning: string | null }> {
   requireCapability(input.actor, "qualification.apply", "資格を申請できるのは申請者です");
   const settings = await getSettings();
-  const managerId = input.actor.managerId ?? (await defaultManagerId());
+  const managerId = input.actor.managerId ?? (await defaultManagerId(input.actor.id));
   const id = randomUUID();
   const outcome = await withTransaction(async (tx) => {
     await assertCourseRecord(tx, input.actor.id, settings);

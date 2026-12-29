@@ -254,12 +254,13 @@ export async function listActiveUsers(): Promise<UserRow[]> {
   return Promise.all(rows.map(presentUser));
 }
 
-export async function defaultManagerId(): Promise<string> {
+export async function defaultManagerId(requesterId: string): Promise<string> {
   const rows = await sql<{ id: string }>(
     `select u.id from users u
      where u.active = true
        and u.id in (select user_id from (${ADDRESSED}) where capability_id = 'application.approve.manager')
-     order by u.name limit 1`,
+     order by u.id = $1, u.name limit 1`,
+    [requesterId],
   );
   if (!rows[0]) throw new AppError("上長が登録されていません", 409, "manager_missing");
   return rows[0].id;

@@ -20,7 +20,7 @@ import { listNotices } from "../src/server/notices";
 import { applyQualification, registerProject, submitContributionNote } from "../src/server/prereview";
 import { effectiveCapabilities, loadRoles, syncRoles, writeUserRoles } from "../src/server/roles";
 import { actAs, actorFromSession, createSession } from "../src/server/session";
-import { createTicket, listTickets } from "../src/server/tickets";
+import { convertTicket, createTicket, listTickets } from "../src/server/tickets";
 import type { Actor } from "../src/server/types";
 import { actorFromRow, defaultManagerId, findUserById, setUserRoles } from "../src/server/users";
 import { actorAllows, selfApproval } from "../src/server/workflow";
@@ -298,11 +298,31 @@ test("ロールあてに保存した旧い通知は、そのロールの人に�
 });
 
 test("既定の上長には、上長の仕事をする人だけを選ぶ", async () => {
-  assert.equal(await defaultManagerId(), actorOf("suzuki").id);
+  assert.equal(await defaultManagerId(actorOf("tanaka").id), actorOf("suzuki").id);
   await assign("suzuki", ["developer"]);
-  await assert.rejects(() => defaultManagerId(), (error: unknown) => error instanceof AppError && error.code === "manager_missing");
+  await assert.rejects(() => defaultManagerId(actorOf("tanaka").id), (error: unknown) => error instanceof AppError && error.code === "manager_missing");
   await assign("takahashi", ["manager"]);
-  assert.equal(await defaultManagerId(), actorOf("takahashi").id);
+  assert.equal(await defaultManagerId(actorOf("tanaka").id), actorOf("takahashi").id);
+});
+
+test("上長が決まっていない申請者には、自分以外の上長を先に選ぶ", async () => {
+  await assign("takahashi", ["manager"]);
+  await sql("update users set manager_id = null");
+  const managerOf = async (key: "suzuki" | "takahashi") => {
+    const actor = await stored(key);
+    const { id } = await createApplication({ actor, type: "publication", fiscalYear: await fiscalYearNow(), submit: false, data: {} });
+    const qualification = await applyQualification({ actor });
+    const rows = await sql<{ manager_id: string }>("select manager_id from qualifications where id = $1", [qualification.id]);
+    const ticket = await createTicket({ actor, title: "資格の相談", body: "本文" });
+    const draft = await convertTicket({ actor: await stored("sato"), ticketId: ticket.id, targetWorkflow: "contributor_qualification" });
+    const drafted = await sql<{ manager_id: string }>("select manager_id from qualifications where id = $1", [draft.draftId]);
+    return [(await getApplication(actor, id)).manager.id, rows[0].manager_id, drafted[0].manager_id];
+  };
+  const [suzuki, takahashi] = [actorOf("suzuki").id, actorOf("takahashi").id];
+  assert.deepEqual(await managerOf("takahashi"), [suzuki, suzuki, suzuki]);
+  assert.deepEqual(await managerOf("suzuki"), [takahashi, takahashi, takahashi]);
+  await assign("takahashi", ["developer"]);
+  assert.deepEqual(await managerOf("suzuki"), [suzuki, suzuki, suzuki]);
 });
 
 test("自分が持たない権限は付与できず、自分より強い利用者は変更できない", async () => {

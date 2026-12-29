@@ -168,7 +168,7 @@ export async function planApplicationDraft(input: {
   const form = loadForm(workflow.form);
   const data = normalizeFormData(form, input.data);
   const policy = policyFor(input.type, settings);
-  const managerId = applicant.managerId ?? (await defaultManagerId());
+  const managerId = applicant.managerId ?? (await defaultManagerId(applicant.id));
   const id = randomUUID();
   return {
     id,
