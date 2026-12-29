@@ -577,17 +577,17 @@ export async function getQualificationRecord(actor: Actor, id: string): Promise<
 export function qualificationChoices(
   actor: Actor,
   view: QualificationView,
-  managerConsent: boolean,
+  settings: StoredSettings,
 ): { action: WorkflowAction; label: string; comment: boolean }[] {
-  const policy = { managerRequired: managerConsent, legalRequired: false };
   const labels: Record<string, string> = {
     submit: "提出する",
     send_back: "差し戻す",
     reject: "却下する",
     approve: view.status === "manager_consent" ? "同意する" : "付与する",
   };
-  return availableTransitions(qualificationWorkflow(), view.status, policy)
+  return availableTransitions(qualificationWorkflow(), view.status, qualificationPolicy(settings))
     .filter((item) => actorAllows(actor, { applicantId: view.developerId, managerId: view.managerId }, item))
+    .filter((item) => item.action === "submit" || settings.demoMode || actor.id !== view.developerId)
     .map((item) => ({ action: item.action, label: labels[item.action] ?? item.action, comment: item.comment === "required" }));
 }
 

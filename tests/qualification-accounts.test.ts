@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { loadInquiryCategories, loadQualificationCatalog } from "../src/server/config";
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
-import { applyQualification, getQualificationRecord, listQualifications } from "../src/server/prereview";
+import { applyQualification, getQualificationRecord, listQualifications, qualificationChoices } from "../src/server/prereview";
 import { ensureDemoQualificationProfiles, normalizeAccounts, updateQualificationProfile } from "../src/server/qualification-profile";
 import { getSettings, updateSettings } from "../src/server/settings";
 import { seedDemoTraining } from "../src/server/training";
@@ -107,4 +107,18 @@ test("自分の資格の範囲・アカウント・審査メモは、デモモ�
   await demoMode(true);
   await change("sato");
   assert.equal((await getQualificationRecord(actorOf("sato"), id)).reviewNotes, "sato の確認");
+});
+
+test("自分の資格の審査ボタンは、サーバーが受け付けるデモモードでだけ出る", async () => {
+  await resetDb();
+  const { id } = await applyQualification({ actor: actorOf("sato"), scopes: ["cla_dco"] });
+  await sql("update qualifications set status = 'ospo_review' where id = $1", [id]);
+  const view = await getQualificationRecord(actorOf("sato"), id);
+  const settings = await getSettings();
+  const actions = (key: "sato" | "yamada", status: string, demoMode: boolean) =>
+    qualificationChoices(actorOf(key), { ...view, status }, { ...settings, demoMode }).map((item) => item.action);
+  assert.deepEqual(actions("sato", "ospo_review", false), []);
+  assert.deepEqual(actions("sato", "draft", false), ["submit"]);
+  assert.equal(actions("yamada", "ospo_review", false).includes("approve"), true);
+  assert.equal(actions("sato", "ospo_review", true).includes("approve"), true);
 });

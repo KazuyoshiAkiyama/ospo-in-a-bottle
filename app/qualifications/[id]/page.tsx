@@ -25,7 +25,7 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
   const settings = await getSettings();
   try {
     const item = await getQualificationRecord(actor, id);
-    const choices = qualificationChoices(actor, item, settings.prereview.qualificationManagerConsent);
+    const choices = qualificationChoices(actor, item, settings);
     const canRenew = item.effectiveStatus === "expired" && actor.id === item.developerId;
     const catalog = loadQualificationCatalog();
     const platforms = catalog.platforms.map((entry) => ({ id: entry.id, label: entry.label[locale] }));
