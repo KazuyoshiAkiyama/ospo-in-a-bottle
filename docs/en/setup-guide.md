@@ -83,6 +83,27 @@ Choose the notification implementation with `notifier` in `config/plugins.yaml`.
 
 `SMTP_PASS` never appears in logs or on screen. If SMTP is not configured, requests, approvals, and in-app notices still work.
 
+## MCP server
+
+The MCP server runs inside the Next.js app at `/api/mcp`. It needs no separate service. It speaks MCP Streamable HTTP and answers both the 2026-07-28 revision and clients that use the 2025-era `initialize` handshake.
+
+1. Set `features.mcp` to `true` in `config/plugins.yaml`. When the key is missing, MCP is off.
+2. Set `APP_BASE_URL` to the portal's public URL. The client setup on the account page and the Origin check use it.
+3. Restart the app.
+
+While MCP is off, the account page shows no token section, and `/api/mcp` and the token API return 404.
+
+| Name | Meaning |
+| --- | --- |
+| `OSPO_MCP_ALLOWED_ORIGINS` | Comma-separated URLs of browser-based clients that send an Origin header and should also be allowed |
+| `OSPO_MCP_RATE_LIMIT` | Requests per token per minute. Defaults to `120` |
+| `OSPO_MCP_WRITE_RATE_LIMIT` | Write calls per token per minute. Defaults to `20` |
+| `OSPO_MCP_AUTH_FAILURE_LIMIT` | Failed authentication attempts per client address per minute. Defaults to `30` |
+
+Authentication uses personal access tokens that each user creates. Clients send `Authorization: Bearer <token>`. No OAuth authorization server is included.
+
+`scripts/mcp-e2e.mjs` checks a running server with the official MCP client. Set `MCP_TOKEN` to a token and run it. The token is not printed.
+
 ## Litestream replication target
 
 1. To replicate off the host, set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`.

@@ -19,6 +19,7 @@ const AREA_ICONS: Record<Area, IconName> = {
   community: "community",
   blog: "notes",
   library: "contribute",
+  mcp: "shield",
   amounts: "amounts",
   insight: "warning",
   export: "publish",

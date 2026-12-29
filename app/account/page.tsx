@@ -5,8 +5,12 @@ import { PasswordForm } from "@/components/password-form";
 import { PermissionList } from "@/components/permission-list";
 import { BlogSubscriptionToggle } from "@/components/content-actions";
 import { getBlogSubscription } from "@/src/server/blog-mail";
-import { featureEnabled } from "@/src/server/features";
+import { featureEnabled, loadFeatureFlags } from "@/src/server/features";
 import { can } from "@/src/server/authorize";
+import { McpAccountSection } from "@/components/mcp-account-section";
+import { portalBaseUrl } from "@/src/server/mcp/base-url";
+import { listOwnTokens } from "@/src/server/mcp/tokens";
+import { grantableAreas } from "@/src/shared/mcp-capabilities";
 import { ownPasswordState } from "@/src/server/accounts";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -22,6 +26,8 @@ export default async function AccountPage() {
     const state = await ownPasswordState(actor);
     const { permissions } = await userPermissions(actor, actor.id);
     const subscription = featureEnabled("blog") && can(actor, "blog.subscribe") ? await getBlogSubscription(actor) : null;
+    const features = loadFeatureFlags();
+    const showsMcp = features.mcp && (can(actor, "mcp.token.create") || can(actor, "mcp.token.revoke.own"));
     return (
       <>
         <h1>{m.accountTitle}</h1>
@@ -38,6 +44,16 @@ export default async function AccountPage() {
         {subscription ? (
           <div style={{ marginTop: 16 }}>
             <BlogSubscriptionToggle initial={subscription.optedIn} mailConfigured={subscription.mailConfigured} />
+          </div>
+        ) : null}
+        {showsMcp ? (
+          <div style={{ marginTop: 16 }}>
+            <McpAccountSection
+              initialTokens={await listOwnTokens(actor)}
+              baseUrl={await portalBaseUrl()}
+              areas={can(actor, "mcp.token.create") ? grantableAreas(actor.capabilities, features) : []}
+              canRevoke={can(actor, "mcp.token.revoke.own")}
+            />
           </div>
         ) : null}
       </>

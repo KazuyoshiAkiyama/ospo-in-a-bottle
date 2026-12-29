@@ -13,6 +13,7 @@ import { PermissionList } from "@/components/permission-list";
 import { RoleTable } from "@/components/role-board";
 import { LicensesBoard, type NoticePackage } from "@/components/licenses-board";
 import notices from "@/src/generated/third-party-notices.json";
+import { DemoMcpSection } from "./mcp-demo";
 import { formatDateTime, formatYen } from "@/src/shared/format";
 import {
   categoryLabel,
@@ -837,6 +838,9 @@ export function AccountView() {
         <PermissionList permissions={demoPermissions(actor)} />
       </section>
       <DemoBlogSubscription />
+      <div style={{ marginTop: 16 }}>
+        <DemoMcpSection />
+      </div>
     </>
   );
 }

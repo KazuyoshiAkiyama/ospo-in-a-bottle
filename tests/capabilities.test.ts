@@ -599,6 +599,7 @@ const ROLE_NAMES_ALLOWED: Record<string, RegExp> = {
   "src/shared/navigation.ts": /id: ("core" \||"admin", label)/, // id of a menu group
   "src/demo/content-store.ts": /const ospo = /, // author of the first articles
   "src/demo/seed.ts": /(DemoRole = |roles?: )/, // data of the demo users
+  "src/server/mcp/tools-core.ts": /roles: ctx\.actor\.roles/, // tells the token owner their own roles
   "src/server/users.ts": /(role: "\w+" as const|'developer', ''|writeUserRoles\()/, // demo users, new accounts, allow-listed admins
   "src/server/demo-seed.ts": /('admin', ''|writeUserRoles\()/, // first administrator
   "src/server/accounts.ts": /'developer', \$4/, // placeholder until the roles are written

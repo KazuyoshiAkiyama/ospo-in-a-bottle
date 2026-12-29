@@ -24,7 +24,9 @@
     "blog.write",
     "blog.subscribe",
     "library.read",
-    "library.write"
+    "library.write",
+    "mcp.token.create",
+    "mcp.token.revoke.own"
   ],
   "roles": [
     {
@@ -146,6 +148,8 @@
         "blog.mail.send",
         "library.edit.any",
         "library.publish",
+        "mcp.token.create",
+        "mcp.token.revoke.own",
         "amounts.read",
         "amounts.manage",
         "insight.manage",

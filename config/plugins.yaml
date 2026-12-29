@@ -15,3 +15,4 @@ features:
   library: true
   cfp: true
   community: true
+  mcp: false

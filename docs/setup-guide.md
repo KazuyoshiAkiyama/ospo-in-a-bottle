@@ -83,6 +83,27 @@ OIDC を使う場合は、管理者のメールアドレスを先に登録して
 
 `SMTP_PASS` はログにも画面にも表示しません。SMTP が未設定でも、申請と承認と画面のお知らせは止まりません。
 
+## MCP サーバー
+
+MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサービスは要りません。プロトコルは MCP の Streamable HTTP で、2026-07-28 版と、`initialize` を使う 2025 年版のクライアントの両方に応答します。
+
+1. `config/plugins.yaml` の `features.mcp` を `true` にします。キーがない場合、MCP は無効です。
+2. `APP_BASE_URL` にポータルの公開 URL を設定します。アカウント画面の設定例と、Origin の確認に使います。
+3. アプリを再起動します。
+
+無効のときは、アカウント画面にトークンの欄が出ず、`/api/mcp` とトークンの API は 404 を返します。
+
+| 名前 | 意味 |
+| --- | --- |
+| `OSPO_MCP_ALLOWED_ORIGINS` | Origin ヘッダーを付けてくるブラウザー上のクライアントを追加で許可する場合の、カンマ区切りの URL |
+| `OSPO_MCP_RATE_LIMIT` | トークン 1 個あたり 1 分間のリクエスト数。未設定なら `120` |
+| `OSPO_MCP_WRITE_RATE_LIMIT` | トークン 1 個あたり 1 分間の書き込み回数。未設定なら `20` |
+| `OSPO_MCP_AUTH_FAILURE_LIMIT` | 接続元 1 つあたり 1 分間の認証失敗の回数。未設定なら `30` |
+
+認証は、利用者が自分で作る個人アクセストークンです。`Authorization: Bearer <トークン>` で送ります。OAuth の認可サーバーは含めていません。
+
+動作確認には、公式の MCP クライアントを使う `scripts/mcp-e2e.mjs` があります。`MCP_TOKEN` にトークンを設定して実行します。トークンは表示されません。
+
 ## Litestream の複製先
 
 1. 外部へ複製する場合は、`LITESTREAM_BUCKET`、`LITESTREAM_ACCESS_KEY_ID`、`LITESTREAM_SECRET_ACCESS_KEY` を設定します。
