@@ -44,7 +44,7 @@ export function reviewsApplications(held: Held): boolean {
 }
 
 export function opensSettings(held: Held): boolean {
-  return held.has("settings.manage") || held.has("users.manage") || held.has("archive.manage");
+  return CAPABILITIES.some((item) => item.area === "administration" && held.has(item.id));
 }
 
 export function navigationFor(held: Held, copy: NavCopy, reviewCount = 0): NavGroup[] {

@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { BuiltinRole } from "../shared/capabilities";
 import { appendAudit } from "./audit";
-import { requireCapability } from "./authorize";
+import { can, requireCapability, requireDirectChange } from "./authorize";
 import { sql, withTransaction } from "./db";
 import { AppError } from "./errors";
 import { hashPassword, passwordCost, verifyPassword } from "./passwords";
@@ -37,9 +37,7 @@ type UserRecord = {
 };
 
 function assertCanManage(actor: Actor): void {
-  if (actor.stage === "preview") {
-    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
-  }
+  requireDirectChange(actor);
   requireCapability(actor, "users.manage", "アカウントを管理する権限がありません");
 }
 
@@ -102,7 +100,7 @@ async function present(row: UserRecord): Promise<ManagedUser> {
 }
 
 export async function listManagedUsers(actor: Actor): Promise<ManagedUser[]> {
-  requireCapability(actor, "users.manage", "アカウントを管理する権限がありません");
+  if (!can(actor, "users.roles.assign")) requireCapability(actor, "users.manage", "アカウントを管理する権限がありません");
   const rows = await sql<UserRecord>("select * from users order by name");
   return Promise.all(rows.map(present));
 }
@@ -200,9 +198,7 @@ export async function changeOwnPassword(
   actor: Actor,
   input: { currentPassword: string; newPassword: string; confirmPassword: string },
 ): Promise<void> {
-  if (actor.stage === "preview") {
-    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
-  }
+  requireDirectChange(actor);
   const user = await findUserRecord(actor.id);
   if (!user || !asActive(user.active)) throw new AppError("ユーザーが見つかりません", 404, "not_found");
   if (!passwordChangeAvailable(actor, user.password_hash)) {

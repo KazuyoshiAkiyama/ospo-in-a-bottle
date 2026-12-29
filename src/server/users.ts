@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { defaultCapabilities, type BuiltinRole } from "../shared/capabilities";
 import { appendAudit } from "./audit";
+import { requireDirectChange } from "./authorize";
 import { loadRolesFile } from "./config";
 import { sql, withTransaction } from "./db";
 import { AppError } from "./errors";
@@ -162,10 +163,8 @@ export async function actorFromRow(
 }
 
 export async function setUserRoles(actor: Actor, userId: string, roles: string[]): Promise<string[]> {
-  if (actor.stage === "preview") {
-    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
-  }
-  const user = await findUserById(userId);
+  requireDirectChange(actor);
+  const user = await findUserRecord(userId);
   if (!user) throw new AppError("ユーザーが見つかりません", 404, "not_found");
   return withTransaction(async (tx) => {
     const saved = await assignRoles(tx, actor, userId, roles);

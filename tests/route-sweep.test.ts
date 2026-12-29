@@ -314,6 +314,35 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     });
     await assertNoServerError(deniedSmtp, "applicant smtp test");
     assert.equal(deniedSmtp.status, 403);
+    const tanakaId = "11111111-1111-4111-8111-111111111111";
+    const roleBody = JSON.stringify({ label: { ja: "監査", en: "Auditor" }, capabilities: ["export.run"] });
+    for (const [method, pathName, body] of [
+      ["POST", "/api/roles", roleBody],
+      ["PUT", "/api/roles/legal", roleBody],
+      ["DELETE", "/api/roles/legal", undefined],
+      ["POST", "/api/roles/legal/reset", undefined],
+      ["GET", "/api/users/55555555-5555-4555-8555-555555555555/capabilities", undefined],
+      ["PUT", `/api/users/${tanakaId}/capabilities`, JSON.stringify({ grants: [] })],
+    ] as const) {
+      const init = { method, headers: { "content-type": "application/json" }, body };
+      const anonymous = await hit(base, new Map(), pathName, init);
+      assert.equal(anonymous.status, 401, `signed out ${method} ${pathName}`);
+      const refused = await hit(base, applicant, pathName, init);
+      assert.equal(refused.status, 403, `applicant ${method} ${pathName}`);
+    }
+    const own = await hit(base, applicant, `/api/users/${tanakaId}/capabilities`);
+    assert.equal(own.status, 200);
+    const createdRole = await hit(base, jar, "/api/roles", { method: "POST", headers: { "content-type": "application/json" }, body: roleBody });
+    assert.equal(createdRole.status, 200);
+    const { id: roleId } = (await createdRole.json()) as { id: string };
+    const deletedRole = await hit(base, jar, `/api/roles/${roleId}`, { method: "DELETE" });
+    assert.equal(deletedRole.status, 200);
+    const badGrant = await hit(base, jar, `/api/users/${tanakaId}/capabilities`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ grants: [{ capability: "unknown" }] }),
+    });
+    assert.equal(badGrant.status, 400);
     const signedLicenses = await hit(base, applicant, "/licenses");
     const signedLicenseHtml = await assertNoServerError(signedLicenses, "GET /licenses after login");
     assert.equal(signedLicenses.status, 200);

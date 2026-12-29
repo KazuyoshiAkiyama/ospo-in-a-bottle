@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { BUILTIN_ROLES, CAPABILITIES, isCapability, type Capability } from "../shared/capabilities";
+import { BUILTIN_ROLES, CAPABILITIES, isCapability, type Capability, type RoleContent } from "../shared/capabilities";
 import { can, requireCapability } from "./authorize";
 import { loadRolesFile } from "./config";
 import { withTransaction, type Queryable } from "./db";
@@ -66,22 +66,37 @@ export async function loadRoles(db: Queryable, userId: string): Promise<string[]
   return builtinFirst(rows.map((row) => row.role_id));
 }
 
-export type RoleOption = {
+export type RoleOption = RoleContent & {
   id: string;
-  label: { ja: string; en: string };
   /** True when the role holds one of the permissions that the lock-out rule protects. */
   administration: boolean;
+  customized: boolean;
+  /** What config/roles.yaml says, or null for a role that was created on the screen. */
+  defaults: RoleContent | null;
 };
 
 export async function listRoleOptions(db: Queryable): Promise<RoleOption[]> {
-  const rows = await db.query<{ id: string; label_ja: string; label_en: string; administration: number }>(
-    `select r.id, r.label_ja, r.label_en, exists (
-       select 1 from role_capabilities c where c.role_id = r.id and c.capability_id in (select value from json_each($1))
-     ) as administration from roles r order by r.id`,
-    [ADMINISTRATION],
+  const rows = await db.query<{ id: string; label_ja: string; label_en: string; customized: number }>(
+    "select id, label_ja, label_en, customized from roles order by label_ja, id",
   );
+  const contents = await db.query<{ role_id: string; capability_id: string }>("select role_id, capability_id from role_capabilities");
+  const file = loadRolesFile();
   const options = new Map(
-    rows.map((row) => [row.id, { id: row.id, label: { ja: row.label_ja, en: row.label_en }, administration: Boolean(row.administration) }]),
+    rows.map((row): [string, RoleOption] => {
+      const held = new Set(contents.filter((item) => item.role_id === row.id).map((item) => item.capability_id));
+      const capabilities = CAPABILITIES.map((item) => item.id).filter((id) => held.has(id));
+      return [
+        row.id,
+        {
+          id: row.id,
+          label: { ja: row.label_ja, en: row.label_en },
+          capabilities,
+          administration: ADMINISTRATION.some((id) => held.has(id)),
+          customized: Boolean(row.customized),
+          defaults: file.roles.find((role) => role.id === row.id) ?? null,
+        },
+      ];
+    }),
   );
   return builtinFirst([...options.keys()]).flatMap((id) => options.get(id) ?? []);
 }
@@ -132,9 +147,6 @@ export async function writeUserRoles(
 
 export async function assignRoles(tx: Queryable, actor: Actor, userId: string, requested: string[]): Promise<string[]> {
   requireCapability(actor, "users.roles.assign", "ロールを変える権限がありません");
-  if (actor.realUserId !== actor.id) {
-    throw new AppError("利用者を切り替えている間は、権限を変えられません", 403, "forbidden");
-  }
   const roles = builtinFirst([...new Set(requested)]);
   if (roles.length === 0) throw new AppError("ロールを1つ以上選んでください", 400, "validation");
   const known = await tx.query<{ id: string }>("select id from roles where id in (select value from json_each($1))", [roles]);
@@ -145,11 +157,33 @@ export async function assignRoles(tx: Queryable, actor: Actor, userId: string, r
     "select capability_id from role_capabilities where role_id in (select value from json_each($1))",
     [roles.filter((role) => !current.includes(role))],
   );
-  if (given.some((row) => !can(actor, row.capability_id))) {
-    throw new AppError("自分が持たない権限は付与できません", 403, "forbidden");
-  }
+  await assertMayGive(tx, actor, given.map((row) => ({ capability: row.capability_id, expiresAt: null })));
   await writeUserRoles(tx, { userId, roles, assignedBy: actor.id });
   return roles;
+}
+
+/** What the actor holds only until a date cannot be given for longer. */
+export async function assertMayGive(
+  tx: Queryable,
+  actor: Actor,
+  given: { capability: Capability; expiresAt: string | null }[],
+): Promise<void> {
+  const { baseline } = loadRolesFile();
+  const own = await tx.query<{ capability_id: string; expires_at: string | null }>(
+    `select capability_id, expires_at from (${HOLDINGS}) where user_id = $1`,
+    [actor.id],
+  );
+  const covered = ({ capability, expiresAt }: (typeof given)[number]) =>
+    baseline.includes(capability) ||
+    own.some(
+      (row) =>
+        row.capability_id === capability &&
+        (row.expires_at === null || (expiresAt !== null && expiresAt <= row.expires_at)),
+    );
+  const refused = given.filter((item) => !covered(item));
+  if (refused.length === 0) return;
+  const unheld = refused.some((item) => !can(actor, item.capability));
+  throw new AppError(unheld ? "自分が持たない権限は付与できません" : "期限のある自分の権限は、その期限より長く付与できません", 403, "forbidden");
 }
 
 /** Inactive targets count with the capabilities they get back when they are active again. */

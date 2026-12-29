@@ -55,9 +55,11 @@ export function isCapability(value: unknown): value is Capability {
 export const BUILTIN_ROLES = ["developer", "manager", "ospo", "legal", "admin"] as const;
 export type BuiltinRole = (typeof BUILTIN_ROLES)[number];
 
+export type RoleContent = { label: { ja: string; en: string }; capabilities: Capability[] };
+
 export type RoleDefaults = {
   baseline: Capability[];
-  roles: { id: string; label: { ja: string; en: string }; capabilities: Capability[] }[];
+  roles: ({ id: string } & RoleContent)[];
 };
 
 export function defaultCapabilities(defaults: RoleDefaults, roles: readonly string[]): Set<Capability> {
@@ -65,4 +67,23 @@ export function defaultCapabilities(defaults: RoleDefaults, roles: readonly stri
     ...defaults.baseline,
     ...defaults.roles.filter((role) => roles.includes(role.id)).flatMap((role) => role.capabilities),
   ]);
+}
+
+/** An individual permission. It lasts through the end of the day in Japan, or without an end. */
+export type Grant = { capability: Capability; expiresOn: string | null };
+
+export type HeldPermission = {
+  capability: Capability;
+  baseline: boolean;
+  roles: RoleContent["label"][];
+  grant: Grant | null;
+};
+
+export function permissionOrigins(baseline: readonly Capability[], roles: readonly RoleContent[], grants: readonly Grant[]): HeldPermission[] {
+  return CAPABILITIES.map(({ id }) => ({
+    capability: id,
+    baseline: baseline.includes(id),
+    roles: roles.filter((role) => role.capabilities.includes(id)).map((role) => role.label),
+    grant: grants.find((grant) => grant.capability === id) ?? null,
+  })).filter((item) => item.baseline || item.roles.length > 0 || item.grant);
 }
