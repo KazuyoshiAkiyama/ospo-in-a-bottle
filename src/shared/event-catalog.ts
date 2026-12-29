@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-/** Pure helpers shared by the server, the app UI and the static demo. */
 
 export type EventFormat = "online" | "onsite" | "hybrid" | "";
 
@@ -69,7 +68,6 @@ export function cfpIsOpen(event: { cfpDeadline: string; status: string }, today:
 const DONE = new Set(["approved", "completed"]);
 const OPEN = new Set(["manager_review", "ospo_review", "legal_review"]);
 
-/** Summarize the viewer's own requests for one event into a single status. */
 export function myEventState(apps: { type: string; status: string }[]): MyEventState {
   const talk = apps.filter((app) => app.type === "event_talk");
   const attend = apps.filter((app) => app.type === "event_attendance");

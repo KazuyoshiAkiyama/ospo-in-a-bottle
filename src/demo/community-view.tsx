@@ -119,15 +119,12 @@ export function DemoCommunityThread() {
     } catch {
       return null;
     }
-    // Load once per id and actor; later updates come from the view itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, actor.id]);
   const { updateCommunity: update, locale } = useDemo();
   const actorId = actor.id;
   useEffect(() => {
     if (!loaded) return;
     update((c) => demoGetThread(c, users, actor, id, true).state);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, actorId]);
   if (!loaded) return <p className="muted">{locale === "ja" ? "見つかりません" : "Not found"}</p>;
   return <Thread key={id + actor.id} backend={backend} initial={loaded} />;

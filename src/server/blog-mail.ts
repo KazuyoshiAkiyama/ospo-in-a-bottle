@@ -31,12 +31,10 @@ const smtpTransport: BlogMailTransport = {
 
 let transportOverride: BlogMailTransport | null = null;
 
-/** Tests use a fake transport so no real email is sent. */
-export function setBlogMailTransport(transport: BlogMailTransport | null): void {
+export function setBlogMailTransportForTests(transport: BlogMailTransport | null): void {
   transportOverride = transport;
 }
 
-/** Mail can go out only when the notifier is smtp and host and sender are configured. */
 export function blogMailConfigured(): boolean {
   if (transportOverride) return true;
   let notifier = "log";
@@ -83,7 +81,6 @@ export async function setBlogSubscription(actor: Actor, optedIn: boolean): Promi
   return { optedIn };
 }
 
-/** Unsubscribe link target. The token is secret and single-purpose. */
 export async function unsubscribeByToken(token: string): Promise<boolean> {
   if (!featureEnabled("blog")) return false;
   if (!/^[A-Za-z0-9_-]{16,80}$/.test(token)) return false;
@@ -155,7 +152,12 @@ function mailText(article: { title: string; summary: string; body_md: string; sl
   ].join("\n");
 }
 
-/** Job handler: emails one published blog post to opted-in users, one recipient per message. */
+async function failInterruptedDeliveries(mailingId: string): Promise<void> {
+  await sql("update blog_mail_deliveries set status = 'failed', error = 'interrupted', updated_at = now() where mailing_id = $1 and status = 'sending'", [
+    mailingId,
+  ]);
+}
+
 export async function performBlogMailJob(mailingId: string): Promise<void> {
   const mailings = await sql<{ id: string; article_id: string; status: string }>(
     "select id, article_id, status from blog_mailings where id = $1",
@@ -176,10 +178,7 @@ export async function performBlogMailJob(mailingId: string): Promise<void> {
   if (!blogMailConfigured()) return skip("not_configured");
 
   await sql("update blog_mailings set status = 'sending' where id = $1", [mailing.id]);
-  // A delivery left in 'sending' means a previous run stopped mid-send; do not send it again.
-  await sql("update blog_mail_deliveries set status = 'failed', error = 'interrupted', updated_at = now() where mailing_id = $1 and status = 'sending'", [
-    mailing.id,
-  ]);
+  await failInterruptedDeliveries(mailing.id);
 
   const recipients = await sql<{ user_id: string; email: string; token: string }>(
     `select s.user_id, u.email, s.token from blog_subscriptions s

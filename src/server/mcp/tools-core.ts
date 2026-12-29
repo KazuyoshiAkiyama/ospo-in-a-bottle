@@ -55,7 +55,6 @@ export const limitProp = { limit: { type: "integer", minimum: 1, maximum: 200, d
 export const queryProp = { query: { type: "string", maxLength: 200, description: "Optional case-insensitive text to match." } };
 const idProp = (what: string) => ({ id: { type: "string", description: `The ${what} ID (UUID) as returned by the list tool.` } });
 
-/** Leaves out the viewer's own requests when the token may not read them, so an empty list never means "unknown". */
 function eventData(actor: Actor, event: CatalogEvent) {
   const { myState, myApplications, cfpDraftId, ...shared } = event;
   return {
@@ -73,7 +72,7 @@ export function coreTools(): McpToolDefinition[] {
       description: "Returns the portal user this token belongs to, that user's current roles, and what the token may do.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       access: "read",
-      needs: [],
+      needsAny: [],
       handler: async (_args, ctx) => ({
         data: {
           id: ctx.actor.id,
@@ -102,7 +101,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "read",
-      needs: ["application.read.own"],
+      needsAny: ["application.read.own"],
       handler: async (args, ctx) => {
         const items = await listApplications(ctx.actor, {
           applicantId: ctx.actor.id,
@@ -121,7 +120,7 @@ export function coreTools(): McpToolDefinition[] {
       description: `Returns one application with its form data, fields, version history, and review history, if the current user may see it in the portal. ${DATA_NOTE}`,
       inputSchema: { type: "object", properties: idProp("application"), required: ["id"], additionalProperties: false },
       access: "read",
-      needs: ["application.read.own", "application.read.team", "application.read.all"],
+      needsAny: ["application.read.own", "application.read.team", "application.read.all"],
       handler: async (args, ctx) => {
         const detail = await getApplication(ctx.actor, requiredStr(args, "id", 64));
         const { actions: _actions, ...rest } = detail;
@@ -138,7 +137,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "read",
-      needs: ["project.read"],
+      needsAny: ["project.read"],
       handler: async (args, ctx) => {
         const query = str(args, "query");
         const tier = str(args, "tier", 40);
@@ -155,7 +154,7 @@ export function coreTools(): McpToolDefinition[] {
       description: `Returns one project with its review result, conditions, and health insight, if the current user may see it. ${DATA_NOTE}`,
       inputSchema: { type: "object", properties: idProp("project"), required: ["id"], additionalProperties: false },
       access: "read",
-      needs: ["project.read"],
+      needsAny: ["project.read"],
       handler: async (args, ctx) => ({ data: await getProject(ctx.actor, requiredStr(args, "id", 64)), summary: "Project" }),
     },
     {
@@ -175,7 +174,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "read",
-      needs: ["events.read"],
+      needsAny: ["events.read"],
       handler: async (args, ctx) => {
         const catalog = await listEventCatalog(ctx.actor, {
           q: str(args, "query"),
@@ -194,7 +193,7 @@ export function coreTools(): McpToolDefinition[] {
       description: `Returns one event, if the current user may see it. ${DATA_NOTE}`,
       inputSchema: { type: "object", properties: idProp("event"), required: ["id"], additionalProperties: false },
       access: "read",
-      needs: ["events.read"],
+      needsAny: ["events.read"],
       handler: async (args, ctx) => ({ data: eventData(ctx.actor, await getEventCatalogEntry(ctx.actor, requiredStr(args, "id", 64))), summary: "Event" }),
     },
     {
@@ -203,7 +202,7 @@ export function coreTools(): McpToolDefinition[] {
       description: "Returns the current user's own training records (course, completion date, expiry date).",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       access: "read",
-      needs: ["training.read.own"],
+      needsAny: ["training.read.own"],
       handler: async (_args, ctx) => {
         const records = (await listTraining(ctx.actor)).filter((item) => item.userId === ctx.actor.id);
         return { data: { items: records }, summary: `${records.length} training record(s)` };
@@ -223,7 +222,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "read",
-      needs: ["ticket.read.own"],
+      needsAny: ["ticket.read.own"],
       handler: async (args, ctx) => {
         const query = str(args, "query");
         const all = (await listTickets(ctx.actor, str(args, "status", 40))).filter(
@@ -239,7 +238,7 @@ export function coreTools(): McpToolDefinition[] {
       description: `Returns one inquiry with its answer, if the current user may see it. ${DATA_NOTE}`,
       inputSchema: { type: "object", properties: idProp("inquiry"), required: ["id"], additionalProperties: false },
       access: "read",
-      needs: ["ticket.read.own"],
+      needsAny: ["ticket.read.own"],
       handler: async (args, ctx) => ({ data: await getTicket(ctx.actor, requiredStr(args, "id", 64)), summary: "Inquiry" }),
     },
     {
@@ -260,7 +259,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "write",
-      needs: ["application.create"],
+      needsAny: ["application.create"],
       handler: async (args, ctx) => {
         const type = requiredStr(args, "type", 40);
         if (!(APP_TYPES as readonly string[]).includes(type)) throw new McpToolError("Unknown application type", "validation");
@@ -298,7 +297,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "write",
-      needs: ["ticket.create"],
+      needsAny: ["ticket.create"],
       handler: async (args, ctx) => {
         const created = await createTicket({
           actor: ctx.actor,

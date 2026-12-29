@@ -117,16 +117,14 @@ function targetUrl(type: string | null, id: string | null): string | null {
   return null;
 }
 
-/** A ticket made from a community report quotes the reported post, so ticket.manage alone does not open it. */
 function visible(actor: Actor, row: TicketRow): boolean {
-  // A report quotes the post, so its sender also needs access to the community.
-  const readable = !row.is_report || (featureEnabled("community") && can(actor, "community.read"));
-  if (readable && can(actor, "ticket.read.own") && actor.id === row.requester_id) return true;
-  return can(actor, row.is_report ? "community.reports.read" : "ticket.manage");
+  const mine = can(actor, "ticket.read.own") && actor.id === row.requester_id;
+  if (!row.is_report) return mine || can(actor, "ticket.manage");
+  const readsReportedPost = featureEnabled("community") && can(actor, "community.read");
+  return (mine && readsReportedPost) || can(actor, "community.reports.read");
 }
 
-/** Answering is for `ticket.manage`; a report also needs the permission to read reports, even for its sender. */
-async function requireHandled(actor: Actor, id: string): Promise<TicketRow> {
+async function requireTicketHandler(actor: Actor, id: string): Promise<TicketRow> {
   requireCapability(actor, "ticket.manage", "問い合わせに対応する権限がありません");
   const row = await requireVisible(actor, id);
   if (row.is_report) requireCapability(actor, "community.reports.read", "コミュニティの報告に対応する権限がありません");
@@ -231,7 +229,7 @@ async function changeTicket(
   status: string,
   extra: { assignee?: string; answer?: string },
 ): Promise<TicketView> {
-  await requireHandled(actor, ticketId);
+  await requireTicketHandler(actor, ticketId);
   const marks = from.map((_, index) => `$${index + 5}`).join(", ");
   return withTransaction(async (tx) => {
     const updated = await tx.query<{ id: string }>(
@@ -264,7 +262,7 @@ export async function convertTicket(input: {
   ticketId: string;
   targetWorkflow: string;
 }): Promise<{ result: "ok"; draftId: string; targetUrl: string }> {
-  const ticket = await requireHandled(input.actor, input.ticketId);
+  const ticket = await requireTicketHandler(input.actor, input.ticketId);
   // A request has more readers than the report, and the body quotes the reported post.
   if (ticket.is_report) throw new AppError("コミュニティの報告は申請に変換できません", 409, "invalid_transition");
   if (ticket.status === "converted" && ticket.converted_to_id && ticket.converted_to_type === input.targetWorkflow) {

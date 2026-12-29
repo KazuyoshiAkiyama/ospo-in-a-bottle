@@ -32,7 +32,6 @@ import "@mdxeditor/editor/style.css";
 import { useImperativeHandle, useRef, type Ref } from "react";
 
 export type MarkdownEditorHandle = {
-  /** Current Markdown, including edits typed in source mode. */
   getMarkdown: () => string;
   setMarkdown: (value: string) => void;
 };

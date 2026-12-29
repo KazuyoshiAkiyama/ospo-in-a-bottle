@@ -23,7 +23,7 @@ import {
 import {
   getBlogSubscription,
   mailingForArticle,
-  setBlogMailTransport,
+  setBlogMailTransportForTests,
   setBlogSubscription,
   unsubscribeByToken,
   type BlogMailMessage,
@@ -41,14 +41,14 @@ let sent: BlogMailMessage[] = [];
 beforeEach(async () => {
   await resetDb();
   sent = [];
-  setBlogMailTransport({
+  setBlogMailTransportForTests({
     async send(message) {
       sent.push(message);
     },
   });
 });
 afterEach(() => {
-  setBlogMailTransport(null);
+  setBlogMailTransportForTests(null);
   delete process.env.OSPO_FEATURES;
 });
 
@@ -255,11 +255,11 @@ test("配信の依頼後に公開を取り消した記事は、送られない",
 test("送らずに終わった配信は、もう一度依頼でき、送った後は依頼できない", async () => {
   await subscribe("suzuki");
   const { id } = await draft();
-  setBlogMailTransport(null);
+  setBlogMailTransportForTests(null);
   await publishArticle({ actor: actorOf("sato"), id, sendEmail: true });
   await runDueJobs();
   assert.equal((await mailingForArticle(id))?.skipReason, "not_configured");
-  setBlogMailTransport({
+  setBlogMailTransportForTests({
     async send(message) {
       sent.push(message);
     },

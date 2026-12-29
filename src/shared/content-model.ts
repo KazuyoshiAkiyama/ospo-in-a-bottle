@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-// View types and permission rules shared by the server pages, client components and the static demo.
 import type { Capability } from "./capabilities";
 
 export const CONTENT_KINDS = ["blog", "library"] as const;
@@ -32,7 +31,6 @@ export type ContentCard = {
 
 export type ContentPermissions = {
   canEdit: boolean;
-  /** Ask for publication, or delete the draft. */
   canManageDraft: boolean;
   canPublish: boolean;
   canMail: boolean;
@@ -42,7 +40,6 @@ export type ContentArticle = ContentCard & ContentPermissions & { bodyMd: string
 
 type Held = ReadonlySet<Capability>;
 
-/** Who may open drafts written by others: who edits them, and who decides on publication. */
 export function seesAllDrafts(held: Held, kind: ContentKind): boolean {
   return held.has(`${kind}.edit.any`) || held.has(`${kind}.publish`);
 }

@@ -29,7 +29,6 @@ function tableExists(file: string, table: string): boolean {
   }
 }
 
-/** Runs the real command-line migration runner against a copied migrations folder. */
 function runMigrate(dir: string, dbFile: string): void {
   const result = spawnSync(process.execPath, [path.join(dir, "scripts", "migrate.mjs")], {
     cwd: dir,
@@ -50,7 +49,6 @@ test("024 can land before 018-023: on a fresh database and on an already upgrade
   try {
     mkdirSync(path.join(dir, "db", "migrations"), { recursive: true });
     mkdirSync(path.join(dir, "scripts"), { recursive: true });
-    // The runner locates db/migrations relative to its own file, so run a copy inside the temp folder.
     copyFileSync(path.join(root, "scripts", "migrate.mjs"), path.join(dir, "scripts", "migrate.mjs"));
     const all = readdirSync(source).filter((name) => name.endsWith(".sql")).sort();
     const base = all.filter((name) => name < "018");
@@ -58,13 +56,11 @@ test("024 can land before 018-023: on a fresh database and on an already upgrade
     assert.equal(mine.includes("024_mcp_tokens.sql"), true);
     const copy = (name: string) => copyFileSync(path.join(source, name), path.join(dir, "db", "migrations", name));
 
-    // Fresh database where 024 is present but 018-023 are not yet on main.
     for (const name of [...base, ...mine]) copy(name);
     const fresh = path.join(dir, "fresh.sqlite");
     runMigrate(dir, fresh);
     assert.equal(tableExists(fresh, "mcp_tokens"), true);
 
-    // Database already upgraded through 017, then 024 arrives.
     const upgraded = path.join(dir, "upgraded.sqlite");
     for (const name of mine) rmSync(path.join(dir, "db", "migrations", name));
     runMigrate(dir, upgraded);
@@ -80,7 +76,6 @@ test("024 can land before 018-023: on a fresh database and on an already upgrade
     ).run();
     db.close();
 
-    // Later, 018-020 land on main after 024 was applied.
     for (const [name, sqlText] of Object.entries(laterFeatures)) {
       writeFileSync(path.join(dir, "db", "migrations", name), sqlText);
     }

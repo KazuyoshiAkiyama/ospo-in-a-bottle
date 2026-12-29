@@ -239,7 +239,6 @@ export type ArticleFilter = {
   category?: string;
   tag?: string;
   language?: string;
-  /** "mine" lists the actor's own articles including drafts; "drafts" lists drafts the actor may see. */
   scope?: "published" | "mine" | "drafts";
   limit?: number;
 };
@@ -294,7 +293,6 @@ export async function getArticleBySlug(actor: Actor, kind: ArticleKind, slug: st
   return detailOf(actor, rows[0]);
 }
 
-/** Drafts that wait for the actor's decision, for the home page. */
 export async function listPublicationRequests(actor: Actor): Promise<ArticleSummary[]> {
   const flags = loadFeatureFlags();
   const kinds = CONTENT_KINDS.filter((kind) => flags[kind] && can(actor, `${kind}.publish`));
@@ -480,7 +478,7 @@ export async function publishArticle(input: {
       payload: { sendEmail: Boolean(input.sendEmail) && row.kind === "blog" },
     });
     if (row.kind === "blog" && input.sendEmail) {
-      mailingId = await queueMailing(tx, row.id, input.actor.id);
+      mailingId = await queueUnsentMailing(tx, row.id, input.actor.id);
     }
   });
   if (mailingId) {
@@ -490,8 +488,7 @@ export async function publishArticle(input: {
   return { article: await getArticle(input.actor, input.id), mailing: mailingId ? { id: mailingId, status: "queued" } : null };
 }
 
-/** One mailing per post. A mailing that ended without sending anything can be queued again. */
-async function queueMailing(tx: Queryable, articleId: string, actorId: string): Promise<string | null> {
+async function queueUnsentMailing(tx: Queryable, articleId: string, actorId: string): Promise<string | null> {
   const rows = await tx.query<{ id: string }>(
     `insert into blog_mailings (id, article_id, requested_by, status) values ($1, $2, $3, 'queued')
      on conflict (article_id) do update set requested_by = excluded.requested_by, status = 'queued', skip_reason = '', finished_at = null
@@ -506,14 +503,13 @@ function requireMailer(actor: Actor): void {
   requireCapability(actor, "blog.mail.send", "ブログをメールで配信する権限がありません");
 }
 
-/** Emails an already published blog post later, once only. */
 export async function queueBlogMailing(input: { actor: Actor; id: string }): Promise<{ id: string; status: string }> {
   assertWritable(input.actor);
   requireMailer(input.actor);
   const row = await rowById(input.id);
   if (row.kind !== "blog" || row.status !== "published") throw new AppError("この状態では操作できません", 409, "invalid_transition");
   const id = await withTransaction(async (tx) => {
-    const mailingId = await queueMailing(tx, row.id, input.actor.id);
+    const mailingId = await queueUnsentMailing(tx, row.id, input.actor.id);
     if (!mailingId) throw new AppError("この記事はすでにメール配信しています", 409, "already_sent");
     await appendAudit(tx, {
       entityType: "article",

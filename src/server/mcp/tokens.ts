@@ -174,10 +174,6 @@ export type McpPrincipal = {
 
 export type TokenFailure = "missing" | "invalid" | "revoked" | "expired" | "disabled";
 
-/**
- * Resolves a bearer token to the owning user, holding only what both the user and the token hold now.
- * Disabled users (active = false) are rejected because findUserById only returns active users.
- */
 export async function principalFromToken(token: string | null): Promise<{ ok: true; principal: McpPrincipal } | { ok: false; reason: TokenFailure }> {
   if (!token) return { ok: false, reason: "missing" };
   if (!token.startsWith(TOKEN_PREFIX) || token.length > 200) return { ok: false, reason: "invalid" };

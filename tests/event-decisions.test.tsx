@@ -37,7 +37,6 @@ async function submitted(type: (typeof TYPES)[number][0], data: Record<string, u
   return (await applyToEvent({ actor: actorOf("tanaka"), eventId: event.id, type, submit: true, data })).id;
 }
 
-/** Sends the button of the screen through the API route, as the browser does. */
 async function press(user: DemoUserKey, id: string, action: string, comment = "") {
   const { lockVersion } = await getApplication(actorOf(user), id);
   const response = await transitionRoute(

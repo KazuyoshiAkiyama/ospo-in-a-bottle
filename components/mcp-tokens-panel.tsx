@@ -139,7 +139,6 @@ export function McpTokensPanel({
 }: {
   initialTokens: McpTokenItem[];
   baseUrl: string;
-  /** What a new token can get. Empty: the person cannot create tokens. */
   areas: typeof MCP_AREAS;
   canRevoke: boolean;
   api: McpPanelApi;

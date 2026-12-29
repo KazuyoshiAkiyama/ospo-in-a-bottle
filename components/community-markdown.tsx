@@ -52,7 +52,6 @@ function withBreaks(nodes: ReactNode[], source: MdInline[], keyPrefix: string): 
   return out;
 }
 
-/** Renders the safe Markdown subset as React elements. Raw HTML stays text. */
 export function CommunityMarkdown({ source, mentions = [] }: { source: string; mentions?: MentionTarget[] }) {
   const blocks = parseMarkdown(source);
   return (

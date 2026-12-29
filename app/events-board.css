@@ -1,6 +1,5 @@
 /* SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> */
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Event board and CFP workspace. */
 .ev-glyph { width: 16px; height: 16px; flex: 0 0 auto; }
 .ev-board { margin-top: var(--space-5); display: grid; gap: var(--space-6); }
 .ev-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
