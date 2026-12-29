@@ -35,6 +35,8 @@ The standard roles add these permissions.
 
 `config/roles.yaml` defines the standard roles. Restart the app to apply a change. The app reports an error at startup if the file has an unknown permission or lacks a standard role. The permission IDs are in `src/shared/capabilities.ts`. After you change `config/roles.yaml`, run `npm run roles:generate` to update the defaults of the static demo.
 
+A role that you remove from `config/roles.yaml` loses its permissions at the next startup. If you put the role back in the file, its permissions return. If a change would leave no user who can manage permissions, the app reports an error at startup and does not apply the change.
+
 The files in `config/workflows/` name the permissions that each approval step needs.
 
 ```yaml

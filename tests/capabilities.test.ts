@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, test } from "node:test";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import defaultRoles from "../src/generated/default-roles.json";
 import { recipientsFor } from "../src/plugins/notifier/smtp";
 import { saveNotification } from "../src/plugins/notifier/store";
@@ -171,6 +171,46 @@ test("起動時の同期は繰り返しても変わらず、変更したロー�
   assert.deepEqual(await sql("select label_ja from roles where id = 'ospo'"), [{ label_ja: "推進室" }]);
   assert.deepEqual(await sql("select capability_id from user_capabilities"), []);
   assert.deepEqual(await sql("select id from capabilities where id = 'gone.read'"), []);
+});
+
+async function syncWithRoles(roles: { id: string; capabilities: Capability[] }[]): Promise<void> {
+  const root = process.cwd();
+  const dir = mkdtempSync(path.join(tmpdir(), "ospo-roles-"));
+  cpSync("config", path.join(dir, "config"), { recursive: true });
+  const raw = rawRoles();
+  raw.roles.push(...roles.map((role) => ({ ...role, label: { ja: role.id, en: role.id } })));
+  writeFileSync(path.join(dir, "config", "roles.yaml"), stringify(raw));
+  process.chdir(dir);
+  try {
+    await syncRoles();
+  } finally {
+    process.chdir(root);
+  }
+}
+
+test("roles.yaml から消したロールは、次の同期で権限を失う。画面で変えたロールは失わない", async () => {
+  await syncWithRoles([{ id: "exporter", capabilities: ["export.run"] }, { id: "edited", capabilities: ["amounts.read"] }]);
+  await customRole("local", ["archive.manage"]);
+  await sql("update roles set customized = 1 where id = 'edited'");
+  assert.equal(can(await assign("tanaka", ["exporter", "edited", "local"]), "export.run"), true);
+  await syncRoles();
+  const tanaka = await stored("tanaka");
+  assert.equal(can(tanaka, "export.run"), false);
+  assert.equal(can(tanaka, "amounts.read"), true);
+  assert.equal(can(tanaka, "archive.manage"), true);
+  await syncWithRoles([{ id: "exporter", capabilities: ["export.run"] }]);
+  assert.equal(can(await stored("tanaka"), "export.run"), true);
+});
+
+test("roles.yaml の変更で権限を管理できる利用者がいなくなるなら、同期は何も変えずに止まる", async () => {
+  const keeper = { id: "keeper", capabilities: ["users.manage", "users.roles.assign", "roles.manage"] as Capability[] };
+  await syncWithRoles([keeper]);
+  await assign("yamada", ["keeper"]);
+  await assert.rejects(() => syncRoles(), (error: unknown) => error instanceof AppError && error.code === "roles");
+  assert.equal(can(await stored("yamada"), "roles.manage"), true);
+  await assign("sato", ["admin"]);
+  await syncRoles();
+  assert.equal(can(await stored("yamada"), "roles.manage"), false);
 });
 
 const STAGES: Record<string, string[]> = {
