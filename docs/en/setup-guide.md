@@ -113,7 +113,7 @@ While MCP is off, the account page shows no token section, and `/api/mcp` and th
 
 | Name | Meaning |
 | --- | --- |
-| `OSPO_MCP_ALLOWED_ORIGINS` | Comma-separated URLs of browser-based clients that send an Origin header and should also be allowed |
+| `OSPO_MCP_ALLOWED_ORIGINS` | Comma-separated URLs of browser-based clients that send an Origin header and should also be allowed. The origin of `APP_BASE_URL` is always allowed |
 | `OSPO_MCP_RATE_LIMIT` | Requests per token per minute. Defaults to `120` |
 | `OSPO_MCP_WRITE_RATE_LIMIT` | Write calls per token per minute. Defaults to `20` |
 | `OSPO_MCP_AUTH_FAILURE_LIMIT` | Failed authentication attempts per client address per minute. Defaults to `30` |

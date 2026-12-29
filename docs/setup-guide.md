@@ -113,7 +113,7 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 
 | 名前 | 意味 |
 | --- | --- |
-| `OSPO_MCP_ALLOWED_ORIGINS` | Origin ヘッダーを付けてくるブラウザー上のクライアントを追加で許可する場合の、カンマ区切りの URL |
+| `OSPO_MCP_ALLOWED_ORIGINS` | Origin ヘッダーを付けてくるブラウザー上のクライアントを追加で許可する場合の、カンマ区切りの URL。`APP_BASE_URL` の Origin はつねに許可します |
 | `OSPO_MCP_RATE_LIMIT` | トークン 1 個あたり 1 分間のリクエスト数。未設定なら `120` |
 | `OSPO_MCP_WRITE_RATE_LIMIT` | トークン 1 個あたり 1 分間の書き込み回数。未設定なら `20` |
 | `OSPO_MCP_AUTH_FAILURE_LIMIT` | 接続元 1 つあたり 1 分間の認証失敗の回数。未設定なら `30` |
