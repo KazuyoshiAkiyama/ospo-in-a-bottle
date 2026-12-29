@@ -1,0 +1,128 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import {
+  createCommunityPost,
+  deleteCommunityPost,
+  editCommunityPost,
+  getCommunityThread,
+  listCommunityTimeline,
+  moderateCommunityPost,
+  reactCommunityPost,
+  replyCommunityPost,
+  reportCommunityPost,
+} from "../src/server/community";
+import { sql } from "../src/server/db";
+import { listNotices } from "../src/server/notices";
+import { assignTicket, getTicket, listTickets } from "../src/server/tickets";
+import { DEMO_USERS } from "../src/server/users";
+import type { Actor } from "../src/server/types";
+import type { Capability } from "../src/shared/capabilities";
+import { actorOf, resetDb } from "./helpers";
+
+beforeEach(resetDb);
+afterEach(() => {
+  delete process.env.OSPO_FEATURES;
+});
+
+function without(key: Parameters<typeof actorOf>[0], ...removed: Capability[]): Actor {
+  const actor = actorOf(key);
+  return { ...actor, capabilities: new Set([...actor.capabilities].filter((item) => !removed.includes(item))) };
+}
+
+function only(key: Parameters<typeof actorOf>[0], ...held: Capability[]): Actor {
+  return actorOf(key, { capabilities: new Set(held) });
+}
+
+const refused = { status: 403 };
+
+async function noticesOf(userId: string): Promise<{ title: string; href: string }[]> {
+  return sql<{ title: string; href: string }>("select title, href from notifications where user_id = $1", [userId]);
+}
+
+test("見る権限が無い人には、一覧もスレッドも見せない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
+  const actor = without("suzuki", "community.read");
+  await assert.rejects(listCommunityTimeline(actor), refused);
+  await assert.rejects(getCommunityThread(actor, id), refused);
+});
+
+test("見る権限だけでは、投稿、返信、リアクション、報告ができない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
+  const reader = only("suzuki", "community.read");
+  assert.equal((await getCommunityThread(reader, id)).root.body, "こんにちは");
+  await assert.rejects(createCommunityPost(reader, { body: "x" }), refused);
+  await assert.rejects(replyCommunityPost(reader, { threadId: id, body: "x" }), refused);
+  await assert.rejects(reactCommunityPost(reader, id, "like"), refused);
+  await assert.rejects(reportCommunityPost(reader, id, "理由"), refused);
+});
+
+test("投稿する権限を失った人は、自分の投稿も直せず、消せない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
+  const actor = without("tanaka", "community.post");
+  const { root } = await getCommunityThread(actor, id);
+  assert.deepEqual([root.canEdit, root.canDelete], [false, false]);
+  await assert.rejects(editCommunityPost(actor, id, { body: "y" }), refused);
+  await assert.rejects(deleteCommunityPost(actor, id), refused);
+});
+
+test("非表示にした投稿は、管理する権限を持つ人だけが読める", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
+  await assert.rejects(moderateCommunityPost(actorOf("suzuki"), id, "hide"), refused);
+  await moderateCommunityPost(only("suzuki", "community.read", "community.moderate"), id, "hide");
+  await assert.rejects(getCommunityThread(actorOf("tanaka"), id), { status: 404 });
+  assert.equal((await getCommunityThread(actorOf("sato"), id)).root.body, "こんにちは");
+});
+
+test("呼びかけた人に知らせが届き、停止した人には届かない", async () => {
+  const handle = DEMO_USERS.suzuki.email.split("@")[0];
+  await createCommunityPost(actorOf("tanaka"), { body: `@${handle} さん` });
+  assert.equal((await noticesOf(DEMO_USERS.suzuki.id)).length, 1);
+  await sql("delete from notifications");
+  await sql("update users set active = 0 where id = $1", [DEMO_USERS.suzuki.id]);
+  await createCommunityPost(actorOf("tanaka"), { body: `@${handle} さん` });
+  assert.equal((await noticesOf(DEMO_USERS.suzuki.id)).length, 0);
+});
+
+test("報告は OSPO に1件だけ知らされ、件数は報告を見る権限を持つ人にだけ見える", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
+  const { ticketId } = await reportCommunityPost(actorOf("suzuki"), id, "宣伝です");
+  const told = (await listNotices(actorOf("sato"))).filter((item) => item.href === `/tickets/${ticketId}`);
+  assert.equal(told.length, 1);
+  assert.equal((await listNotices(actorOf("tanaka"))).some((item) => item.href === `/tickets/${ticketId}`), false);
+  assert.equal((await getCommunityThread(actorOf("sato"), id)).root.reportCount, 1);
+  assert.equal((await getCommunityThread(only("sato", "community.read", "community.moderate"), id)).root.reportCount, 0);
+});
+
+test("報告の問い合わせは、問い合わせ対応の権限だけでは見えず、操作もできない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
+  const { ticketId } = await reportCommunityPost(actorOf("suzuki"), id, "宣伝です");
+  const desk = only("takahashi", "ticket.manage");
+  assert.equal((await listTickets(desk)).length, 0);
+  await assert.rejects(getTicket(desk, ticketId), { status: 404 });
+  await assert.rejects(assignTicket({ actor: desk, ticketId }), { status: 404 });
+
+  const reader = only("takahashi", "community.reports.read");
+  assert.deepEqual((await listTickets(reader)).map((item) => item.id), [ticketId]);
+  await assert.rejects(assignTicket({ actor: reader, ticketId }), refused);
+
+  assert.equal((await getTicket(actorOf("suzuki"), ticketId)).id, ticketId);
+  await assert.rejects(getTicket(actorOf("tanaka"), ticketId), { status: 404 });
+  assert.equal((await assignTicket({ actor: actorOf("sato"), ticketId })).status, "in_progress");
+});
+
+test("プレビューでは読めるが、投稿できない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
+  const preview = actorOf("tanaka", { stage: "preview" });
+  assert.equal((await getCommunityThread(preview, id)).root.id, id);
+  await assert.rejects(createCommunityPost(preview, { body: "x" }), { code: "preview_readonly" });
+});
+
+test("機能を切ると、すべての操作が 404 になる", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
+  process.env.OSPO_FEATURES = "community=off";
+  await assert.rejects(listCommunityTimeline(actorOf("sato")), { status: 404 });
+  await assert.rejects(getCommunityThread(actorOf("sato"), id), { status: 404 });
+  await assert.rejects(moderateCommunityPost(actorOf("sato"), id, "hide"), { status: 404 });
+});

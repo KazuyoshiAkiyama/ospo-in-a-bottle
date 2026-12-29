@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
 import { Badge } from "@/components/badge";
+import { CommunityHomeCard } from "@/components/community-home-card";
+import { communityUnreadCount } from "@/src/server/community";
 import { Callout } from "@/components/callout";
 import { Icon } from "@/components/icons";
 import { can } from "@/src/server/authorize";
@@ -244,6 +246,7 @@ export default async function HomePage() {
             ) : null}
           </div>
         ) : null}
+        {features.community && can(actor, "community.read") ? <CommunityHomeCard locale={locale} unread={await communityUnreadCount(actor)} /> : null}
 
         <section className="card" style={{ marginTop: 24 }}>
           <h2>{m.notices}</h2>

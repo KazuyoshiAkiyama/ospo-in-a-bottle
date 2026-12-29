@@ -34,7 +34,8 @@ export type IconName =
   | "npm"
   | "pypi"
   | "dockerhub"
-  | "other";
+  | "other"
+  | "community";
 
 const PATHS: Record<IconName, ReactNode> = {
   home: <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z" />,
@@ -67,6 +68,7 @@ const PATHS: Record<IconName, ReactNode> = {
   pypi: <path d="M8 4h6a3 3 0 0 1 3 3v3H11V8H8a2 2 0 0 0 0 4h1M16 20h-6a3 3 0 0 1-3-3v-3h6v2h3a2 2 0 0 0 0-4h-1" />,
   dockerhub: <path d="M4 13h3v3H4zM8 13h3v3H8zM12 13h3v3h-3zM8 9h3v3H8zM12 9h3v3h-3zM16 11h3v3h-3zM3 17c2 2 6 3 10 2 3-.7 5-2 6-3" />,
   other: <path d="M12 5v14M5 12h14" />,
+  community: <path d="M4 6h11v7H8l-4 3V6zM12 15h4l4 3v-8h-3" />,
 };
 
 export function Icon({ name, className }: IconProps) {
@@ -83,6 +85,7 @@ export function navIcon(href: string): IconName {
   if (href === "/" ) return "home";
   if (href.startsWith("/applications/new")) return "ask";
   if (href.startsWith("/applications")) return "list";
+  if (href.startsWith("/community")) return "community";
   if (href.startsWith("/events")) return "events";
   if (href.startsWith("/tickets")) return "inbox";
   if (href.startsWith("/contribution-notes")) return "notes";

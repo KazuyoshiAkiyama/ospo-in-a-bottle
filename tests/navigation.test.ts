@@ -31,6 +31,7 @@ const copy: NavCopy = {
   contentGroup: "Read",
   blog: "Blog",
   library: "Library",
+  community: "Community",
 };
 
 function holding(...roles: string[]) {
@@ -66,13 +67,15 @@ test("OSPO の管理には設定を含めず、管理者だけ設定を出す", 
   assert.equal(hrefs(["admin"]).includes("/amounts"), true);
 });
 
-test("モバイルの下段は役割ごとに3つで、その他は無い", () => {
-  const applicant = mobileTabs(holding("developer"), copy);
-  assert.deepEqual(applicant.map((item) => item.label), ["Home", "Apply", "History"]);
-  const approver = mobileTabs(holding("manager"), copy, 2);
-  assert.deepEqual(approver.map((item) => item.label), ["To review", "List", "Home"]);
-  assert.equal(approver[0]?.badge, 2);
-  assert.deepEqual(mobileTabs(holding("developer", "manager"), copy, 2), approver);
+test("モバイルの下段は役割ごとに決まり、コミュニティは使えるときだけ出る", () => {
+  const applicant = mobileTabs(holding("developer"), copy, 0, ALL_FEATURES);
+  assert.deepEqual(applicant.map((item) => item.label), ["Home", "Community", "Apply", "History"]);
+  const off = mobileTabs(holding("developer"), copy, 0, { ...ALL_FEATURES, community: false });
+  assert.deepEqual(off.map((item) => item.label), ["Home", "Apply", "History"]);
+  const approver = mobileTabs(holding("manager"), copy, 2, ALL_FEATURES);
+  assert.deepEqual(approver.map((item) => item.label), ["Community", "To review", "List", "Home"]);
+  assert.equal(approver[1]?.badge, 2);
+  assert.deepEqual(mobileTabs(holding("developer", "manager"), copy, 2, ALL_FEATURES), approver);
   const chrome = readFileSync("components/app-chrome.tsx", "utf8");
   assert.equal(chrome.includes("その他"), false);
   assert.equal(chrome.includes("nav-drawer"), true);

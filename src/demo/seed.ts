@@ -147,6 +147,7 @@ export type DemoState = {
   notes: DemoNote[];
   amounts: DemoAmount[];
   cfpDrafts?: DemoCfpDraft[];
+  community?: import("./community").DemoCommunityState;
   speakerBios?: Record<string, string>;
 };
 

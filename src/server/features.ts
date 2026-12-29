@@ -21,6 +21,7 @@ export function readFeatureFlags(yamlText: string): FeatureFlags {
   return flags;
 }
 
+/** OSPO_FEATURES="mcp=on,blog=off" overrides the file in tests and development, never in production. */
 export function loadFeatureFlags(): FeatureFlags {
   let flags: FeatureFlags;
   try {
@@ -28,6 +29,9 @@ export function loadFeatureFlags(): FeatureFlags {
   } catch {
     flags = { ...DEFAULT_FEATURES };
   }
+  if (process.env.NODE_ENV === "production") return flags;
+  const overrides = new Map((process.env.OSPO_FEATURES ?? "").split(",").map((part) => part.split("=").map((item) => item.trim()) as [string, string]));
+  for (const key of FEATURE_KEYS) flags[key] = asBool(overrides.get(key)) ?? flags[key];
   return flags;
 }
 

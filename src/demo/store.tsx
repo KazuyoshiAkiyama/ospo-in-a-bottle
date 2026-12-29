@@ -25,6 +25,8 @@ import {
   type DemoUser,
 } from "./seed";
 
+import { createInitialCommunity, type DemoCommunityState } from "./community";
+
 const STORAGE_KEY = "ospo_static_demo_v1";
 const LANG_KEY = "ospo_demo_lang";
 
@@ -112,6 +114,8 @@ type DemoContextValue = {
     type: "event_attendance" | "event_talk";
     data: Record<string, string | number | boolean>;
   }) => string;
+  community: DemoCommunityState;
+  updateCommunity: (fn: (community: DemoCommunityState) => DemoCommunityState) => void;
 };
 
 const DemoContext = createContext<DemoContextValue | null>(null);
@@ -171,6 +175,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     const user = state.users.find((u) => u.id === state.actorId) ?? state.users[0];
     return { ...user, capabilities: defaultCapabilities(DEMO_ROLES, user.roles) };
   }, [state.users, state.actorId]);
+
+  const community = useMemo(() => state.community ?? createInitialCommunity(), [state.community]);
+
+  const updateCommunity = useCallback((fn: (community: DemoCommunityState) => DemoCommunityState) => {
+    setState((prev) => ({ ...prev, community: fn(prev.community ?? createInitialCommunity()) }));
+  }, []);
 
   const setActorId = useCallback((id: string) => {
     setState((prev) => (prev.users.some((u) => u.id === id) ? { ...prev, actorId: id } : prev));
@@ -541,6 +551,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       commentCfpDraft,
       linkCfpApplication,
       createEventApplication,
+      community,
+      updateCommunity,
     }),
     [
       state,
@@ -570,6 +582,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       commentCfpDraft,
       linkCfpApplication,
       createEventApplication,
+      community,
+      updateCommunity,
     ],
   );
 

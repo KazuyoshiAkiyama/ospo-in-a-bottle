@@ -39,6 +39,7 @@ export type NavCopy = {
   contentGroup: string;
   blog: string;
   library: string;
+  community: string;
 };
 
 type Held = ReadonlySet<Capability>;
@@ -51,6 +52,10 @@ export function opensSettings(held: Held): boolean {
   return CAPABILITIES.some((item) => item.area === "administration" && held.has(item.id));
 }
 
+function communityItems(held: Held, copy: NavCopy, features: FeatureFlags): NavItem[] {
+  return features.community && held.has("community.read") ? [{ href: "/community", label: copy.community }] : [];
+}
+
 export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, features: FeatureFlags): NavGroup[] {
   const groups: NavGroup[] = [
     {
@@ -60,6 +65,7 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, fe
         { href: "/", label: copy.home },
         { href: "/applications/new", label: copy.ask },
         { href: "/applications", label: copy.requests, badge: reviewsApplications(held) && reviewCount > 0 ? reviewCount : undefined },
+        ...communityItems(held, copy, features),
       ],
     },
     {
@@ -94,9 +100,11 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, fe
   return groups;
 }
 
-export function mobileTabs(held: Held, copy: NavCopy, reviewCount = 0): NavItem[] {
+export function mobileTabs(held: Held, copy: NavCopy, reviewCount: number, features: FeatureFlags): NavItem[] {
+  const community = communityItems(held, copy, features);
   if (reviewsApplications(held)) {
     return [
+      ...community,
       { href: "/applications?queue=review", label: copy.toReview, badge: reviewCount > 0 ? reviewCount : undefined },
       { href: "/applications", label: copy.list },
       { href: "/", label: copy.home },
@@ -104,6 +112,7 @@ export function mobileTabs(held: Held, copy: NavCopy, reviewCount = 0): NavItem[
   }
   return [
     { href: "/", label: copy.home },
+    ...community,
     { href: "/applications/new", label: copy.apply },
     { href: "/applications", label: copy.history },
   ];

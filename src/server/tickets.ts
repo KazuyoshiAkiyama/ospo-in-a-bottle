@@ -71,13 +71,15 @@ type TicketRow = {
   answer: string;
   converted_to_type: string | null;
   converted_to_id: string | null;
+  is_report: unknown;
   created_at: unknown;
   updated_at: unknown;
 };
 
 const SELECT = `select t.id, t.title, t.body, t.category, t.requester_id, ru.name as requester_name,
   t.related_repo_url, t.assignee_id, au.name as assignee_name, t.status, t.answer,
-  t.converted_to_type, t.converted_to_id, t.created_at, t.updated_at
+  t.converted_to_type, t.converted_to_id, t.created_at, t.updated_at,
+  exists (select 1 from community_reports r where r.ticket_id = t.id) as is_report
   from tickets t
   join users ru on ru.id = t.requester_id
   left join users au on au.id = t.assignee_id`;
@@ -112,14 +114,23 @@ function targetUrl(type: string | null, id: string | null): string | null {
   return null;
 }
 
-function visible(actor: Actor, row: { requester_id: string }): boolean {
-  return can(actor, "ticket.manage") || (can(actor, "ticket.read.own") && actor.id === row.requester_id);
+/** A ticket made from a community report quotes the reported post, so ticket.manage alone does not open it. */
+function visible(actor: Actor, row: TicketRow): boolean {
+  if (can(actor, "ticket.read.own") && actor.id === row.requester_id) return true;
+  return can(actor, row.is_report ? "community.reports.read" : "ticket.manage");
+}
+
+async function requireVisible(actor: Actor, id: string): Promise<TicketRow> {
+  if (!UUID_RE.test(id)) throw new AppError("問い合わせが見つかりません", 404, "not_found");
+  const rows = await sql<TicketRow>(`${SELECT} where t.id = $1`, [id]);
+  if (!rows[0] || !visible(actor, rows[0])) throw new AppError("問い合わせが見つかりません", 404, "not_found");
+  return rows[0];
 }
 
 export async function listTickets(actor: Actor, status?: string): Promise<TicketView[]> {
   const params: unknown[] = [];
   const where: string[] = [];
-  if (!can(actor, "ticket.manage")) {
+  if (!can(actor, "ticket.manage") && !can(actor, "community.reports.read")) {
     if (!can(actor, "ticket.read.own")) return [];
     params.push(actor.id);
     where.push(`t.requester_id = $${params.length}`);
@@ -130,15 +141,11 @@ export async function listTickets(actor: Actor, status?: string): Promise<Ticket
   }
   const clause = where.length ? `where ${where.join(" and ")}` : "";
   const rows = await sql<TicketRow>(`${SELECT} ${clause} order by t.created_at desc`, params);
-  return rows.map(view);
+  return rows.filter((row) => visible(actor, row)).map(view);
 }
 
 export async function getTicket(actor: Actor, id: string): Promise<TicketView> {
-  if (!UUID_RE.test(id)) throw new AppError("問い合わせが見つかりません", 404, "not_found");
-  const rows = await sql<TicketRow>(`${SELECT} where t.id = $1`, [id]);
-  const row = rows[0];
-  if (!row || !visible(actor, row)) throw new AppError("問い合わせが見つかりません", 404, "not_found");
-  return view(row);
+  return view(await requireVisible(actor, id));
 }
 
 export async function createTicket(input: {
@@ -211,7 +218,7 @@ async function changeTicket(
   status: string,
   extra: { assignee?: string; answer?: string },
 ): Promise<TicketView> {
-  if (!UUID_RE.test(ticketId)) throw new AppError("問い合わせが見つかりません", 404, "not_found");
+  await requireVisible(actor, ticketId);
   const marks = from.map((_, index) => `$${index + 5}`).join(", ");
   return withTransaction(async (tx) => {
     const updated = await tx.query<{ id: string }>(
@@ -245,10 +252,7 @@ export async function convertTicket(input: {
   targetWorkflow: string;
 }): Promise<{ result: "ok"; draftId: string; targetUrl: string }> {
   requireCapability(input.actor, "ticket.manage", "問い合わせに対応する権限がありません");
-  if (!UUID_RE.test(input.ticketId)) throw new AppError("問い合わせが見つかりません", 404, "not_found");
-  const existing = await sql<TicketRow>(`${SELECT} where t.id = $1`, [input.ticketId]);
-  const ticket = existing[0];
-  if (!ticket) throw new AppError("問い合わせが見つかりません", 404, "not_found");
+  const ticket = await requireVisible(input.actor, input.ticketId);
   if (ticket.status === "converted" && ticket.converted_to_id && ticket.converted_to_type === input.targetWorkflow) {
     return { result: "ok", draftId: ticket.converted_to_id, targetUrl: targetUrl(ticket.converted_to_type, ticket.converted_to_id) ?? "" };
   }

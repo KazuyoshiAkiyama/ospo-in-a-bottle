@@ -19,6 +19,10 @@ baseline:
   - events.apply
   - cfp.write.own
   - cfp.comment
+  - community.read
+  - community.post
+  - community.react
+  - community.report
   - blog.read
   - blog.write
   - blog.subscribe
@@ -54,6 +58,8 @@ roles:
       - events.manage
       - events.organizer.read
       - cfp.review
+      - community.moderate
+      - community.reports.read
       - blog.edit.any
       - blog.publish
       - blog.mail.send
@@ -109,6 +115,12 @@ roles:
       - cfp.write.own
       - cfp.comment
       - cfp.review
+      - community.read
+      - community.post
+      - community.react
+      - community.report
+      - community.moderate
+      - community.reports.read
       - blog.read
       - blog.write
       - blog.subscribe
