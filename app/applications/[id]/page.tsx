@@ -43,6 +43,7 @@ export default async function ApplicationPage({
     const years = yearChoices(settings, "edit");
     const nextId = nextReviewId(await listInbox(actor), detail.id);
     const review = detail.actions.flatMap(({ action, comment }) => (action === "submit" ? [] : [{ action, comment }]));
+    const judging = review.some((item) => item.action !== "report");
     const canSubmit = detail.actions.some((item) => item.action === "submit");
     const returned = detail.versions.find((item) => item.number === detail.currentVersion && item.reason === "send_back");
     const initial: Record<string, string | boolean> = {};
@@ -123,7 +124,7 @@ export default async function ApplicationPage({
           </Callout>
         ) : null}
         {detail.status === "legal_review" ? <Callout icon="shield" title={m.criticalLegal} /> : null}
-        {review.length > 0 ? (
+        {judging ? (
           <section className="card">
             <div className="heading-row">
               <h2>{detail.status === "legal_review" ? m.reviewLegal : detail.status === "ospo_review" ? m.reviewOspo : m.reviewManager}</h2>
@@ -143,7 +144,7 @@ export default async function ApplicationPage({
             {m.returnedNote}: {returned.comment}
           </p>
         ) : null}
-        {settings.demoMode && actor.id === detail.applicant.id && review.length > 0 ? <p className="banner">{m.demoSelfReview}</p> : null}
+        {settings.demoMode && actor.id === detail.applicant.id && judging ? <p className="banner">{m.demoSelfReview}</p> : null}
         {review.length > 0 ? <DecisionBar key={`${detail.lockVersion}-${detail.status}`} id={detail.id} lockVersion={detail.lockVersion} actions={review} /> : null}
         {review.length === 0 && nextId ? (
           <p>
