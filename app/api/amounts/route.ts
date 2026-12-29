@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   return withActor(request, async (actor) => {
-    if (!canWriteAmounts(actor)) throw new AppError("金額を登録できるのは OSPO と管理者です", 403, "forbidden");
+    if (!canWriteAmounts(actor)) throw new AppError("金額を登録する権限がありません", 403, "forbidden");
     const body = (await request.json().catch(() => null)) as {
       fiscalYear?: number;
       category?: string;

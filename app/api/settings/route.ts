@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
   return withActor(request, async (actor) => {
-    requireCapability(actor, "settings.manage", "設定を変えられるのは管理者です");
+    requireCapability(actor, "settings.manage", "設定を変更する権限がありません");
     const body = (await request.json().catch(() => null)) as {
       retentionYears?: number;
       fiscalYearStartMonth?: number;

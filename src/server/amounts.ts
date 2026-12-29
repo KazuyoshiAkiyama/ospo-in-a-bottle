@@ -118,7 +118,7 @@ export async function createManualAmount(actor: Actor, input: {
   note?: string;
 }): Promise<{ id: string }> {
   assertWritable(actor);
-  if (!canWriteAmounts(actor)) throw new AppError("金額を登録できるのは OSPO と管理者です", 403, "forbidden");
+  if (!canWriteAmounts(actor)) throw new AppError("金額を登録する権限がありません", 403, "forbidden");
   const settings = await getSettings();
   const row = normalizeManual(input, settings);
   const id = randomUUID();
@@ -152,7 +152,7 @@ export async function importAmounts(input: {
   reason: string;
 }): Promise<{ id: string; rowCount: number; replaced: number }> {
   assertWritable(input.actor);
-  if (!canWriteAmounts(input.actor)) throw new AppError("CSVを取り込めるのは OSPO と管理者です", 403, "forbidden");
+  if (!canWriteAmounts(input.actor)) throw new AppError("金額を取り込む権限がありません", 403, "forbidden");
   if (input.bytes.byteLength === 0) throw new AppError("ファイルが空です", 400, "csv_empty");
   if (input.bytes.byteLength > MAX_BYTES) throw new AppError("ファイルが大きすぎます（1MBまで）", 400, "file_too_large");
   const profile = loadImportProfile();

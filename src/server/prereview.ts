@@ -352,7 +352,7 @@ export async function registerProject(input: {
   repoUrl: string;
   conditions?: string;
 }): Promise<{ id: string }> {
-  requireCapability(input.actor, "project.create", "プロジェクトを登録申請できるのは申請者です");
+  requireCapability(input.actor, "project.create", "プロジェクトの登録を申請する権限がありません");
   const name = input.name.trim();
   const repoUrl = normalizeRepoUrl(input.repoUrl);
   if (!name || name.length > 120) throw new AppError("プロジェクト名を入力してください", 400, "validation");
@@ -400,7 +400,7 @@ export async function decideProjectTier(input: {
   conditions?: string;
   prohibitionReason?: string;
 }): Promise<ProjectView> {
-  requireCapability(input.actor, "project.manage", "ティアを確定できるのは OSPO です");
+  requireCapability(input.actor, "project.manage", "プロジェクトを審査する権限がありません");
   if (!TIERS.includes(input.tier)) throw new AppError("ティアが不正です", 400, "validation");
   const reason = (input.prohibitionReason ?? "").trim();
   if (input.tier === "prohibited" && !reason) throw new AppError("禁止の理由を記入してください", 400, "validation");
@@ -434,7 +434,7 @@ export async function decideProjectTier(input: {
 }
 
 export async function markProjectForRereview(input: { actor: Actor; projectId: string; reason: string }): Promise<ProjectView> {
-  requireCapability(input.actor, "project.manage", "再審査にできるのは OSPO です");
+  requireCapability(input.actor, "project.manage", "プロジェクトを審査する権限がありません");
   const reason = input.reason.trim();
   if (!reason) throw new AppError("再審査の理由を記入してください", 400, "comment_required");
   const today = tokyoToday();
@@ -465,7 +465,7 @@ export async function markProjectForRereview(input: { actor: Actor; projectId: s
 }
 
 export async function excludeProject(input: { actor: Actor; projectId: string }): Promise<ProjectView> {
-  requireCapability(input.actor, "project.manage", "一覧から外せるのは OSPO です");
+  requireCapability(input.actor, "project.manage", "プロジェクトを審査する権限がありません");
   const today = tokyoToday();
   return withTransaction(async (tx) => {
     const rows = await tx.query<ProjectRow>(
@@ -631,7 +631,7 @@ export async function applyQualification(input: {
   scopes?: unknown;
   accounts?: unknown;
 }): Promise<{ id: string; status: string; lockVersion: number; warning: string | null }> {
-  requireCapability(input.actor, "qualification.apply", "資格を申請できるのは申請者です");
+  requireCapability(input.actor, "qualification.apply", "資格を申請する権限がありません");
   const settings = await getSettings();
   const managerId = input.actor.managerId ?? (await defaultManagerId());
   const id = randomUUID();
@@ -686,7 +686,7 @@ export async function renewQualification(input: {
   actor: Actor;
   qualificationId: string;
 }): Promise<{ id: string; status: string; lockVersion: number }> {
-  requireCapability(input.actor, "qualification.apply", "資格を申請できるのは申請者です");
+  requireCapability(input.actor, "qualification.apply", "資格を申請する権限がありません");
   assertUuid(input.qualificationId);
   const settings = await getSettings();
   const today = tokyoToday();
@@ -936,7 +936,7 @@ export async function submitContributionNote(input: {
   changeUrl?: string;
   changeCategory?: string;
 }): Promise<NoteView> {
-  requireCapability(input.actor, "note.create", "届け出を作成できるのは申請者です");
+  requireCapability(input.actor, "note.create", "届け出を作成する権限がありません");
   assertUuid(input.projectId);
   const content = input.content.trim();
   if (!content || content.length > 4000) throw new AppError("内容を入力してください", 400, "validation");
@@ -1061,12 +1061,12 @@ export async function getNote(actor: Actor, id: string): Promise<NoteView> {
 }
 
 export async function recordContributionNote(input: { actor: Actor; noteId: string; lockVersion: number }): Promise<NoteView> {
-  requireCapability(input.actor, "note.manage", "記録できるのは OSPO です");
+  requireCapability(input.actor, "note.manage", "届け出を処理する権限がありません");
   return changeNote(input, "recorded");
 }
 
 export async function convertContributionNote(input: { actor: Actor; noteId: string; lockVersion: number }): Promise<NoteView> {
-  requireCapability(input.actor, "note.manage", "通常申請へ切り替えられるのは OSPO です");
+  requireCapability(input.actor, "note.manage", "届け出を処理する権限がありません");
   assertUuid(input.noteId);
   const existing = await sql<NoteRow>(`${NOTE_SELECT} where n.id = $1`, [input.noteId]);
   const row = existing[0];

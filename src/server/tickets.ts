@@ -148,7 +148,7 @@ export async function createTicket(input: {
   category?: string;
   relatedRepoUrl?: string;
 }): Promise<{ id: string }> {
-  requireCapability(input.actor, "ticket.create", "問い合わせを作成できるのは申請者です");
+  requireCapability(input.actor, "ticket.create", "問い合わせを作成する権限がありません");
   const title = input.title.trim();
   const body = input.body.trim();
   if (!title || title.length > 120) throw new AppError("件名を入力してください", 400, "validation");
@@ -181,14 +181,14 @@ export async function createTicket(input: {
 }
 
 export async function assignTicket(input: { actor: Actor; ticketId: string }): Promise<TicketView> {
-  requireCapability(input.actor, "ticket.manage", "担当できるのは OSPO です");
+  requireCapability(input.actor, "ticket.manage", "問い合わせに対応する権限がありません");
   return changeTicket(input.actor, input.ticketId, ["new", "in_progress"], "in_progress", {
     assignee: input.actor.id,
   });
 }
 
 export async function answerTicket(input: { actor: Actor; ticketId: string; answer: string }): Promise<TicketView> {
-  requireCapability(input.actor, "ticket.manage", "回答できるのは OSPO です");
+  requireCapability(input.actor, "ticket.manage", "問い合わせに対応する権限がありません");
   const answer = input.answer.trim();
   if (!answer) throw new AppError("回答を記入してください", 400, "comment_required");
   const updated = await changeTicket(input.actor, input.ticketId, ["new", "in_progress"], "answered", {
@@ -200,7 +200,7 @@ export async function answerTicket(input: { actor: Actor; ticketId: string; answ
 }
 
 export async function closeTicket(input: { actor: Actor; ticketId: string }): Promise<TicketView> {
-  requireCapability(input.actor, "ticket.manage", "クローズできるのは OSPO です");
+  requireCapability(input.actor, "ticket.manage", "問い合わせに対応する権限がありません");
   return changeTicket(input.actor, input.ticketId, ["answered", "converted"], "closed", {});
 }
 
@@ -244,7 +244,7 @@ export async function convertTicket(input: {
   ticketId: string;
   targetWorkflow: string;
 }): Promise<{ result: "ok"; draftId: string; targetUrl: string }> {
-  requireCapability(input.actor, "ticket.manage", "変換できるのは OSPO です");
+  requireCapability(input.actor, "ticket.manage", "問い合わせに対応する権限がありません");
   if (!UUID_RE.test(input.ticketId)) throw new AppError("問い合わせが見つかりません", 404, "not_found");
   const existing = await sql<TicketRow>(`${SELECT} where t.id = $1`, [input.ticketId]);
   const ticket = existing[0];

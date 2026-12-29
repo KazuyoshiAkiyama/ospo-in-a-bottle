@@ -154,10 +154,10 @@ export async function planApplicationDraft(input: {
   const onBehalf = applicant.id !== input.actor.id;
   if (onBehalf) {
     if (!can(input.actor, "application.create.on_behalf")) {
-      throw new AppError("申請を作成できるのは申請者と管理者です", 403, "forbidden");
+      throw new AppError("他の利用者に代わって申請を作成する権限がありません", 403, "forbidden");
     }
   } else if (!canCreate(input.actor)) {
-    throw new AppError("申請を作成できるのは申請者と管理者です", 403, "forbidden");
+    throw new AppError("申請を作成する権限がありません", 403, "forbidden");
   } else if (input.type !== "contribution" && input.type !== "publication") {
     requireCapability(input.actor, "events.apply", "イベントの申請を作成する権限がありません");
   }

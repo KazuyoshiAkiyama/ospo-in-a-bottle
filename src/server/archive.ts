@@ -213,7 +213,7 @@ export async function requestYearlyArchive(input: { actor: Actor; fiscalYear: nu
   if (input.actor.stage === "preview") {
     throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
   }
-  requireCapability(input.actor, "archive.manage", "年度の写しを作れるのは管理者です");
+  requireCapability(input.actor, "archive.manage", "年度の写しを作成する権限がありません");
   assertYear(input.fiscalYear);
   const job = await enqueueJob("yearly-archive", { fiscalYear: input.fiscalYear, requestedBy: input.actor.id });
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -270,7 +270,7 @@ export async function openArchiveDownload(actor: Actor, id: string): Promise<{ f
   if (actor.stage === "preview") {
     throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
   }
-  requireCapability(actor, "archive.manage", "写しを開けるのは管理者です");
+  requireCapability(actor, "archive.manage", "年度の写しを開く権限がありません");
   if (!UUID_RE.test(id)) throw new AppError("写しが見つかりません", 404, "not_found");
   const rows = await sql<{ target: string; object_key: string }>("select target, object_key from archive_objects where id = $1", [id]);
   const row = rows[0];

@@ -203,17 +203,17 @@ async function changeEvent(
 }
 
 export async function publishEvent(input: { actor: Actor; eventId: string }): Promise<void> {
-  requireCapability(input.actor, "events.manage", "登録できるのは OSPO です");
+  requireCapability(input.actor, "events.manage", "イベントを公開する権限がありません");
   await withTransaction((tx) => changeEvent(tx, { id: input.eventId, from: ["candidate"], to: "published", actor: input.actor, action: "publish" }));
 }
 
 export async function rejectEvent(input: { actor: Actor; eventId: string }): Promise<void> {
-  requireCapability(input.actor, "events.manage", "不採用にできるのは OSPO です");
+  requireCapability(input.actor, "events.manage", "イベントを不採用にする権限がありません");
   await withTransaction((tx) => changeEvent(tx, { id: input.eventId, from: ["candidate"], to: "rejected", actor: input.actor, action: "reject" }));
 }
 
 export async function archiveEvent(input: { actor: Actor; eventId: string }): Promise<void> {
-  requireCapability(input.actor, "events.manage", "終了できるのは OSPO です");
+  requireCapability(input.actor, "events.manage", "イベントを終了する権限がありません");
   await withTransaction((tx) => changeEvent(tx, { id: input.eventId, from: ["published"], to: "archived", actor: input.actor, action: "archive" }));
 }
 

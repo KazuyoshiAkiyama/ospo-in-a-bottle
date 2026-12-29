@@ -65,7 +65,7 @@ type ExportRow = {
 };
 
 export function assertCanExport(actor: Actor): void {
-  requireCapability(actor, "export.run", "書き出せるのは OSPO と管理者です");
+  requireCapability(actor, "export.run", "申請を書き出す権限がありません");
 }
 
 function parseJson<T>(value: unknown): T {

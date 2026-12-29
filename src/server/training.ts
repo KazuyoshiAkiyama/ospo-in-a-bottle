@@ -263,7 +263,7 @@ export type TrainingRoster = {
 const ROSTER_PAGE_SIZE = 25;
 
 export async function listTrainingRoster(actor: Actor, query: TrainingRosterQuery = {}): Promise<TrainingRoster> {
-  if (!canRecordTraining(actor)) throw new AppError("受講記録を見られるのは OSPO と管理者です", 403, "forbidden");
+  if (!canRecordTraining(actor)) throw new AppError("受講記録を見る権限がありません", 403, "forbidden");
   const settings = await (await import("./settings")).getSettings();
   const today = tokyoToday();
   const people = await rosterPeople(settings.education.courseId, today);
@@ -285,7 +285,7 @@ export async function listTrainingRoster(actor: Actor, query: TrainingRosterQuer
 }
 
 export async function exportTrainingRoster(actor: Actor, query: TrainingRosterQuery = {}): Promise<string> {
-  if (!canRecordTraining(actor)) throw new AppError("受講記録を見られるのは OSPO と管理者です", 403, "forbidden");
+  if (!canRecordTraining(actor)) throw new AppError("受講記録を見る権限がありません", 403, "forbidden");
   const settings = await (await import("./settings")).getSettings();
   const people = filterRoster(await rosterPeople(settings.education.courseId, tokyoToday()), query);
   const header = ["name", "email", "department", "status", "completed_on", "expires_on"];
@@ -482,7 +482,7 @@ function assertRecorder(actor: Actor): void {
   if (actor.stage === "preview") {
     throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
   }
-  if (!canRecordTraining(actor)) throw new AppError("受講記録を登録できるのは OSPO と管理者です", 403, "forbidden");
+  if (!canRecordTraining(actor)) throw new AppError("受講記録を登録する権限がありません", 403, "forbidden");
 }
 
 async function completedContributionCount(tx: Queryable, userId: string, exceptId: string): Promise<number> {

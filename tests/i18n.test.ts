@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import { loadForm, loadWorkflow } from "../src/server/config";
 import { parseLocale } from "../src/shared/locale";
@@ -47,4 +49,17 @@ test("画面の辞書と状態名は日本語と英語で切り替わる", () =>
   assert.equal(translateError("ログインできませんでした", "ja"), "ログインできませんでした");
   assert.equal(warningText(undefined as unknown as string, "en"), "");
   assert.equal(translateFieldErrors({ title: 1 as unknown as string }, { title: "Title" }, "en").title, "The request could not be completed.");
+});
+
+test("権限が無いときの説明はロール名を使わず、英語の訳がある", () => {
+  const found = ["app", "src"].flatMap((dir) =>
+    readdirSync(dir, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts"))
+      .flatMap((file) => [...readFileSync(path.join(dir, file), "utf8").matchAll(/(?:requireCapability|AppError)\([^\n]*?"([^"\n]+)"(?:, 403, "forbidden")?\);/g)])
+      .filter(([call]) => call.startsWith("requireCapability") || call.includes("403"))
+      .map((match) => match[1]),
+  );
+  assert.ok(found.length > 30);
+  assert.deepEqual(found.filter((message) => /OSPO|管理者|上長|法務|できるのは申請者です/.test(message)), []);
+  assert.deepEqual(found.filter((message) => message.includes("権限がありません") && translateError(message, "en") === "The request could not be completed."), []);
 });
