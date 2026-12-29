@@ -73,7 +73,7 @@ export function DateBlock({ date, locale }: { date: string; locale: "ja" | "en" 
   const weekday = new Intl.DateTimeFormat(locale === "ja" ? "ja-JP" : "en-US", { weekday: "short", timeZone: "UTC" }).format(d);
   return (
     <div className="ev-date" aria-label={date}>
-      <span className="ev-date-month">{locale === "ja" ? `${month}月` : month}</span>
+      <span className="ev-date-month">{month}</span>
       <span className="ev-date-day">{Number(date.slice(8, 10))}</span>
       <span className="ev-date-week">{weekday}</span>
     </div>
