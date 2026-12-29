@@ -142,7 +142,9 @@ Sending email needs its own permission and a working SMTP configuration. Each em
 
 Each person gets a post once. **Email delivery** on the post shows the counts. **Not delivered** means that the mailing ended without sending, for example because email is not set up. It also appears if you unpublish the post before a resend. Fix the cause and press **Send by email** to send it again.
 
-If some recipients failed, the post shows **Some failed**. To send the post to them, press **Resend to failed recipients**. If a delivery stopped before it was complete, press **Resume sending** to send the post to the remaining people. In both cases, the app does not send the post to people who already got it, or to people who turned the emails on after the first delivery. If the app stopped while it sent an email, it cannot tell whether that email arrived, so a resend leaves that person out. If the connection to the mail server breaks, the app counts the email as failed. In rare cases, that person gets the same email twice.
+If some recipients failed, the post shows **Some failed**. To send the post to them, press **Resend to failed recipients**. If a delivery stopped before it was complete, press **Resume sending** to send the post to the remaining people. In both cases, the app does not send the post to people who already got it, or to people who turned the emails on after the first delivery.
+
+If the app stopped while it sent an email, it cannot tell whether that email arrived, so a resend leaves that person out. If the connection to the mail server breaks, the app counts the email as failed. In rare cases, that person gets the same email twice.
 
 ## Moderate the community
 
