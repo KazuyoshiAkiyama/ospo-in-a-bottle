@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useLocale, useMessages } from "@/components/locale";
-import { translateError } from "@/src/shared/messages";
+import { SendResult, useSend } from "@/components/use-send";
+import { UserPermissionDetails } from "@/components/user-permissions";
 import type { RoleOption } from "@/src/server/roles";
+import type { Capability } from "@/src/shared/capabilities";
 
 export type AccountPerson = {
   id: string;
@@ -23,46 +24,31 @@ export function AccountBoard({
   people,
   roleOptions,
   currentUserId,
+  own,
 }: {
   people: AccountPerson[];
   roleOptions: RoleOption[];
   currentUserId: string;
+  own: Capability[];
 }) {
-  const router = useRouter();
   const m = useMessages();
-  const locale = useLocale();
-  const [message, setMessage] = useState("");
-  const [ok, setOk] = useState(false);
+  const { send, result } = useSend();
   const managers = people.filter((person) => person.active);
-
-  async function send(url: string, method: string, body: unknown): Promise<boolean> {
-    setMessage("");
-    setOk(false);
-    const response = await fetch(url, {
-      method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const payload = (await response.json().catch(() => ({}))) as { error?: string };
-    if (!response.ok) {
-      setMessage(translateError(payload.error ?? m.saveFailed, locale));
-      return false;
-    }
-    setOk(true);
-    router.refresh();
-    return true;
-  }
+  const manages = own.includes("users.manage");
 
   return (
     <section className="card" style={{ marginTop: 16 }}>
       <h2>{m.accountsTitle}</h2>
       <p className="muted">{m.accountsHelp}</p>
-      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
-      <CreateUser
-        managers={managers}
-        roleOptions={roleOptions}
-        onCreate={(body) => send("/api/users", "POST", body).then((saved) => saved && setMessage(m.userCreated))}
-      />
+      <SendResult result={result} />
+      {manages && own.includes("users.roles.assign") ? (
+        <CreateUser
+          managers={managers}
+          roleOptions={roleOptions}
+          own={own}
+          onCreate={(body) => send("/api/users", "POST", body, m.userCreated)}
+        />
+      ) : null}
       <div className="table-wrap" style={{ marginTop: 16 }}>
         <table>
           <thead>
@@ -83,8 +69,13 @@ export function AccountBoard({
                 person={person}
                 managers={managers}
                 roleOptions={roleOptions}
+                own={own}
                 self={person.id === currentUserId}
-                onSave={(body) => send(`/api/users/${person.id}`, "PATCH", body).then((saved) => saved && setMessage(m.userSaved))}
+                onSave={(body) =>
+                  manages
+                    ? send(`/api/users/${person.id}`, "PATCH", body, m.userSaved)
+                    : send(`/api/users/${person.id}/roles`, "PUT", { roles: body.roles }, m.userSaved)
+                }
               />
             ))}
           </tbody>
@@ -97,14 +88,15 @@ export function AccountBoard({
 function CreateUser({
   managers,
   roleOptions,
+  own,
   onCreate,
 }: {
   managers: AccountPerson[];
   roleOptions: RoleOption[];
+  own: Capability[];
   onCreate: (body: Record<string, unknown>) => Promise<unknown>;
 }) {
   const m = useMessages();
-  const locale = useLocale();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [department, setDepartment] = useState("");
@@ -147,7 +139,7 @@ function CreateUser({
         <label htmlFor="newPassword">{m.initialPassword}</label>
         <input id="newPassword" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} />
       </div>
-      <RoleChecks options={roleOptions} roles={roles} onChange={setRoles} locale={locale} />
+      <RoleChecks options={roleOptions} roles={roles} own={own} onChange={setRoles} />
       <button className="btn primary" type="submit">
         {m.addUser}
       </button>
@@ -159,17 +151,20 @@ function AccountRow({
   person,
   managers,
   roleOptions,
+  own,
   self,
   onSave,
 }: {
   person: AccountPerson;
   managers: AccountPerson[];
   roleOptions: RoleOption[];
+  own: Capability[];
   self: boolean;
   onSave: (body: Record<string, unknown>) => Promise<unknown>;
 }) {
   const m = useMessages();
   const locale = useLocale();
+  const manages = own.includes("users.manage");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(person.name);
   const [department, setDepartment] = useState(person.department);
@@ -187,14 +182,14 @@ function AccountRow({
         <td data-label={m.roles}>{roleOptions.filter((role) => person.roles.includes(role.id)).map((role) => role.label[locale]).join(" / ")}</td>
         <td data-label={m.status}>{person.active ? m.userActive : m.userInactive}</td>
         <td data-label={m.editUser}>
-          <button className="btn" type="button" onClick={() => setOpen((value) => !value)}>
+          <button className="btn" type="button" aria-expanded={open} aria-label={`${m.editUser}: ${person.name}`} onClick={() => setOpen((value) => !value)}>
             {m.editUser}
           </button>
         </td>
       </tr>
       {open ? (
         <tr>
-          <td colSpan={7}>
+          <td className="wide" colSpan={7}>
             <form
               className="stack"
               onSubmit={(event) => {
@@ -209,59 +204,69 @@ function AccountRow({
                 });
               }}
             >
-              <div className="field">
-                <label htmlFor={`name-${person.id}`}>{m.name}</label>
-                <input id={`name-${person.id}`} value={name} onChange={(event) => setName(event.target.value)} required />
-              </div>
-              <div className="field">
-                <label htmlFor={`department-${person.id}`}>{m.department}</label>
-                <input id={`department-${person.id}`} value={department} onChange={(event) => setDepartment(event.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor={`manager-${person.id}`}>{m.managerField}</label>
-                <select id={`manager-${person.id}`} value={managerId} onChange={(event) => setManagerId(event.target.value)}>
-                  <option value="">{m.noManager}</option>
-                  {managers
-                    .filter((item) => item.id !== person.id)
-                    .map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                </select>
-              </div>
+              {manages ? (
+                <>
+                  <div className="field">
+                    <label htmlFor={`name-${person.id}`}>{m.name}</label>
+                    <input id={`name-${person.id}`} value={name} onChange={(event) => setName(event.target.value)} required />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`department-${person.id}`}>{m.department}</label>
+                    <input id={`department-${person.id}`} value={department} onChange={(event) => setDepartment(event.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`manager-${person.id}`}>{m.managerField}</label>
+                    <select id={`manager-${person.id}`} value={managerId} onChange={(event) => setManagerId(event.target.value)}>
+                      <option value="">{m.noManager}</option>
+                      {managers
+                        .filter((item) => item.id !== person.id)
+                        .map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </>
+              ) : null}
               <RoleChecks
                 options={roleOptions}
                 roles={roles}
-                locale={locale}
-                locked={self ? person.roles : []}
+                own={own}
+                held={person.roles}
+                self={self}
                 onChange={setRoles}
               />
               {self ? <p className="muted">{m.selfAdminLock}</p> : null}
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={active}
-                  disabled={self}
-                  onChange={(event) => setActive(event.target.checked)}
-                />
-                {m.userActive}
-              </label>
-              {self ? <p className="muted">{m.selfActiveLock}</p> : null}
-              <div className="field">
-                <label htmlFor={`password-${person.id}`}>{m.resetPassword}</label>
-                <input
-                  id={`password-${person.id}`}
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  minLength={8}
-                />
-              </div>
+              {manages ? (
+                <>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={active}
+                      disabled={self}
+                      onChange={(event) => setActive(event.target.checked)}
+                    />
+                    {m.userActive}
+                  </label>
+                  {self ? <p className="muted">{m.selfActiveLock}</p> : null}
+                  <div className="field">
+                    <label htmlFor={`password-${person.id}`}>{m.resetPassword}</label>
+                    <input
+                      id={`password-${person.id}`}
+                      type="password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      minLength={8}
+                    />
+                  </div>
+                </>
+              ) : null}
               <button className="btn primary" type="submit">
                 {m.save}
               </button>
             </form>
+            <UserPermissionDetails userId={person.id} own={own} />
           </td>
         </tr>
       ) : null}
@@ -272,29 +277,39 @@ function AccountRow({
 function RoleChecks({
   options,
   roles,
+  own,
+  held = [],
+  self = false,
   onChange,
-  locale,
-  locked = [],
 }: {
   options: RoleOption[];
   roles: string[];
+  own: Capability[];
+  held?: string[];
+  self?: boolean;
   onChange: (roles: string[]) => void;
-  locale: "ja" | "en";
-  locked?: string[];
 }) {
+  const m = useMessages();
+  const locale = useLocale();
+  const locked = (role: RoleOption) => {
+    if (!own.includes("users.roles.assign")) return true;
+    if (held.includes(role.id)) return self && role.administration;
+    return role.capabilities.some((id) => !own.includes(id));
+  };
   return (
-    <div className="checks">
-      {options.map(({ id, label, administration }) => (
-        <label key={id} className="check">
+    <fieldset className="checks">
+      <legend>{m.roles}</legend>
+      {options.map((role) => (
+        <label key={role.id} className="check">
           <input
             type="checkbox"
-            checked={roles.includes(id)}
-            disabled={administration && locked.includes(id)}
-            onChange={() => onChange(roles.includes(id) ? roles.filter((item) => item !== id) : [...roles, id])}
+            checked={roles.includes(role.id)}
+            disabled={locked(role)}
+            onChange={() => onChange(roles.includes(role.id) ? roles.filter((item) => item !== role.id) : [...roles, role.id])}
           />
-          {label[locale]}
+          {role.label[locale]}
         </label>
       ))}
-    </div>
+    </fieldset>
   );
 }

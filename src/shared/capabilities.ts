@@ -44,6 +44,23 @@ export const CAPABILITIES = [
   { id: "demo.impersonate", area: "demo", label: { ja: "デモの利用者に切り替える", en: "Switch to demo users" } },
 ] as const;
 
+export type Area = (typeof CAPABILITIES)[number]["area"];
+
+export const AREAS: { id: Area; label: { ja: string; en: string } }[] = [
+  { id: "application", label: { ja: "申請", en: "Requests" } },
+  { id: "approval", label: { ja: "承認", en: "Approvals" } },
+  { id: "training", label: { ja: "研修", en: "Training" } },
+  { id: "project", label: { ja: "プロジェクト", en: "Projects" } },
+  { id: "qualification", label: { ja: "資格", en: "Qualifications" } },
+  { id: "ticket", label: { ja: "問い合わせ", en: "Inquiries" } },
+  { id: "events", label: { ja: "イベント", en: "Events" } },
+  { id: "amounts", label: { ja: "金額", en: "Amounts" } },
+  { id: "insight", label: { ja: "指標", en: "Metrics" } },
+  { id: "export", label: { ja: "書き出し", en: "Export" } },
+  { id: "administration", label: { ja: "管理", en: "Administration" } },
+  { id: "demo", label: { ja: "デモ", en: "Demo" } },
+];
+
 export type Capability = (typeof CAPABILITIES)[number]["id"];
 
 const IDS: ReadonlySet<string> = new Set(CAPABILITIES.map((item) => item.id));

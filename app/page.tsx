@@ -6,6 +6,7 @@ import { Callout } from "@/components/callout";
 import { Icon } from "@/components/icons";
 import { can } from "@/src/server/authorize";
 import { canCreate, listInbox, listInProgress, type ApplicationListItem } from "@/src/server/applications";
+import { sql } from "@/src/server/db";
 import { listInsightAlerts } from "@/src/server/insight";
 import { getLocale } from "@/src/server/locale";
 import { listNotices } from "@/src/server/notices";
@@ -13,10 +14,11 @@ import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getQualification } from "@/src/server/prereview";
 import { trainingFor } from "@/src/server/qualification-profile";
+import { listRoleNames } from "@/src/server/roles";
 import { getSettings } from "@/src/server/settings";
 import { listTickets } from "@/src/server/tickets";
 import { formatDateTime } from "@/src/shared/format";
-import { messages, noticeTitle, roleLabel, statusLabel, typeLabel, warningText } from "@/src/shared/messages";
+import { messages, noticeTitle, statusLabel, typeLabel, warningText } from "@/src/shared/messages";
 import { REVIEW_STATUSES, reviewsApplications } from "@/src/shared/navigation";
 
 function Queue({ items, locale }: { items: ApplicationListItem[]; locale: "ja" | "en" }) {
@@ -47,7 +49,8 @@ export default async function HomePage() {
     const approver = reviewsApplications(actor.capabilities);
     const seesTickets = can(actor, "ticket.manage");
     const seesAlerts = can(actor, "insight.manage");
-    const [inbox, progress, notices, alerts, tickets] = await Promise.all([
+    const [roleNames, inbox, progress, notices, alerts, tickets] = await Promise.all([
+      listRoleNames({ query: sql }, locale),
       listInbox(actor),
       listInProgress(actor),
       listNotices(actor),
@@ -70,7 +73,7 @@ export default async function HomePage() {
       <>
         <div className="page-head">
           <div>
-            <p className="eyebrow">{actor.roles.map((role) => roleLabel(role, locale)).join(" ")}</p>
+            <p className="eyebrow">{roleNames.get(actor.id)}</p>
             <h1>
               {actor.name}
               {m.honorific}

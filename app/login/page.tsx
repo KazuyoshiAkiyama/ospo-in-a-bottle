@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { LoginPanel } from "@/components/login-panel";
+import { sql } from "@/src/server/db";
 import { getLocale } from "@/src/server/locale";
 import { getOptionalActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
+import { listRoleNames } from "@/src/server/roles";
 import { resolveAuthMode } from "@/src/server/session";
 import { listActiveUsers } from "@/src/server/users";
-import { messages, roleLabel } from "@/src/shared/messages";
+import { messages } from "@/src/shared/messages";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const locale = await getLocale();
@@ -55,12 +57,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     );
   }
   const roleOrder = ["developer", "manager", "ospo", "legal", "admin"];
+  const roleNames = await listRoleNames({ query: sql }, locale);
   const people = (await listActiveUsers())
     .map((user) => ({
       id: user.id,
       name: user.name,
       role: user.role,
-      roleLabel: roleLabel(user.role, locale),
+      roleLabel: roleNames.get(user.id) ?? "",
       department: user.department,
     }))
     .sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role));

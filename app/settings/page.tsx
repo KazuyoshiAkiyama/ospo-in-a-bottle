@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { InfoTip } from "@/components/info-tip";
 import { AccountBoard } from "@/components/account-board";
+import { RoleBoard } from "@/components/role-board";
 import { ArchiveForm } from "@/components/archive-form";
 import { SettingsForm } from "@/components/settings-form";
 import { SmtpPanel } from "@/components/smtp-panel";
@@ -9,7 +10,7 @@ import { can } from "@/src/server/authorize";
 import { listManagedUsers } from "@/src/server/accounts";
 import { listArchives } from "@/src/server/archive";
 import { verifyAuditChain } from "@/src/server/audit";
-import { loadPluginsFile } from "@/src/server/config";
+import { loadPluginsFile, loadRolesFile } from "@/src/server/config";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
 import { smtpStatus } from "@/src/plugins/notifier/smtp";
 import { sql } from "@/src/server/db";
@@ -40,7 +41,7 @@ export default async function SettingsPage() {
   const archives = await listArchives();
   const years = yearChoices(settings, "search");
   const localArchive = loadPluginsFile().archive === "local-dir";
-  const people = can(actor, "users.manage") ? await listManagedUsers(actor) : null;
+  const people = can(actor, "users.manage") || can(actor, "users.roles.assign") ? await listManagedUsers(actor) : null;
   const roleOptions = await listRoleOptions({ query: sql });
   const smtp = smtpStatus(loadPluginsFile().notifier);
   return (
@@ -50,26 +51,28 @@ export default async function SettingsPage() {
         <InfoTip text={m.tipHash} />
       </div>
       <p className="muted">{m.fiscalYear(windowInfo.current)}</p>
-      <div className="grid-2" style={{ marginTop: 16 }}>
-        {can(actor, "settings.manage") ? <SettingsForm initial={settings} /> : null}
-        <section className="card">
-          <h2>{m.definitionFiles}</h2>
-          <p>{m.definitionHelp}</p>
-          <ul>
-            <li>config/settings.yaml</li>
-            <li>config/roles.yaml</li>
-            <li>config/workflows/</li>
-            <li>config/forms/</li>
-            <li>config/import-profiles/default.yaml</li>
-            <li>config/templates/</li>
-            <li>config/plugins.yaml</li>
-            <li>config/project-insight.yaml</li>
-            <li>config/project-review.yaml</li>
-            <li>config/auth.yaml</li>
-          </ul>
-          <p>{chain.ok ? m.auditOk(chain.count) : m.auditBroken}</p>
-        </section>
-      </div>
+      {can(actor, "settings.manage") ? (
+        <div className="grid-2" style={{ marginTop: 16 }}>
+          <SettingsForm initial={settings} />
+          <section className="card">
+            <h2>{m.definitionFiles}</h2>
+            <p>{m.definitionHelp}</p>
+            <ul>
+              <li>config/settings.yaml</li>
+              <li>config/roles.yaml</li>
+              <li>config/workflows/</li>
+              <li>config/forms/</li>
+              <li>config/import-profiles/default.yaml</li>
+              <li>config/templates/</li>
+              <li>config/plugins.yaml</li>
+              <li>config/project-insight.yaml</li>
+              <li>config/project-review.yaml</li>
+              <li>config/auth.yaml</li>
+            </ul>
+            <p>{chain.ok ? m.auditOk(chain.count) : m.auditBroken}</p>
+          </section>
+        </div>
+      ) : null}
       {can(actor, "archive.manage") ? (
         <section className="card" style={{ marginTop: 16 }}>
           <h2>{m.archive}</h2>
@@ -78,7 +81,8 @@ export default async function SettingsPage() {
         </section>
       ) : null}
       {can(actor, "settings.manage") ? <SmtpPanel status={smtp} /> : null}
-      {people ? <AccountBoard people={people} roleOptions={roleOptions} currentUserId={actor.id} /> : null}
+      {people ? <AccountBoard people={people} roleOptions={roleOptions} currentUserId={actor.id} own={[...actor.capabilities]} /> : null}
+      {can(actor, "roles.manage") ? <RoleBoard roles={roleOptions} baseline={loadRolesFile().baseline} own={[...actor.capabilities]} /> : null}
     </>
   );
   });

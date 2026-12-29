@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { BUILTIN_ROLES, CAPABILITIES, isCapability, type Capability, type RoleContent } from "../shared/capabilities";
+import type { Locale } from "../shared/locale";
 import { can, requireCapability } from "./authorize";
 import { loadRolesFile } from "./config";
 import { withTransaction, type Queryable } from "./db";
@@ -99,6 +100,19 @@ export async function listRoleOptions(db: Queryable): Promise<RoleOption[]> {
     }),
   );
   return builtinFirst([...options.keys()]).flatMap((id) => options.get(id) ?? []);
+}
+
+/** The role names of each user, by user id. */
+export async function listRoleNames(db: Queryable, locale: Locale): Promise<Map<string, string>> {
+  const options = await listRoleOptions(db);
+  const rows = await db.query<{ user_id: string; role_id: string }>("select user_id, role_id from user_role_assignments");
+  const names = new Map<string, string>();
+  for (const role of options) {
+    for (const { user_id } of rows.filter((row) => row.role_id === role.id)) {
+      names.set(user_id, [names.get(user_id), role.label[locale]].filter(Boolean).join(" / "));
+    }
+  }
+  return names;
 }
 
 function builtinFirst(ids: string[]): string[] {

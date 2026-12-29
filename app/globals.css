@@ -585,6 +585,32 @@ td a.rowlink { text-decoration: none; font-weight: 650; }
 .history time { color: var(--label-secondary); font-size: var(--text-footnote); }
 .notice { display: grid; gap: 2px; padding: 10px 0; border-top: 0.5px solid var(--separator); text-decoration: none; min-height: 44px; }
 .role-row { display: grid; grid-template-columns: 140px 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 0.5px solid var(--separator); }
+.checks legend { padding: 0; font-size: var(--text-footnote); color: var(--label-secondary); letter-spacing: var(--tracking-wide); }
+fieldset.checks, .permission-group { margin: 0; padding: 0; border: 0; min-width: 0; }
+.area-name { display: inline-flex; align-items: center; gap: 8px; }
+.area-name .icon { color: var(--accent); }
+.scope-chip.individual { color: var(--badge-review); background: rgba(0, 122, 255, 0.12); }
+.permission-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-5) var(--space-6); }
+.permission-areas h4, .permission-group legend { margin: 0 0 4px; padding: 0; font-size: var(--text-footnote); font-weight: 650; }
+.permission-group .check { font-size: var(--text-footnote); }
+.permission-group input { flex: none; }
+.permission-list, .grant-list, .role-list, .diff-list ul { list-style: none; margin: 0; padding: 0; }
+.permission-list li { display: grid; gap: 4px; padding: 8px 0; border-top: 0.5px solid var(--separator); font-size: var(--text-footnote); }
+.grant-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 0.5px solid var(--separator); }
+.role-list > li { padding: 10px 0; border-top: 0.5px solid var(--separator); }
+.role-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 16px; align-items: center; }
+.role-head .row { margin: 0; }
+.role-panel { padding-left: var(--space-5); }
+.role-panel h3, .role-panel h4 { margin: 0; }
+.diff-list p { margin: 8px 0 2px; color: var(--label-secondary); font-size: var(--text-footnote); }
+.diff-list li { font-size: var(--text-footnote); }
+.diff-list.added li { color: var(--ok); }
+.diff-list.removed li { color: var(--danger); }
+.fold { margin-top: var(--space-5); border-top: 0.5px solid var(--separator); }
+.fold summary { cursor: pointer; padding: 12px 0; font-weight: 550; }
+.role-table tbody th { font-weight: 400; color: var(--label); font-size: var(--text-footnote); }
+.role-table .area-row th { padding-top: 20px; font-weight: 650; }
+.role-table td .icon { color: var(--accent); }
 .checks { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 
 .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; background: var(--bg); }
@@ -707,6 +733,15 @@ td a.rowlink { text-decoration: none; font-weight: 650; }
   .training-table td { flex-direction: column; align-items: stretch; text-align: left; gap: 2px; }
   .training-table td::before { white-space: nowrap; }
   .training-table td, .training-table strong, .training-table .muted { overflow-wrap: break-word; word-break: normal; }
+  .table-wrap td.wide { display: block; text-align: left; }
+  .table-wrap td.wide::before { content: none; }
+  .role-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .role-head .row { grid-column: 1 / -1; }
+  .table-wrap .role-table tr { display: flex; flex-wrap: wrap; gap: 6px; }
+  .table-wrap .role-table tr th { flex: 1 0 100%; padding: 0; border: 0; }
+  .table-wrap .role-table td { padding: 4px 10px; border-radius: 999px; background: var(--fill); }
+  .table-wrap .role-table td::before { color: var(--label); }
+  .table-wrap .role-table td .icon, .table-wrap .role-table td.off { display: none; }
   .training-table .row-editor { width: 100%; }
   .training-table .row-editor input { flex: 1; min-width: 0; }
   body, .shell, .main, .top { max-width: 100%; overflow-x: hidden; }
