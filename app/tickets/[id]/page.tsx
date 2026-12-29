@@ -57,7 +57,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         </section>
         {can(actor, "ticket.manage") ? (
           <div style={{ marginTop: 16 }}>
-            <TicketActions ticketId={ticket.id} status={ticket.status} targets={targets} />
+            <TicketActions ticketId={ticket.id} status={ticket.status} targets={can(actor, "application.create.on_behalf") ? targets : []} />
           </div>
         ) : null}
       </>

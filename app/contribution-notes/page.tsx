@@ -79,7 +79,7 @@ export default async function ContributionNotesPage() {
                 <Link href={`/applications/${note.fallbackApplicationId}`}>{m.openContribution}</Link>
               </p>
             ) : null}
-            {can(actor, "note.manage") ? <NoteStaffButtons noteId={note.id} lockVersion={note.lockVersion} status={note.status} /> : null}
+            {can(actor, "note.manage") ? <NoteStaffButtons noteId={note.id} lockVersion={note.lockVersion} status={note.status} canConvert={can(actor, "application.create.on_behalf")} /> : null}
           </article>
         ))}
       </section>

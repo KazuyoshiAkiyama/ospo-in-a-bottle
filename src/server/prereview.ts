@@ -341,6 +341,7 @@ const PROJECT_COLUMNS = `id, name, repo_url, tier, conditions, prohibition_reaso
 
 function canSeeProject(actor: Actor, row: { status: string; requested_by: string | null }, effectiveStatus: string): boolean {
   if (can(actor, "project.manage")) return true;
+  if (can(actor, "insight.manage")) return row.status !== "excluded";
   if (!can(actor, "project.read")) return false;
   if (effectiveStatus === "approved" || effectiveStatus === "rereview") return true;
   return row.status === "candidate" && row.requested_by === actor.id;

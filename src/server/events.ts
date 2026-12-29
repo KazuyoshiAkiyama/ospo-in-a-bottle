@@ -98,8 +98,12 @@ function optionalDate(value: string | undefined): string | null {
   return text;
 }
 
+function seesAllEvents(actor: Actor): boolean {
+  return can(actor, "events.organizer.read") || can(actor, "events.manage");
+}
+
 export async function listEvents(actor: Actor): Promise<EventView[]> {
-  if (can(actor, "events.organizer.read")) {
+  if (seesAllEvents(actor)) {
     const rows = await sql<EventRow>(`${SELECT} order by e.created_at desc limit 200`);
     return rows.map(view);
   }
@@ -117,7 +121,7 @@ export async function getEvent(actor: Actor, id: string): Promise<EventView> {
   const row = rows[0];
   if (!row) throw new AppError("イベントが見つかりません", 404, "not_found");
   const open = row.status === "published" || row.recommended_by === actor.id;
-  if (!can(actor, "events.organizer.read") && !(open && can(actor, "events.read"))) {
+  if (!seesAllEvents(actor) && !(open && can(actor, "events.read"))) {
     throw new AppError("このイベントを見る権限がありません", 403, "forbidden");
   }
   return view(row);

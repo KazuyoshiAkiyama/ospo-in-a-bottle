@@ -78,7 +78,7 @@ export default async function SettingsPage() {
         </section>
       ) : null}
       {can(actor, "settings.manage") ? <SmtpPanel status={smtp} /> : null}
-      {people ? <AccountBoard people={people} roleOptions={roleOptions} currentUserId={actor.id} /> : null}
+      {people ? <AccountBoard people={people} roleOptions={roleOptions} currentUserId={actor.id} canAdd={can(actor, "users.roles.assign")} /> : null}
     </>
   );
   });

@@ -16,8 +16,10 @@ import { can } from "../src/server/authorize";
 import { loadAllWorkflows, loadRolesFile, parseRoles, parseWorkflow } from "../src/server/config";
 import { sql, withTransaction } from "../src/server/db";
 import { AppError } from "../src/server/errors";
+import { archiveEvent, getEvent, listEvents, publishEvent, recommendEvent } from "../src/server/events";
+import { listInsightAlerts } from "../src/server/insight";
 import { listNotices } from "../src/server/notices";
-import { applyQualification, registerProject, submitContributionNote } from "../src/server/prereview";
+import { applyQualification, getProject, listProjects, registerProject, submitContributionNote } from "../src/server/prereview";
 import { effectiveCapabilities, loadRoles, syncRoles, writeUserRoles } from "../src/server/roles";
 import { actAs, actorFromSession, createSession } from "../src/server/session";
 import { convertTicket, createTicket, listTickets } from "../src/server/tickets";
@@ -489,6 +491,66 @@ test("受信箱は、自分の下書き、担当する段階、担当外も含�
   assert.deepEqual(await ids(actorOf("sato")), []);
   await sql("update applications set status = 'returned', applicant_id = $2 where id = $1", [id, actorOf("sato").id]);
   assert.deepEqual(await ids(actorOf("sato")), [id]);
+});
+
+test("段階の判断だけを持つ人は、判断できる間の申請を開いて判断できる", async () => {
+  const id = await submitted(actorOf("tanaka"));
+  await customRole("reviewer", []);
+  await assign("takahashi", ["reviewer"]);
+  const open = async (status: string, capability: Capability) => {
+    await sql("update applications set status = $2 where id = $1", [id, status]);
+    await sql("delete from role_capabilities where role_id = 'reviewer'");
+    await sql("insert into role_capabilities (role_id, capability_id) values ('reviewer', $1)", [capability]);
+    return getApplication(await stored("takahashi"), id);
+  };
+  const stages: [string, Capability][] = [
+    ["manager_review", "application.approve.manager.any"],
+    ["ospo_review", "application.approve.ospo"],
+    ["legal_review", "application.approve.legal"],
+  ];
+  for (const [status, capability] of stages) {
+    const detail = await open(status, capability);
+    assert.equal(detail.actions.some((item) => item.action === "approve"), true, capability);
+    for (const other of [...stages.map(([stage]) => stage), "draft", "completed"].filter((stage) => stage !== status)) {
+      await assert.rejects(() => open(other, capability), forbidden, `${capability} ${other}`);
+    }
+  }
+  await assert.rejects(() => open("manager_review", "application.approve.manager"), forbidden);
+  await assert.rejects(() => open("draft", "application.transition.on_behalf"), forbidden);
+  await sql("update applications set manager_id = $2 where id = $1", [id, actorOf("takahashi").id]);
+  assert.equal((await open("manager_review", "application.approve.manager")).id, id);
+  const legal = await open("legal_review", "application.approve.legal");
+  const done = await transitionApplication({ actor: await stored("takahashi"), applicationId: id, action: "approve", lockVersion: legal.lockVersion });
+  assert.equal(done.status, "completed");
+});
+
+test("イベントの管理だけを持つ人は、候補を一覧と詳細で見て登録できる", async () => {
+  const { id } = await recommendEvent({ actor: actorOf("tanaka"), title: "候補の会議", url: "https://example.com/conf" });
+  assert.equal((await listEvents(await stored("takahashi"))).length, 0);
+  await customRole("events", ["events.manage"]);
+  const manager = await assign("takahashi", ["events"]);
+  assert.deepEqual((await listEvents(manager)).map((item) => item.id), [id]);
+  assert.equal((await getEvent(manager, id)).status, "candidate");
+  await publishEvent({ actor: manager, eventId: id });
+  await archiveEvent({ actor: manager, eventId: id });
+  assert.equal((await getEvent(manager, id)).status, "archived");
+});
+
+test("指標の管理だけを持つ人は、警告が出たプロジェクトを開ける", async () => {
+  const { id } = await registerProject({ actor: actorOf("tanaka"), name: "候補", repoUrl: "https://example.com/alerted" });
+  await sql(
+    "insert into project_insight_snapshots (id, project_id, payload, fetched_at, expires_at) values ('alert', $1, $2, now(), now())",
+    [id, JSON.stringify({ repoUrl: "https://example.com/alerted", vulnerabilities: [], sources: [], warnings: [{ condition: "inactivity", message: "最終更新から 400 日たっています" }] })],
+  );
+  await customRole("metrics", ["insight.manage"]);
+  const before = await stored("takahashi");
+  await assert.rejects(() => getProject(before, id), (error: unknown) => error instanceof AppError && error.status === 404);
+  const watcher = await assign("takahashi", ["metrics"]);
+  assert.deepEqual((await listInsightAlerts()).map((item) => item.id), [id]);
+  assert.equal((await getProject(watcher, id)).warnings.length, 1);
+  assert.equal((await listProjects(watcher)).some((item) => item.id === id), true);
+  await sql("update projects set status = 'excluded' where id = $1", [id]);
+  await assert.rejects(() => getProject(watcher, id), (error: unknown) => error instanceof AppError && error.status === 404);
 });
 
 test("どのロールでも、自分の申請・候補・資格・届け出・問い合わせを作って見られる", async () => {

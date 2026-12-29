@@ -128,20 +128,24 @@ export function TicketActions({
           <button className="btn primary" type="button" disabled={pending} onClick={() => run("answer", { answer })}>
             {m.answerAction}
           </button>
-          <div className="field">
-            <label htmlFor="ticketTarget">{m.convertTo}</label>
-            <select id="ticketTarget" value={target} onChange={(event) => setTarget(event.target.value)}>
-              {targets.map((item) => (
-                <option key={item.id} value={item.id} disabled={!item.enabled}>
-                  {ticketTargetLabel(item.id, locale)}
-                  {item.enabled ? "" : ` (${m.unsupported})`}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button className="btn primary" type="button" disabled={pending || !target} onClick={() => run("convert", { targetWorkflow: target })}>
-            {m.convert}
-          </button>
+          {targets.length > 0 ? (
+            <>
+              <div className="field">
+                <label htmlFor="ticketTarget">{m.convertTo}</label>
+                <select id="ticketTarget" value={target} onChange={(event) => setTarget(event.target.value)}>
+                  {targets.map((item) => (
+                    <option key={item.id} value={item.id} disabled={!item.enabled}>
+                      {ticketTargetLabel(item.id, locale)}
+                      {item.enabled ? "" : ` (${m.unsupported})`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button className="btn primary" type="button" disabled={pending || !target} onClick={() => run("convert", { targetWorkflow: target })}>
+                {m.convert}
+              </button>
+            </>
+          ) : null}
         </>
       ) : null}
       {status === "answered" || status === "converted" ? (

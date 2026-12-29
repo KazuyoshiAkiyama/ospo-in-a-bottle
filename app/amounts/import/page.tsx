@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
 import { ImportPanel } from "@/components/import-panel";
-import { canViewAmounts, listImports } from "@/src/server/amounts";
+import { canViewAmounts, canWriteAmounts, listImports } from "@/src/server/amounts";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
@@ -30,7 +30,7 @@ export default async function ImportPage() {
       </p>
       <h1>{m.csvImport}</h1>
       <div className="grid-2" style={{ marginTop: 16 }}>
-        <ImportPanel />
+        {canWriteAmounts(actor) ? <ImportPanel /> : null}
         <section className="card">
           <h2>{m.recentImports}</h2>
           {imports.length === 0 ? <p className="muted">{m.empty}</p> : null}

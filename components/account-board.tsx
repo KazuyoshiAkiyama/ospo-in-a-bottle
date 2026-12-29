@@ -23,10 +23,12 @@ export function AccountBoard({
   people,
   roleOptions,
   currentUserId,
+  canAdd,
 }: {
   people: AccountPerson[];
   roleOptions: RoleOption[];
   currentUserId: string;
+  canAdd: boolean;
 }) {
   const router = useRouter();
   const m = useMessages();
@@ -58,11 +60,13 @@ export function AccountBoard({
       <h2>{m.accountsTitle}</h2>
       <p className="muted">{m.accountsHelp}</p>
       {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
-      <CreateUser
-        managers={managers}
-        roleOptions={roleOptions}
-        onCreate={(body) => send("/api/users", "POST", body).then((saved) => saved && setMessage(m.userCreated))}
-      />
+      {canAdd ? (
+        <CreateUser
+          managers={managers}
+          roleOptions={roleOptions}
+          onCreate={(body) => send("/api/users", "POST", body).then((saved) => saved && setMessage(m.userCreated))}
+        />
+      ) : null}
       <div className="table-wrap" style={{ marginTop: 16 }}>
         <table>
           <thead>

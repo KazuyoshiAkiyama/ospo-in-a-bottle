@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
 import { ACTION_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
+import { REVIEW_STATUSES } from "../shared/navigation";
 import { textOf } from "../shared/text";
 import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
@@ -623,10 +624,19 @@ function conflict(): never {
   throw new AppError("この申請はすでに更新されています。最新の内容を確認してください", 409, "conflict");
 }
 
-function canView(actor: Actor, row: { applicant_id: string; manager_id: string }): boolean {
+function canView(actor: Actor, row: AppRow): boolean {
   if (can(actor, "application.read.all")) return true;
   if (can(actor, "application.read.own") && actor.id === row.applicant_id) return true;
-  return can(actor, "application.read.team") && actor.id === row.manager_id;
+  if (can(actor, "application.read.team") && actor.id === row.manager_id) return true;
+  return canDecide(actor, row);
+}
+
+function canDecide(actor: Actor, row: AppRow): boolean {
+  if (!(REVIEW_STATUSES as readonly string[]).includes(row.status)) return false;
+  const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
+  return availableTransitions(workflow, row.status, parseJson<Policy>(row.policy)).some((item) =>
+    actorAllows(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item),
+  );
 }
 
 function scopeClause(actor: Actor, params: unknown[]): string {
