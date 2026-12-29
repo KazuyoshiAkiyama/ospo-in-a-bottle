@@ -55,9 +55,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             </p>
           ) : null}
         </section>
-        {can(actor, "ticket.manage") ? (
+        {can(actor, "ticket.manage") && (!ticket.isReport || can(actor, "community.reports.read")) ? (
           <div style={{ marginTop: 16 }}>
-            <TicketActions ticketId={ticket.id} status={ticket.status} targets={can(actor, "application.create.on_behalf") ? targets : []} />
+            <TicketActions ticketId={ticket.id} status={ticket.status} targets={can(actor, "application.create.on_behalf") && !ticket.isReport ? targets : []} />
           </div>
         ) : null}
       </>

@@ -54,6 +54,7 @@ export type TicketView = {
   convertedToType: string | null;
   convertedToId: string | null;
   targetUrl: string | null;
+  isReport: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -102,6 +103,7 @@ function view(row: TicketRow): TicketView {
     convertedToType: row.converted_to_type,
     convertedToId: row.converted_to_id,
     targetUrl: targetUrl(row.converted_to_type, row.converted_to_id),
+    isReport: Boolean(row.is_report),
     createdAt: asIso(row.created_at),
     updatedAt: asIso(row.updated_at),
   };
@@ -263,6 +265,8 @@ export async function convertTicket(input: {
   targetWorkflow: string;
 }): Promise<{ result: "ok"; draftId: string; targetUrl: string }> {
   const ticket = await requireHandled(input.actor, input.ticketId);
+  // A request has more readers than the report, and the body quotes the reported post.
+  if (ticket.is_report) throw new AppError("コミュニティの報告は申請に変換できません", 409, "invalid_transition");
   if (ticket.status === "converted" && ticket.converted_to_id && ticket.converted_to_type === input.targetWorkflow) {
     return { result: "ok", draftId: ticket.converted_to_id, targetUrl: targetUrl(ticket.converted_to_type, ticket.converted_to_id) ?? "" };
   }

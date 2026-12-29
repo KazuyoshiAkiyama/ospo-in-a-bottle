@@ -15,7 +15,7 @@ import {
 } from "../src/server/community";
 import { sql } from "../src/server/db";
 import { listNotices } from "../src/server/notices";
-import { assignTicket, getTicket, listTickets } from "../src/server/tickets";
+import { assignTicket, convertTicket, getTicket, listTickets } from "../src/server/tickets";
 import { DEMO_USERS } from "../src/server/users";
 import type { Actor } from "../src/server/types";
 import type { Capability } from "../src/shared/capabilities";
@@ -139,6 +139,12 @@ test("自分が送った報告でも、報告を見る権限が無ければ対�
   const { ticketId } = await reportCommunityPost(desk, id, "理由");
   assert.equal((await getTicket(desk, ticketId)).id, ticketId);
   await assert.rejects(assignTicket({ actor: desk, ticketId }), refused);
+});
+
+test("報告は、投稿の本文を申請へ写さないように、申請へ変換できない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "本文" });
+  const { ticketId } = await reportCommunityPost(actorOf("suzuki"), id, "理由");
+  await assert.rejects(convertTicket({ actor: actorOf("sato"), ticketId, targetWorkflow: "contribution" }), { status: 409 });
 });
 
 test("コミュニティを読めない人には、自分が送った報告も見せない", async () => {

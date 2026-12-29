@@ -26,29 +26,24 @@ function originOf(value: string | null | undefined): string | null {
   }
 }
 
-/** Origins that belong to this portal: its configured public URL and the host the request arrived on. */
+/** The configured public URL. Without one, the host the request arrived on, which DNS rebinding can choose. */
 export function allowedOrigins(request: Request): Set<string> {
   const allowed = new Set<string>();
   const add = (value: string | null | undefined) => {
     const origin = originOf(value ?? null);
     if (origin) allowed.add(origin);
   };
-  add(process.env.APP_BASE_URL);
   for (const extra of (process.env.OSPO_MCP_ALLOWED_ORIGINS ?? "").split(/[,\s]+/)) add(extra);
-  const host = request.headers.get("host");
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const proto = forwardedProto || new URL(request.url).protocol.replace(":", "");
-  if (host) {
-    add(`${proto}://${host}`);
+  if (process.env.APP_BASE_URL) {
+    add(process.env.APP_BASE_URL);
+    return allowed;
+  }
+  add(request.url);
+  for (const host of [request.headers.get("host"), request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()]) {
+    if (!host) continue;
     add(`https://${host}`);
     add(`http://${host}`);
   }
-  if (forwardedHost) {
-    add(`${proto}://${forwardedHost}`);
-    add(`https://${forwardedHost}`);
-  }
-  add(request.url);
   return allowed;
 }
 

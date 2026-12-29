@@ -150,6 +150,14 @@ test("origin: a foreign Origin is refused with 403, the portal's own Origin pass
   assert.equal((await init(token.token, { origin: "https://evil.example" })).status, 403);
   assert.equal((await init(token.token, { origin: "null" })).status, 403);
   assert.equal((await init(token.token, { origin: "http://portal.test" })).status, 200);
+  process.env.APP_BASE_URL = "http://portal.test";
+  try {
+    assert.equal((await init(token.token, { origin: "http://portal.test" })).status, 200);
+    assert.equal((await init(token.token, { origin: "http://evil.example", host: "evil.example" })).status, 403);
+    assert.equal((await init(token.token, { origin: "http://evil.example", "x-forwarded-host": "evil.example" })).status, 403);
+  } finally {
+    delete process.env.APP_BASE_URL;
+  }
   const get = await handleMcpRequest(new Request("http://portal.test/api/mcp", { method: "GET" }));
   assert.equal(get.status, 405);
 });
