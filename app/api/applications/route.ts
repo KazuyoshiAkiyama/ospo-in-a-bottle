@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     if ((body.type === "event_attendance" || body.type === "event_talk") && body.eventId && body.submit !== true) {
       const { findOpenEventApplication } = await import("@/src/server/event-board");
       const open = await findOpenEventApplication(actor, body.eventId, body.type);
-      if (open) return json({ id: open, existing: true });
+      if (open) throw new AppError("このイベントの申請はすでにあります。申請の一覧から開いてください", 409, "duplicate");
     }
     const created = await createApplication({
       actor,

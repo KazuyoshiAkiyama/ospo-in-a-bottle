@@ -1639,6 +1639,8 @@ const ERROR_EN: Record<string, string> = {
   "イベントを不採用にする権限がありません": "You do not have permission to decline events",
   "イベントを終了する権限がありません": "You do not have permission to close events",
   "問い合わせを作成する権限がありません": "You do not have permission to create inquiries",
+  "コミュニティの報告に対応する権限がありません": "You do not have permission to handle community reports",
+  "このイベントの申請はすでにあります。申請の一覧から開いてください": "You already have a request for this event. Open it from the list of requests",
   "問い合わせに対応する権限がありません": "You do not have permission to handle inquiries",
   "年度の写しを作成する権限がありません": "You do not have permission to create fiscal-year archives",
   "年度の写しを開く権限がありません": "You do not have permission to open fiscal-year archives",

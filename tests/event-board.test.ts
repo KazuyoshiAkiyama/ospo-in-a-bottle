@@ -22,6 +22,7 @@ import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
 import {
   createAttendanceDraft,
+  getEventCatalogEntry,
   createTalkDraft,
   getEventOrganizerView,
   listEventCatalog,
@@ -333,4 +334,34 @@ test("CFP を切ると CFP の操作は 404 になり、主催者ビューに下
   const view = await getEventOrganizerView(actorOf("sato"), eventId);
   assert.equal(view.attendance.length, 1);
   assert.deepEqual(view.cfpDrafts, []);
+});
+
+test("CFP から申請へ写すと申請の版が進み、参照のみの年度には書けない", async () => {
+  const eventId = await published("Summit", day(30));
+  const tanaka = actorOf("tanaka");
+  const talk = await createTalkDraft({ actor: tanaka, eventId });
+  const before = await getApplication(tanaka, talk.id);
+  const draft = await upsertCfpDraft({ actor: tanaka, eventId, fields: { title: "Talk title", abstract: "Talk abstract" } });
+  await sql("update applications set fiscal_year = 2000 where id = $1", [talk.id]);
+  await assert.rejects(createTalkApplicationFromCfp({ actor: tanaka, draftId: draft.id }), { code: "fiscal_year_locked" });
+  await sql("update applications set fiscal_year = $2 where id = $1", [talk.id, before.fiscalYear]);
+  await createTalkApplicationFromCfp({ actor: tanaka, draftId: draft.id });
+  const after = await getApplication(tanaka, talk.id);
+  assert.equal(after.data.abstract, "Talk abstract");
+  assert.equal(after.lockVersion, before.lockVersion + 1);
+});
+
+test("利用を止めた人には CFP 締切を知らせない", async () => {
+  const eventId = await published("Summit", day(30), { cfpDeadline: day(2) });
+  await upsertCfpDraft({ actor: actorOf("tanaka"), eventId, fields: { title: "T" } });
+  await sql("update users set active = 0 where id = $1", [actorOf("tanaka").id]);
+  assert.equal(await runCfpReminderSweep(day(0)), 0);
+});
+
+test("CFP を切ると、イベントから下書きへのリンクも消える", async () => {
+  const eventId = await published("Summit", day(30));
+  await upsertCfpDraft({ actor: actorOf("tanaka"), eventId, fields: { title: "T" } });
+  assert.ok((await getEventCatalogEntry(actorOf("tanaka"), eventId)).cfpDraftId);
+  process.env.OSPO_FEATURES = "cfp=off";
+  assert.equal((await getEventCatalogEntry(actorOf("tanaka"), eventId)).cfpDraftId, null);
 });

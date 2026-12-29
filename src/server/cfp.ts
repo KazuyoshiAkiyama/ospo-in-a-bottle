@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
-import { assertWritable } from "./applications";
+import { assertWritable, getApplication, saveApplication } from "./applications";
 import { appendAudit } from "./audit";
 import { can, requireCapability } from "./authorize";
 import { sql, withTransaction } from "./db";
@@ -112,8 +112,9 @@ async function loadRow(id: string): Promise<DraftRow> {
 }
 
 async function accessOf(actor: Actor, row: DraftRow): Promise<"owner" | "shared" | "staff" | null> {
-  if (row.user_id === actor.id) return can(actor, "cfp.write.own") ? "owner" : null;
+  if (row.user_id === actor.id && can(actor, "cfp.write.own")) return "owner";
   if (can(actor, "cfp.review")) return "staff";
+  if (row.user_id === actor.id) return null;
   if (!can(actor, "cfp.comment")) return null;
   const shared = await sql<{ user_id: string }>("select user_id from cfp_shares where draft_id = $1 and user_id = $2", [row.id, actor.id]);
   return shared[0] ? "shared" : null;
@@ -335,28 +336,20 @@ export async function createTalkApplicationFromCfp(input: { actor: Actor; draftI
   if (open) {
     result = { id: open, existing: true };
     // Fill empty talk fields of an untouched draft from the CFP text.
-    const app = await sql<{ status: string; current_version: number; data: unknown }>(
-      `select a.status, a.current_version, v.data from applications a
-       join application_versions v on v.application_id = a.id and v.version_number = a.current_version where a.id = $1`,
-      [open],
-    );
-    if (app[0] && (app[0].status === "draft" || app[0].status === "returned")) {
-      let data: Record<string, unknown> = {};
-      try {
-        data = typeof app[0].data === "string" ? (JSON.parse(app[0].data) as Record<string, unknown>) : ((app[0].data as Record<string, unknown>) ?? {});
-      } catch {
-        data = {};
-      }
-      const merged = {
-        ...data,
-        talkTitle: typeof data.talkTitle === "string" && data.talkTitle.trim() ? data.talkTitle : row.title,
-        abstract: typeof data.abstract === "string" && data.abstract.trim() ? data.abstract : row.abstract,
-      };
-      await sql("update application_versions set data = $1 where application_id = $2 and version_number = $3", [
-        JSON.stringify(merged),
-        open,
-        app[0].current_version,
-      ]);
+    const app = await getApplication(input.actor, open);
+    const blank = (value: unknown) => typeof value !== "string" || !value.trim();
+    if ((app.status === "draft" || app.status === "returned") && (blank(app.data.talkTitle) || blank(app.data.abstract))) {
+      await saveApplication({
+        actor: input.actor,
+        applicationId: open,
+        fiscalYear: app.fiscalYear,
+        lockVersion: app.lockVersion,
+        data: {
+          ...app.data,
+          talkTitle: blank(app.data.talkTitle) ? row.title : app.data.talkTitle,
+          abstract: blank(app.data.abstract) ? row.abstract : app.data.abstract,
+        },
+      });
     }
   } else {
     result = await createTalkDraft({ actor: input.actor, eventId: row.event_id, talkTitle: row.title, abstract: row.abstract });
@@ -431,6 +424,7 @@ export async function runCfpReminderSweep(today = tokyoToday()): Promise<number>
   if (!featureEnabled("cfp")) return 0;
   const rows = await sql<{ id: string; user_id: string; event_id: string; title: string; cfp_deadline: unknown }>(
     `select d.id, d.user_id, d.event_id, e.title, e.cfp_deadline from cfp_drafts d join events e on e.id = d.event_id
+     join users u on u.id = d.user_id and u.active = true
      where d.result = 'preparing' and e.cfp_deadline is not null and e.status = 'published'`,
   );
   let sent = 0;

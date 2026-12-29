@@ -79,7 +79,7 @@ async function myApplicationsByEvent(actor: Actor): Promise<Map<string, MyApplic
 }
 
 async function myCfpDrafts(actor: Actor): Promise<Map<string, string>> {
-  if (!can(actor, "cfp.write.own")) return new Map();
+  if (!featureEnabled("cfp") || !can(actor, "cfp.write.own")) return new Map();
   const rows = await sql<{ id: string; event_id: string }>("select id, event_id from cfp_drafts where user_id = $1", [actor.id]);
   return new Map(rows.map((row) => [row.event_id, row.id]));
 }

@@ -112,6 +112,44 @@ test("報告の問い合わせは、問い合わせ対応の権限だけでは�
   assert.equal((await assignTicket({ actor: actorOf("sato"), ticketId })).status, "in_progress");
 });
 
+test("非表示のスレッドの返信は、番号を知っていても読めず、直せず、反応も報告もできない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "本文" });
+  const reply = await replyCommunityPost(actorOf("tanaka"), { threadId: id, body: "返信の本文" });
+  await moderateCommunityPost(actorOf("sato"), id, "hide");
+  await sql("delete from notifications");
+  const handle = DEMO_USERS.suzuki.email.split("@")[0];
+  await assert.rejects(editCommunityPost(actorOf("tanaka"), reply.id, { body: `@${handle} 直した本文` }), { status: 404 });
+  await assert.rejects(reactCommunityPost(actorOf("suzuki"), reply.id, "like"), { status: 404 });
+  await assert.rejects(reportCommunityPost(actorOf("suzuki"), reply.id, "理由"), { status: 404 });
+  assert.equal((await noticesOf(DEMO_USERS.suzuki.id)).length, 0);
+});
+
+test("消した投稿の本文は、検索しても見つからない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "あいことば" });
+  await replyCommunityPost(actorOf("suzuki"), { threadId: id, body: "返信" });
+  assert.equal((await listCommunityTimeline(actorOf("suzuki"), { q: "あいことば" })).total, 1);
+  await deleteCommunityPost(actorOf("tanaka"), id);
+  assert.equal((await listCommunityTimeline(actorOf("suzuki"), { q: "あいことば" })).total, 0);
+  assert.equal((await listCommunityTimeline(actorOf("suzuki"), { q: "返信" })).total, 1);
+});
+
+test("自分が送った報告でも、報告を見る権限が無ければ対応できない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "本文" });
+  const desk = actorOf("suzuki", { capabilities: new Set([...actorOf("suzuki").capabilities, "ticket.manage"]) });
+  const { ticketId } = await reportCommunityPost(desk, id, "理由");
+  assert.equal((await getTicket(desk, ticketId)).id, ticketId);
+  await assert.rejects(assignTicket({ actor: desk, ticketId }), refused);
+});
+
+test("コミュニティを読めない人には、自分が送った報告も見せない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "本文" });
+  const { ticketId } = await reportCommunityPost(actorOf("suzuki"), id, "理由");
+  await assert.rejects(getTicket(only("suzuki", "ticket.read.own"), ticketId), { status: 404 });
+  process.env.OSPO_FEATURES = "community=off";
+  await assert.rejects(getTicket(actorOf("suzuki"), ticketId), { status: 404 });
+  assert.equal((await getTicket(actorOf("sato"), ticketId)).id, ticketId);
+});
+
 test("プレビューでは読めるが、投稿できない", async () => {
   const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
   const preview = actorOf("tanaka", { stage: "preview" });

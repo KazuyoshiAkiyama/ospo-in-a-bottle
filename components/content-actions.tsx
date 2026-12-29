@@ -88,7 +88,7 @@ export function ContentActions({
           {m.contentUnpublish}
         </button>
       ) : null}
-      {canMail && !draft && !mailing ? (
+      {canMail && !draft && (!mailing || mailing.status === "skipped") ? (
         <button className="btn" type="button" disabled={pending || !mailConfigured} onClick={() => void run("email")} title={mailConfigured ? undefined : m.contentMailNotConfigured}>
           {m.contentMailSendLater}
         </button>

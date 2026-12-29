@@ -480,12 +480,7 @@ export async function publishArticle(input: {
       payload: { sendEmail: Boolean(input.sendEmail) && row.kind === "blog" },
     });
     if (row.kind === "blog" && input.sendEmail) {
-      mailingId = randomUUID();
-      await tx.query(
-        `insert into blog_mailings (id, article_id, requested_by, status) values ($1, $2, $3, 'queued')
-         on conflict (article_id) do nothing`,
-        [mailingId, row.id, input.actor.id],
-      );
+      mailingId = await queueMailing(tx, row.id, input.actor.id);
     }
   });
   if (mailingId) {
@@ -493,6 +488,18 @@ export async function publishArticle(input: {
     await enqueueJob("blog-mail", { mailingId });
   }
   return { article: await getArticle(input.actor, input.id), mailing: mailingId ? { id: mailingId, status: "queued" } : null };
+}
+
+/** One mailing per post. A mailing that ended without sending anything can be queued again. */
+async function queueMailing(tx: Queryable, articleId: string, actorId: string): Promise<string | null> {
+  const rows = await tx.query<{ id: string }>(
+    `insert into blog_mailings (id, article_id, requested_by, status) values ($1, $2, $3, 'queued')
+     on conflict (article_id) do update set requested_by = excluded.requested_by, status = 'queued', skip_reason = '', finished_at = null
+       where blog_mailings.status = 'skipped'
+     returning id`,
+    [randomUUID(), articleId, actorId],
+  );
+  return rows[0]?.id ?? null;
 }
 
 function requireMailer(actor: Actor): void {
@@ -505,11 +512,9 @@ export async function queueBlogMailing(input: { actor: Actor; id: string }): Pro
   requireMailer(input.actor);
   const row = await rowById(input.id);
   if (row.kind !== "blog" || row.status !== "published") throw new AppError("この状態では操作できません", 409, "invalid_transition");
-  const existing = await sql<{ id: string }>("select id from blog_mailings where article_id = $1", [row.id]);
-  if (existing[0]) throw new AppError("この記事はすでにメール配信しています", 409, "already_sent");
-  const id = randomUUID();
-  await withTransaction(async (tx) => {
-    await tx.query("insert into blog_mailings (id, article_id, requested_by, status) values ($1, $2, $3, 'queued')", [id, row.id, input.actor.id]);
+  const id = await withTransaction(async (tx) => {
+    const mailingId = await queueMailing(tx, row.id, input.actor.id);
+    if (!mailingId) throw new AppError("この記事はすでにメール配信しています", 409, "already_sent");
     await appendAudit(tx, {
       entityType: "article",
       entityId: row.id,
@@ -517,6 +522,7 @@ export async function queueBlogMailing(input: { actor: Actor; id: string }): Pro
       viewerSub: input.actor.viewerSub,
       action: "email",
     });
+    return mailingId;
   });
   const { enqueueJob } = await import("./jobs");
   await enqueueJob("blog-mail", { mailingId: id });

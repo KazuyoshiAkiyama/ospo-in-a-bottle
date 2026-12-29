@@ -179,6 +179,14 @@ function visibleTo(actor: Actor, row: { hidden_at: string | null }): boolean {
   return !row.hidden_at;
 }
 
+/** A reply in a hidden thread is as unreadable as the thread itself. */
+async function loadOpenPost(actor: Actor, id: string): Promise<PostRow> {
+  const row = await loadPost(id);
+  const root = row.parent_id === null ? row : await loadPost(row.thread_id);
+  if (row.deleted_at || row.hidden_at || !visibleTo(actor, root)) throw notFound();
+  return row;
+}
+
 function marks(ids: unknown[], offset = 0): string {
   return ids.map((_, index) => `$${index + 1 + offset}`).join(", ");
 }
@@ -281,7 +289,7 @@ export async function listCommunityTimeline(actor: Actor, options: TimelineOptio
     params.push(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
     const index = params.length;
     where.push(
-      `(p.body like $${index} escape '\\' or u.name like $${index} escape '\\' or exists (select 1 from community_posts c join users cu on cu.id = c.author_id where c.thread_id = p.id and c.parent_id is not null and c.deleted_at is null and c.hidden_at is null and (c.body like $${index} escape '\\' or cu.name like $${index} escape '\\')))`,
+      `((p.deleted_at is null and (p.body like $${index} escape '\\' or u.name like $${index} escape '\\')) or exists (select 1 from community_posts c join users cu on cu.id = c.author_id where c.thread_id = p.id and c.parent_id is not null and c.deleted_at is null and c.hidden_at is null and (c.body like $${index} escape '\\' or cu.name like $${index} escape '\\')))`,
     );
   }
   const clause = `where ${where.join(" and ")}`;
@@ -541,8 +549,8 @@ export async function editCommunityPost(actor: Actor, postId: string, input: { b
   requirePoster(actor);
   const row = await loadPost(postId);
   if (row.author_id !== actor.id) throw new AppError("編集できるのは自分の投稿だけです", 403, "forbidden");
-  if (row.deleted_at || row.hidden_at) throw notFound();
   const root = row.parent_id === null ? row : await loadPost(row.thread_id);
+  if (row.deleted_at || row.hidden_at || !visibleTo(actor, root)) throw notFound();
   if (root.locked_at && !can(actor, "community.moderate")) throw new AppError("このスレッドは閉じられているため、編集できません", 409, "locked");
   const body = cleanBody(input.body, row.parent_id === null ? COMMUNITY_LIMITS.postMaxLength : COMMUNITY_LIMITS.replyMaxLength);
   const tags = row.parent_id === null && input.tags !== undefined ? cleanTags(input.tags) : parseTags(row.tags);
@@ -593,8 +601,7 @@ export async function reactCommunityPost(actor: Actor, postId: string, kind: unk
   requireCapability(actor, "community.react", "リアクションを付ける権限がありません");
   const reaction = String(kind ?? "") as CommunityReaction;
   if (!COMMUNITY_REACTIONS.includes(reaction)) throw new AppError("リアクションの種類が不正です", 400, "validation");
-  const row = await loadPost(postId);
-  if (row.deleted_at || row.hidden_at || !visibleTo(actor, row)) throw notFound();
+  const row = await loadOpenPost(actor, postId);
   const existing = await sql<{ kind: string }>("select kind from community_reactions where post_id = $1 and user_id = $2 and kind = $3", [
     row.id,
     actor.id,
@@ -659,8 +666,7 @@ export async function reportCommunityPost(actor: Actor, postId: string, reason: 
   requireCommunity(actor);
   assertWritable(actor);
   requireCapability(actor, "community.report", "コミュニティの投稿を報告する権限がありません");
-  const row = await loadPost(postId);
-  if (row.deleted_at || row.hidden_at) throw notFound();
+  const row = await loadOpenPost(actor, postId);
   if (row.author_id === actor.id) throw new AppError("自分の投稿は報告できません", 400, "validation");
   const text = String(reason ?? "").trim();
   if (!text) throw new AppError("報告の理由を入力してください", 400, "validation");

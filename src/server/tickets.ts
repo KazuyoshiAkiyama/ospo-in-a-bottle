@@ -6,6 +6,7 @@ import { createDraftFromTicket, recordTicketConverted } from "./application-faca
 import { appendAudit } from "./audit";
 import { asIso, sql, withTransaction } from "./db";
 import { AppError } from "./errors";
+import { featureEnabled } from "./features";
 import type { Actor } from "./types";
 import { actorOf, sanitizeDisplayName } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
@@ -116,8 +117,18 @@ function targetUrl(type: string | null, id: string | null): string | null {
 
 /** A ticket made from a community report quotes the reported post, so ticket.manage alone does not open it. */
 function visible(actor: Actor, row: TicketRow): boolean {
-  if (can(actor, "ticket.read.own") && actor.id === row.requester_id) return true;
+  // A report quotes the post, so its sender also needs access to the community.
+  const readable = !row.is_report || (featureEnabled("community") && can(actor, "community.read"));
+  if (readable && can(actor, "ticket.read.own") && actor.id === row.requester_id) return true;
   return can(actor, row.is_report ? "community.reports.read" : "ticket.manage");
+}
+
+/** Answering is for `ticket.manage`; a report also needs the permission to read reports, even for its sender. */
+async function requireHandled(actor: Actor, id: string): Promise<TicketRow> {
+  requireCapability(actor, "ticket.manage", "問い合わせに対応する権限がありません");
+  const row = await requireVisible(actor, id);
+  if (row.is_report) requireCapability(actor, "community.reports.read", "コミュニティの報告に対応する権限がありません");
+  return row;
 }
 
 async function requireVisible(actor: Actor, id: string): Promise<TicketRow> {
@@ -218,7 +229,7 @@ async function changeTicket(
   status: string,
   extra: { assignee?: string; answer?: string },
 ): Promise<TicketView> {
-  await requireVisible(actor, ticketId);
+  await requireHandled(actor, ticketId);
   const marks = from.map((_, index) => `$${index + 5}`).join(", ");
   return withTransaction(async (tx) => {
     const updated = await tx.query<{ id: string }>(
@@ -251,8 +262,7 @@ export async function convertTicket(input: {
   ticketId: string;
   targetWorkflow: string;
 }): Promise<{ result: "ok"; draftId: string; targetUrl: string }> {
-  requireCapability(input.actor, "ticket.manage", "問い合わせに対応する権限がありません");
-  const ticket = await requireVisible(input.actor, input.ticketId);
+  const ticket = await requireHandled(input.actor, input.ticketId);
   if (ticket.status === "converted" && ticket.converted_to_id && ticket.converted_to_type === input.targetWorkflow) {
     return { result: "ok", draftId: ticket.converted_to_id, targetUrl: targetUrl(ticket.converted_to_type, ticket.converted_to_id) ?? "" };
   }

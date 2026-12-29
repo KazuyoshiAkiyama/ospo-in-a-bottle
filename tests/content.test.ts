@@ -252,6 +252,24 @@ test("配信の依頼後に公開を取り消した記事は、送られない",
   assert.equal((await mailingForArticle(id))?.status, "skipped");
 });
 
+test("送らずに終わった配信は、もう一度依頼でき、送った後は依頼できない", async () => {
+  await subscribe("suzuki");
+  const { id } = await draft();
+  setBlogMailTransport(null);
+  await publishArticle({ actor: actorOf("sato"), id, sendEmail: true });
+  await runDueJobs();
+  assert.equal((await mailingForArticle(id))?.skipReason, "not_configured");
+  setBlogMailTransport({
+    async send(message) {
+      sent.push(message);
+    },
+  });
+  await queueBlogMailing({ actor: actorOf("sato"), id });
+  await runDueJobs();
+  assert.equal(sent.length, 1);
+  await assert.rejects(queueBlogMailing({ actor: actorOf("sato"), id }), { code: "already_sent" });
+});
+
 test("メールの配信停止リンクを使うと、以後のメールが届かない", async () => {
   await subscribe("suzuki");
   const first = await published();
