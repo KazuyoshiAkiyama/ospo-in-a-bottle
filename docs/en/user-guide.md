@@ -27,6 +27,10 @@ Only accounts that sign in with a password can change their own password. Open *
 
 When the change succeeds, the screen shows that the password was changed. Accounts that sign in only with OIDC or hosted sign-in see a message that they do not use a password.
 
+## Check your own permissions
+
+Open **Account** at the top of the screen. **My permissions** lists what you can do now and where each permission comes from. The origin is **Baseline** for what everyone has, the name of a role, or **Individual** for a permission given only to you. A permission with an end date shows its last day. If you need a change, ask an administrator.
+
 ## Training status
 
 Open **Training** in the menu. Check the courses you can take, your status, deadlines, and guidance. Check your training history too.

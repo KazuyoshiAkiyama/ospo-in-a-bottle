@@ -33,7 +33,23 @@ The standard roles add these permissions.
 | `legal` | View all requests and decide at the legal stage |
 | `admin` | Every permission, including the manager stage of any request, settings, accounts, and archives |
 
-`config/roles.yaml` defines the standard roles. Restart the app to apply a change. The app reports an error at startup if the file has an unknown permission or lacks a standard role. The permission IDs are in `src/shared/capabilities.ts`. After you change `config/roles.yaml`, run `npm run roles:generate` to update the defaults of the static demo.
+`config/roles.yaml` defines the defaults of the standard roles. Restart the app to apply a change to the file. The change does not apply to a role that someone changed on the settings screen. The app reports an error at startup if the file has an unknown permission or lacks a standard role. The permission IDs are in `src/shared/capabilities.ts`. After you change `config/roles.yaml`, run `npm run roles:generate` to update the defaults of the static demo.
+
+### Create and edit roles
+
+Open **Roles and permissions** on the settings screen. You need permission to edit role definitions. The table **Permissions of each role** shows which role has which permission.
+
+1. Press **Copy** on the role to start from. To start from an empty role, press **Create a role**. To change an existing role, press **Edit**.
+2. Enter a Japanese and an English name, and choose the permissions.
+3. Check the lists of added and removed permissions. Press **Save**.
+
+The change applies to the users of the role from their next action.
+
+A standard role that you changed shows **Changed**. Press **Return to default** to go back to `config/roles.yaml`. You cannot delete a standard role. You can delete a role that you created when no user has it.
+
+You can put only permissions that you have into a role. An individual permission that you hold with an end date does not count. You cannot change a role that has a permission you do not have. The audit log records the permissions that each change adds and removes.
+
+### Approval steps and notifications
 
 The files in `config/workflows/` name the permissions that each approval step needs.
 
@@ -65,7 +81,19 @@ You cannot register the same email address twice. Passwords must be at least 8 c
 
 Open **Edit** for the user. Change the name, department, manager, roles, and active state. Save.
 
-A user can have several roles. To change roles, you need permission to assign roles in addition to permission to manage accounts. You cannot assign a role that includes a permission you do not have. You cannot change a user who has a permission you do not have. You cannot change roles while you are acting as a demo user. A disabled user cannot sign in, and their existing sessions end.
+A user can have several roles. To change roles, you need permission to assign roles in addition to permission to manage accounts. You cannot assign a role that includes a permission you do not have. You cannot change a user who has a permission you do not have. You cannot change accounts, roles, or individual permissions while you are acting as a demo user. A disabled user cannot sign in, and their existing sessions end.
+
+### Individual permissions and permissions in force
+
+You can give a permission to one user, apart from roles. You need permission to assign roles.
+
+1. Open **Edit** for the user, then open **Individual permissions and permissions in force**.
+2. Choose the permission to add. Choose an end date if you need one. Press **Add**.
+3. Press **Save individual permissions**.
+
+A permission with an end date ends at the end of that day in Japan time. You cannot choose a past date. You can give only permissions that you have. If your own permission has an end date, you cannot give it for longer.
+
+**Permissions in force** lists what the user can do now and where each permission comes from. The origin is **Baseline** for what everyone has, the name of a role, or **Individual**. You cannot change anything in this list.
 
 ### Reset a password
 
