@@ -8,26 +8,26 @@ import { renderMarkdownLite } from "@/src/shared/markdown-lite";
 import {
   articlePermissions,
   canSeeArticle,
+  changedSinceRequest,
   seesAllDrafts,
   slugifyTitle,
   type ContentArticle,
   type ContentCard,
   type ContentKind,
+  type MailingView,
 } from "@/src/shared/content-model";
 import { INITIAL_DEMO_USERS } from "./seed";
 import { useDemo } from "./store";
 
 export type DemoArticle = ContentCard & { bodyMd: string };
 
-export type DemoMailing = {
-  articleId: string;
-  status: "done" | "skipped";
-  skipReason: string;
-  sent: number;
-  failed: number;
-  skipped: number;
-  pending: number;
-};
+export type DemoMailing = MailingView & { articleId: string };
+
+export type ContentActionInput = { version?: number; confirmChanged?: boolean; sendEmail?: boolean; note?: string };
+
+function notConfigured(articleId: string): DemoMailing {
+  return { articleId, status: "skipped", skipReason: "not_configured", sent: 0, failed: 0, uncertain: 0, resendable: false, skipped: 0, pending: 0 };
+}
 
 export type DemoContentState = {
   articles: DemoArticle[];
@@ -59,6 +59,7 @@ export function initialContentState(): DemoContentState {
       status: "published",
       reviewState: "none",
       reviewNote: "",
+      requestedVersion: null,
       example: item.example,
       version: 1,
       publishedAt: at,
@@ -82,6 +83,7 @@ export function initialContentState(): DemoContentState {
       status: "published",
       reviewState: "none",
       reviewNote: "",
+      requestedVersion: null,
       example: false,
       version: 1,
       publishedAt: at,
@@ -242,6 +244,7 @@ export function useDemoContent() {
       status: "draft",
       reviewState: "none",
       reviewNote: "",
+      requestedVersion: null,
       example: false,
       version: 1,
       publishedAt: null,
@@ -287,7 +290,7 @@ export function useDemoContent() {
     return { ok: true, article: updated };
   }
 
-  function act(id: string, action: string, extra: { sendEmail?: boolean; note?: string } = {}): { ok: boolean; error?: string } {
+  function act(id: string, action: string, extra: ContentActionInput = {}): { ok: boolean; error?: string } {
     const current = load();
     const article = current.articles.find((item) => item.id === id);
     if (!article) return { ok: false, error: "記事が見つかりません" };
@@ -299,15 +302,19 @@ export function useDemoContent() {
     if (action === "request") {
       if (!allowed(article).canManageDraft) return { ok: false, error: "この記事の公開を依頼する権限がありません" };
       if (!article.bodyMd.trim()) return { ok: false, error: "本文を入力してください" };
-      replace({ reviewState: "requested", reviewNote: "" });
+      replace({ reviewState: "requested", requestedVersion: article.version, reviewNote: "" });
       return { ok: true };
     }
     if (action === "email" ? !allowed(article).canMail : action !== "delete" && !allowed(article).canPublish) return { ok: false, error: "この操作を行う権限がありません" };
     if (action === "publish") {
       if (article.status === "published") return { ok: true };
+      if (extra.version !== article.version) return { ok: false, error: "画面を開いた後に記事が変わりました。再読み込みして内容を確認してください" };
+      if (changedSinceRequest(article) && !extra.confirmChanged) {
+        return { ok: false, error: "公開依頼の後に記事が変わりました。内容を確認してから公開してください" };
+      }
       let mailings = current.mailings;
       if (article.kind === "blog" && extra.sendEmail && !mailings.some((m) => m.articleId === id)) {
-        mailings = [...mailings, { articleId: id, status: "skipped", skipReason: "not_configured", sent: 0, failed: 0, skipped: 0, pending: 0 }];
+        mailings = [...mailings, notConfigured(id)];
       }
       replace({ status: "published", reviewState: "none", reviewNote: "", publishedAt: new Date().toISOString() }, mailings);
       return { ok: true };
@@ -322,7 +329,7 @@ export function useDemoContent() {
     }
     if (action === "email") {
       if (current.mailings.some((m) => m.articleId === id)) return { ok: false, error: "この記事はすでにメール配信しています" };
-      const next = { ...current, mailings: [...current.mailings, { articleId: id, status: "skipped" as const, skipReason: "not_configured", sent: 0, failed: 0, skipped: 0, pending: 0 }] };
+      const next = { ...current, mailings: [...current.mailings, notConfigured(id)] };
       save(next);
       setContent(next);
       return { ok: true };

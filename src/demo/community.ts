@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { mentionHandles, plainText } from "../shared/community-markdown";
+import { mentionHandles } from "../shared/community-markdown";
 import type { Capability } from "../shared/capabilities";
 import type { DemoActor } from "./store";
 import { INITIAL_DEMO_USERS, type DemoUser } from "./seed";
@@ -337,11 +337,6 @@ export function demoGetThread(c: DemoCommunityState, users: DemoUser[], actor: D
   };
 }
 
-function excerpt(body: string): string {
-  const text = plainText(body);
-  return text.length > 80 ? text.slice(0, 80) + "…" : text;
-}
-
 function notify(
   c: DemoCommunityState,
   users: DemoUser[],
@@ -362,7 +357,7 @@ function notify(
     if (stateOf(c, userId, threadId)?.muted) continue;
     const title = kind === "mention" ? "コミュニティであなたが呼ばれました" : "コミュニティに返信がありました";
     const href = "/community/" + threadId;
-    const text = actor.name + ": " + excerpt(body);
+    const text = actor.name + " さんの投稿です。内容はコミュニティで確認できます。";
     const index = notices.findIndex((item) => item.userId === userId && item.href === href && new Date(item.at).getTime() >= since);
     if (index >= 0) notices[index] = { ...notices[index], title, body: text, at: new Date().toISOString() };
     else notices = [{ userId, title, body: text, href, at: new Date().toISOString() }, ...notices];
@@ -559,7 +554,7 @@ export function demoReport(c: DemoCommunityState, users: DemoUser[], actor: Demo
     ...c,
     reports: [...c.reports, { postId, reporterId: actor.id, reason, at: now }],
     notices: [
-      { capability: "community.reports.read" as const, title: "コミュニティの投稿が報告されました", body: excerpt(post.body), href: "/tickets", at: now },
+      { capability: "community.reports.read" as const, title: "コミュニティの投稿が報告されました", body: "内容は問い合わせの画面で確認できます。", href: "/tickets", at: now },
       ...c.notices,
     ],
     audit: [...c.audit, { actorId: actor.id, postId, action: "report", at: now }],

@@ -52,7 +52,7 @@ test("024 can land before 018-023: on a fresh database and on an already upgrade
     copyFileSync(path.join(root, "scripts", "migrate.mjs"), path.join(dir, "scripts", "migrate.mjs"));
     const all = readdirSync(source).filter((name) => name.endsWith(".sql")).sort();
     const base = all.filter((name) => name < "018");
-    const mine = all.filter((name) => name >= "024");
+    const mine = all.filter((name) => name >= "024" && name < "027");
     assert.equal(mine.includes("024_mcp_tokens.sql"), true);
     const copy = (name: string) => copyFileSync(path.join(source, name), path.join(dir, "db", "migrations", name));
 

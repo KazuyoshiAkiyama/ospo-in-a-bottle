@@ -25,6 +25,7 @@ import {
   mailingForArticle,
   setBlogMailTransportForTests,
   setBlogSubscription,
+  subscriptionByToken,
   unsubscribeByToken,
   type BlogMailMessage,
 } from "../src/server/blog-mail";
@@ -32,6 +33,7 @@ import { sql } from "../src/server/db";
 import { runDueJobs } from "../src/server/jobs";
 import { listNotices } from "../src/server/notices";
 import { DEMO_USERS } from "../src/server/users";
+import { POST as unsubscribeRoute } from "../app/api/blog/unsubscribe/route";
 import type { Actor } from "../src/server/types";
 import type { Capability } from "../src/shared/capabilities";
 import { actorOf, resetDb } from "./helpers";
@@ -61,6 +63,11 @@ function only(key: Parameters<typeof actorOf>[0], ...held: Capability[]): Actor 
   return actorOf(key, { capabilities: new Set(held) });
 }
 
+async function publishNow(input: { actor: Actor; id: string; sendEmail?: boolean }) {
+  const rows = await sql<{ version: number }>("select version from articles where id = $1", [input.id]);
+  return publishArticle({ ...input, version: rows[0]!.version });
+}
+
 const refused = { status: 403 };
 const hidden = { status: 404 };
 const KINDS: ArticleKind[] = ["blog", "library"];
@@ -71,7 +78,7 @@ function draft(kind: ArticleKind = "blog", actor: Actor = actorOf("tanaka"), bod
 
 async function published(kind: ArticleKind = "blog") {
   const { id } = await draft(kind);
-  return (await publishArticle({ actor: actorOf("sato"), id })).article;
+  return (await publishNow({ actor: actorOf("sato"), id })).article;
 }
 
 async function subscribe(...keys: Parameters<typeof actorOf>[0][]): Promise<void> {
@@ -117,7 +124,7 @@ test("ブログの権限では読み物を開けず、読み物の権限では�
     await assert.rejects(draft(other, actor), refused);
     await assert.rejects(updateArticle({ actor, id: open.id, version: open.version, article: { title: "x" } }), refused);
     await assert.rejects(unpublishArticle({ actor, id: open.id }), refused);
-    await assert.rejects(publishArticle({ actor, id: closed.id }), refused);
+    await assert.rejects(publishNow({ actor, id: closed.id }), refused);
     await assert.rejects(returnArticle({ actor, id: closed.id }), refused);
   }
 });
@@ -139,14 +146,14 @@ test("依頼、差し戻し、公開、公開の取り消しを、それぞれ�
 
     for (const actor of [writer, editor]) {
       await assert.rejects(returnArticle({ actor, id }), refused);
-      await assert.rejects(publishArticle({ actor, id }), refused);
+      await assert.rejects(publishNow({ actor, id }), refused);
     }
     const returned = await returnArticle({ actor: publisher, id, note: "出典を足してください" });
     assert.deepEqual([returned.reviewState, returned.reviewNote], ["returned", "出典を足してください"]);
     assert.equal((await listNotices(writer)).some((item) => item.title === "記事が差し戻されました"), true);
 
     await requestPublication({ actor: writer, id });
-    assert.equal((await publishArticle({ actor: publisher, id })).article.status, "published");
+    assert.equal((await publishNow({ actor: publisher, id })).article.status, "published");
 
     const live = await getArticle(writer, id);
     assert.deepEqual([live.canEdit, live.canManageDraft, live.canPublish], [false, false, false]);
@@ -193,9 +200,9 @@ test("メール配信には、公開の権限とは別に配信の権限が必�
   await subscribe("suzuki");
   const { id } = await draft();
   const publisher = without("sato", "blog.mail.send");
-  await assert.rejects(publishArticle({ actor: publisher, id, sendEmail: true }), refused);
+  await assert.rejects(publishNow({ actor: publisher, id, sendEmail: true }), refused);
   assert.equal((await getArticle(actorOf("tanaka"), id)).status, "draft");
-  await publishArticle({ actor: publisher, id });
+  await publishNow({ actor: publisher, id });
   await assert.rejects(queueBlogMailing({ actor: publisher, id }), refused);
   await runDueJobs();
   assert.equal(sent.length, 0);
@@ -209,15 +216,15 @@ test("メールは、配信を希望した利用中の利用者にだけ、記�
   await setBlogSubscription(actorOf("yamada"), false);
   await sql("update users set active = 0 where id = $1", [DEMO_USERS.takahashi.id]);
   const { id } = await draft();
-  await publishArticle({ actor: actorOf("sato"), id, sendEmail: true });
+  await publishNow({ actor: actorOf("sato"), id, sendEmail: true });
   await runDueJobs();
   assert.deepEqual(recipients(), [DEMO_USERS.suzuki.email]);
   assert.equal((await mailingForArticle(id))?.sent, 1);
 
   await assert.rejects(queueBlogMailing({ actor: actorOf("sato"), id }), { code: "already_sent" });
-  await publishArticle({ actor: actorOf("sato"), id, sendEmail: true });
+  await publishNow({ actor: actorOf("sato"), id, sendEmail: true });
   await unpublishArticle({ actor: actorOf("sato"), id });
-  await publishArticle({ actor: actorOf("sato"), id, sendEmail: true });
+  await publishNow({ actor: actorOf("sato"), id, sendEmail: true });
   await runDueJobs();
   assert.equal(sent.length, 1);
 });
@@ -245,7 +252,7 @@ test("ブログを読む権限が無い人には、希望していてもメー�
 test("配信の依頼後に公開を取り消した記事は、送られない", async () => {
   await subscribe("suzuki");
   const { id } = await draft();
-  await publishArticle({ actor: actorOf("sato"), id, sendEmail: true });
+  await publishNow({ actor: actorOf("sato"), id, sendEmail: true });
   await unpublishArticle({ actor: actorOf("sato"), id });
   await runDueJobs();
   assert.equal(sent.length, 0);
@@ -256,7 +263,7 @@ test("送らずに終わった配信は、もう一度依頼でき、送った�
   await subscribe("suzuki");
   const { id } = await draft();
   setBlogMailTransportForTests(null);
-  await publishArticle({ actor: actorOf("sato"), id, sendEmail: true });
+  await publishNow({ actor: actorOf("sato"), id, sendEmail: true });
   await runDueJobs();
   assert.equal((await mailingForArticle(id))?.skipReason, "not_configured");
   setBlogMailTransportForTests({
@@ -280,7 +287,7 @@ test("メールの配信停止リンクを使うと、以後のメールが届�
   assert.equal(await unsubscribeByToken(token), true);
   assert.equal((await getBlogSubscription(actorOf("suzuki"))).optedIn, false);
   const second = await createArticleDraft({ actor: actorOf("tanaka"), article: { kind: "blog", title: "Next", bodyMd: "x" } });
-  await publishArticle({ actor: actorOf("sato"), id: second.id, sendEmail: true });
+  await publishNow({ actor: actorOf("sato"), id: second.id, sendEmail: true });
   await runDueJobs();
   assert.equal(sent.length, 1);
 });
@@ -293,7 +300,7 @@ test("配信を受け取る権限が無い人は、設定できない", async ()
 test("プレビューでは読めるが、書けない", async () => {
   const { id, version } = await draft();
   const live = await createArticleDraft({ actor: actorOf("tanaka"), article: { kind: "blog", title: "Live", bodyMd: "x" } });
-  await publishArticle({ actor: actorOf("sato"), id: live.id });
+  await publishNow({ actor: actorOf("sato"), id: live.id });
   const writer = actorOf("tanaka", { stage: "preview" });
   const publisher = actorOf("sato", { stage: "preview" });
   assert.equal((await getArticle(writer, id)).id, id);
@@ -303,7 +310,7 @@ test("プレビューでは読めるが、書けない", async () => {
     () => requestPublication({ actor: writer, id }),
     () => deleteArticleDraft({ actor: writer, id }),
     () => returnArticle({ actor: publisher, id }),
-    () => publishArticle({ actor: publisher, id }),
+    () => publishNow({ actor: publisher, id }),
     () => unpublishArticle({ actor: publisher, id: live.id }),
     () => queueBlogMailing({ actor: publisher, id: live.id }),
     () => setBlogSubscription(writer, true),
@@ -327,7 +334,7 @@ test("切った機能の操作は 404 になり、もう一方は使える", asy
       () => updateArticle({ actor, id, version, article: { title: "x" } }),
       () => requestPublication({ actor, id }),
       () => returnArticle({ actor, id }),
-      () => publishArticle({ actor, id }),
+      () => publishNow({ actor, id }),
       () => unpublishArticle({ actor, id }),
       () => deleteArticleDraft({ actor, id }),
     ];
@@ -348,4 +355,114 @@ test("ブログを切ると、配信の依頼、設定、停止が使えず、�
   assert.equal(await unsubscribeByToken(token), false);
   await runDueJobs();
   assert.equal(sent.length, 0);
+});
+
+test("公開を決める人が見た版と違う版は、公開できない", async () => {
+  for (const kind of KINDS) {
+    const { id, version } = await draft(kind);
+    await updateArticle({ actor: actorOf("tanaka"), id, version, article: { bodyMd: "差し替えた本文" } });
+    await assert.rejects(publishArticle({ actor: actorOf("sato"), id, version }), { code: "version_conflict" });
+    assert.equal((await getArticle(actorOf("sato"), id)).status, "draft");
+    assert.equal((await publishArticle({ actor: actorOf("sato"), id, version: version + 1 })).article.status, "published");
+  }
+});
+
+test("公開依頼の後に変わった記事は、変更を確認したときだけ公開できる", async () => {
+  const { id, version } = await draft();
+  await requestPublication({ actor: actorOf("tanaka"), id });
+  await updateArticle({ actor: actorOf("tanaka"), id, version, article: { bodyMd: "差し替えた本文" } });
+  const publish = { actor: actorOf("sato"), id, version: version + 1 };
+  await assert.rejects(publishArticle(publish), { code: "changed_since_request" });
+  assert.equal((await getArticle(actorOf("sato"), id)).status, "draft");
+  assert.equal((await publishArticle({ ...publish, confirmChanged: true })).article.status, "published");
+});
+
+test("変更した後にもう一度依頼した記事は、確認なしで公開できる", async () => {
+  const { id, version } = await draft();
+  await requestPublication({ actor: actorOf("tanaka"), id });
+  await updateArticle({ actor: actorOf("tanaka"), id, version, article: { bodyMd: "差し替えた本文" } });
+  await requestPublication({ actor: actorOf("tanaka"), id });
+  assert.equal((await publishArticle({ actor: actorOf("sato"), id, version: version + 1 })).article.status, "published");
+});
+
+test("配信停止のリンクを開くだけでは止まらず、確認して送ると止まる", async () => {
+  await subscribe("suzuki");
+  const token = (await sql<{ token: string }>("select token from blog_subscriptions"))[0]!.token;
+  const optedIn = async () => (await getBlogSubscription(actorOf("suzuki"))).optedIn;
+  const { default: UnsubscribePage } = await import("../app/blog/unsubscribe/page");
+  await UnsubscribePage({ searchParams: Promise.resolve({ token }) }).catch(() => null);
+  assert.equal(await subscriptionByToken(token), "subscribed");
+  assert.equal(await optedIn(), true);
+
+  const send = (value: string) =>
+    unsubscribeRoute(new Request("http://portal.test/api/blog/unsubscribe", { method: "POST", body: new URLSearchParams({ token: value }) }));
+  await send("not-a-real-token-000000");
+  assert.equal(await optedIn(), true);
+  const response = await send(token);
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), `/blog/unsubscribe?token=${token}`);
+  assert.equal(await optedIn(), false);
+  assert.equal(await subscriptionByToken(token), "stopped");
+  assert.equal(await subscriptionByToken("not-a-real-token-000000"), null);
+});
+
+function failFor(...addresses: string[]) {
+  setBlogMailTransportForTests({
+    async send(message) {
+      if (addresses.includes(message.to)) throw new Error("mailbox unavailable");
+      sent.push(message);
+    },
+  });
+}
+
+test("送信に失敗した人にだけ、もう一度送れる", async () => {
+  await subscribe("suzuki", "takahashi");
+  failFor(DEMO_USERS.suzuki.email);
+  const { id } = await published();
+  await queueBlogMailing({ actor: actorOf("sato"), id });
+  await runDueJobs();
+  assert.deepEqual(recipients(), [DEMO_USERS.takahashi.email]);
+  const failed = await mailingForArticle(id);
+  assert.deepEqual([failed?.sent, failed?.failed, failed?.resendable], [1, 1, true]);
+
+  await subscribe("yamada");
+  failFor();
+  await queueBlogMailing({ actor: actorOf("sato"), id });
+  await runDueJobs();
+  assert.deepEqual(recipients(), [DEMO_USERS.suzuki.email, DEMO_USERS.takahashi.email].sort());
+  const done = await mailingForArticle(id);
+  assert.deepEqual([done?.status, done?.sent, done?.failed, done?.resendable], ["done", 2, 0, false]);
+  await assert.rejects(queueBlogMailing({ actor: actorOf("sato"), id }), { code: "already_sent" });
+});
+
+test("失敗した後に配信を止めた人には、送り直しても届かない", async () => {
+  await subscribe("suzuki");
+  failFor(DEMO_USERS.suzuki.email);
+  const { id } = await published();
+  await queueBlogMailing({ actor: actorOf("sato"), id });
+  await runDueJobs();
+  await setBlogSubscription(actorOf("suzuki"), false);
+  failFor();
+  await queueBlogMailing({ actor: actorOf("sato"), id });
+  await runDueJobs();
+  assert.equal(sent.length, 0);
+});
+
+test("送信の途中で止まった配信は、届いたか分からない人を除いて再開できる", async () => {
+  await subscribe("suzuki", "takahashi");
+  failFor(DEMO_USERS.suzuki.email, DEMO_USERS.takahashi.email);
+  const { id } = await published();
+  await queueBlogMailing({ actor: actorOf("sato"), id });
+  await runDueJobs();
+  await sql("update blog_mailings set status = 'sending', finished_at = null");
+  await sql("update blog_mail_deliveries set status = 'sending', error = '' where user_id = $1", [DEMO_USERS.suzuki.id]);
+  await sql("update blog_mail_deliveries set status = 'pending', error = '' where user_id = $1", [DEMO_USERS.takahashi.id]);
+  await sql("update jobs set status = 'failed' where kind = 'blog-mail'");
+  failFor();
+  await queueBlogMailing({ actor: actorOf("sato"), id });
+  await assert.rejects(queueBlogMailing({ actor: actorOf("sato"), id }), { code: "already_sent" });
+  await runDueJobs();
+  assert.deepEqual(recipients(), [DEMO_USERS.takahashi.email]);
+  const mailing = await mailingForArticle(id);
+  assert.deepEqual([mailing?.status, mailing?.uncertain, mailing?.resendable], ["done", 1, false]);
 });

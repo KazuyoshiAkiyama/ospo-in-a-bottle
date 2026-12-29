@@ -134,11 +134,15 @@ Users who have permission to publish see the requests under **Article publicatio
 2. To publish it, press **Publish**. For a blog post, press **Publish and email** to send it by email too, or **Publish without email**.
 3. If the article needs changes, enter the reason and press **Return**.
 
+If the article changed after the author asked for publication, a message appears above it. When you publish it, you must confirm that you checked the current content. If the article changed after you opened the page, you cannot publish it. Reload the page and check the content.
+
 To turn a published article back into a draft, press **Unpublish**.
 
 Sending email needs its own permission and a working SMTP configuration. Each email goes to one active user who turned the emails on and has permission to read the blog. To send a post that is already published, press **Send by email**.
 
-Each post is sent once. **Email delivery** on the post shows the counts. **Not delivered** means that the mailing ended before any email was sent, for example because email is not set up. Fix the cause and press **Send by email** to send it again. You cannot send a **Delivered** post again, even if some recipients failed.
+Each person gets a post once. **Email delivery** on the post shows the counts. **Not delivered** means that the mailing ended before any email was sent, for example because email is not set up. Fix the cause and press **Send by email** to send it again.
+
+If some recipients failed, press **Resend to failed recipients**. The app does not send the post to people who already got it, or to people who turned the emails on after the first delivery. If the app stopped while it sent an email, it cannot tell whether that email arrived, so a resend leaves that person out. If the connection to the mail server breaks, the app counts the email as failed. In rare cases, that person gets the same email twice.
 
 ## Moderate the community
 
@@ -153,7 +157,9 @@ Users who have permission to moderate can take these actions.
 
 The audit log records these actions.
 
-A report about a post becomes an inquiry. It quotes the post, so only the person who reported it and the users who have permission to view community reports can see it. To answer or close it, you need that permission and permission to handle all inquiries.
+A report about a post becomes an inquiry. It quotes the post, so only the person who reported it and the users who have permission to view community reports can read it. To answer or close it, you need that permission and permission to handle all inquiries. Users who have only permission to handle all inquiries see that a report exists, but not its content.
+
+Users who have permission to view community reports get a notice about each new report. With the standard roles, these are the OSPO and administrators. The notice does not quote the post.
 
 ## Create and download a fiscal-year archive
 
@@ -168,6 +174,8 @@ MCP is off by default. The setup guide explains how to enable it.
 Users create and revoke their own tokens on their account page. A token can use only the permissions chosen for it that the user still has. Administrators cannot see other people's tokens on screen. The token value is never stored; only a hash is stored.
 
 Token creation, revocation, and writes through MCP (creating and updating drafts, and creating inquiries) are recorded in the audit log. The audit `entity_type` is `mcp_token`, and the `action` is `mcp_token_create`, `mcp_token_revoke`, or `mcp_write`. The token value is never written to the audit log.
+
+The OSPO and administrators can give a token permission to read all inquiries. Existing tokens do not get this permission, so create a new token to use it. Tokens cannot read community reports from other people.
 
 When a user is disabled, that person's tokens stop working, just like their sessions. A user who loses permission to create MCP tokens cannot use existing tokens either.
 

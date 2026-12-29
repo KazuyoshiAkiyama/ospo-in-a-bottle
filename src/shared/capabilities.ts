@@ -26,6 +26,7 @@ export const CAPABILITIES = [
   { id: "qualification.review.ospo", area: "qualification", label: { ja: "資格を審査して付与する", en: "Review and grant qualifications" } },
   { id: "ticket.create", area: "ticket", label: { ja: "問い合わせを作成する", en: "Create inquiries" } },
   { id: "ticket.read.own", area: "ticket", label: { ja: "自分の問い合わせを見る", en: "View own inquiries" } },
+  { id: "ticket.read.all", area: "ticket", label: { ja: "すべての問い合わせを見る", en: "View all inquiries" } },
   { id: "ticket.manage", area: "ticket", label: { ja: "すべての問い合わせに対応する", en: "Handle all inquiries" } },
   { id: "events.read", area: "events", label: { ja: "イベントを見る", en: "View events" } },
   { id: "events.recommend", area: "events", label: { ja: "イベントの登録を申請する", en: "Request event registration" } },

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { assertWritable } from "./applications";
 import { appendAudit } from "./audit";
 import { can, requireCapability } from "./authorize";
+import { queueMailing } from "./blog-mail";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { loadFeatureFlags, requireFeature } from "./features";
@@ -11,7 +12,7 @@ import { renderMarkdown } from "./markdown";
 import type { Actor } from "./types";
 import { sanitizeDisplayName } from "./users";
 import { safeNotify } from "../plugins";
-import { CONTENT_KINDS, articlePermissions, canSeeArticle, seesAllDrafts, type ContentPermissions } from "../shared/content-model";
+import { CONTENT_KINDS, articlePermissions, canSeeArticle, changedSinceRequest, seesAllDrafts, type ContentPermissions } from "../shared/content-model";
 
 export type ArticleKind = "blog" | "library";
 export type LibraryCategory = "case-study" | "licenses" | "guides";
@@ -35,6 +36,7 @@ export type ArticleSummary = {
   status: ArticleStatus;
   reviewState: ReviewState;
   reviewNote: string;
+  requestedVersion: number | null;
   example: boolean;
   version: number;
   publishedAt: string | null;
@@ -70,6 +72,7 @@ type ArticleRow = {
   status: ArticleStatus;
   review_state: ReviewState;
   review_note: string;
+  requested_version: number | null;
   example: unknown;
   version: number;
   published_at: unknown;
@@ -78,7 +81,7 @@ type ArticleRow = {
 };
 
 const SELECT = `select a.id, a.kind, a.category, a.language, a.title, a.slug, a.summary, a.tags, a.body_md,
-  a.author_id, u.name as author_name, a.status, a.review_state, a.review_note, a.example, a.version,
+  a.author_id, u.name as author_name, a.status, a.review_state, a.review_note, a.requested_version, a.example, a.version,
   a.published_at, a.created_at, a.updated_at
   from articles a left join users u on u.id = a.author_id`;
 
@@ -122,6 +125,7 @@ function summaryOf(row: ArticleRow): ArticleSummary {
     status: row.status,
     reviewState: row.review_state,
     reviewNote: row.review_note,
+    requestedVersion: row.requested_version,
     example: truthy(row.example),
     version: Number(row.version),
     publishedAt: isoOrNull(row.published_at),
@@ -399,7 +403,7 @@ export async function requestPublication(input: { actor: Actor; id: string }): P
     title = row.title;
     kind = row.kind;
     slug = row.slug;
-    await tx.query("update articles set review_state = 'requested', review_note = '', updated_at = now() where id = $1", [row.id]);
+    await tx.query("update articles set review_state = 'requested', requested_version = version, review_note = '', updated_at = now() where id = $1", [row.id]);
     await appendAudit(tx, {
       entityType: "article",
       entityId: row.id,
@@ -452,6 +456,9 @@ export async function returnArticle(input: { actor: Actor; id: string; note?: st
 export async function publishArticle(input: {
   actor: Actor;
   id: string;
+  /** The version on the publisher's screen. */
+  version: number;
+  confirmChanged?: boolean;
   sendEmail?: boolean;
 }): Promise<{ article: ArticleDetail; mailing: { id: string; status: string } | null }> {
   assertWritable(input.actor);
@@ -462,6 +469,13 @@ export async function publishArticle(input: {
     if (row.kind === "blog" && input.sendEmail) requireMailer(input.actor);
     if (row.status === "published") return;
     if (!row.body_md.trim()) throw new AppError("本文を入力してください", 400, "validation");
+    const article = summaryOf(row);
+    if (input.version !== article.version) {
+      throw new AppError("画面を開いた後に記事が変わりました。再読み込みして内容を確認してください", 409, "version_conflict");
+    }
+    if (changedSinceRequest(article) && !input.confirmChanged) {
+      throw new AppError("公開依頼の後に記事が変わりました。内容を確認してから公開してください", 409, "changed_since_request");
+    }
     await tx.query(
       `update articles set status = 'published', review_state = 'none', review_note = '', published_at = now(),
          published_by = $2, updated_at = now() where id = $1`,
@@ -475,28 +489,13 @@ export async function publishArticle(input: {
       action: "publish",
       fromStatus: "draft",
       toStatus: "published",
-      payload: { sendEmail: Boolean(input.sendEmail) && row.kind === "blog" },
+      payload: { version: article.version, sendEmail: Boolean(input.sendEmail) && row.kind === "blog" },
     });
     if (row.kind === "blog" && input.sendEmail) {
-      mailingId = await queueUnsentMailing(tx, row.id, input.actor.id);
+      mailingId = await queueMailing(tx, row.id, input.actor.id);
     }
   });
-  if (mailingId) {
-    const { enqueueJob } = await import("./jobs");
-    await enqueueJob("blog-mail", { mailingId });
-  }
   return { article: await getArticle(input.actor, input.id), mailing: mailingId ? { id: mailingId, status: "queued" } : null };
-}
-
-async function queueUnsentMailing(tx: Queryable, articleId: string, actorId: string): Promise<string | null> {
-  const rows = await tx.query<{ id: string }>(
-    `insert into blog_mailings (id, article_id, requested_by, status) values ($1, $2, $3, 'queued')
-     on conflict (article_id) do update set requested_by = excluded.requested_by, status = 'queued', skip_reason = '', finished_at = null
-       where blog_mailings.status = 'skipped'
-     returning id`,
-    [randomUUID(), articleId, actorId],
-  );
-  return rows[0]?.id ?? null;
 }
 
 function requireMailer(actor: Actor): void {
@@ -509,7 +508,7 @@ export async function queueBlogMailing(input: { actor: Actor; id: string }): Pro
   const row = await rowById(input.id);
   if (row.kind !== "blog" || row.status !== "published") throw new AppError("この状態では操作できません", 409, "invalid_transition");
   const id = await withTransaction(async (tx) => {
-    const mailingId = await queueUnsentMailing(tx, row.id, input.actor.id);
+    const mailingId = await queueMailing(tx, row.id, input.actor.id);
     if (!mailingId) throw new AppError("この記事はすでにメール配信しています", 409, "already_sent");
     await appendAudit(tx, {
       entityType: "article",
@@ -520,8 +519,6 @@ export async function queueBlogMailing(input: { actor: Actor; id: string }): Pro
     });
     return mailingId;
   });
-  const { enqueueJob } = await import("./jobs");
-  await enqueueJob("blog-mail", { mailingId: id });
   return { id, status: "queued" };
 }
 
@@ -554,7 +551,7 @@ export async function deleteArticleDraft(input: { actor: Actor; id: string }): P
       throw new AppError("この記事を削除する権限がありません", 403, "forbidden");
     }
     const mailed = await tx.query<{ id: string }>("select id from blog_mailings where article_id = $1", [row.id]);
-    if (mailed[0]) throw new AppError("公開中の記事は削除できません", 409, "invalid_transition");
+    if (mailed[0]) throw new AppError("メール配信の記録がある記事は削除できません", 409, "invalid_transition");
     await tx.query("delete from articles where id = $1", [row.id]);
     await appendAudit(tx, {
       entityType: "article",

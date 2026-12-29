@@ -174,3 +174,30 @@ test("017 の既存DBは、複数ロール・ロール行なし・無効な利�
     db.close();
   }
 });
+
+test("028 は、すべての問い合わせに対応できるロールと利用者に、見る権限を同じ期限で引き継ぐ", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.function("now", () => new Date().toISOString());
+  db.function("ago", (spec) => String(spec));
+  db.function("ahead", (spec) => String(spec));
+  db.exec("pragma foreign_keys = ON");
+  try {
+    const files = await migrationFiles();
+    await apply(db, files.filter((file) => file < "028"));
+    db.exec(`
+      insert into users (id, email, name, role) values ('u1', 'a@example.com', 'A', 'developer');
+      insert into capabilities (id, label_ja, label_en) values ('ticket.manage', 'x', 'x'), ('ticket.create', 'x', 'x');
+      insert into roles (id, label_ja, label_en, customized) values ('desk', 'x', 'x', 1);
+      update roles set customized = 1 where id = 'ospo';
+      insert into role_capabilities (role_id, capability_id) values ('desk', 'ticket.manage'), ('ospo', 'ticket.create');
+      insert into user_capabilities (user_id, capability_id, expires_at) values ('u1', 'ticket.manage', '2027-01-01T00:00:00.000Z');
+    `);
+    await apply(db, files.filter((file) => file >= "028"));
+    const roles = db.prepare("select role_id from role_capabilities where capability_id = 'ticket.read.all'").all();
+    assert.deepEqual(roles.map((row) => row.role_id), ["desk"]);
+    const users = db.prepare("select user_id, expires_at from user_capabilities where capability_id = 'ticket.read.all'").all();
+    assert.deepEqual(users.map((row) => [row.user_id, row.expires_at]), [["u1", "2027-01-01T00:00:00.000Z"]]);
+  } finally {
+    db.close();
+  }
+});

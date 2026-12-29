@@ -55,6 +55,8 @@ export type TicketView = {
   convertedToId: string | null;
   targetUrl: string | null;
   isReport: boolean;
+  /** The reader handles inquiries but may not read community reports. */
+  contentHidden: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -104,6 +106,7 @@ function view(row: TicketRow): TicketView {
     convertedToId: row.converted_to_id,
     targetUrl: targetUrl(row.converted_to_type, row.converted_to_id),
     isReport: Boolean(row.is_report),
+    contentHidden: false,
     createdAt: asIso(row.created_at),
     updatedAt: asIso(row.updated_at),
   };
@@ -117,11 +120,22 @@ function targetUrl(type: string | null, id: string | null): string | null {
   return null;
 }
 
-function visible(actor: Actor, row: TicketRow): boolean {
+function readsReport(actor: Actor, row: TicketRow): boolean {
+  if (can(actor, "community.reports.read")) return true;
   const mine = can(actor, "ticket.read.own") && actor.id === row.requester_id;
-  if (!row.is_report) return mine || can(actor, "ticket.manage");
-  const readsReportedPost = featureEnabled("community") && can(actor, "community.read");
-  return (mine && readsReportedPost) || can(actor, "community.reports.read");
+  return mine && featureEnabled("community") && can(actor, "community.read");
+}
+
+function visible(actor: Actor, row: TicketRow): boolean {
+  if (can(actor, "ticket.manage")) return true;
+  if (row.is_report) return readsReport(actor, row);
+  return can(actor, "ticket.read.all") || (can(actor, "ticket.read.own") && actor.id === row.requester_id);
+}
+
+/** Who handles inquiries learns that a report waits, but not what it says or who sent it. */
+function viewFor(actor: Actor, row: TicketRow): TicketView {
+  if (!row.is_report || readsReport(actor, row)) return view(row);
+  return { ...view(row), body: "", requesterId: "", requesterName: "", relatedRepoUrl: "", assigneeId: null, assigneeName: "", answer: "", contentHidden: true };
 }
 
 async function requireTicketHandler(actor: Actor, id: string): Promise<TicketRow> {
@@ -141,7 +155,7 @@ async function requireVisible(actor: Actor, id: string): Promise<TicketRow> {
 export async function listTickets(actor: Actor, status?: string): Promise<TicketView[]> {
   const params: unknown[] = [];
   const where: string[] = [];
-  if (!can(actor, "ticket.manage") && !can(actor, "community.reports.read")) {
+  if (!can(actor, "ticket.manage") && !can(actor, "ticket.read.all") && !can(actor, "community.reports.read")) {
     if (!can(actor, "ticket.read.own")) return [];
     params.push(actor.id);
     where.push(`t.requester_id = $${params.length}`);
@@ -152,11 +166,11 @@ export async function listTickets(actor: Actor, status?: string): Promise<Ticket
   }
   const clause = where.length ? `where ${where.join(" and ")}` : "";
   const rows = await sql<TicketRow>(`${SELECT} ${clause} order by t.created_at desc`, params);
-  return rows.filter((row) => visible(actor, row)).map(view);
+  return rows.filter((row) => visible(actor, row)).map((row) => viewFor(actor, row));
 }
 
 export async function getTicket(actor: Actor, id: string): Promise<TicketView> {
-  return view(await requireVisible(actor, id));
+  return viewFor(actor, await requireVisible(actor, id));
 }
 
 export async function createTicket(input: {

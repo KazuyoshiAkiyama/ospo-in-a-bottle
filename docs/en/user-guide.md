@@ -104,11 +104,11 @@ You can fix and resubmit a request that was returned. A prohibited project shows
 2. Enter the title, summary, and body. In the library, also choose a category.
 3. To continue later, press **Save draft**. When the article is ready, press **Ask to publish**.
 
-Only you and the users who have permission to edit or publish articles can see your draft. With the standard roles, those users are the OSPO and administrators. Your drafts are under **My articles**. If an article is returned, fix it and ask again. Only users who have permission to edit articles by others can edit a published article.
+Only you and the users who have permission to edit or publish articles can see your draft. With the standard roles, those users are the OSPO and administrators. Your drafts are under **My articles**. If an article is returned, fix it and ask again. If you edit an article after you asked to publish it, press **Ask to publish** again. Only users who have permission to edit articles by others can edit a published article.
 
 ### Receive blog posts by email
 
-Open **Account** at the top of the screen and turn on **Email me new blog posts**. It is off by default. To stop the emails, turn it off on the same screen or open the **Unsubscribe** link in an email. The link works without signing in.
+Open **Account** at the top of the screen and turn on **Email me new blog posts**. It is off by default. To stop the emails, turn it off on the same screen. You can also open the **Unsubscribe** link in an email and press **Unsubscribe**. The emails do not stop until you press the button. You do not need to sign in.
 
 ## Community
 
@@ -122,7 +122,7 @@ In **Community**, users talk to each other in short posts and replies.
 
 You receive a notice when someone replies to your thread or your reply. Press **Mute notifications** to stop the notices for one thread. You cannot reply to a locked thread.
 
-To report an inappropriate post, press **Report** and enter the reason. The report is added to **Inquiries**. Only you and the users who have permission to view community reports can see it.
+To report an inappropriate post, press **Report** and enter the reason. The report is added to **Inquiries**. Only you and the users who have permission to view community reports can read it.
 
 ## Decide approvals
 
@@ -148,7 +148,7 @@ For each area, choose **Read**, **Create**, or both. The form offers only the pe
 | Requests | Search your own requests, and open the requests you may see | Request drafts |
 | Projects | Projects you may see | None |
 | Training | Your training | None |
-| Inquiries | Your inquiries | Inquiries |
+| Inquiries | Your inquiries. With permission to view all inquiries, everyone's inquiries, except community reports from other people | Inquiries |
 | Events | Events | None |
 | CFP | None | Read, create, and update your CFP drafts |
 | Blog | Published posts | Post drafts |

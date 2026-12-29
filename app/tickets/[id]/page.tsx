@@ -33,7 +33,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         <p className="meta">
           <span>{ticketStatusLabel(ticket.status, locale)}</span>
           <span>{loadInquiryCategories().find((item) => item.id === ticket.category)?.label[locale] ?? ticket.category}</span>
-          <span>{ticket.requesterName}</span>
+          {ticket.requesterName ? <span>{ticket.requesterName}</span> : null}
           {ticket.assigneeName ? (
             <span>
               {m.assignee} {ticket.assigneeName}
@@ -41,7 +41,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           ) : null}
         </p>
         <section className="card" style={{ marginTop: 16 }}>
-          <p>{ticket.body}</p>
+          <p>{ticket.contentHidden ? m.ticketReportHidden : ticket.body}</p>
           {ticket.relatedRepoUrl ? <p className="muted">{ticket.relatedRepoUrl}</p> : null}
           {ticket.answer ? (
             <>

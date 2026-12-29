@@ -13,6 +13,7 @@ import {
   replyCommunityPost,
   reportCommunityPost,
 } from "../src/server/community";
+import { recipientsFor } from "../src/plugins/notifier/smtp";
 import { sql } from "../src/server/db";
 import { listNotices } from "../src/server/notices";
 import { assignTicket, convertTicket, getTicket, listTickets } from "../src/server/tickets";
@@ -95,23 +96,6 @@ test("報告は OSPO に1件だけ知らされ、件数は報告を見る権限�
   assert.equal((await getCommunityThread(only("sato", "community.read", "community.moderate"), id)).root.reportCount, 0);
 });
 
-test("報告の問い合わせは、問い合わせ対応の権限だけでは見えず、操作もできない", async () => {
-  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
-  const { ticketId } = await reportCommunityPost(actorOf("suzuki"), id, "宣伝です");
-  const desk = only("takahashi", "ticket.manage");
-  assert.equal((await listTickets(desk)).length, 0);
-  await assert.rejects(getTicket(desk, ticketId), { status: 404 });
-  await assert.rejects(assignTicket({ actor: desk, ticketId }), { status: 404 });
-
-  const reader = only("takahashi", "community.reports.read");
-  assert.deepEqual((await listTickets(reader)).map((item) => item.id), [ticketId]);
-  await assert.rejects(assignTicket({ actor: reader, ticketId }), refused);
-
-  assert.equal((await getTicket(actorOf("suzuki"), ticketId)).id, ticketId);
-  await assert.rejects(getTicket(actorOf("tanaka"), ticketId), { status: 404 });
-  assert.equal((await assignTicket({ actor: actorOf("sato"), ticketId })).status, "in_progress");
-});
-
 test("非表示のスレッドの返信は、番号を知っていても読めず、直せず、反応も報告もできない", async () => {
   const { id } = await createCommunityPost(actorOf("tanaka"), { body: "本文" });
   const reply = await replyCommunityPost(actorOf("tanaka"), { threadId: id, body: "返信の本文" });
@@ -169,4 +153,49 @@ test("機能を切ると、すべての操作が 404 になる", async () => {
   await assert.rejects(listCommunityTimeline(actorOf("sato")), { status: 404 });
   await assert.rejects(getCommunityThread(actorOf("sato"), id), { status: 404 });
   await assert.rejects(moderateCommunityPost(actorOf("sato"), id, "hide"), { status: 404 });
+});
+
+test("通知には投稿の本文を入れない", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "ひみつの本文 @suzuki" });
+  await replyCommunityPost(actorOf("suzuki"), { threadId: id, body: "ひみつの返信" });
+  await editCommunityPost(actorOf("tanaka"), id, { body: "ひみつの本文 @suzuki @takahashi" });
+  await reportCommunityPost(actorOf("suzuki"), id, "ひみつの理由");
+  const notices = await sql<{ body: string }>("select body from notifications");
+  assert.equal(notices.length, 4);
+  assert.equal(notices.some((item) => item.body.includes("ひみつ")), false);
+});
+
+test("コミュニティの報告は、管理者にも一度だけ通知され、メールの宛先にも入る", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "x" });
+  const { ticketId } = await reportCommunityPost(actorOf("suzuki"), id, "理由");
+  for (const key of ["yamada", "sato"] as const) {
+    const notices = (await listNotices(actorOf(key))).filter((item) => item.href === `/tickets/${ticketId}`);
+    assert.equal(notices.length, 1, key);
+  }
+  assert.equal((await listNotices(actorOf("takahashi"))).some((item) => item.href === `/tickets/${ticketId}`), false);
+  const mail = await recipientsFor({ capability: "community.reports.read", title: "x", body: "x" });
+  assert.deepEqual(mail.map((item) => item.email).sort(), [DEMO_USERS.sato.email, DEMO_USERS.yamada.email].sort());
+});
+
+test("問い合わせに対応する権限だけの人には、報告があることだけが分かる", async () => {
+  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "ひみつの本文" });
+  const { ticketId } = await reportCommunityPost(actorOf("suzuki"), id, "ひみつの理由");
+  const handler = only("sato", "ticket.manage");
+  const listed = (await listTickets(handler)).find((item) => item.id === ticketId);
+  const opened = await getTicket(handler, ticketId);
+  for (const ticket of [listed, opened]) {
+    assert.deepEqual([ticket?.isReport, ticket?.contentHidden], [true, true]);
+    const text = JSON.stringify(ticket);
+    for (const secret of ["ひみつ", DEMO_USERS.suzuki.id, DEMO_USERS.suzuki.name]) assert.equal(text.includes(secret), false, secret);
+  }
+  await assert.rejects(assignTicket({ actor: handler, ticketId }), refused);
+  for (const other of [only("sato", "ticket.read.all"), actorOf("tanaka")]) {
+    await assert.rejects(getTicket(other, ticketId), { status: 404 });
+  }
+  const reader = only("takahashi", "community.reports.read");
+  assert.deepEqual((await listTickets(reader)).map((item) => item.id), [ticketId]);
+  await assert.rejects(assignTicket({ actor: reader, ticketId }), refused);
+  assert.equal((await getTicket(actorOf("suzuki"), ticketId)).contentHidden, false);
+  assert.equal((await assignTicket({ actor: actorOf("sato"), ticketId })).status, "in_progress");
+  assert.equal((await getTicket(actorOf("yamada"), ticketId)).body.includes("ひみつの本文"), true);
 });

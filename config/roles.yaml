@@ -57,6 +57,7 @@ roles:
       - training.manage
       - project.manage
       - note.manage
+      - ticket.read.all
       - ticket.manage
       - events.manage
       - events.organizer.read
@@ -109,6 +110,7 @@ roles:
       - qualification.review.ospo
       - ticket.create
       - ticket.read.own
+      - ticket.read.all
       - ticket.manage
       - events.read
       - events.recommend

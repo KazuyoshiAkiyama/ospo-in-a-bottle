@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { actorOf, contribution, fiscalYearNow, resetDb } from "./helpers";
-import { createCommunityPost, moderateCommunityPost } from "../src/server/community";
+import { createCommunityPost, moderateCommunityPost, reportCommunityPost } from "../src/server/community";
 import { sql } from "../src/server/db";
+import { createTicket } from "../src/server/tickets";
 import { recommendEvent } from "../src/server/events";
 import { featureEnabled, readFeatureFlags } from "../src/server/features";
 import { handleMcpRequest } from "../src/server/mcp/http";
@@ -354,4 +355,25 @@ test("official client: modern and legacy protocol versions both connect", async 
     assert.equal(JSON.stringify(who.structuredContent).includes("Misaki Tanaka"), true);
     await client.close();
   }
+});
+
+test("inquiries: a token reads as many as its owner may read, and never a community report", async () => {
+  const { id } = await createTicket({ actor: actorOf("tanaka"), title: "Question from tanaka", body: "body" });
+  const post = await createCommunityPost(actorOf("tanaka"), { body: "post" });
+  const { ticketId } = await reportCommunityPost(actorOf("suzuki"), post.id, "reason");
+  const seenBy = async (key: Parameters<typeof actorOf>[0], capabilities: Capability[]) => {
+    const { token } = await createOwnToken(actorOf(key), { name: "t", capabilities });
+    const list = await callTool(token, "list_tickets");
+    const one = await callTool(token, "get_ticket", { id });
+    const report = await callTool(token, "get_ticket", { id: ticketId });
+    assert.equal(report.result?.isError, true);
+    const listed = JSON.stringify(list.result?.structuredContent);
+    assert.equal(listed.includes(ticketId), false);
+    assert.equal(listed.includes(id), one.result?.isError !== true);
+    return listed.includes(id);
+  };
+  assert.equal(await seenBy("sato", ["ticket.read.all"]), true);
+  assert.equal(await seenBy("yamada", ["ticket.read.own", "ticket.read.all"]), true);
+  assert.equal(await seenBy("sato", ["ticket.read.own"]), false);
+  await assert.rejects(createOwnToken(actorOf("tanaka"), { name: "t", capabilities: ["ticket.read.all"] }), { status: 400 });
 });

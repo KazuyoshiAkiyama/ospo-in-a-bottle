@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { useLocale, useMessages } from "@/components/locale";
 import { translateError } from "@/src/shared/messages";
-import type { ContentArticle, MailingView } from "@/src/shared/content-model";
+import { changedSinceRequest, type ContentArticle, type MailingView } from "@/src/shared/content-model";
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string }> {
   const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -20,7 +20,7 @@ export function ContentActions({
   mailing,
   mailConfigured,
 }: {
-  article: Pick<ContentArticle, "id" | "kind" | "status" | "reviewState" | "canManageDraft" | "canPublish" | "canMail">;
+  article: Pick<ContentArticle, "id" | "kind" | "status" | "reviewState" | "requestedVersion" | "version" | "canManageDraft" | "canPublish" | "canMail">;
   mailing: MailingView | null;
   mailConfigured: boolean;
 }) {
@@ -46,7 +46,12 @@ export function ContentActions({
     router.refresh();
   }
 
-  const canRequest = canManageDraft && article.reviewState !== "requested";
+  const changed = changedSinceRequest(article);
+  const canRequest = canManageDraft && (article.reviewState !== "requested" || changed);
+  const publish = (sendEmail: boolean) => {
+    if (changed && !window.confirm(m.contentChangedConfirm)) return;
+    void run("publish", { version: article.version, confirmChanged: changed, sendEmail });
+  };
   if (!canPublish && !canMail && !canManageDraft) return null;
 
   return (
@@ -54,16 +59,16 @@ export function ContentActions({
       {canPublish && draft ? (
         canMail ? (
           <span className="content-publish-group" role="group" aria-label={m.contentPublish}>
-            <button className="btn primary" type="button" disabled={pending || !mailConfigured} onClick={() => void run("publish", { sendEmail: true })} title={mailConfigured ? undefined : m.contentMailNotConfigured}>
+            <button className="btn primary" type="button" disabled={pending || !mailConfigured} onClick={() => publish(true)} title={mailConfigured ? undefined : m.contentMailNotConfigured}>
               <Icon name="publish" />
               {m.contentPublishAndMail}
             </button>
-            <button className="btn" type="button" disabled={pending} onClick={() => void run("publish", { sendEmail: false })}>
+            <button className="btn" type="button" disabled={pending} onClick={() => publish(false)}>
               {mailConfigured ? m.contentPublishNoMail : m.contentPublish}
             </button>
           </span>
         ) : (
-          <button className="btn primary" type="button" disabled={pending} onClick={() => void run("publish")}>
+          <button className="btn primary" type="button" disabled={pending} onClick={() => publish(false)}>
             <Icon name="publish" />
             {m.contentPublish}
           </button>
@@ -88,9 +93,9 @@ export function ContentActions({
           {m.contentUnpublish}
         </button>
       ) : null}
-      {canMail && !draft && (!mailing || mailing.status === "skipped") ? (
+      {canMail && !draft && (!mailing || mailing.status === "skipped" || mailing.resendable) ? (
         <button className="btn" type="button" disabled={pending || !mailConfigured} onClick={() => void run("email")} title={mailConfigured ? undefined : m.contentMailNotConfigured}>
-          {m.contentMailSendLater}
+          {mailing?.resendable ? m.contentMailResend : m.contentMailSendLater}
         </button>
       ) : null}
       {canManageDraft ? (
@@ -127,6 +132,8 @@ export function MailingPanel({ mailing, mailConfigured }: { mailing: MailingView
       {mailing.status === "skipped" ? (
         <p className="muted">{mailing.skipReason === "not_configured" || !mailConfigured ? m.contentMailReasonNotConfigured : m.contentMailReasonNotPublished}</p>
       ) : null}
+      {mailing.resendable ? <p>{m.contentMailResendNote}</p> : null}
+      {mailing.uncertain > 0 ? <p className="muted">{m.contentMailUncertain(mailing.uncertain)}</p> : null}
       <dl className="content-mail-counts">
         <div>
           <dt>{m.contentMailSent}</dt>

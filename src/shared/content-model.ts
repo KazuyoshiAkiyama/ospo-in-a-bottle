@@ -23,6 +23,7 @@ export type ContentCard = {
   status: "draft" | "published";
   reviewState: "none" | "requested" | "returned";
   reviewNote: string;
+  requestedVersion: number | null;
   example: boolean;
   version: number;
   publishedAt: string | null;
@@ -37,6 +38,10 @@ export type ContentPermissions = {
 };
 
 export type ContentArticle = ContentCard & ContentPermissions & { bodyMd: string; bodyHtml: string };
+
+export function changedSinceRequest(article: Pick<ContentCard, "status" | "reviewState" | "requestedVersion" | "version">): boolean {
+  return article.status === "draft" && article.reviewState === "requested" && article.requestedVersion !== article.version;
+}
 
 type Held = ReadonlySet<Capability>;
 
@@ -78,6 +83,9 @@ export type MailingView = {
   skipReason: string;
   sent: number;
   failed: number;
+  /** The app stopped while it sent these. They may have arrived. */
+  uncertain: number;
+  resendable: boolean;
   skipped: number;
   pending: number;
 };

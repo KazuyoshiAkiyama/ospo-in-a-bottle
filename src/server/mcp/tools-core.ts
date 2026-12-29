@@ -211,7 +211,7 @@ export function coreTools(): McpToolDefinition[] {
     {
       name: "list_tickets",
       title: "List inquiries",
-      description: `Lists inquiries (tickets) the current user opened. ${DATA_NOTE}`,
+      description: `Lists inquiries (tickets) that the current user and this token may read: the user's own, or all of them with the permission to view all inquiries. Community reports of other people are not included. ${DATA_NOTE}`,
       inputSchema: {
         type: "object",
         properties: {
@@ -222,7 +222,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "read",
-      needsAny: ["ticket.read.own"],
+      needsAny: ["ticket.read.own", "ticket.read.all"],
       handler: async (args, ctx) => {
         const query = str(args, "query");
         const all = (await listTickets(ctx.actor, str(args, "status", 40))).filter(
@@ -238,7 +238,7 @@ export function coreTools(): McpToolDefinition[] {
       description: `Returns one inquiry with its answer, if the current user may see it. ${DATA_NOTE}`,
       inputSchema: { type: "object", properties: idProp("inquiry"), required: ["id"], additionalProperties: false },
       access: "read",
-      needsAny: ["ticket.read.own"],
+      needsAny: ["ticket.read.own", "ticket.read.all"],
       handler: async (args, ctx) => ({ data: await getTicket(ctx.actor, requiredStr(args, "id", 64)), summary: "Inquiry" }),
     },
     {

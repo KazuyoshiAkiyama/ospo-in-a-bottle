@@ -55,12 +55,24 @@ export async function PATCH(request: Request, context: Context) {
 export async function POST(request: Request, context: Context) {
   return withActor(request, async (actor) => {
     const { id } = await context.params;
-    const body = (await request.json().catch(() => null)) as { action?: string; sendEmail?: boolean; note?: string } | null;
+    const body = (await request.json().catch(() => null)) as {
+      action?: string;
+      version?: number;
+      confirmChanged?: boolean;
+      sendEmail?: boolean;
+      note?: string;
+    } | null;
     switch (body?.action) {
       case "request":
         return json({ article: await requestPublication({ actor, id }) });
       case "publish": {
-        const result = await publishArticle({ actor, id, sendEmail: body.sendEmail === true });
+        const result = await publishArticle({
+          actor,
+          id,
+          version: Number(body.version),
+          confirmChanged: body.confirmChanged === true,
+          sendEmail: body.sendEmail === true,
+        });
         const { runDueJobs } = await import("@/src/server/jobs");
         if (result.mailing) await runDueJobs(3);
         return json({ article: result.article, mailing: result.article.canMail ? await mailingForArticle(id) : null });

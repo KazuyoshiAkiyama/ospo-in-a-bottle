@@ -4,13 +4,15 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { assertWritable } from "./applications";
 import { appendAudit } from "./audit";
 import { requireCapability } from "./authorize";
-import { sql, withTransaction } from "./db";
+import { sql, withTransaction, type Queryable } from "./db";
 import { featureEnabled, requireFeature } from "./features";
+import { enqueueJob } from "./jobs";
 import { markdownToText } from "./markdown";
 import { effectiveCapabilities } from "./roles";
 import type { Actor } from "./types";
 import { loadPluginsFile } from "./config";
 import { sendSmtpMail, smtpStatus } from "../plugins/notifier/smtp";
+import type { MailingView } from "../shared/content-model";
 
 export type BlogMailMessage = {
   to: string;
@@ -28,6 +30,9 @@ const smtpTransport: BlogMailTransport = {
     await sendSmtpMail({ to: message.to, subject: message.subject, text: message.text });
   },
 };
+
+/** The app stopped while it sent this message. It may have arrived. */
+const INTERRUPTED = "interrupted";
 
 let transportOverride: BlogMailTransport | null = null;
 
@@ -81,11 +86,21 @@ export async function setBlogSubscription(actor: Actor, optedIn: boolean): Promi
   return { optedIn };
 }
 
+async function subscriberByToken(token: string): Promise<{ user_id: string; opted_in: unknown } | null> {
+  if (!featureEnabled("blog")) return null;
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(token)) return null;
+  const rows = await sql<{ user_id: string; opted_in: unknown }>("select user_id, opted_in from blog_subscriptions where token = $1", [token]);
+  return rows[0] ?? null;
+}
+
+export async function subscriptionByToken(token: string): Promise<"subscribed" | "stopped" | null> {
+  const subscriber = await subscriberByToken(token);
+  if (!subscriber) return null;
+  return Number(subscriber.opted_in) === 1 ? "subscribed" : "stopped";
+}
+
 export async function unsubscribeByToken(token: string): Promise<boolean> {
-  if (!featureEnabled("blog")) return false;
-  if (!/^[A-Za-z0-9_-]{16,80}$/.test(token)) return false;
-  const rows = await sql<{ user_id: string }>("select user_id from blog_subscriptions where token = $1", [token]);
-  const userId = rows[0]?.user_id;
+  const userId = (await subscriberByToken(token))?.user_id;
   if (!userId) return false;
   await withTransaction(async (tx) => {
     await tx.query("update blog_subscriptions set opted_in = 0, updated_at = now() where user_id = $1", [userId]);
@@ -94,14 +109,8 @@ export async function unsubscribeByToken(token: string): Promise<boolean> {
   return true;
 }
 
-export type MailingResult = {
+export type MailingResult = MailingView & {
   id: string;
-  status: string;
-  skipReason: string;
-  sent: number;
-  failed: number;
-  skipped: number;
-  pending: number;
   createdAt: string;
   finishedAt: string | null;
 };
@@ -114,16 +123,20 @@ export async function mailingForArticle(articleId: string): Promise<MailingResul
   const row = rows[0];
   if (!row) return null;
   const counts = await sql<{ status: string; n: number }>(
-    "select status, count(*) as n from blog_mail_deliveries where mailing_id = $1 group by status",
-    [row.id],
+    `select case when status = 'failed' and error = $2 then 'uncertain' else status end as status, count(*) as n
+     from blog_mail_deliveries where mailing_id = $1 group by 1`,
+    [row.id, INTERRUPTED],
   );
   const count = (status: string) => Number(counts.find((item) => item.status === status)?.n ?? 0);
+  const resendable = row.status !== "skipped" && (row.status !== "done" || count("failed") > 0) && !(await hasOpenJob({ query: sql }, row.id));
   return {
     id: row.id,
     status: row.status,
     skipReason: row.skip_reason,
     sent: count("sent"),
     failed: count("failed"),
+    uncertain: count("uncertain"),
+    resendable,
     skipped: count("skipped"),
     pending: count("pending") + count("sending"),
     createdAt: String(row.created_at ?? ""),
@@ -152,10 +165,62 @@ function mailText(article: { title: string; summary: string; body_md: string; sl
   ].join("\n");
 }
 
-async function failInterruptedDeliveries(mailingId: string): Promise<void> {
-  await sql("update blog_mail_deliveries set status = 'failed', error = 'interrupted', updated_at = now() where mailing_id = $1 and status = 'sending'", [
-    mailingId,
-  ]);
+async function hasOpenJob(db: Queryable, mailingId: string): Promise<boolean> {
+  const rows = await db.query<{ id: string }>(
+    "select id from jobs where kind = 'blog-mail' and payload->>'mailingId' = $1 and status in ('queued', 'running') limit 1",
+    [mailingId],
+  );
+  return rows.length > 0;
+}
+
+/**
+ * Queues the first delivery of an article, or the rest of one that failed or stopped. Returns null when nothing is left to send.
+ * People whose delivery was interrupted may have the message already, so they are left out.
+ */
+export async function queueMailing(tx: Queryable, articleId: string, actorId: string): Promise<string | null> {
+  const mailing = (await tx.query<{ id: string; status: string }>("select id, status from blog_mailings where article_id = $1", [articleId]))[0];
+  const id = mailing?.id ?? randomUUID();
+  if (!mailing) {
+    await tx.query("insert into blog_mailings (id, article_id, requested_by, status) values ($1, $2, $3, 'queued')", [id, articleId, actorId]);
+  } else {
+    if (await hasOpenJob(tx, id)) return null;
+    const again = await tx.query<{ id: string }>(
+      `update blog_mail_deliveries set status = 'pending', error = '', updated_at = now()
+       where mailing_id = $1 and status = 'failed' and error <> $2 returning id`,
+      [id, INTERRUPTED],
+    );
+    if (mailing.status === "done" && again.length === 0) return null;
+    await tx.query("update blog_mailings set requested_by = $2, status = 'queued', skip_reason = '', finished_at = null where id = $1", [id, actorId]);
+  }
+  await enqueueJob("blog-mail", { mailingId: id }, tx);
+  return id;
+}
+
+/** The recipients are the subscribers at the first delivery. A later one does not add people. */
+async function startMailing(mailingId: string, articleId: string): Promise<void> {
+  await withTransaction(async (tx) => {
+    await tx.query("update blog_mailings set status = 'sending' where id = $1", [mailingId]);
+    await tx.query("update blog_mail_deliveries set status = 'failed', error = $2, updated_at = now() where mailing_id = $1 and status = 'sending'", [
+      mailingId,
+      INTERRUPTED,
+    ]);
+    const existing = await tx.query<{ id: string }>("select id from blog_mail_deliveries where mailing_id = $1 limit 1", [mailingId]);
+    if (existing[0]) return;
+    const subscribers = await tx.query<{ user_id: string; email: string }>(
+      `select s.user_id, u.email from blog_subscriptions s
+       join users u on u.id = s.user_id
+       where s.opted_in = 1 and u.active = true`,
+    );
+    for (const { user_id, email } of subscribers) {
+      if (!email.includes("@") || email.endsWith(".invalid")) continue;
+      await tx.query("insert into blog_mail_deliveries (id, mailing_id, article_id, user_id, status) values ($1, $2, $3, $4, 'pending')", [
+        randomUUID(),
+        mailingId,
+        articleId,
+        user_id,
+      ]);
+    }
+  });
 }
 
 export async function performBlogMailJob(mailingId: string): Promise<void> {
@@ -177,22 +242,7 @@ export async function performBlogMailJob(mailingId: string): Promise<void> {
   if (!featureEnabled("blog")) return skip("disabled");
   if (!blogMailConfigured()) return skip("not_configured");
 
-  await sql("update blog_mailings set status = 'sending' where id = $1", [mailing.id]);
-  await failInterruptedDeliveries(mailing.id);
-
-  const recipients = await sql<{ user_id: string; email: string; token: string }>(
-    `select s.user_id, u.email, s.token from blog_subscriptions s
-     join users u on u.id = s.user_id
-     where s.opted_in = 1 and u.active = true`,
-  );
-  for (const recipient of recipients) {
-    if (!recipient.email.includes("@") || recipient.email.endsWith(".invalid")) continue;
-    await sql(
-      `insert into blog_mail_deliveries (id, mailing_id, article_id, user_id, status) values ($1, $2, $3, $4, 'pending')
-       on conflict (article_id, user_id) do nothing`,
-      [randomUUID(), mailing.id, article.id, recipient.user_id],
-    );
-  }
+  await startMailing(mailing.id, article.id);
 
   const transport = transportOverride ?? smtpTransport;
   const pending = await sql<{ id: string; user_id: string }>(
@@ -222,11 +272,12 @@ export async function performBlogMailJob(mailingId: string): Promise<void> {
         subject: article.language === "en" ? `[Blog] ${article.title}` : `【ブログ】${article.title}`,
         text: mailText(article, person.token),
       });
-      await sql("update blog_mail_deliveries set status = 'sent', error = '', updated_at = now() where id = $1", [delivery.id]);
     } catch (error) {
       const message = error instanceof Error ? error.message : "send failed";
       await sql("update blog_mail_deliveries set status = 'failed', error = $2, updated_at = now() where id = $1", [delivery.id, message.slice(0, 300)]);
+      continue;
     }
+    await sql("update blog_mail_deliveries set status = 'sent', error = '', updated_at = now() where id = $1", [delivery.id]);
   }
   await sql("update blog_mailings set status = 'done', finished_at = now() where id = $1", [mailing.id]);
 }

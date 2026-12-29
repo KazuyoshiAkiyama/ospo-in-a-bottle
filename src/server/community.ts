@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
 import { safeNotify } from "../plugins";
-import { mentionHandles, plainText } from "../shared/community-markdown";
+import { mentionHandles } from "../shared/community-markdown";
 import { communityAccess } from "../shared/community-access";
 import { assertWritable } from "./applications";
 import { appendAudit } from "./audit";
@@ -432,7 +432,6 @@ async function notifyThread(input: {
   actor: Actor;
   threadId: string;
   recipients: { id: string; kind: "mention" | "reply" }[];
-  excerpt: string;
 }): Promise<void> {
   const seen = new Map<string, "mention" | "reply">();
   for (const recipient of input.recipients) {
@@ -450,7 +449,7 @@ async function notifyThread(input: {
     if (mutedIds.has(userId)) continue;
     if (!(await effectiveCapabilities({ query: sql }, userId)).has("community.read")) continue;
     const title = kind === "mention" ? "コミュニティであなたが呼ばれました" : "コミュニティに返信がありました";
-    const body = `${author}: ${input.excerpt}`;
+    const body = `${author} さんの投稿です。内容はコミュニティで確認できます。`;
     const existing = await sql<{ id: string }>(
       "select id from notifications where user_id = $1 and href = $2 and created_at >= $3 order by created_at desc limit 1",
       [userId, href, since],
@@ -461,11 +460,6 @@ async function notifyThread(input: {
     }
     await safeNotify({ userId, title, body, href });
   }
-}
-
-function excerpt(body: string): string {
-  const text = plainText(body);
-  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 }
 
 export async function createCommunityPost(actor: Actor, input: { body: unknown; tags?: unknown }): Promise<{ id: string; threadId: string }> {
@@ -490,7 +484,7 @@ export async function createCommunityPost(actor: Actor, input: { body: unknown; 
     );
   });
   const mentions = await mentionedUsers(body, actor);
-  await notifyThread({ actor, threadId: id, recipients: mentions.map((user) => ({ id: user.id, kind: "mention" })), excerpt: excerpt(body) });
+  await notifyThread({ actor, threadId: id, recipients: mentions.map((user) => ({ id: user.id, kind: "mention" })) });
   return { id, threadId: id };
 }
 
@@ -531,7 +525,7 @@ export async function replyCommunityPost(
   if (!root.deleted_at && !root.hidden_at) recipients.push({ id: root.author_id, kind: "reply" });
   if (replyTo && !replyTo.deleted_at) recipients.push({ id: replyTo.author_id, kind: "reply" });
   for (const user of await mentionedUsers(body, actor)) recipients.push({ id: user.id, kind: "mention" });
-  await notifyThread({ actor, threadId: root.id, recipients, excerpt: excerpt(body) });
+  await notifyThread({ actor, threadId: root.id, recipients });
   return { id, threadId: root.id };
 }
 
@@ -560,7 +554,7 @@ export async function editCommunityPost(actor: Actor, postId: string, input: { b
   });
   const before = new Set(mentionHandles(row.body));
   const fresh = (await mentionedUsers(body, actor)).filter((user) => !before.has(user.handle));
-  await notifyThread({ actor, threadId: row.thread_id, recipients: fresh.map((user) => ({ id: user.id, kind: "mention" })), excerpt: excerpt(body) });
+  await notifyThread({ actor, threadId: row.thread_id, recipients: fresh.map((user) => ({ id: user.id, kind: "mention" })) });
   return { threadId: row.thread_id };
 }
 
@@ -702,7 +696,7 @@ export async function reportCommunityPost(actor: Actor, postId: string, reason: 
       payload: { threadId: row.thread_id, ticketId },
     });
   });
-  await safeNotify({ capability: "community.reports.read", title: "コミュニティの投稿が報告されました", body: excerpt(row.body), href: `/tickets/${ticketId}` });
+  await safeNotify({ capability: "community.reports.read", title: "コミュニティの投稿が報告されました", body: "内容は問い合わせの画面で確認できます。", href: `/tickets/${ticketId}` });
   return { ticketId };
 }
 

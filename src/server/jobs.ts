@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
-import { sql, withTransaction } from "./db";
+import { sql, withTransaction, type Queryable } from "./db";
 
 export type JobView = {
   id: string;
@@ -67,12 +67,16 @@ async function findOpenJob(kind: string, payload: Record<string, unknown>): Prom
   return null;
 }
 
-export async function enqueueJob(kind: string, payload: Record<string, unknown>): Promise<{ id: string; created: boolean }> {
+export async function enqueueJob(
+  kind: string,
+  payload: Record<string, unknown>,
+  db: Queryable = { query: sql },
+): Promise<{ id: string; created: boolean }> {
   const existing = await findOpenJob(kind, payload);
   if (existing) return { id: existing, created: false };
   const id = randomUUID();
   try {
-    await sql(`insert into jobs (id, kind, payload, status) values ($1, $2, $3::jsonb, 'queued')`, [id, kind, JSON.stringify(payload)]);
+    await db.query(`insert into jobs (id, kind, payload, status) values ($1, $2, $3::jsonb, 'queued')`, [id, kind, JSON.stringify(payload)]);
     return { id, created: true };
   } catch (error) {
     const again = await findOpenJob(kind, payload);

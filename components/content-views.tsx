@@ -7,7 +7,7 @@ import { InfoTip } from "@/components/info-tip";
 import { formatDate } from "@/src/shared/format";
 import { messages, type Messages } from "@/src/shared/messages";
 import type { Locale } from "@/src/shared/locale";
-import { CONTENT_CATEGORIES, contentHref, type ContentArticle, type ContentCard, type ContentKind } from "@/src/shared/content-model";
+import { CONTENT_CATEGORIES, changedSinceRequest, contentHref, type ContentArticle, type ContentCard, type ContentKind } from "@/src/shared/content-model";
 
 export type ContentScope = "published" | "mine" | "drafts";
 
@@ -255,6 +255,7 @@ export function ContentArticleView({
           {m.contentReturned}: {article.reviewNote}
         </p>
       ) : null}
+      {changedSinceRequest(article) ? <p className="banner">{m.contentChanged}</p> : null}
       <div className="article-body" dangerouslySetInnerHTML={{ __html: article.bodyHtml }} />
       {kind === "library" && article.category === "licenses" ? <p className="muted content-legal">{m.contentLegalNote}</p> : null}
       {actions || (article.canEdit && editHref !== "") ? (

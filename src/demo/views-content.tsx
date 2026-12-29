@@ -9,8 +9,8 @@ import { ContentEditor, type EditorTransport } from "@/components/content-editor
 import { ContentArticleView, ContentListView, type ContentScope } from "@/components/content-views";
 import { Icon } from "@/components/icons";
 import { messages, translateError } from "@/src/shared/messages";
-import { articlePermissions, type ContentKind, type MailingView } from "@/src/shared/content-model";
-import { demoArticleHref, demoEditHref, useDemoContent } from "./content-store";
+import { articlePermissions, changedSinceRequest, type ContentKind, type MailingView } from "@/src/shared/content-model";
+import { demoArticleHref, demoEditHref, useDemoContent, type ContentActionInput } from "./content-store";
 import { useDemo } from "./store";
 
 export function DemoContentListView({ kind }: { kind: ContentKind }) {
@@ -59,13 +59,18 @@ function DemoActions({ id, kind }: { id: string; kind: ContentKind }) {
   if (!article) return null;
   const { canPublish, canMail, canManageDraft } = articlePermissions(content.actor.capabilities, content.actor.id, article);
   const draft = article.status === "draft";
-  const run = (action: string, extra: { sendEmail?: boolean; note?: string } = {}) => {
+  const run = (action: string, extra: ContentActionInput = {}) => {
     const result = content.act(id, action, extra);
     if (!result.ok) setMessage(translateError(result.error ?? m.actionFailed, locale));
     else setMessage("");
     if (action === "delete" && result.ok) router.push(`/${kind}`);
   };
-  const canRequest = canManageDraft && article.reviewState !== "requested";
+  const changed = changedSinceRequest(article);
+  const canRequest = canManageDraft && (article.reviewState !== "requested" || changed);
+  const publish = () => {
+    if (changed && !window.confirm(m.contentChangedConfirm)) return;
+    run("publish", { version: article.version, confirmChanged: changed });
+  };
   if (!canPublish && !canMail && !canManageDraft) return null;
   return (
     <>
@@ -76,12 +81,12 @@ function DemoActions({ id, kind }: { id: string; kind: ContentKind }) {
               <Icon name="publish" />
               {m.contentPublishAndMail}
             </button>
-            <button className="btn" type="button" onClick={() => run("publish")}>
+            <button className="btn" type="button" onClick={() => publish()}>
               {m.contentPublish}
             </button>
           </span>
         ) : (
-          <button className="btn primary" type="button" onClick={() => run("publish")}>
+          <button className="btn primary" type="button" onClick={() => publish()}>
             <Icon name="publish" />
             {m.contentPublish}
           </button>

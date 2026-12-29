@@ -13,7 +13,7 @@ export const MCP_AREAS: readonly McpArea[] = [
   },
   { id: "project", read: ["project.read"], write: [] },
   { id: "training", read: ["training.read.own"], write: [] },
-  { id: "ticket", read: ["ticket.read.own"], write: ["ticket.create"] },
+  { id: "ticket", read: ["ticket.read.own", "ticket.read.all"], write: ["ticket.create"] },
   { id: "events", read: ["events.read"], write: [] },
   { id: "cfp", read: [], write: ["cfp.write.own"] },
   { id: "blog", read: ["blog.read"], write: ["blog.write"] },
