@@ -7,7 +7,7 @@ import { AppError } from "./errors";
 import { safeHttpUrl } from "../shared/safe-url";
 import type { Actor, AppType, StoredSettings } from "./types";
 import { DEMO_USERS, PORTAL_ADMIN_NAME, sanitizeDisplayName } from "./users";
-import { hasRole } from "./workflow";
+import { can } from "./authorize";
 
 export type TrainingState = "satisfied" | "missing" | "expired" | "exempt" | "not_required";
 
@@ -40,7 +40,7 @@ export function addMonths(isoDate: string, months: number): string {
 }
 
 export function canRecordTraining(actor: Actor): boolean {
-  return hasRole(actor, "ospo") || hasRole(actor, "admin");
+  return can(actor, "training.manage");
 }
 
 export function trainingRequirement(input: {
@@ -124,6 +124,7 @@ export async function listTraining(actor: Actor): Promise<TrainingRecord[]> {
   const params: unknown[] = [];
   let where = "";
   if (!canRecordTraining(actor)) {
+    if (!can(actor, "training.read.own")) return [];
     params.push(actor.id);
     where = "where t.user_id = $1";
   }

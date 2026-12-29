@@ -8,7 +8,7 @@ import { getSettings } from "./settings";
 import { tokyoToday } from "./training";
 import type { Actor } from "./types";
 import { safeHttpUrl } from "../shared/safe-url";
-import { hasRole } from "./workflow";
+import { can } from "./authorize";
 
 export type AccountInput = {
   platform?: string;
@@ -179,7 +179,7 @@ export async function updateQualificationProfile(input: {
     );
     const row = rows[0];
     if (!row) throw new AppError("資格が見つかりません", 404, "not_found");
-    const staff = hasRole(input.actor, "ospo") || hasRole(input.actor, "admin");
+    const staff = can(input.actor, "qualification.review.ospo");
     const owner = input.actor.id === row.developer_id && (row.status === "draft" || row.status === "returned");
     if (!staff && !owner) throw new AppError("この資格は編集できません", 403, "forbidden");
     if (Number(row.lock_version) !== input.lockVersion) {

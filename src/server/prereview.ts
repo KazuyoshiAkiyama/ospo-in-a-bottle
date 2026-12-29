@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
 import { appendAudit } from "./audit";
+import { can, requireCapability } from "./authorize";
 import { createApplication } from "./applications";
 import { loadAllWorkflows, type WorkflowFile } from "./config";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
@@ -16,7 +17,7 @@ import { addMonths, assertCourseRecord, tokyoToday } from "./training";
 import type { Actor, Policy, StoredSettings, WorkflowAction } from "./types";
 import { actorOf, defaultManagerId, findUserById, isPortalOperator, sanitizeDisplayName } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
-import { actorAllows, availableTransitions, findTransition, hasRole, selfApproval, SELF_APPROVAL_WARNING } from "./workflow";
+import { actorAllows, availableTransitions, findTransition, selfApproval, SELF_APPROVAL_WARNING } from "./workflow";
 
 function safeChangeUrl(value: string | undefined): string {
   const raw = (value ?? "").trim();
@@ -204,10 +205,6 @@ function asDate(value: unknown): string | null {
   return text.slice(0, 10);
 }
 
-function isOspo(actor: Actor): boolean {
-  return hasRole(actor, "ospo") || hasRole(actor, "admin");
-}
-
 function assertUuid(id: string): void {
   if (!UUID_RE.test(id)) throw new AppError("対象が見つかりません", 404, "not_found");
 }
@@ -342,12 +339,9 @@ function noteView(row: NoteRow): NoteView {
 
 const PROJECT_COLUMNS = `id, name, repo_url, tier, conditions, prohibition_reason, status, expires_at, rereview_reason, decided_at, requested_by`;
 
-function canRegisterProject(actor: Actor): boolean {
-  return hasRole(actor, "developer") || isOspo(actor);
-}
-
 function canSeeProject(actor: Actor, row: { status: string; requested_by: string | null }, effectiveStatus: string): boolean {
-  if (isOspo(actor)) return true;
+  if (can(actor, "project.manage")) return true;
+  if (!can(actor, "project.read")) return false;
   if (effectiveStatus === "approved" || effectiveStatus === "rereview") return true;
   return row.status === "candidate" && row.requested_by === actor.id;
 }
@@ -358,7 +352,7 @@ export async function registerProject(input: {
   repoUrl: string;
   conditions?: string;
 }): Promise<{ id: string }> {
-  if (!canRegisterProject(input.actor)) throw new AppError("プロジェクトを登録申請できるのは申請者です", 403, "forbidden");
+  requireCapability(input.actor, "project.create", "プロジェクトを登録申請できるのは申請者です");
   const name = input.name.trim();
   const repoUrl = normalizeRepoUrl(input.repoUrl);
   if (!name || name.length > 120) throw new AppError("プロジェクト名を入力してください", 400, "validation");
@@ -388,7 +382,7 @@ export async function registerProject(input: {
     }
     throw error;
   }
-  if (!isOspo(input.actor)) {
+  if (!can(input.actor, "project.manage")) {
     await safeNotify({
       capability: "project.manage",
       title: "プロジェクト登録の申請",
@@ -406,7 +400,7 @@ export async function decideProjectTier(input: {
   conditions?: string;
   prohibitionReason?: string;
 }): Promise<ProjectView> {
-  if (!isOspo(input.actor)) throw new AppError("ティアを確定できるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "project.manage", "ティアを確定できるのは OSPO です");
   if (!TIERS.includes(input.tier)) throw new AppError("ティアが不正です", 400, "validation");
   const reason = (input.prohibitionReason ?? "").trim();
   if (input.tier === "prohibited" && !reason) throw new AppError("禁止の理由を記入してください", 400, "validation");
@@ -440,7 +434,7 @@ export async function decideProjectTier(input: {
 }
 
 export async function markProjectForRereview(input: { actor: Actor; projectId: string; reason: string }): Promise<ProjectView> {
-  if (!isOspo(input.actor)) throw new AppError("再審査にできるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "project.manage", "再審査にできるのは OSPO です");
   const reason = input.reason.trim();
   if (!reason) throw new AppError("再審査の理由を記入してください", 400, "comment_required");
   const today = tokyoToday();
@@ -471,7 +465,7 @@ export async function markProjectForRereview(input: { actor: Actor; projectId: s
 }
 
 export async function excludeProject(input: { actor: Actor; projectId: string }): Promise<ProjectView> {
-  if (!isOspo(input.actor)) throw new AppError("一覧から外せるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "project.manage", "一覧から外せるのは OSPO です");
   const today = tokyoToday();
   return withTransaction(async (tx) => {
     const rows = await tx.query<ProjectRow>(
@@ -496,7 +490,7 @@ export async function excludeProject(input: { actor: Actor; projectId: string })
 
 export async function listProjects(actor: Actor): Promise<ProjectView[]> {
   const today = tokyoToday();
-  const where = isOspo(actor) ? "" : "where status <> 'excluded'";
+  const where = can(actor, "project.manage") ? "" : "where status <> 'excluded'";
   const rows = await sql<ProjectRow>(`select ${PROJECT_COLUMNS} from projects ${where} order by name`);
   const { latestInsights } = await import("./insight");
   const insights = await latestInsights();
@@ -532,8 +526,12 @@ const QUALIFICATION_SELECT = `q.id, q.developer_id, du.name as developer_name, q
   q.status, q.expires_at, q.granted_at, q.note, q.conflict_of_interest, q.cla_signing_authority,
   q.account_usage_confirmed, q.lock_version, q.renewed_from, q.scopes, q.review_notes, gu.name as approver_name`;
 
+function canSeeAllQualifications(actor: Actor): boolean {
+  return can(actor, "qualification.review.ospo") || can(actor, "qualification.review.manager.any");
+}
+
 function canSeeQualification(actor: Actor, row: { developer_id: string; manager_id: string }): boolean {
-  if (isOspo(actor)) return true;
+  if (canSeeAllQualifications(actor)) return true;
   return actor.id === row.developer_id || actor.id === row.manager_id;
 }
 
@@ -541,7 +539,7 @@ export async function listQualifications(actor: Actor): Promise<QualificationVie
   const today = tokyoToday();
   const params: unknown[] = [];
   let where = "";
-  if (!isOspo(actor)) {
+  if (!canSeeAllQualifications(actor)) {
     params.push(actor.id);
     where = "where q.developer_id = $1 or q.manager_id = $1";
   }
@@ -633,9 +631,7 @@ export async function applyQualification(input: {
   scopes?: unknown;
   accounts?: unknown;
 }): Promise<{ id: string; status: string; lockVersion: number; warning: string | null }> {
-  if (!hasRole(input.actor, "developer") && !hasRole(input.actor, "admin")) {
-    throw new AppError("資格を申請できるのは申請者です", 403, "forbidden");
-  }
+  requireCapability(input.actor, "qualification.apply", "資格を申請できるのは申請者です");
   const settings = await getSettings();
   const managerId = input.actor.managerId ?? (await defaultManagerId());
   const id = randomUUID();
@@ -690,6 +686,7 @@ export async function renewQualification(input: {
   actor: Actor;
   qualificationId: string;
 }): Promise<{ id: string; status: string; lockVersion: number }> {
+  requireCapability(input.actor, "qualification.apply", "資格を申請できるのは申請者です");
   assertUuid(input.qualificationId);
   const settings = await getSettings();
   const today = tokyoToday();
@@ -939,9 +936,7 @@ export async function submitContributionNote(input: {
   changeUrl?: string;
   changeCategory?: string;
 }): Promise<NoteView> {
-  if (!hasRole(input.actor, "developer") && !hasRole(input.actor, "admin")) {
-    throw new AppError("届け出を作成できるのは申請者です", 403, "forbidden");
-  }
+  requireCapability(input.actor, "note.create", "届け出を作成できるのは申請者です");
   assertUuid(input.projectId);
   const content = input.content.trim();
   if (!content || content.length > 4000) throw new AppError("内容を入力してください", 400, "validation");
@@ -1042,14 +1037,14 @@ const NOTE_SELECT = `select n.id, n.developer_id, du.name as developer_name, n.p
   join projects p on p.id = n.project_id`;
 
 function canSeeNote(actor: Actor, developerId: string): boolean {
-  if (isOspo(actor)) return true;
+  if (can(actor, "note.manage")) return true;
   return actor.id === developerId;
 }
 
 export async function listNotes(actor: Actor): Promise<NoteView[]> {
   const params: unknown[] = [];
   let where = "";
-  if (!isOspo(actor)) {
+  if (!can(actor, "note.manage")) {
     params.push(actor.id);
     where = "where n.developer_id = $1";
   }
@@ -1066,12 +1061,12 @@ export async function getNote(actor: Actor, id: string): Promise<NoteView> {
 }
 
 export async function recordContributionNote(input: { actor: Actor; noteId: string; lockVersion: number }): Promise<NoteView> {
-  if (!isOspo(input.actor)) throw new AppError("記録できるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "note.manage", "記録できるのは OSPO です");
   return changeNote(input, "recorded");
 }
 
 export async function convertContributionNote(input: { actor: Actor; noteId: string; lockVersion: number }): Promise<NoteView> {
-  if (!isOspo(input.actor)) throw new AppError("通常申請へ切り替えられるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "note.manage", "通常申請へ切り替えられるのは OSPO です");
   assertUuid(input.noteId);
   const existing = await sql<NoteRow>(`${NOTE_SELECT} where n.id = $1`, [input.noteId]);
   const row = existing[0];

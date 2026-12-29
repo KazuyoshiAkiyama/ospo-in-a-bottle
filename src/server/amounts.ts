@@ -10,7 +10,7 @@ import { isFiscalYearLocked } from "./fiscal";
 import { getSettings } from "./settings";
 import { assertWritable } from "./applications";
 import type { Actor } from "./types";
-import { hasRole } from "./workflow";
+import { can } from "./authorize";
 
 export type AmountItem = {
   id: string;
@@ -43,11 +43,11 @@ const MAX_BYTES = 1_000_000;
 const MAX_ROWS = 5000;
 
 export function canWriteAmounts(actor: Actor): boolean {
-  return hasRole(actor, "ospo") || hasRole(actor, "admin");
+  return can(actor, "amounts.manage");
 }
 
 export function canViewAmounts(actor: Actor): boolean {
-  return canWriteAmounts(actor);
+  return can(actor, "amounts.read");
 }
 
 function assertAmountsAccess(actor: Actor): void {

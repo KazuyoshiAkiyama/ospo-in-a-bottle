@@ -10,7 +10,7 @@ import { getSettings } from "./settings";
 import type { Actor, AppType } from "./types";
 import { actorOf, sanitizeDisplayName } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
-import { hasRole } from "./workflow";
+import { can, requireCapability } from "./authorize";
 import { safeNotify } from "../plugins";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,10 +60,6 @@ const SELECT = `select e.id, e.title, e.url, e.starts_on, e.ends_on, e.location,
   from events e
   left join users ru on ru.id = e.recommended_by`;
 
-function isOspo(actor: Actor): boolean {
-  return hasRole(actor, "ospo") || hasRole(actor, "admin");
-}
-
 function asDate(value: unknown): string {
   if (!value) return "";
   if (value instanceof Date) return value.toISOString().slice(0, 10);
@@ -103,10 +99,11 @@ function optionalDate(value: string | undefined): string | null {
 }
 
 export async function listEvents(actor: Actor): Promise<EventView[]> {
-  if (isOspo(actor)) {
+  if (can(actor, "events.organizer.read")) {
     const rows = await sql<EventRow>(`${SELECT} order by e.created_at desc limit 200`);
     return rows.map(view);
   }
+  if (!can(actor, "events.read")) return [];
   const rows = await sql<EventRow>(
     `${SELECT} where e.status = 'published' or e.recommended_by = $1 order by e.created_at desc limit 200`,
     [actor.id],
@@ -119,7 +116,8 @@ export async function getEvent(actor: Actor, id: string): Promise<EventView> {
   const rows = await sql<EventRow>(`${SELECT} where e.id = $1`, [id]);
   const row = rows[0];
   if (!row) throw new AppError("イベントが見つかりません", 404, "not_found");
-  if (!isOspo(actor) && row.status !== "published" && row.recommended_by !== actor.id) {
+  const open = row.status === "published" || row.recommended_by === actor.id;
+  if (!can(actor, "events.organizer.read") && !(open && can(actor, "events.read"))) {
     throw new AppError("このイベントを見る権限がありません", 403, "forbidden");
   }
   return view(row);
@@ -135,12 +133,13 @@ export async function recommendEvent(input: {
   organizer?: string;
   cfpDeadline?: string;
 }): Promise<{ id: string }> {
+  requireCapability(input.actor, "events.recommend", "イベントの登録を申請する権限がありません");
   const title = input.title.trim();
   if (!title) throw new AppError("イベント名を入力してください", 400, "validation");
   const settings = await getSettings();
   const year = currentFiscalYear(new Date(), settings.fiscalYearStartMonth);
   const id = randomUUID();
-  const published = isOspo(input.actor);
+  const published = can(input.actor, "events.manage");
   await withTransaction(async (tx) => {
     await tx.query(
       `insert into events (
@@ -204,17 +203,17 @@ async function changeEvent(
 }
 
 export async function publishEvent(input: { actor: Actor; eventId: string }): Promise<void> {
-  if (!isOspo(input.actor)) throw new AppError("登録できるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "events.manage", "登録できるのは OSPO です");
   await withTransaction((tx) => changeEvent(tx, { id: input.eventId, from: ["candidate"], to: "published", actor: input.actor, action: "publish" }));
 }
 
 export async function rejectEvent(input: { actor: Actor; eventId: string }): Promise<void> {
-  if (!isOspo(input.actor)) throw new AppError("不採用にできるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "events.manage", "不採用にできるのは OSPO です");
   await withTransaction((tx) => changeEvent(tx, { id: input.eventId, from: ["candidate"], to: "rejected", actor: input.actor, action: "reject" }));
 }
 
 export async function archiveEvent(input: { actor: Actor; eventId: string }): Promise<void> {
-  if (!isOspo(input.actor)) throw new AppError("終了できるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "events.manage", "終了できるのは OSPO です");
   await withTransaction((tx) => changeEvent(tx, { id: input.eventId, from: ["published"], to: "archived", actor: input.actor, action: "archive" }));
 }
 

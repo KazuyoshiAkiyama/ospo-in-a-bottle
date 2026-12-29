@@ -7,6 +7,7 @@ import ExcelJS from "exceljs";
 import PizZip from "pizzip";
 import { loadExportTemplate, type ExportColumn } from "./config";
 import { sql } from "./db";
+import { requireCapability } from "./authorize";
 import { AppError } from "./errors";
 import { displayValue } from "./forms";
 import { textOf } from "../shared/text";
@@ -14,7 +15,7 @@ import { formatDateTime, fiscalYearLabel } from "../shared/format";
 import { ACTION_LABEL, ROLE_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
 import type { Actor, FormSnapshot, Policy } from "./types";
 import { sanitizeDisplayName } from "./users";
-import { hasRole, routeSummary } from "./workflow";
+import { routeSummary } from "./workflow";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -64,9 +65,7 @@ type ExportRow = {
 };
 
 export function assertCanExport(actor: Actor): void {
-  if (!hasRole(actor, "ospo") && !hasRole(actor, "admin")) {
-    throw new AppError("書き出せるのは OSPO と管理者です", 403, "forbidden");
-  }
+  requireCapability(actor, "export.run", "書き出せるのは OSPO と管理者です");
 }
 
 function parseJson<T>(value: unknown): T {

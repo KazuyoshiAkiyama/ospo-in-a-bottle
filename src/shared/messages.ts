@@ -1279,6 +1279,8 @@ const ERROR_EN: Record<string, string> = {
   "上長が見つかりません": "Manager not found",
   "自分の管理権限は外せません": "You cannot remove your own administration permissions",
   "権限を管理できる利用者がいなくなる変更はできません": "This change would leave no one who can manage permissions",
+  "イベントの申請を作成する権限がありません": "You do not have permission to request event attendance, talks, or sponsorship",
+  "イベントの登録を申請する権限がありません": "You do not have permission to request event registration",
   "ロールを変える権限がありません": "You do not have permission to change roles",
   "ロールを1つ以上選んでください": "Choose at least one role",
   "利用者を切り替えている間は、権限を変えられません": "You cannot change permissions while you are acting as another user",

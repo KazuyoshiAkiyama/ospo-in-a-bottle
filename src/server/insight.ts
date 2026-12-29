@@ -16,7 +16,7 @@ import { recordDomainEvent } from "./domain-events";
 import { AppError } from "./errors";
 import { enqueueJob, type JobView } from "./jobs";
 import type { Actor } from "./types";
-import { hasRole } from "./workflow";
+import { requireCapability } from "./authorize";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -360,9 +360,7 @@ export async function requestInsightRefresh(input: { actor: Actor; projectId: st
   if (input.actor.stage === "preview") {
     throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
   }
-  if (!hasRole(input.actor, "ospo") && !hasRole(input.actor, "admin")) {
-    throw new AppError("指標を更新できるのは OSPO と管理者です", 403, "forbidden");
-  }
+  requireCapability(input.actor, "insight.manage", "指標を更新できるのは OSPO と管理者です");
   if (!UUID_RE.test(input.projectId)) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
   const job = await enqueueJob("project-insight", { projectId: input.projectId, manual: true });
   if (!job.created) {

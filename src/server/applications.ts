@@ -6,6 +6,7 @@ import { textOf } from "../shared/text";
 import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
 import { appendAudit } from "./audit";
+import { can, requireCapability } from "./authorize";
 import { loadForm, loadWorkflow, parseWorkflow, type WorkflowFile } from "./config";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
@@ -19,7 +20,6 @@ import {
   actorAllows,
   availableTransitions,
   findTransition,
-  hasRole,
   routeSteps,
   routeSummary,
   selfApproval,
@@ -30,7 +30,7 @@ import {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function canCreate(actor: Actor): boolean {
-  return hasRole(actor, "developer") || hasRole(actor, "admin");
+  return can(actor, "application.create");
 }
 
 export function assertWritable(actor: Actor): void {
@@ -153,11 +153,13 @@ export async function planApplicationDraft(input: {
   const applicant = input.applicant ?? input.actor;
   const onBehalf = applicant.id !== input.actor.id;
   if (onBehalf) {
-    if (!hasRole(input.actor, "ospo") && !hasRole(input.actor, "admin")) {
+    if (!can(input.actor, "application.create.on_behalf")) {
       throw new AppError("申請を作成できるのは申請者と管理者です", 403, "forbidden");
     }
   } else if (!canCreate(input.actor)) {
     throw new AppError("申請を作成できるのは申請者と管理者です", 403, "forbidden");
+  } else if (input.type !== "contribution" && input.type !== "publication") {
+    requireCapability(input.actor, "events.apply", "イベントの申請を作成する権限がありません");
   }
   if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");
   const settings = await getSettings();
@@ -352,17 +354,18 @@ export async function listApplications(actor: Actor, filters: Filters = {}): Pro
 export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
   const params: unknown[] = [];
   const parts: string[] = [];
-  if (hasRole(actor, "developer")) {
+  if (can(actor, "application.read.own")) {
     params.push(actor.id);
     parts.push(`a.applicant_id = $${params.length} and a.status in ('draft', 'returned')`);
   }
-  if (hasRole(actor, "manager")) {
+  if (can(actor, "application.approve.manager.any")) {
+    parts.push(`a.status = 'manager_review'`);
+  } else if (can(actor, "application.approve.manager")) {
     params.push(actor.id);
     parts.push(`a.manager_id = $${params.length} and a.status = 'manager_review'`);
   }
-  if (hasRole(actor, "ospo")) parts.push(`a.status = 'ospo_review'`);
-  if (hasRole(actor, "legal")) parts.push(`a.status = 'legal_review'`);
-  if (hasRole(actor, "admin")) parts.push(`a.status in ('manager_review', 'ospo_review', 'legal_review')`);
+  if (can(actor, "application.approve.ospo")) parts.push(`a.status = 'ospo_review'`);
+  if (can(actor, "application.approve.legal")) parts.push(`a.status = 'legal_review'`);
   if (parts.length === 0) return [];
   return queryList(parts.map((part) => `(${part})`).join(" or "), params);
 }
@@ -621,19 +624,18 @@ function conflict(): never {
 }
 
 function canView(actor: Actor, row: { applicant_id: string; manager_id: string }): boolean {
-  if (hasRole(actor, "ospo") || hasRole(actor, "legal") || hasRole(actor, "admin")) return true;
-  if (hasRole(actor, "developer") && actor.id === row.applicant_id) return true;
-  if (hasRole(actor, "manager") && (actor.id === row.applicant_id || actor.id === row.manager_id)) return true;
-  return false;
+  if (can(actor, "application.read.all")) return true;
+  if (can(actor, "application.read.own") && actor.id === row.applicant_id) return true;
+  return can(actor, "application.read.team") && actor.id === row.manager_id;
 }
 
 function scopeClause(actor: Actor, params: unknown[]): string {
-  if (hasRole(actor, "ospo") || hasRole(actor, "legal") || hasRole(actor, "admin")) return "true";
+  if (can(actor, "application.read.all")) return "true";
   params.push(actor.id);
   const mark = `$${params.length}`;
   const parts: string[] = [];
-  if (hasRole(actor, "developer")) parts.push(`a.applicant_id = ${mark}`);
-  if (hasRole(actor, "manager")) parts.push(`a.applicant_id = ${mark} or a.manager_id = ${mark}`);
+  if (can(actor, "application.read.own")) parts.push(`a.applicant_id = ${mark}`);
+  if (can(actor, "application.read.team")) parts.push(`a.manager_id = ${mark}`);
   if (parts.length === 0) return "false";
   return parts.map((part) => `(${part})`).join(" or ");
 }

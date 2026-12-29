@@ -9,7 +9,7 @@ import { AppError } from "./errors";
 import type { Actor } from "./types";
 import { actorOf, sanitizeDisplayName } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
-import { hasRole } from "./workflow";
+import { can, requireCapability } from "./authorize";
 
 function safeRelatedUrl(value: string | undefined): string {
   const raw = (value ?? "").trim();
@@ -82,14 +82,6 @@ const SELECT = `select t.id, t.title, t.body, t.category, t.requester_id, ru.nam
   join users ru on ru.id = t.requester_id
   left join users au on au.id = t.assignee_id`;
 
-function isOspo(actor: Actor): boolean {
-  return hasRole(actor, "ospo") || hasRole(actor, "admin");
-}
-
-function canOpen(actor: Actor): boolean {
-  return hasRole(actor, "developer") || hasRole(actor, "admin");
-}
-
 function view(row: TicketRow): TicketView {
   return {
     id: row.id,
@@ -121,13 +113,14 @@ function targetUrl(type: string | null, id: string | null): string | null {
 }
 
 function visible(actor: Actor, row: { requester_id: string }): boolean {
-  return isOspo(actor) || actor.id === row.requester_id;
+  return can(actor, "ticket.manage") || (can(actor, "ticket.read.own") && actor.id === row.requester_id);
 }
 
 export async function listTickets(actor: Actor, status?: string): Promise<TicketView[]> {
   const params: unknown[] = [];
   const where: string[] = [];
-  if (!isOspo(actor)) {
+  if (!can(actor, "ticket.manage")) {
+    if (!can(actor, "ticket.read.own")) return [];
     params.push(actor.id);
     where.push(`t.requester_id = $${params.length}`);
   }
@@ -155,7 +148,7 @@ export async function createTicket(input: {
   category?: string;
   relatedRepoUrl?: string;
 }): Promise<{ id: string }> {
-  if (!canOpen(input.actor)) throw new AppError("問い合わせを作成できるのは申請者です", 403, "forbidden");
+  requireCapability(input.actor, "ticket.create", "問い合わせを作成できるのは申請者です");
   const title = input.title.trim();
   const body = input.body.trim();
   if (!title || title.length > 120) throw new AppError("件名を入力してください", 400, "validation");
@@ -188,14 +181,14 @@ export async function createTicket(input: {
 }
 
 export async function assignTicket(input: { actor: Actor; ticketId: string }): Promise<TicketView> {
-  if (!isOspo(input.actor)) throw new AppError("担当できるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "ticket.manage", "担当できるのは OSPO です");
   return changeTicket(input.actor, input.ticketId, ["new", "in_progress"], "in_progress", {
     assignee: input.actor.id,
   });
 }
 
 export async function answerTicket(input: { actor: Actor; ticketId: string; answer: string }): Promise<TicketView> {
-  if (!isOspo(input.actor)) throw new AppError("回答できるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "ticket.manage", "回答できるのは OSPO です");
   const answer = input.answer.trim();
   if (!answer) throw new AppError("回答を記入してください", 400, "comment_required");
   const updated = await changeTicket(input.actor, input.ticketId, ["new", "in_progress"], "answered", {
@@ -207,7 +200,7 @@ export async function answerTicket(input: { actor: Actor; ticketId: string; answ
 }
 
 export async function closeTicket(input: { actor: Actor; ticketId: string }): Promise<TicketView> {
-  if (!isOspo(input.actor)) throw new AppError("クローズできるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "ticket.manage", "クローズできるのは OSPO です");
   return changeTicket(input.actor, input.ticketId, ["answered", "converted"], "closed", {});
 }
 
@@ -251,7 +244,7 @@ export async function convertTicket(input: {
   ticketId: string;
   targetWorkflow: string;
 }): Promise<{ result: "ok"; draftId: string; targetUrl: string }> {
-  if (!isOspo(input.actor)) throw new AppError("変換できるのは OSPO です", 403, "forbidden");
+  requireCapability(input.actor, "ticket.manage", "変換できるのは OSPO です");
   if (!UUID_RE.test(input.ticketId)) throw new AppError("問い合わせが見つかりません", 404, "not_found");
   const existing = await sql<TicketRow>(`${SELECT} where t.id = $1`, [input.ticketId]);
   const ticket = existing[0];
