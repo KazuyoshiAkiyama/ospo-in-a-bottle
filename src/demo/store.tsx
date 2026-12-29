@@ -4,7 +4,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import defaultRoles from "@/src/generated/default-roles.json";
-import { defaultCapabilities, type Capability, type RoleDefaults } from "@/src/shared/capabilities";
+import { defaultCapabilities, permissionOrigins, type Capability, type HeldPermission, type RoleDefaults } from "@/src/shared/capabilities";
 import type { Locale } from "@/src/shared/locale";
 import {
   createInitialDemoState,
@@ -42,6 +42,13 @@ export function ticketHref(id: string): string {
   return (SEED_TICKET_IDS as readonly string[]).includes(id)
     ? "/tickets/" + id
     : "/tickets/view?id=" + encodeURIComponent(id);
+}
+
+export const DEMO_ROLES = defaultRoles as RoleDefaults;
+
+export function demoPermissions(user: DemoUser): HeldPermission[] {
+  const roles = DEMO_ROLES.roles.filter((role) => (user.roles as string[]).includes(role.id));
+  return permissionOrigins(DEMO_ROLES.baseline, roles, []);
 }
 
 export type DemoActor = DemoUser & { capabilities: ReadonlySet<Capability> };
@@ -143,7 +150,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   const actor = useMemo(() => {
     const user = state.users.find((u) => u.id === state.actorId) ?? state.users[0];
-    return { ...user, capabilities: defaultCapabilities(defaultRoles as RoleDefaults, user.roles) };
+    return { ...user, capabilities: defaultCapabilities(DEMO_ROLES, user.roles) };
   }, [state.users, state.actorId]);
 
   const setActorId = useCallback((id: string) => {

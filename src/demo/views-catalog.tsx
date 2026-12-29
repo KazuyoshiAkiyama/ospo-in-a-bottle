@@ -9,6 +9,8 @@ import { Callout } from "@/components/callout";
 import { ExternalLink } from "@/components/external-link";
 import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
+import { PermissionList } from "@/components/permission-list";
+import { RoleTable } from "@/components/role-board";
 import { LicensesBoard, type NoticePackage } from "@/components/licenses-board";
 import notices from "@/src/generated/third-party-notices.json";
 import { formatDateTime, formatYen } from "@/src/shared/format";
@@ -25,7 +27,7 @@ import {
   warningText,
 } from "@/src/shared/messages";
 import type { DemoProject, DemoTicket } from "./seed";
-import { eventHref, ticketHref, useDemo } from "./store";
+import { DEMO_ROLES, demoPermissions, eventHref, ticketHref, useDemo } from "./store";
 
 const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>";
 
@@ -937,6 +939,22 @@ export function SettingsView() {
           </div>
         </section>
       </div>
+      <section className="card" style={{ marginTop: 16 }}>
+        <div className="heading-row">
+          <h2>{m.permissionsEffective}</h2>
+          <InfoTip text={m.permissionsTip} />
+        </div>
+        {state.users.map((user) => (
+          <details key={user.id} className="fold">
+            <summary>{user.name}</summary>
+            <PermissionList permissions={demoPermissions(user)} />
+          </details>
+        ))}
+      </section>
+      <section className="card" style={{ marginTop: 16 }}>
+        <h2>{m.roleTable}</h2>
+        <RoleTable roles={DEMO_ROLES.roles} baseline={DEMO_ROLES.baseline} />
+      </section>
     </>
   );
 }
@@ -956,6 +974,13 @@ export function AccountView() {
           <dt>{m.roleSelect}</dt>
           <dd>{actor.roles.map((r) => roleLabel(r, locale)).join(", ")}</dd>
         </dl>
+      </section>
+      <section className="card" style={{ marginTop: 16 }}>
+        <div className="heading-row">
+          <h2>{m.permissionsMine}</h2>
+          <InfoTip text={m.permissionsTip} />
+        </div>
+        <PermissionList permissions={demoPermissions(actor)} />
       </section>
     </>
   );
