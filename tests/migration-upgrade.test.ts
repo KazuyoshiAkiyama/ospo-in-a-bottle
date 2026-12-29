@@ -127,3 +127,50 @@ test("既存DBで同じ開発者に資格が2件あっても、012以降の移�
     db.close();
   }
 });
+
+test("017 の既存DBは、複数ロール・ロール行なし・無効な利用者のロールをそのまま引き継ぐ", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.function("now", () => new Date().toISOString());
+  db.function("ago", (spec) => String(spec));
+  db.function("ahead", (spec) => String(spec));
+  db.exec("pragma foreign_keys = ON");
+  try {
+    const files = await migrationFiles();
+    await apply(db, files.filter((file) => file < "018"));
+    db.exec(`
+      delete from user_roles;
+      delete from users;
+      insert into users (id, email, name, role, active) values
+        ('multi', 'multi@example.com', '兼任', 'manager', 1),
+        ('norow', 'norow@example.com', '行なし', 'ospo', 1),
+        ('inactive', 'inactive@example.com', '無効', 'legal', 0),
+        ('changed', 'changed@example.com', '変更済み', 'admin', 1);
+      insert into user_roles (user_id, role) values
+        ('multi', 'manager'), ('multi', 'developer'), ('multi', 'admin'),
+        ('inactive', 'legal'),
+        ('changed', 'developer');
+      insert into notifications (id, role, title, body) values ('old', 'ospo', '旧い通知', '');
+    `);
+    const pending = files.filter((file) => file >= "018");
+    assert.equal(pending.includes("025_capabilities.sql"), true);
+    await apply(db, pending);
+
+    const state = () => ({
+      assignments: db.prepare("select user_id || ':' || role_id as held from user_role_assignments order by held").all().map((row) => row.held),
+      users: db.prepare("select id, role, active from users order by id").all().map((row) => `${row.id}:${row.role}:${row.active}`),
+      roles: db.prepare("select id, builtin, customized from roles order by id").all().map((row) => `${row.id}:${row.builtin}:${row.customized}`),
+      notices: db.prepare("select role, capability from notifications").all().map((row) => `${row.role}:${row.capability}`),
+    });
+    const upgraded = state();
+    assert.deepEqual(upgraded, {
+      assignments: ["changed:developer", "inactive:legal", "multi:admin", "multi:developer", "multi:manager", "norow:ospo"],
+      users: ["changed:admin:1", "inactive:legal:0", "multi:manager:1", "norow:ospo:1"],
+      roles: ["admin:1:0", "developer:1:0", "legal:1:0", "manager:1:0", "ospo:1:0"],
+      notices: ["ospo:null"],
+    });
+    await apply(db, files);
+    assert.deepEqual(state(), upgraded);
+  } finally {
+    db.close();
+  }
+});

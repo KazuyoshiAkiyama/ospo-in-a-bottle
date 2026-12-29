@@ -46,7 +46,7 @@ function redact(message: string): string {
   return message.split(secret).join("[redacted]");
 }
 
-async function recipientsFor(event: NotifyEvent): Promise<Recipient[]> {
+export async function recipientsFor(event: NotifyEvent): Promise<Recipient[]> {
   const found = new Map<string, Recipient>();
   if (event.userId) {
     const rows = await sql<{ email: string; name: string }>(
