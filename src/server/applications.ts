@@ -6,7 +6,7 @@ import { textOf } from "../shared/text";
 import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
 import { appendAudit } from "./audit";
-import { loadForm, loadWorkflow, type WorkflowFile } from "./config";
+import { loadForm, loadWorkflow, parseWorkflow, type WorkflowFile } from "./config";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { isFiscalYearLocked } from "./fiscal";
@@ -386,7 +386,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
   const settings = await getSettings();
   const form = parseJson<FormSnapshot>(row.form_snapshot);
   const policy = parseJson<Policy>(row.policy);
-  const workflow = parseJson<WorkflowFile>(row.workflow_snapshot);
+  const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
   const versions = await sql<{ version_number: number; data: unknown; reason: string; comment: string; created_at: unknown }>(
     `select version_number, data, reason, comment, created_at
      from application_versions where application_id = $1 order by version_number`,
@@ -505,7 +505,7 @@ async function transitionInTx(
   if (Number(row.lock_version) !== input.lockVersion) conflict();
   assertYearOpen(Number(row.fiscal_year), input.settings);
   const policy = parseJson<Policy>(row.policy);
-  const workflow = parseJson<WorkflowFile>(row.workflow_snapshot);
+  const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
   const transition = findTransition(workflow, row.status, input.action, policy);
   const ref = { applicantId: row.applicant_id, managerId: row.manager_id };
   if (!actorAllows(input.actor, ref, transition)) throw new AppError("この操作をする権限がありません", 403, "forbidden");

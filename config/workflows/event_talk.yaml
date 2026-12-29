@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 # SPDX-License-Identifier: Apache-2.0
 id: event_talk
-version: 1
+version: 2
 applicationType: event_talk
 label:
   ja: 登壇申請
@@ -12,89 +12,105 @@ transitions:
     action: submit
     to: manager_review
     guard: managerRequired
-    roles: [applicant, admin]
+    anyOf:
+      - { capability: application.submit, relation: applicant }
+      - { capability: application.transition.on_behalf }
   - from: returned
     action: submit
     to: manager_review
     guard: managerRequired
-    roles: [applicant, admin]
+    anyOf:
+      - { capability: application.submit, relation: applicant }
+      - { capability: application.transition.on_behalf }
   - from: draft
     action: submit
     to: ospo_review
     guard: managerSkipped
-    roles: [applicant, admin]
+    anyOf:
+      - { capability: application.submit, relation: applicant }
+      - { capability: application.transition.on_behalf }
   - from: returned
     action: submit
     to: ospo_review
     guard: managerSkipped
-    roles: [applicant, admin]
+    anyOf:
+      - { capability: application.submit, relation: applicant }
+      - { capability: application.transition.on_behalf }
   - from: manager_review
     action: approve
     to: ospo_review
     guard: always
-    roles: [manager, admin]
+    anyOf:
+      - { capability: application.approve.manager, relation: assigned_manager }
+      - { capability: application.approve.manager.any }
   - from: manager_review
     action: send_back
     to: returned
     guard: always
-    roles: [manager, admin]
+    anyOf:
+      - { capability: application.approve.manager, relation: assigned_manager }
+      - { capability: application.approve.manager.any }
     comment: required
     newVersion: true
   - from: manager_review
     action: reject
     to: rejected
     guard: always
-    roles: [manager, admin]
+    anyOf:
+      - { capability: application.approve.manager, relation: assigned_manager }
+      - { capability: application.approve.manager.any }
     comment: required
   - from: ospo_review
     action: approve
     to: legal_review
     guard: legalRequired
-    roles: [ospo, admin]
+    capabilities: [application.approve.ospo]
   - from: ospo_review
     action: approve
     to: approved
     guard: legalSkipped
-    roles: [ospo, admin]
+    capabilities: [application.approve.ospo]
   - from: ospo_review
     action: to_legal
     to: legal_review
     guard: always
-    roles: [ospo, admin]
+    capabilities: [application.approve.ospo]
   - from: ospo_review
     action: send_back
     to: returned
     guard: always
-    roles: [ospo, admin]
+    capabilities: [application.approve.ospo]
     comment: required
     newVersion: true
   - from: ospo_review
     action: reject
     to: rejected
     guard: always
-    roles: [ospo, admin]
+    capabilities: [application.approve.ospo]
     comment: required
   - from: legal_review
     action: approve
     to: approved
     guard: always
-    roles: [legal, admin]
+    capabilities: [application.approve.legal]
   - from: legal_review
     action: send_back
     to: returned
     guard: always
-    roles: [legal, admin]
+    capabilities: [application.approve.legal]
     comment: required
     newVersion: true
   - from: legal_review
     action: reject
     to: rejected
     guard: always
-    roles: [legal, admin]
+    capabilities: [application.approve.legal]
     comment: required
   - from: approved
     action: report
     to: completed
     guard: always
-    roles: [applicant, admin]
+    anyOf:
+      - { capability: application.report, relation: applicant }
+      - { capability: application.transition.on_behalf }
     comment: required

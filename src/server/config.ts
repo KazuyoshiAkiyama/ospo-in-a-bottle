@@ -6,7 +6,7 @@ import { parse } from "yaml";
 import { AppError } from "./errors";
 import { BUILTIN_ROLES, isCapability, type Capability, type RoleDefaults } from "../shared/capabilities";
 import { safeHttpUrl } from "../shared/safe-url";
-import type { AppType, EducationSettings, EventSettings, FormSnapshot, Guard, PrereviewSettings, RoleToken, WorkflowAction } from "./types";
+import type { AppType, EducationSettings, EventSettings, FormSnapshot, Guard, PrereviewSettings, Relation, Requirement, WorkflowAction } from "./types";
 
 export type SettingsFile = {
   retentionYears: number;
@@ -34,7 +34,7 @@ export type TransitionDef = {
   from: string;
   action: WorkflowAction;
   to: string;
-  roles: RoleToken[];
+  anyOf: Requirement[];
   guard: Guard;
   comment: "required" | "optional";
   newVersion: boolean;
@@ -257,7 +257,50 @@ const GUARDS = new Set([
   "qualificationManagerRequired",
   "qualificationManagerSkipped",
 ]);
-const ROLES = new Set(["applicant", "manager", "ospo", "legal", "admin"]);
+const RELATIONS = new Set<unknown>(["applicant", "assigned_manager"]);
+const LEGACY_ROLES = new Set(["applicant", "manager", "ospo", "legal", "admin"]);
+
+/** Workflows and saved applications from before the capabilities name roles. */
+function legacyRequirement(role: string, transition: { from: string; action: string }, qualification: boolean): Requirement {
+  if (role === "applicant") {
+    if (qualification) return { capability: "qualification.apply", relation: "applicant" };
+    return { capability: transition.action === "report" ? "application.report" : "application.submit", relation: "applicant" };
+  }
+  if (role === "manager") {
+    return { capability: qualification ? "qualification.review.manager" : "application.approve.manager", relation: "assigned_manager" };
+  }
+  if (role === "ospo") return { capability: qualification ? "qualification.review.ospo" : "application.approve.ospo" };
+  if (role === "legal") return { capability: "application.approve.legal" };
+  if (transition.from === "manager_review") return { capability: "application.approve.manager.any" };
+  if (transition.from === "manager_consent") return { capability: "qualification.review.manager.any" };
+  if (transition.from === "ospo_review") return legacyRequirement("ospo", transition, qualification);
+  if (transition.from === "legal_review") return legacyRequirement("legal", transition, qualification);
+  return { capability: "application.transition.on_behalf" };
+}
+
+type RawTransition = Partial<Omit<TransitionDef, "anyOf">> & { anyOf?: unknown; capabilities?: unknown; roles?: unknown };
+
+function requirements(item: RawTransition, qualification: boolean): Requirement[] {
+  const given = [item.anyOf, item.capabilities, item.roles].filter((value) => value !== undefined);
+  const list = given[0];
+  if (given.length !== 1 || !Array.isArray(list) || list.length === 0) {
+    throw new AppError("ワークフローの権限は anyOf・capabilities・roles のどれか1つで指定してください", 500, "workflow");
+  }
+  if (item.roles !== undefined) {
+    if (list.some((role) => !LEGACY_ROLES.has(role))) throw new AppError("ワークフローのロール定義が不正です", 500, "workflow");
+    const transition = { from: String(item.from), action: String(item.action) };
+    return list.map((role: string) => legacyRequirement(role, transition, qualification));
+  }
+  const entries = item.capabilities === undefined ? list : list.map((capability) => ({ capability }));
+  return entries.map((entry: { capability?: unknown; relation?: unknown } | null) => {
+    if (!isCapability(entry?.capability) || (entry.relation !== undefined && !RELATIONS.has(entry.relation))) {
+      throw new AppError("ワークフローの権限の定義が不正です", 500, "workflow");
+    }
+    return entry.relation === undefined
+      ? { capability: entry.capability }
+      : { capability: entry.capability, relation: entry.relation as Relation };
+  });
+}
 
 export function loadWorkflow(type: AppType): WorkflowFile {
   const workflows = loadAllWorkflows();
@@ -272,8 +315,9 @@ export function loadAllWorkflows(): WorkflowFile[] {
   return files.map((file) => parseWorkflow(parse(readFileSync(path.join(dir, file), "utf8"))));
 }
 
-function parseWorkflow(raw: unknown): WorkflowFile {
-  const value = raw as Partial<WorkflowFile> & { transitions?: Partial<TransitionDef>[] };
+/** Reads a workflow file, or the copy that an application keeps from the day it was created. */
+export function parseWorkflow(raw: unknown): WorkflowFile {
+  const value = raw as Partial<Omit<WorkflowFile, "transitions">> & { transitions?: RawTransition[] };
   const applicationType = String(value.applicationType);
   if (!WORKFLOW_TYPES.has(applicationType)) {
     throw new AppError("ワークフローの申請種別が不正です", 500, "workflow");
@@ -282,15 +326,11 @@ function parseWorkflow(raw: unknown): WorkflowFile {
     if (!ACTIONS.has(String(item.action)) || !GUARDS.has(String(item.guard))) {
       throw new AppError("ワークフローの遷移定義が不正です", 500, "workflow");
     }
-    const roles = (item.roles ?? []).map(String);
-    if (roles.length === 0 || roles.some((role) => !ROLES.has(role))) {
-      throw new AppError("ワークフローのロール定義が不正です", 500, "workflow");
-    }
     return {
       from: String(item.from),
       action: item.action as WorkflowAction,
       to: String(item.to),
-      roles: roles as RoleToken[],
+      anyOf: requirements(item, applicationType === "qualification"),
       guard: item.guard as Guard,
       comment: item.comment === "required" ? "required" : "optional",
       newVersion: Boolean(item.newVersion),

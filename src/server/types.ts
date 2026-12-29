@@ -21,7 +21,8 @@ export type Guard =
   | "legalSkipped"
   | "qualificationManagerRequired"
   | "qualificationManagerSkipped";
-export type RoleToken = "applicant" | "manager" | "ospo" | "legal" | "admin";
+export type Relation = "applicant" | "assigned_manager";
+export type Requirement = { capability: Capability; relation?: Relation };
 export type AuthMode = "dev" | "oidc" | "cursor";
 
 export type Actor = {

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 # SPDX-License-Identifier: Apache-2.0
 id: qualification
-version: 1
+version: 2
 applicationType: qualification
 label:
   ja: 貢献者資格
@@ -11,48 +11,60 @@ transitions:
   - from: draft
     action: submit
     to: manager_consent
-    roles: [applicant, admin]
+    anyOf:
+      - { capability: qualification.apply, relation: applicant }
+      - { capability: application.transition.on_behalf }
     guard: qualificationManagerRequired
     comment: optional
   - from: draft
     action: submit
     to: ospo_review
-    roles: [applicant, admin]
+    anyOf:
+      - { capability: qualification.apply, relation: applicant }
+      - { capability: application.transition.on_behalf }
     guard: qualificationManagerSkipped
     comment: optional
   - from: returned
     action: submit
     to: manager_consent
-    roles: [applicant, admin]
+    anyOf:
+      - { capability: qualification.apply, relation: applicant }
+      - { capability: application.transition.on_behalf }
     guard: qualificationManagerRequired
     comment: optional
   - from: returned
     action: submit
     to: ospo_review
-    roles: [applicant, admin]
+    anyOf:
+      - { capability: qualification.apply, relation: applicant }
+      - { capability: application.transition.on_behalf }
     guard: qualificationManagerSkipped
     comment: optional
   - from: manager_consent
     action: approve
     to: ospo_review
-    roles: [manager, admin]
+    anyOf:
+      - { capability: qualification.review.manager, relation: assigned_manager }
+      - { capability: qualification.review.manager.any }
     guard: always
     comment: optional
   - from: manager_consent
     action: send_back
     to: returned
-    roles: [manager, admin]
+    anyOf:
+      - { capability: qualification.review.manager, relation: assigned_manager }
+      - { capability: qualification.review.manager.any }
     guard: always
     comment: required
   - from: ospo_review
     action: approve
     to: qualified
-    roles: [ospo, admin]
+    capabilities: [qualification.review.ospo]
     guard: always
     comment: optional
   - from: ospo_review
     action: send_back
     to: returned
-    roles: [ospo, admin]
+    capabilities: [qualification.review.ospo]
     guard: always
     comment: required
