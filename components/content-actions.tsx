@@ -75,7 +75,7 @@ export function ContentActions({
         )
       ) : null}
       {canRequest ? (
-        <button className="btn primary" type="button" disabled={pending} onClick={() => void run("request")}>
+        <button className="btn primary" type="button" disabled={pending} onClick={() => void run("request", { version: article.version })}>
           {m.contentRequestPublish}
         </button>
       ) : null}
@@ -95,7 +95,7 @@ export function ContentActions({
       ) : null}
       {canMail && !draft && (!mailing || mailing.status === "skipped" || mailing.resendable) ? (
         <button className="btn" type="button" disabled={pending || !mailConfigured} onClick={() => void run("email")} title={mailConfigured ? undefined : m.contentMailNotConfigured}>
-          {mailing?.resendable ? m.contentMailResend : m.contentMailSendLater}
+          {!mailing?.resendable ? m.contentMailSendLater : mailing.failed > 0 ? m.contentMailResend : m.contentMailResume}
         </button>
       ) : null}
       {canManageDraft ? (
@@ -120,20 +120,20 @@ export function MailingPanel({ mailing, mailConfigured }: { mailing: MailingView
   const m = useMessages();
   if (!mailing) return null;
   const statusLabel =
-    mailing.status === "done" ? m.contentMailDone : mailing.status === "skipped" ? m.contentMailSkipped : m.contentMailSending;
+    mailing.status === "done" ? (mailing.failed > 0 ? m.contentMailPartlyFailed : m.contentMailDone) : mailing.status === "skipped" ? m.contentMailSkipped : m.contentMailSending;
   return (
     <section className="card content-mailing" aria-label={m.contentMailTitle}>
       <h2>
         <Icon name="publish" /> {m.contentMailTitle}
       </h2>
       <p className="content-badges">
-        <span className={`content-badge ${mailing.status === "done" ? "published" : mailing.status === "skipped" ? "draft" : "requested"}`}>{statusLabel}</span>
+        <span className={`content-badge ${mailing.status === "done" && mailing.failed === 0 ? "published" : mailing.status === "skipped" ? "draft" : "requested"}`}>{statusLabel}</span>
       </p>
       {mailing.status === "skipped" ? (
         <p className="muted">{mailing.skipReason === "not_configured" || !mailConfigured ? m.contentMailReasonNotConfigured : m.contentMailReasonNotPublished}</p>
       ) : null}
-      {mailing.resendable ? <p>{m.contentMailResendNote}</p> : null}
-      {mailing.uncertain > 0 ? <p className="muted">{m.contentMailUncertain(mailing.uncertain)}</p> : null}
+      {mailing.resendable ? <p>{mailing.failed > 0 ? m.contentMailResendNote : m.contentMailResumeNote}</p> : null}
+      {mailing.possiblySent > 0 ? <p className="muted">{m.contentMailUncertain(mailing.possiblySent)}</p> : null}
       <dl className="content-mail-counts">
         <div>
           <dt>{m.contentMailSent}</dt>

@@ -144,6 +144,7 @@ const PAGES = [
 
 test("本番ビルドの主要画面と操作は日本語でも英語でも 500 を返さない", { timeout: 180_000 }, async (t) => {
   if (!existsSync(".next/BUILD_ID")) {
+    assert.equal(process.env.CI, undefined, "CI ではビルドの後に実行します");
     t.skip("先に npm run build が必要です");
     return;
   }
@@ -216,6 +217,14 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     if (ticketRows[0]) {
       await assertNoServerError(await hit(base, jar, `/tickets/${ticketRows[0].id}`), "GET ticket detail");
     }
+
+    const send = (pathName: string, body: unknown) =>
+      hit(base, jar, pathName, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const created = await send("/api/articles", { kind: "blog", title: "Sweep", slug: "sweep", language: "en", bodyMd: "x" });
+    const { article } = (await created.json()) as { article: { id: string; version: number } };
+    const articleApi = `/api/articles/${article.id}`;
+    assert.equal((await send(articleApi, { action: "publish" })).status, 409);
+    assert.equal((await send(articleApi, { action: "publish", version: article.version })).status, 200);
 
     const eventsPage = await hit(base, jar, "/events");
     const eventsHtml = await assertNoServerError(eventsPage, "GET /events for detail");

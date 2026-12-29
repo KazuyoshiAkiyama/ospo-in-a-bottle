@@ -31,7 +31,6 @@ const smtpTransport: BlogMailTransport = {
   },
 };
 
-/** The app stopped while it sent this message. It may have arrived. */
 const INTERRUPTED = "interrupted";
 
 let transportOverride: BlogMailTransport | null = null;
@@ -123,7 +122,7 @@ export async function mailingForArticle(articleId: string): Promise<MailingResul
   const row = rows[0];
   if (!row) return null;
   const counts = await sql<{ status: string; n: number }>(
-    `select case when status = 'failed' and error = $2 then 'uncertain' else status end as status, count(*) as n
+    `select case when status = 'failed' and error = $2 then 'possiblySent' else status end as status, count(*) as n
      from blog_mail_deliveries where mailing_id = $1 group by 1`,
     [row.id, INTERRUPTED],
   );
@@ -135,7 +134,7 @@ export async function mailingForArticle(articleId: string): Promise<MailingResul
     skipReason: row.skip_reason,
     sent: count("sent"),
     failed: count("failed"),
-    uncertain: count("uncertain"),
+    possiblySent: count("possiblySent"),
     resendable,
     skipped: count("skipped"),
     pending: count("pending") + count("sending"),
@@ -173,10 +172,6 @@ async function hasOpenJob(db: Queryable, mailingId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-/**
- * Queues the first delivery of an article, or the rest of one that failed or stopped. Returns null when nothing is left to send.
- * People whose delivery was interrupted may have the message already, so they are left out.
- */
 export async function queueMailing(tx: Queryable, articleId: string, actorId: string): Promise<string | null> {
   const mailing = (await tx.query<{ id: string; status: string }>("select id, status from blog_mailings where article_id = $1", [articleId]))[0];
   const id = mailing?.id ?? randomUUID();
@@ -196,7 +191,6 @@ export async function queueMailing(tx: Queryable, articleId: string, actorId: st
   return id;
 }
 
-/** The recipients are the subscribers at the first delivery. A later one does not add people. */
 async function startMailing(mailingId: string, articleId: string): Promise<void> {
   await withTransaction(async (tx) => {
     await tx.query("update blog_mailings set status = 'sending' where id = $1", [mailingId]);
@@ -279,5 +273,9 @@ export async function performBlogMailJob(mailingId: string): Promise<void> {
     }
     await sql("update blog_mail_deliveries set status = 'sent', error = '', updated_at = now() where id = $1", [delivery.id]);
   }
-  await sql("update blog_mailings set status = 'done', finished_at = now() where id = $1", [mailing.id]);
+  await sql(
+    `update blog_mailings set status = 'done', finished_at = now()
+     where id = $1 and not exists (select 1 from blog_mail_deliveries where mailing_id = $1 and status = 'pending')`,
+    [mailing.id],
+  );
 }

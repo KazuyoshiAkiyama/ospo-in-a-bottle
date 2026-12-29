@@ -83,8 +83,7 @@ export type MailingView = {
   skipReason: string;
   sent: number;
   failed: number;
-  /** The app stopped while it sent these. They may have arrived. */
-  uncertain: number;
+  possiblySent: number;
   resendable: boolean;
   skipped: number;
   pending: number;

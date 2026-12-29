@@ -1,6 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 -- SPDX-License-Identifier: Apache-2.0
--- Whoever handles all inquiries could already read them. This also covers edited roles and individual grants.
 insert into capabilities (id, label_ja, label_en) values ('ticket.read.all', 'すべての問い合わせを見る', 'View all inquiries')
 on conflict (id) do nothing;
 

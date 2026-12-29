@@ -388,7 +388,13 @@ export async function updateArticle(input: {
   return getArticle(input.actor, input.id);
 }
 
-export async function requestPublication(input: { actor: Actor; id: string }): Promise<ArticleDetail> {
+function requireSeenVersion(row: ArticleRow, seenVersion: number): void {
+  if (row.version !== seenVersion) {
+    throw new AppError("画面を開いた後に記事が変わりました。再読み込みして内容を確認してください", 409, "version_conflict");
+  }
+}
+
+export async function requestPublication(input: { actor: Actor; id: string; seenVersion: number }): Promise<ArticleDetail> {
   assertWritable(input.actor);
   let title = "";
   let kind: ArticleKind = "blog";
@@ -400,6 +406,7 @@ export async function requestPublication(input: { actor: Actor; id: string }): P
       throw new AppError("この記事の公開を依頼する権限がありません", 403, "forbidden");
     }
     if (!row.body_md.trim()) throw new AppError("本文を入力してください", 400, "validation");
+    requireSeenVersion(row, input.seenVersion);
     title = row.title;
     kind = row.kind;
     slug = row.slug;
@@ -456,8 +463,7 @@ export async function returnArticle(input: { actor: Actor; id: string; note?: st
 export async function publishArticle(input: {
   actor: Actor;
   id: string;
-  /** The version on the publisher's screen. */
-  version: number;
+  seenVersion: number;
   confirmChanged?: boolean;
   sendEmail?: boolean;
 }): Promise<{ article: ArticleDetail; mailing: { id: string; status: string } | null }> {
@@ -467,12 +473,10 @@ export async function publishArticle(input: {
     const row = await rowById(input.id, tx);
     requirePublisher(input.actor, row.kind);
     if (row.kind === "blog" && input.sendEmail) requireMailer(input.actor);
+    requireSeenVersion(row, input.seenVersion);
     if (row.status === "published") return;
     if (!row.body_md.trim()) throw new AppError("本文を入力してください", 400, "validation");
     const article = summaryOf(row);
-    if (input.version !== article.version) {
-      throw new AppError("画面を開いた後に記事が変わりました。再読み込みして内容を確認してください", 409, "version_conflict");
-    }
     if (changedSinceRequest(article) && !input.confirmChanged) {
       throw new AppError("公開依頼の後に記事が変わりました。内容を確認してから公開してください", 409, "changed_since_request");
     }

@@ -93,7 +93,7 @@ function DemoActions({ id, kind }: { id: string; kind: ContentKind }) {
         )
       ) : null}
       {canRequest ? (
-        <button className="btn primary" type="button" onClick={() => run("request")}>
+        <button className="btn primary" type="button" onClick={() => run("request", { version: article.version })}>
           {m.contentRequestPublish}
         </button>
       ) : null}
@@ -189,7 +189,7 @@ export function DemoContentNewView({ kind }: { kind: ContentKind }) {
       kind={kind}
       staff={content.actor.capabilities.has(`${kind}.publish`)}
       transport={transport}
-      requestPublish={async (id) => content.act(id, "request")}
+      requestPublish={async (id, version) => content.act(id, "request", { version })}
       hrefFor={(article) => demoArticleHref(article)}
       cancelHref={`/${kind}`}
     />
@@ -210,7 +210,7 @@ export function DemoContentEditView({ kind }: { kind: ContentKind }) {
       article={article}
       staff={content.actor.capabilities.has(`${kind}.publish`)}
       transport={transport}
-      requestPublish={async (id) => content.act(id, "request")}
+      requestPublish={async (id, version) => content.act(id, "request", { version })}
       hrefFor={(target) => demoArticleHref(target)}
       cancelHref={demoArticleHref(article)}
     />

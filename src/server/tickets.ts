@@ -55,7 +55,6 @@ export type TicketView = {
   convertedToId: string | null;
   targetUrl: string | null;
   isReport: boolean;
-  /** The reader handles inquiries but may not read community reports. */
   contentHidden: boolean;
   createdAt: string;
   updatedAt: string;
@@ -132,7 +131,6 @@ function visible(actor: Actor, row: TicketRow): boolean {
   return can(actor, "ticket.read.all") || (can(actor, "ticket.read.own") && actor.id === row.requester_id);
 }
 
-/** Who handles inquiries learns that a report waits, but not what it says or who sent it. */
 function viewFor(actor: Actor, row: TicketRow): TicketView {
   if (!row.is_report || readsReport(actor, row)) return view(row);
   return { ...view(row), body: "", requesterId: "", requesterName: "", relatedRepoUrl: "", assigneeId: null, assigneeName: "", answer: "", contentHidden: true };

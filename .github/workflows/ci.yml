@@ -33,7 +33,6 @@ jobs:
         run: npm run build
         env:
           OSPO_DB_PATH: ${{ runner.temp }}/build.sqlite
-      # The route sweep starts the build, so the tests come after it.
       - name: Run the tests
         run: npm test
 

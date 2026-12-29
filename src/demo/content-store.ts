@@ -26,7 +26,7 @@ export type DemoMailing = MailingView & { articleId: string };
 export type ContentActionInput = { version?: number; confirmChanged?: boolean; sendEmail?: boolean; note?: string };
 
 function notConfigured(articleId: string): DemoMailing {
-  return { articleId, status: "skipped", skipReason: "not_configured", sent: 0, failed: 0, uncertain: 0, resendable: false, skipped: 0, pending: 0 };
+  return { articleId, status: "skipped", skipReason: "not_configured", sent: 0, failed: 0, possiblySent: 0, resendable: false, skipped: 0, pending: 0 };
 }
 
 export type DemoContentState = {
@@ -299,16 +299,18 @@ export function useDemoContent() {
       save(next);
       setContent(next);
     };
+    const stale = extra.version === article.version ? null : { ok: false, error: "画面を開いた後に記事が変わりました。再読み込みして内容を確認してください" };
     if (action === "request") {
       if (!allowed(article).canManageDraft) return { ok: false, error: "この記事の公開を依頼する権限がありません" };
       if (!article.bodyMd.trim()) return { ok: false, error: "本文を入力してください" };
+      if (stale) return stale;
       replace({ reviewState: "requested", requestedVersion: article.version, reviewNote: "" });
       return { ok: true };
     }
     if (action === "email" ? !allowed(article).canMail : action !== "delete" && !allowed(article).canPublish) return { ok: false, error: "この操作を行う権限がありません" };
     if (action === "publish") {
+      if (stale) return stale;
       if (article.status === "published") return { ok: true };
-      if (extra.version !== article.version) return { ok: false, error: "画面を開いた後に記事が変わりました。再読み込みして内容を確認してください" };
       if (changedSinceRequest(article) && !extra.confirmChanged) {
         return { ok: false, error: "公開依頼の後に記事が変わりました。内容を確認してから公開してください" };
       }

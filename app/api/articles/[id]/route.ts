@@ -64,12 +64,12 @@ export async function POST(request: Request, context: Context) {
     } | null;
     switch (body?.action) {
       case "request":
-        return json({ article: await requestPublication({ actor, id }) });
+        return json({ article: await requestPublication({ actor, id, seenVersion: Number(body.version) }) });
       case "publish": {
         const result = await publishArticle({
           actor,
           id,
-          version: Number(body.version),
+          seenVersion: Number(body.version),
           confirmChanged: body.confirmChanged === true,
           sendEmail: body.sendEmail === true,
         });

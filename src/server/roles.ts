@@ -17,10 +17,7 @@ const HOLDINGS = `select a.user_id, c.capability_id, a.role_id, null as expires_
   select user_id, capability_id, null, expires_at from user_capabilities
   where expires_at is null or expires_at > now()`;
 
-/**
- * Who does the work of a capability. An administrator can do all of it, but is not the person to ask or notify.
- * Community reports are the exception: administrators must learn about them.
- */
+/** Who does the work of a capability. An administrator can do all of it, but is not the person to ask or notify. */
 export const ADDRESSED = `select h.user_id, h.capability_id from (${HOLDINGS}) h
   join users holder on holder.id = h.user_id and holder.active = true
   where h.role_id is null or h.role_id <> 'admin' or h.capability_id = 'community.reports.read'`;

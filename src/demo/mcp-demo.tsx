@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { McpTokensPanel, type McpTokenItem } from "@/components/mcp-tokens-panel";
+import type { Capability } from "@/src/shared/capabilities";
 import { ALL_FEATURES } from "@/src/shared/features";
 import { grantableAreas, MCP_READ } from "@/src/shared/mcp-capabilities";
 import { useDemo } from "./store";
@@ -11,13 +12,13 @@ const DAY = 24 * 60 * 60 * 1000;
 
 const FAKE_TOKEN = "ospo_mcp_DEMO-FAKE-TOKEN-NOT-VALID";
 
-function fakeTokens(actorId: string, now: number): McpTokenItem[] {
+function fakeTokens(actorId: string, held: ReadonlySet<Capability>, now: number): McpTokenItem[] {
   return [
     {
       id: `${actorId}-demo-1`,
       name: "Laptop assistant",
       hint: "ospo_mcp_DEMO…",
-      capabilities: [...MCP_READ],
+      capabilities: MCP_READ.filter((id) => held.has(id)),
       expiresAt: new Date(now + 62 * DAY).toISOString(),
       lastUsedAt: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
       revokedAt: null,
@@ -39,7 +40,7 @@ function fakeTokens(actorId: string, now: number): McpTokenItem[] {
       id: `${actorId}-demo-3`,
       name: "Old script",
       hint: "ospo_mcp_NOPE…",
-      capabilities: [...MCP_READ],
+      capabilities: MCP_READ.filter((id) => held.has(id)),
       expiresAt: new Date(now - 5 * DAY).toISOString(),
       lastUsedAt: new Date(now - 40 * DAY).toISOString(),
       revokedAt: new Date(now - 9 * DAY).toISOString(),
@@ -59,7 +60,7 @@ export function DemoMcpSection() {
       areas={actor.capabilities.has("mcp.token.create") ? grantableAreas(actor.capabilities, ALL_FEATURES) : []}
       canRevoke={actor.capabilities.has("mcp.token.revoke.own")}
       demoToken={FAKE_TOKEN}
-      initialTokens={fakeTokens(actor.id, now)}
+      initialTokens={fakeTokens(actor.id, actor.capabilities, now)}
       baseUrl="https://portal.example.com"
       api={{
         create: async (input) => ({
@@ -77,7 +78,7 @@ export function DemoMcpSection() {
           },
         }),
         revoke: async (id) => ({
-          ...fakeTokens(actor.id, now).find((item) => item.id === id)!,
+          ...fakeTokens(actor.id, actor.capabilities, now).find((item) => item.id === id)!,
           id,
           revokedAt: new Date(now).toISOString(),
         }),

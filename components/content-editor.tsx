@@ -16,7 +16,7 @@ export type EditorSaveResult = {
   error?: string;
   href?: string;
   id?: string;
-  article?: { kind: ContentKind; slug: string };
+  article?: { kind: ContentKind; slug: string; version: number };
 };
 
 export type EditorTransport = {
@@ -34,12 +34,12 @@ export const apiEditorTransport: EditorTransport = {
   async create(input) {
     const result = await call("/api/articles", "POST", input);
     const article = result.article;
-    return { ...result, article: article ? { kind: article.kind, slug: article.slug } : undefined, id: article?.id, href: article ? `/${article.kind}/${encodeURIComponent(article.slug)}` : undefined };
+    return { ...result, article: article ? { kind: article.kind, slug: article.slug, version: article.version } : undefined, id: article?.id, href: article ? `/${article.kind}/${encodeURIComponent(article.slug)}` : undefined };
   },
   async update(id, input) {
     const result = await call(`/api/articles/${id}`, "PATCH", input);
     const article = result.article;
-    return { ...result, article: article ? { kind: article.kind, slug: article.slug } : undefined, id, href: article ? `/${article.kind}/${encodeURIComponent(article.slug)}` : undefined };
+    return { ...result, article: article ? { kind: article.kind, slug: article.slug, version: article.version } : undefined, id, href: article ? `/${article.kind}/${encodeURIComponent(article.slug)}` : undefined };
   },
 };
 
@@ -57,7 +57,7 @@ export function ContentEditor({
   staff: boolean;
   transport?: EditorTransport;
   cancelHref?: string;
-  requestPublish?: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  requestPublish?: (id: string, version: number) => Promise<{ ok: boolean; error?: string }>;
   hrefFor?: (article: { kind: ContentKind; slug: string }) => string;
 }) {
   const router = useRouter();
@@ -92,8 +92,8 @@ export function ContentEditor({
       setMessage(translateError(result.error ?? m.saveFailed, locale));
       return;
     }
-    if (after === "request" && result.id && requestPublish) {
-      const requested = await requestPublish(result.id);
+    if (after === "request" && result.id && result.article && requestPublish) {
+      const requested = await requestPublish(result.id, result.article.version);
       if (!requested.ok) {
         setPending(false);
         setMessage(translateError(requested.error ?? m.actionFailed, locale));
@@ -105,7 +105,7 @@ export function ContentEditor({
       const requested = await fetch(`/api/articles/${result.id}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "request" }),
+        body: JSON.stringify({ action: "request", version: result.article?.version }),
       });
       if (!requested.ok) {
         const payload = (await requested.json().catch(() => ({}))) as { error?: string };

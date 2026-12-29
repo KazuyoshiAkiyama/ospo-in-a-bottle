@@ -65,7 +65,12 @@ function only(key: Parameters<typeof actorOf>[0], ...held: Capability[]): Actor 
 
 async function publishNow(input: { actor: Actor; id: string; sendEmail?: boolean }) {
   const rows = await sql<{ version: number }>("select version from articles where id = $1", [input.id]);
-  return publishArticle({ ...input, version: rows[0]!.version });
+  return publishArticle({ ...input, seenVersion: rows[0]!.version });
+}
+
+async function requestNow(input: { actor: Actor; id: string }) {
+  const rows = await sql<{ version: number }>("select version from articles where id = $1", [input.id]);
+  return requestPublication({ ...input, seenVersion: rows[0]!.version });
 }
 
 const refused = { status: 403 };
@@ -136,9 +141,9 @@ test("依頼、差し戻し、公開、公開の取り消しを、それぞれ�
     const publisher = only("sato", `${kind}.publish`);
     const editor = only("suzuki", `${kind}.edit.any`);
 
-    await assert.rejects(requestPublication({ actor: actorOf("suzuki"), id }), refused);
-    await assert.rejects(requestPublication({ actor: without("tanaka", `${kind}.write`), id }), refused);
-    assert.equal((await requestPublication({ actor: writer, id })).reviewState, "requested");
+    await assert.rejects(requestNow({ actor: actorOf("suzuki"), id }), refused);
+    await assert.rejects(requestNow({ actor: without("tanaka", `${kind}.write`), id }), refused);
+    assert.equal((await requestNow({ actor: writer, id })).reviewState, "requested");
     assert.equal((await listNotices(actorOf("sato"))).filter((item) => item.href === `/${kind}/post`).length, 1);
     assert.equal((await listNotices(actorOf("suzuki"))).some((item) => item.href === `/${kind}/post`), false);
     assert.deepEqual((await listPublicationRequests(publisher)).map((item) => item.id), [id]);
@@ -152,7 +157,7 @@ test("依頼、差し戻し、公開、公開の取り消しを、それぞれ�
     assert.deepEqual([returned.reviewState, returned.reviewNote], ["returned", "出典を足してください"]);
     assert.equal((await listNotices(writer)).some((item) => item.title === "記事が差し戻されました"), true);
 
-    await requestPublication({ actor: writer, id });
+    await requestNow({ actor: writer, id });
     assert.equal((await publishNow({ actor: publisher, id })).article.status, "published");
 
     const live = await getArticle(writer, id);
@@ -307,7 +312,7 @@ test("プレビューでは読めるが、書けない", async () => {
   const writes: (() => Promise<unknown>)[] = [
     () => draft("library", writer),
     () => updateArticle({ actor: writer, id, version, article: { title: "x" } }),
-    () => requestPublication({ actor: writer, id }),
+    () => requestNow({ actor: writer, id }),
     () => deleteArticleDraft({ actor: writer, id }),
     () => returnArticle({ actor: publisher, id }),
     () => publishNow({ actor: publisher, id }),
@@ -323,7 +328,7 @@ test("切った機能の操作は 404 になり、もう一方は使える", asy
     delete process.env.OSPO_FEATURES;
     await resetDb();
     const { id, version } = await draft(off);
-    await requestPublication({ actor: actorOf("tanaka"), id });
+    await requestNow({ actor: actorOf("tanaka"), id });
     process.env.OSPO_FEATURES = `${off}=off`;
     const actor = actorOf("yamada");
     const calls: (() => Promise<unknown>)[] = [
@@ -332,7 +337,7 @@ test("切った機能の操作は 404 になり、もう一方は使える", asy
       () => getArticleBySlug(actor, off, "post"),
       () => draft(off, actor),
       () => updateArticle({ actor, id, version, article: { title: "x" } }),
-      () => requestPublication({ actor, id }),
+      () => requestNow({ actor, id }),
       () => returnArticle({ actor, id }),
       () => publishNow({ actor, id }),
       () => unpublishArticle({ actor, id }),
@@ -361,17 +366,26 @@ test("公開を決める人が見た版と違う版は、公開できない", as
   for (const kind of KINDS) {
     const { id, version } = await draft(kind);
     await updateArticle({ actor: actorOf("tanaka"), id, version, article: { bodyMd: "差し替えた本文" } });
-    await assert.rejects(publishArticle({ actor: actorOf("sato"), id, version }), { code: "version_conflict" });
+    await assert.rejects(publishArticle({ actor: actorOf("sato"), id, seenVersion: version }), { code: "version_conflict" });
     assert.equal((await getArticle(actorOf("sato"), id)).status, "draft");
-    assert.equal((await publishArticle({ actor: actorOf("sato"), id, version: version + 1 })).article.status, "published");
+    assert.equal((await publishArticle({ actor: actorOf("sato"), id, seenVersion: version + 1 })).article.status, "published");
   }
+});
+
+test("ほかの人が直した後の画面からは、公開を依頼できず、公開済みでも古い画面からは公開できない", async () => {
+  const { id, version } = await draft();
+  await updateArticle({ actor: actorOf("sato"), id, version, article: { bodyMd: "OSPO が直した本文" } });
+  await assert.rejects(requestPublication({ actor: actorOf("tanaka"), id, seenVersion: version }), { code: "version_conflict" });
+  assert.equal((await getArticle(actorOf("tanaka"), id)).reviewState, "none");
+  await publishArticle({ actor: actorOf("sato"), id, seenVersion: version + 1 });
+  await assert.rejects(publishArticle({ actor: actorOf("yamada"), id, seenVersion: version, sendEmail: true }), { code: "version_conflict" });
 });
 
 test("公開依頼の後に変わった記事は、変更を確認したときだけ公開できる", async () => {
   const { id, version } = await draft();
-  await requestPublication({ actor: actorOf("tanaka"), id });
+  await requestNow({ actor: actorOf("tanaka"), id });
   await updateArticle({ actor: actorOf("tanaka"), id, version, article: { bodyMd: "差し替えた本文" } });
-  const publish = { actor: actorOf("sato"), id, version: version + 1 };
+  const publish = { actor: actorOf("sato"), id, seenVersion: version + 1 };
   await assert.rejects(publishArticle(publish), { code: "changed_since_request" });
   assert.equal((await getArticle(actorOf("sato"), id)).status, "draft");
   assert.equal((await publishArticle({ ...publish, confirmChanged: true })).article.status, "published");
@@ -379,10 +393,10 @@ test("公開依頼の後に変わった記事は、変更を確認したとき�
 
 test("変更した後にもう一度依頼した記事は、確認なしで公開できる", async () => {
   const { id, version } = await draft();
-  await requestPublication({ actor: actorOf("tanaka"), id });
+  await requestNow({ actor: actorOf("tanaka"), id });
   await updateArticle({ actor: actorOf("tanaka"), id, version, article: { bodyMd: "差し替えた本文" } });
-  await requestPublication({ actor: actorOf("tanaka"), id });
-  assert.equal((await publishArticle({ actor: actorOf("sato"), id, version: version + 1 })).article.status, "published");
+  await requestNow({ actor: actorOf("tanaka"), id });
+  assert.equal((await publishArticle({ actor: actorOf("sato"), id, seenVersion: version + 1 })).article.status, "published");
 });
 
 test("配信停止のリンクを開くだけでは止まらず、確認して送ると止まる", async () => {
@@ -464,5 +478,29 @@ test("送信の途中で止まった配信は、届いたか分からない人�
   await runDueJobs();
   assert.deepEqual(recipients(), [DEMO_USERS.takahashi.email]);
   const mailing = await mailingForArticle(id);
-  assert.deepEqual([mailing?.status, mailing?.uncertain, mailing?.resendable], ["done", 1, false]);
+  assert.deepEqual([mailing?.status, mailing?.possiblySent, mailing?.resendable], ["done", 1, false]);
+});
+
+test("前の配信の処理が遅れて終わっても、送り直しは失われない", async () => {
+  await subscribe("suzuki", "takahashi");
+  const { id } = await published();
+  let resent = false;
+  setBlogMailTransportForTests({
+    async send(message) {
+      if (message.to === DEMO_USERS.suzuki.email || resent) {
+        if (!resent) throw new Error("mailbox unavailable");
+        sent.push(message);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await sql("update jobs set status = 'done' where kind = 'blog-mail'");
+      await queueBlogMailing({ actor: actorOf("sato"), id });
+      resent = true;
+      sent.push(message);
+    },
+  });
+  await queueBlogMailing({ actor: actorOf("sato"), id });
+  await runDueJobs();
+  await runDueJobs();
+  assert.deepEqual(recipients(), [DEMO_USERS.suzuki.email, DEMO_USERS.takahashi.email]);
 });

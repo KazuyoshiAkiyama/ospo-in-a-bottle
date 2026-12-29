@@ -444,12 +444,11 @@ async function notifyThread(input: {
   const mutedIds = new Set(muted.map((row) => row.user_id));
   const href = `/community/${input.threadId}`;
   const since = new Date(Date.now() - 30 * 60_000).toISOString();
-  const author = sanitizeDisplayName(input.actor.name);
+  const body = sanitizeDisplayName(input.actor.name);
   for (const [userId, kind] of seen) {
     if (mutedIds.has(userId)) continue;
     if (!(await effectiveCapabilities({ query: sql }, userId)).has("community.read")) continue;
     const title = kind === "mention" ? "コミュニティであなたが呼ばれました" : "コミュニティに返信がありました";
-    const body = `${author} さんの投稿です。内容はコミュニティで確認できます。`;
     const existing = await sql<{ id: string }>(
       "select id from notifications where user_id = $1 and href = $2 and created_at >= $3 order by created_at desc limit 1",
       [userId, href, since],
@@ -696,7 +695,7 @@ export async function reportCommunityPost(actor: Actor, postId: string, reason: 
       payload: { threadId: row.thread_id, ticketId },
     });
   });
-  await safeNotify({ capability: "community.reports.read", title: "コミュニティの投稿が報告されました", body: "内容は問い合わせの画面で確認できます。", href: `/tickets/${ticketId}` });
+  await safeNotify({ capability: "community.reports.read", title: "コミュニティの投稿が報告されました", body: "", href: `/tickets/${ticketId}` });
   return { ticketId };
 }
 

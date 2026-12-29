@@ -5,7 +5,6 @@ import { unsubscribeByToken } from "@/src/server/blog-mail";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** The token from the email is the authority, so there is no sign-in and no origin check. */
 export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const token = String(form?.get("token") ?? "");

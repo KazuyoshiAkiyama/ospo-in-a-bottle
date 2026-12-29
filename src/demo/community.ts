@@ -357,7 +357,7 @@ function notify(
     if (stateOf(c, userId, threadId)?.muted) continue;
     const title = kind === "mention" ? "コミュニティであなたが呼ばれました" : "コミュニティに返信がありました";
     const href = "/community/" + threadId;
-    const text = actor.name + " さんの投稿です。内容はコミュニティで確認できます。";
+    const text = actor.name;
     const index = notices.findIndex((item) => item.userId === userId && item.href === href && new Date(item.at).getTime() >= since);
     if (index >= 0) notices[index] = { ...notices[index], title, body: text, at: new Date().toISOString() };
     else notices = [{ userId, title, body: text, href, at: new Date().toISOString() }, ...notices];
@@ -554,7 +554,7 @@ export function demoReport(c: DemoCommunityState, users: DemoUser[], actor: Demo
     ...c,
     reports: [...c.reports, { postId, reporterId: actor.id, reason, at: now }],
     notices: [
-      { capability: "community.reports.read" as const, title: "コミュニティの投稿が報告されました", body: "内容は問い合わせの画面で確認できます。", href: "/tickets", at: now },
+      { capability: "community.reports.read" as const, title: "コミュニティの投稿が報告されました", body: "", href: "/tickets", at: now },
       ...c.notices,
     ],
     audit: [...c.audit, { actorId: actor.id, postId, action: "report", at: now }],
