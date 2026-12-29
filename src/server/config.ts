@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { AppError } from "./errors";
+import { BUILTIN_ROLES, isCapability, type Capability, type RoleDefaults } from "../shared/capabilities";
 import { safeHttpUrl } from "../shared/safe-url";
 import type { AppType, EducationSettings, EventSettings, FormSnapshot, Guard, PrereviewSettings, RoleToken, WorkflowAction } from "./types";
 
@@ -188,6 +189,38 @@ export function loadInquiryCategories(): CatalogItem[] {
 export function loadPluginsFile(): { notifier: string; archive: string } {
   const raw = parse(readConfig("plugins.yaml")) as { notifier?: string; archive?: string };
   return { notifier: String(raw.notifier ?? "log"), archive: String(raw.archive ?? "local-dir") };
+}
+
+function capabilityList(raw: unknown, owner: string): Capability[] {
+  if (!Array.isArray(raw)) throw new AppError(`${owner} の権限の一覧がありません`, 500, "roles");
+  const seen = new Set<Capability>();
+  for (const id of raw as unknown[]) {
+    if (!isCapability(id)) throw new AppError(`${owner} に未知の権限があります: ${String(id)}`, 500, "roles");
+    if (seen.has(id)) throw new AppError(`${owner} に同じ権限が2回あります: ${id}`, 500, "roles");
+    seen.add(id);
+  }
+  return [...seen];
+}
+
+export function parseRoles(raw: unknown): RoleDefaults {
+  const value = (raw ?? {}) as { baseline?: unknown; roles?: { id?: string; capabilities?: unknown }[] };
+  const items = catalogItems(value.roles, false);
+  const ids = new Set(items.map((item) => item.id));
+  if (ids.size !== items.length) throw new AppError("ロールの定義が重複しています", 500, "roles");
+  const missing = BUILTIN_ROLES.filter((id) => !ids.has(id));
+  if (missing.length > 0) throw new AppError(`標準のロールの定義がありません: ${missing.join(", ")}`, 500, "roles");
+  return {
+    baseline: capabilityList(value.baseline, "baseline"),
+    roles: items.map((item, index) => ({
+      id: item.id,
+      label: item.label,
+      capabilities: capabilityList(value.roles?.[index]?.capabilities, item.id),
+    })),
+  };
+}
+
+export function loadRolesFile(): RoleDefaults {
+  return parseRoles(parse(readConfig("roles.yaml")));
 }
 
 export type ExportColumn = { key: string; header: string };

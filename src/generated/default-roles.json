@@ -1,0 +1,124 @@
+{
+  "baseline": [
+    "application.read.own",
+    "application.create",
+    "application.submit",
+    "application.report",
+    "training.read.own",
+    "project.read",
+    "project.create",
+    "note.create",
+    "qualification.apply",
+    "ticket.create",
+    "ticket.read.own",
+    "events.read",
+    "events.recommend",
+    "events.apply"
+  ],
+  "roles": [
+    {
+      "id": "developer",
+      "label": {
+        "ja": "申請者",
+        "en": "Applicant"
+      },
+      "capabilities": []
+    },
+    {
+      "id": "manager",
+      "label": {
+        "ja": "上長",
+        "en": "Manager"
+      },
+      "capabilities": [
+        "application.read.team",
+        "application.approve.manager",
+        "qualification.review.manager"
+      ]
+    },
+    {
+      "id": "ospo",
+      "label": {
+        "ja": "OSPO",
+        "en": "OSPO"
+      },
+      "capabilities": [
+        "application.read.all",
+        "application.create.on_behalf",
+        "application.approve.ospo",
+        "qualification.review.ospo",
+        "training.manage",
+        "project.manage",
+        "note.manage",
+        "ticket.manage",
+        "events.manage",
+        "events.organizer.read",
+        "amounts.read",
+        "amounts.manage",
+        "insight.manage",
+        "export.run"
+      ]
+    },
+    {
+      "id": "legal",
+      "label": {
+        "ja": "法務",
+        "en": "Legal"
+      },
+      "capabilities": [
+        "application.read.all",
+        "application.approve.legal"
+      ]
+    },
+    {
+      "id": "admin",
+      "label": {
+        "ja": "管理者",
+        "en": "Admin"
+      },
+      "capabilities": [
+        "application.read.own",
+        "application.create",
+        "application.submit",
+        "application.report",
+        "application.create.on_behalf",
+        "application.read.team",
+        "application.read.all",
+        "application.transition.on_behalf",
+        "application.approve.manager",
+        "application.approve.manager.any",
+        "application.approve.ospo",
+        "application.approve.legal",
+        "training.read.own",
+        "training.manage",
+        "project.read",
+        "project.create",
+        "project.manage",
+        "note.create",
+        "note.manage",
+        "qualification.apply",
+        "qualification.review.manager",
+        "qualification.review.manager.any",
+        "qualification.review.ospo",
+        "ticket.create",
+        "ticket.read.own",
+        "ticket.manage",
+        "events.read",
+        "events.recommend",
+        "events.apply",
+        "events.manage",
+        "events.organizer.read",
+        "amounts.read",
+        "amounts.manage",
+        "insight.manage",
+        "export.run",
+        "settings.manage",
+        "users.manage",
+        "users.roles.assign",
+        "roles.manage",
+        "archive.manage",
+        "demo.impersonate"
+      ]
+    }
+  ]
+}

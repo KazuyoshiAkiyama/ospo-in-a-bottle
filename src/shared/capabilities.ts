@@ -1,0 +1,68 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+export const CAPABILITIES = [
+  { id: "application.read.own", area: "application", label: { ja: "自分の申請を見る", en: "View own requests" } },
+  { id: "application.create", area: "application", label: { ja: "申請を作成する", en: "Create requests" } },
+  { id: "application.submit", area: "application", label: { ja: "自分の申請を提出する", en: "Submit own requests" } },
+  { id: "application.report", area: "application", label: { ja: "自分の申請の完了を報告する", en: "Report completion of own requests" } },
+  { id: "application.create.on_behalf", area: "application", label: { ja: "他の利用者に代わって申請を作成する", en: "Create requests on behalf of others" } },
+  { id: "application.read.team", area: "application", label: { ja: "担当する申請を見る", en: "View requests assigned to them as manager" } },
+  { id: "application.read.all", area: "application", label: { ja: "すべての申請を見る", en: "View all requests" } },
+  { id: "application.transition.on_behalf", area: "application", label: { ja: "他の利用者に代わって提出と完了の報告をする", en: "Submit and report on behalf of others" } },
+  { id: "application.approve.manager", area: "approval", label: { ja: "担当する申請を上長として判断する", en: "Decide assigned requests at the manager stage" } },
+  { id: "application.approve.manager.any", area: "approval", label: { ja: "担当外の申請も上長の段階で判断する", en: "Decide any request at the manager stage" } },
+  { id: "application.approve.ospo", area: "approval", label: { ja: "OSPO の段階で判断する", en: "Decide at the OSPO stage" } },
+  { id: "application.approve.legal", area: "approval", label: { ja: "法務の段階で判断する", en: "Decide at the legal stage" } },
+  { id: "training.read.own", area: "training", label: { ja: "自分の研修を見る", en: "View own training" } },
+  { id: "training.manage", area: "training", label: { ja: "研修の名簿と記録を管理する", en: "Manage the training roster and records" } },
+  { id: "project.read", area: "project", label: { ja: "プロジェクトを見る", en: "View projects" } },
+  { id: "project.create", area: "project", label: { ja: "プロジェクトの登録を申請する", en: "Request project registration" } },
+  { id: "project.manage", area: "project", label: { ja: "プロジェクトを審査し管理する", en: "Review and manage projects" } },
+  { id: "note.create", area: "project", label: { ja: "貢献を届け出る", en: "Submit contribution notes" } },
+  { id: "note.manage", area: "project", label: { ja: "すべての届け出を見て処理する", en: "View and process all contribution notes" } },
+  { id: "qualification.apply", area: "qualification", label: { ja: "資格を申請する", en: "Apply for a qualification" } },
+  { id: "qualification.review.manager", area: "qualification", label: { ja: "担当する資格の申請に同意する", en: "Consent to assigned qualification requests" } },
+  { id: "qualification.review.manager.any", area: "qualification", label: { ja: "担当外の資格の申請にも同意する", en: "Consent to any qualification request" } },
+  { id: "qualification.review.ospo", area: "qualification", label: { ja: "資格を審査して付与する", en: "Review and grant qualifications" } },
+  { id: "ticket.create", area: "ticket", label: { ja: "問い合わせを作成する", en: "Create inquiries" } },
+  { id: "ticket.read.own", area: "ticket", label: { ja: "自分の問い合わせを見る", en: "View own inquiries" } },
+  { id: "ticket.manage", area: "ticket", label: { ja: "すべての問い合わせに対応する", en: "Handle all inquiries" } },
+  { id: "events.read", area: "events", label: { ja: "イベントを見る", en: "View events" } },
+  { id: "events.recommend", area: "events", label: { ja: "イベントの登録を申請する", en: "Request event registration" } },
+  { id: "events.apply", area: "events", label: { ja: "イベントの参加・登壇・協賛を申請する", en: "Request attendance, talks, and sponsorship" } },
+  { id: "events.manage", area: "events", label: { ja: "イベントを公開し管理する", en: "Publish and manage events" } },
+  { id: "events.organizer.read", area: "events", label: { ja: "公開前と終了後を含むすべてのイベントを見る", en: "View all events, including unpublished and archived ones" } },
+  { id: "amounts.read", area: "amounts", label: { ja: "金額を見る", en: "View amounts" } },
+  { id: "amounts.manage", area: "amounts", label: { ja: "金額を登録し取り込む", en: "Enter and import amounts" } },
+  { id: "insight.manage", area: "insight", label: { ja: "プロジェクトの指標を更新し警告を見る", en: "Refresh project metrics and view alerts" } },
+  { id: "export.run", area: "export", label: { ja: "すべての申請を書き出す", en: "Export all requests" } },
+  { id: "settings.manage", area: "administration", label: { ja: "設定を変更する", en: "Change settings" } },
+  { id: "users.manage", area: "administration", label: { ja: "アカウントを管理する", en: "Manage accounts" } },
+  { id: "users.roles.assign", area: "administration", label: { ja: "ロールと個別の権限を付与する", en: "Assign roles and individual permissions" } },
+  { id: "roles.manage", area: "administration", label: { ja: "ロールの内容を編集する", en: "Edit role definitions" } },
+  { id: "archive.manage", area: "administration", label: { ja: "年度の写しを作成し開く", en: "Create and open fiscal-year archives" } },
+  { id: "demo.impersonate", area: "demo", label: { ja: "デモの利用者に切り替える", en: "Switch to demo users" } },
+] as const;
+
+export type Capability = (typeof CAPABILITIES)[number]["id"];
+
+const IDS: ReadonlySet<string> = new Set(CAPABILITIES.map((item) => item.id));
+
+export function isCapability(value: unknown): value is Capability {
+  return typeof value === "string" && IDS.has(value);
+}
+
+export const BUILTIN_ROLES = ["developer", "manager", "ospo", "legal", "admin"] as const;
+export type BuiltinRole = (typeof BUILTIN_ROLES)[number];
+
+export type RoleDefaults = {
+  baseline: Capability[];
+  roles: { id: string; label: { ja: string; en: string }; capabilities: Capability[] }[];
+};
+
+export function defaultCapabilities(defaults: RoleDefaults, roles: readonly string[]): Set<Capability> {
+  return new Set([
+    ...defaults.baseline,
+    ...defaults.roles.filter((role) => roles.includes(role.id)).flatMap((role) => role.capabilities),
+  ]);
+}
