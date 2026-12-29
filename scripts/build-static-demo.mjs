@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -19,7 +19,9 @@ try {
 
   const stageApp = path.join(stage, "app");
   cpSync(path.join(root, "src", "demo", "app"), stageApp, { recursive: true });
-  cpSync(path.join(root, "app", "globals.css"), path.join(stageApp, "globals.css"));
+  for (const name of readdirSync(path.join(root, "app")).filter((file) => file.endsWith(".css"))) {
+    cpSync(path.join(root, "app", name), path.join(stageApp, name));
+  }
 
   const nextBin = path.join(root, "node_modules", ".bin", "next");
   execFileSync(nextBin, ["build"], {

@@ -15,6 +15,7 @@ const AREA_ICONS: Record<Area, IconName> = {
   qualification: "badge",
   ticket: "inbox",
   events: "events",
+  cfp: "speak",
   blog: "notes",
   library: "contribute",
   amounts: "amounts",

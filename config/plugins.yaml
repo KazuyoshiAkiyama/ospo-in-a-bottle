@@ -7,8 +7,10 @@
 notifier: log
 # 年度アーカイブと監査ダイジェストの保管先。local-dir / azure-blob / sharepoint。
 archive: local-dir
-# 機能ごとのオン・オフ。false にすると、その機能のメニューが消え、画面とAPIは「見つかりません」になります。
-# 書かれていない項目はオンとして扱います。
+# 機能の切り替え。false にした機能は、メニューから消え、画面と API と定期処理でも使えなくなります。
+# 書かれていない機能は有効です。mcp だけは外部からの新しい入口になるため、true と書いたときだけ有効です。
+# blog はブログ、library は読み物、cfp は CFP の下書き、community は交流の場、mcp は MCP サーバーです。
 features:
   blog: true
   library: true
+  cfp: true

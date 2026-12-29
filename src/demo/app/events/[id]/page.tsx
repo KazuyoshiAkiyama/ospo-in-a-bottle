@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Suspense } from "react";
 import { SEED_EVENT_IDS } from "@/src/demo/seed";
-import { EventDetailView } from "@/src/demo/views-catalog";
+import { DemoEventDetailView } from "@/src/demo/event-views";
 
 export function generateStaticParams() {
   return SEED_EVENT_IDS.map((id) => ({ id }));
@@ -12,7 +12,7 @@ export default async function DemoEventDetailPage({ params }: { params: Promise<
   const { id } = await params;
   return (
     <Suspense>
-      <EventDetailView id={id} />
+      <DemoEventDetailView id={id} />
     </Suspense>
   );
 }

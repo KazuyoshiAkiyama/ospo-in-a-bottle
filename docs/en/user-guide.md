@@ -55,6 +55,31 @@ Open **Events** in the menu. Enter the event name and URL. Request registration.
 
 Registration requests from general users are saved as candidates. The OSPO and administrators publish, formally register, or reject them.
 
+## Event list and your status
+
+Open **Events** in the menu. Upcoming events are listed by date, earliest first. Finished events are grouped under **Past events**.
+You can filter by search, month, online or in person, CFP open, and your own requests and drafts.
+Each event shows the days left until the CFP deadline and the status of your own attendance and talk requests, such as draft saved, requested, attendance approved, or speaking.
+
+## Request attendance or a talk
+
+Open a registered event that has not finished and select **Request attendance** or **Request to speak**. A draft is created right away with the event name, URL, and date filled in, so you only enter what is missing, such as the purpose of attendance.
+If you already have a request for the same event that was not rejected, the existing request opens instead of creating a new one.
+You can follow the request on the event page under **Request progress** and in the request list.
+The current request flow has no withdrawal action.
+
+## CFP drafts
+
+Select **CFP draft** on an event page to open your draft for that event. You can write the talk title, abstract, intended audience, takeaways, outline, speaker bio, talk length, and talk format.
+The title, abstract, and bio show a character count and a limit. The OSPO can set the limits for each event.
+Select **Copy** next to a field to copy it for pasting into the external CFP site. **Open CFP site** takes you to the CFP site.
+**Before you submit** covers confidential information, manager or employer approval, and the license and copyright of your slides.
+Select **Use this bio as the starting point for future events** and save to reuse your bio in drafts for later events.
+Select **Save** to save the draft. You can also record the CFP result: preparing, submitted, accepted, or declined.
+Use **Share** to pick colleagues. Only those people, the OSPO, and administrators can see the draft and comment on it.
+The author of a draft that is not yet submitted receives a notice 7 days, 3 days, and 1 day before the CFP deadline, and on the deadline day.
+**Create talk request from this draft** creates a talk request draft with the talk title and abstract filled in. The talk request then follows the usual approval flow.
+
 ## Requests, inquiries, and contribution notes
 
 Create a contribution or publication request from **New request**. Approvers can create their own requests too. Save it as a draft or submit it. Send an inquiry from **Inquiries**. Record a contribution that meets the conditions from **Contribution notes**.

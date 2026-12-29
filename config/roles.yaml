@@ -17,6 +17,8 @@ baseline:
   - events.read
   - events.recommend
   - events.apply
+  - cfp.write.own
+  - cfp.comment
   - blog.read
   - blog.write
   - blog.subscribe
@@ -51,6 +53,7 @@ roles:
       - ticket.manage
       - events.manage
       - events.organizer.read
+      - cfp.review
       - blog.edit.any
       - blog.publish
       - blog.mail.send
@@ -103,6 +106,9 @@ roles:
       - events.apply
       - events.manage
       - events.organizer.read
+      - cfp.write.own
+      - cfp.comment
+      - cfp.review
       - blog.read
       - blog.write
       - blog.subscribe

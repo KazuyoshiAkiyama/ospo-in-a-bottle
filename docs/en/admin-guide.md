@@ -113,6 +113,13 @@ Open **Email notifications** on the settings screen. Review the notification imp
 
 The screen never shows the password. It shows only whether authentication is configured. If SMTP is incomplete, the screen says so. A failed test email does not stop request processing.
 
+## Event organizer view and CFP settings
+
+The OSPO and administrators can see **Organizer view** on an event page. It lists attendance requests, speakers and talk requests, sponsorship requests, and CFP drafts with their status.
+Under **Event details and CFP settings**, you can set the format (in person, online, or in person + online), the end date, the CFP site URL, the CFP deadline, and the character limits for the CFP title, abstract, and bio.
+The CFP draft feature is switched with `features.cfp` in `config/plugins.yaml`. When it is `false`, CFP entry points disappear and CFP pages and APIs return not found. A missing key means enabled. The event list, attendance requests, and talk requests are not affected.
+CFP deadline notices use the existing job processing and notification mechanism. When the notifier is `smtp`, they are also sent by email.
+
 ## Create and download a fiscal-year archive
 
 Open the fiscal-year archive section on the settings screen. Select the fiscal year. Create the archive. Download the archive.

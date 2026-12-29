@@ -16,7 +16,6 @@ import notices from "@/src/generated/third-party-notices.json";
 import { formatDateTime, formatYen } from "@/src/shared/format";
 import {
   categoryLabel,
-  eventStatusLabel,
   messages,
   projectStatusLabel,
   qualificationStatusLabel,
@@ -27,7 +26,7 @@ import {
   warningText,
 } from "@/src/shared/messages";
 import type { DemoProject, DemoTicket } from "./seed";
-import { DEMO_ROLES, demoPermissions, eventHref, ticketHref, useDemo } from "./store";
+import { DEMO_ROLES, demoPermissions, ticketHref, useDemo } from "./store";
 import { DemoBlogSubscription } from "./views-content";
 
 const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>";
@@ -366,152 +365,6 @@ export function TrainingView() {
           </dl>
         </section>
       )}
-    </>
-  );
-}
-
-export function EventsView() {
-  const { state, actor, locale, createEvent } = useDemo();
-  const m = messages(locale);
-  const router = useRouter();
-  const staff = actor.capabilities.has("events.manage");
-  const [title, setTitle] = useState("");
-  const [startsOn, setStartsOn] = useState("2027-03-10");
-  const [location, setLocation] = useState("Tokyo, Japan");
-  const [url, setUrl] = useState("https://example.com/event");
-  const [description, setDescription] = useState("");
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!title.trim()) return;
-    const id = createEvent({
-      title: title.trim(),
-      startsOn,
-      location: location.trim(),
-      url: url.trim(),
-      description: description.trim(),
-      publish: staff,
-    });
-    setTitle("");
-    setDescription("");
-    router.push(eventHref(id));
-  }
-
-  return (
-    <>
-      <h1>{m.pageEvents}</h1>
-      <form className="card stack" style={{ marginTop: 16, maxWidth: 640 }} onSubmit={onSubmit}>
-        <div className="field">
-          <label htmlFor="evt-title">{m.title}</label>
-          <input id="evt-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
-        <div className="grid-2">
-          <div className="field">
-            <label htmlFor="evt-date">{m.date}</label>
-            <input id="evt-date" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="evt-loc">{locale === "ja" ? "場所" : "Location"}</label>
-            <input id="evt-loc" value={location} onChange={(e) => setLocation(e.target.value)} />
-          </div>
-        </div>
-        <div className="field">
-          <label htmlFor="evt-url">URL</label>
-          <input id="evt-url" value={url} onChange={(e) => setUrl(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="evt-desc">{m.contents}</label>
-          <textarea id="evt-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
-        </div>
-        <div className="form-actions">
-          <button type="submit" className="btn primary">
-            {m.submit}
-          </button>
-        </div>
-      </form>
-
-      <section className="card" style={{ marginTop: 16 }}>
-        <h2>{m.list}</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{m.events}</th>
-                <th>{m.status}</th>
-                <th>{m.date}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state.events.map((event) => (
-                <tr key={event.id}>
-                  <td data-label={m.events}>
-                    <Link href={eventHref(event.id)}>{event.title}</Link>
-                  </td>
-                  <td data-label={m.status}>{eventStatusLabel(event.status, locale)}</td>
-                  <td data-label={m.date}>{event.startsOn}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </>
-  );
-}
-
-export function EventDetailView({ id }: { id?: string }) {
-  const { state, actor, locale, publishEvent } = useDemo();
-  const m = messages(locale);
-  const search = useSearchParams();
-  const resolvedId = id ?? search.get("id") ?? "";
-  const event = state.events.find((e) => e.id === resolvedId);
-
-  if (!event) {
-    return (
-      <>
-        <p className="eyebrow">
-          <Link href="/events">{m.events}</Link>
-        </p>
-        <h1>{m.notFound}</h1>
-      </>
-    );
-  }
-
-  return (
-    <>
-      <p className="eyebrow">
-        <Link href="/events">{m.events}</Link>
-      </p>
-      <h1>{event.title}</h1>
-      <p className="meta">
-        <span>{eventStatusLabel(event.status, locale)}</span>
-        <span>{m.fiscalYear(event.fiscalYear)}</span>
-        <span>{event.startsOn}</span>
-        <span>{event.location}</span>
-      </p>
-      <section className="card" style={{ marginTop: 16 }}>
-        <p>{event.description}</p>
-        <p>
-          <ExternalLink href={event.url}>{event.url}</ExternalLink>
-        </p>
-        <div className="form-actions" style={{ marginTop: 12 }}>
-          {event.status === "published" ? (
-            <>
-              <Link className="btn primary" href="/applications/new?type=event_attendance">
-                {m.typeAttendance}
-              </Link>
-              <Link className="btn" href="/applications/new?type=event_talk">
-                {m.typeTalk}
-              </Link>
-            </>
-          ) : null}
-          {actor.capabilities.has("events.manage") && event.status !== "published" ? (
-            <button type="button" className="btn primary" onClick={() => publishEvent(event.id)}>
-              {m.approve}
-            </button>
-          ) : null}
-        </div>
-      </section>
     </>
   );
 }

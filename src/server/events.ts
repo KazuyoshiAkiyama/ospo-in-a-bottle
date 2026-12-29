@@ -6,6 +6,7 @@ import { createApplication } from "./applications";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
+import { tokyoToday } from "./training";
 import { getSettings } from "./settings";
 import type { Actor, AppType } from "./types";
 import { actorOf, sanitizeDisplayName } from "./users";
@@ -255,18 +256,36 @@ export async function applyToEvent(input: {
   });
 }
 
+function shiftDays(days: number): string {
+  const base = new Date(`${tokyoToday()}T00:00:00Z`);
+  base.setUTCDate(base.getUTCDate() + days);
+  return base.toISOString().slice(0, 10);
+}
+
+async function seedCatalogDetails(
+  id: string,
+  details: { format: string; cfpUrl?: string; cfpDeadline?: string; endsOn?: string; limits?: Record<string, number> },
+): Promise<void> {
+  await sql(
+    "update events set format = $2, cfp_url = $3, cfp_deadline = coalesce($4, cfp_deadline), ends_on = coalesce($5, ends_on), cfp_limits = $6 where id = $1",
+    [id, details.format, details.cfpUrl ?? "", details.cfpDeadline ?? null, details.endsOn ?? null, JSON.stringify(details.limits ?? {})],
+  );
+}
+
 export async function seedDemoEvents(): Promise<void> {
   const existing = await sql<{ n: number }>("select count(*)::int as n from events");
   if (Number(existing[0]?.n ?? 0) > 0) return;
+  const ospo = actorOf("sato");
   const created = await recommendEvent({
     actor: actorOf("tanaka"),
-    title: "開発者会議",
-    url: "https://example.com/devconf",
-    startsOn: "2026-09-12",
+    title: "サンプル開発者会議 2026（架空）",
+    url: "https://example.com/sample-devconf",
+    startsOn: shiftDays(-40),
     location: "東京",
     organizer: "Example Foundation",
   });
-  await publishEvent({ actor: actorOf("sato"), eventId: created.id });
+  await publishEvent({ actor: ospo, eventId: created.id });
+  await seedCatalogDetails(created.id, { format: "onsite", endsOn: shiftDays(-39) });
   await applyToEvent({
     actor: actorOf("tanaka"),
     eventId: created.id,
@@ -274,4 +293,85 @@ export async function seedDemoEvents(): Promise<void> {
     submit: true,
     data: { purpose: "登壇者の発表を聞き、社内の公開手順に活かします。" },
   });
+  const showcase: {
+    title: string;
+    url: string;
+    start: number;
+    end?: number;
+    location: string;
+    organizer: string;
+    format: string;
+    cfp?: number;
+    cfpUrl?: string;
+    limits?: Record<string, number>;
+    candidate?: boolean;
+  }[] = [
+    {
+      title: "Example Open Source Summit（架空）",
+      url: "https://example.com/example-oss-summit",
+      start: 45,
+      end: 46,
+      location: "大阪",
+      organizer: "Example Open Source Group",
+      format: "hybrid",
+      cfp: 12,
+      cfpUrl: "https://example.com/example-oss-summit/cfp",
+      limits: { title: 70, abstract: 1200, bio: 400 },
+    },
+    {
+      title: "Sample Cloud Native Meetup（架空）",
+      url: "https://example.com/sample-cn-meetup",
+      start: 9,
+      location: "オンライン",
+      organizer: "Sample Community",
+      format: "online",
+      cfp: 3,
+      cfpUrl: "https://example.com/sample-cn-meetup/cfp",
+    },
+    {
+      title: "Fictional Docs Community Day（架空）",
+      url: "https://example.com/fictional-docs-day",
+      start: 80,
+      location: "京都",
+      organizer: "Fictional Docs Guild",
+      format: "onsite",
+      cfp: 30,
+      cfpUrl: "https://example.com/fictional-docs-day/cfp",
+    },
+    {
+      title: "Demo Security Conference（架空）",
+      url: "https://example.com/demo-security-conf",
+      start: 120,
+      end: 121,
+      location: "東京",
+      organizer: "Demo Security Forum",
+      format: "onsite",
+    },
+    {
+      title: "Placeholder Frontend Fest（架空）",
+      url: "https://example.com/placeholder-frontend-fest",
+      start: 25,
+      location: "福岡",
+      organizer: "Placeholder Frontend Club",
+      format: "hybrid",
+      candidate: true,
+    },
+  ];
+  for (const item of showcase) {
+    const event = await recommendEvent({
+      actor: item.candidate ? actorOf("tanaka") : ospo,
+      title: item.title,
+      url: item.url,
+      startsOn: shiftDays(item.start),
+      endsOn: item.end === undefined ? undefined : shiftDays(item.end),
+      location: item.location,
+      organizer: item.organizer,
+      cfpDeadline: item.cfp === undefined ? undefined : shiftDays(item.cfp),
+    });
+    await seedCatalogDetails(event.id, {
+      format: item.format,
+      cfpUrl: item.cfpUrl,
+      limits: item.limits,
+    });
+  }
 }
