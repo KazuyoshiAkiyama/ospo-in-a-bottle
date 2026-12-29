@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Badge } from "@/components/badge";
 import { Callout } from "@/components/callout";
 import { Icon } from "@/components/icons";
+import { can } from "@/src/server/authorize";
 import { canCreate, listInbox, listInProgress, type ApplicationListItem } from "@/src/server/applications";
 import { listInsightAlerts } from "@/src/server/insight";
 import { getLocale } from "@/src/server/locale";
@@ -16,7 +17,7 @@ import { getSettings } from "@/src/server/settings";
 import { listTickets } from "@/src/server/tickets";
 import { formatDateTime } from "@/src/shared/format";
 import { messages, noticeTitle, roleLabel, statusLabel, typeLabel, warningText } from "@/src/shared/messages";
-import { isApplicant, isApprover, isStaff, REVIEW_STATUSES } from "@/src/shared/navigation";
+import { REVIEW_STATUSES, reviewsApplications } from "@/src/shared/navigation";
 
 function Queue({ items, locale }: { items: ApplicationListItem[]; locale: "ja" | "en" }) {
   const m = messages(locale);
@@ -43,28 +44,27 @@ export default async function HomePage() {
     const actor = await requireActor();
     const settings = await getSettings();
     const m = messages(locale);
-    const applicant = isApplicant(actor.roles);
-    const approver = isApprover(actor.roles);
-    const staff = isStaff(actor.roles);
+    const approver = reviewsApplications(actor.capabilities);
+    const seesTickets = can(actor, "ticket.manage");
+    const seesAlerts = can(actor, "insight.manage");
     const [inbox, progress, notices, alerts, tickets] = await Promise.all([
       listInbox(actor),
-      applicant ? listInProgress(actor) : Promise.resolve([]),
+      listInProgress(actor),
       listNotices(actor),
-      staff ? listInsightAlerts() : Promise.resolve([]),
-      staff ? listTickets(actor) : Promise.resolve([]),
+      seesAlerts ? listInsightAlerts() : Promise.resolve([]),
+      seesTickets ? listTickets(actor) : Promise.resolve([]),
     ]);
     const reviews = inbox.filter((item) => (REVIEW_STATUSES as readonly string[]).includes(item.status));
     const attention = inbox.filter((item) => item.status === "draft" || item.status === "returned");
     const openTickets = tickets.filter((ticket) => ticket.status === "new" || ticket.status === "in_progress");
     let fastRoute = false;
     let trainingDue = false;
-    if (applicant && !staff) {
+    if (!approver) {
       const qualification = await getQualification(actor.id);
       fastRoute = settings.prereview.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
       const training = (await trainingFor([actor.id])).get(actor.id);
       trainingDue = training?.state !== "satisfied";
     }
-    const showLauncher = applicant && !staff && !approver;
 
     return (
       <>
@@ -76,14 +76,14 @@ export default async function HomePage() {
               {m.honorific}
             </h1>
           </div>
-          {canCreate(actor) && !showLauncher ? (
+          {canCreate(actor) && approver ? (
             <Link className="btn primary" href="/applications/new">
               {m.navAsk}
             </Link>
           ) : null}
         </div>
 
-        {showLauncher ? (
+        {!approver ? (
           <section className="launcher" aria-label={m.taskPrompt}>
             <h2>{m.taskPrompt}</h2>
             <div className="choices">
@@ -117,32 +117,36 @@ export default async function HomePage() {
           </section>
         ) : null}
 
-        {staff ? (
+        {seesTickets || seesAlerts ? (
           <div className="grid-2" style={{ marginTop: 20 }}>
-            <section className="card">
-              <h2>{m.openInquiries}</h2>
-              {openTickets.length === 0 ? <p className="muted">{m.inquiriesEmpty}</p> : null}
-              {openTickets.map((ticket) => (
-                <Link key={ticket.id} className="notice" href={`/tickets/${ticket.id}`}>
-                  <strong>{ticket.title}</strong>
-                  <span>{ticket.requesterName}</span>
-                </Link>
-              ))}
-            </section>
-            <section className="card">
-              <h2>{m.insightAlerts}</h2>
-              {alerts.length === 0 ? <p className="muted">{m.insightAlertsEmpty}</p> : null}
-              {alerts.map((item) => (
-                <Link key={item.id} className="notice" href={`/projects/${item.id}`}>
-                  <strong>{item.name}</strong>
-                  <span>{item.warnings.map((warning) => warningText(warning.message, locale)).join(" / ")}</span>
-                </Link>
-              ))}
-            </section>
+            {seesTickets ? (
+              <section className="card">
+                <h2>{m.openInquiries}</h2>
+                {openTickets.length === 0 ? <p className="muted">{m.inquiriesEmpty}</p> : null}
+                {openTickets.map((ticket) => (
+                  <Link key={ticket.id} className="notice" href={`/tickets/${ticket.id}`}>
+                    <strong>{ticket.title}</strong>
+                    <span>{ticket.requesterName}</span>
+                  </Link>
+                ))}
+              </section>
+            ) : null}
+            {seesAlerts ? (
+              <section className="card">
+                <h2>{m.insightAlerts}</h2>
+                {alerts.length === 0 ? <p className="muted">{m.insightAlertsEmpty}</p> : null}
+                {alerts.map((item) => (
+                  <Link key={item.id} className="notice" href={`/projects/${item.id}`}>
+                    <strong>{item.name}</strong>
+                    <span>{item.warnings.map((warning) => warningText(warning.message, locale)).join(" / ")}</span>
+                  </Link>
+                ))}
+              </section>
+            ) : null}
           </div>
         ) : null}
 
-        {showLauncher ? (
+        {!approver || attention.length > 0 || progress.length > 0 ? (
           <section className="stack" style={{ marginTop: 24 }}>
             <h2>{m.needsAttention}</h2>
             {attention.length === 0 && !trainingDue ? <p className="muted">{m.attentionEmpty}</p> : null}

@@ -22,7 +22,7 @@ import {
   typeLabel,
   warningText,
 } from "@/src/shared/messages";
-import { isApplicant, isApprover, isStaff, REVIEW_STATUSES } from "@/src/shared/navigation";
+import { REVIEW_STATUSES, reviewsApplications } from "@/src/shared/navigation";
 import type { DemoApplication } from "./seed";
 import { appHref, canDecide, inboxForActor, ticketHref, useDemo } from "./store";
 
@@ -49,19 +49,16 @@ function Queue({ items }: { items: DemoApplication[] }) {
 export function HomeView() {
   const { state, actor, locale } = useDemo();
   const m = messages(locale);
-  const applicant = isApplicant(actor.roles);
-  const approver = isApprover(actor.roles);
-  const staff = isStaff(actor.roles);
+  const approver = reviewsApplications(actor.capabilities);
+  const staff = actor.capabilities.has("ticket.manage");
   const inbox = inboxForActor(state, actor);
   const reviews = inbox.filter((item) => (REVIEW_STATUSES as readonly string[]).includes(item.status));
   const attention = inbox.filter((item) => item.status === "draft" || item.status === "returned");
-  const progress = applicant
-    ? state.applications.filter(
-        (item) =>
-          item.applicantId === actor.id &&
-          ["manager_review", "ospo_review", "legal_review"].includes(item.status),
-      )
-    : [];
+  const progress = state.applications.filter(
+    (item) =>
+      item.applicantId === actor.id &&
+      ["manager_review", "ospo_review", "legal_review"].includes(item.status),
+  );
   const openTickets = staff
     ? state.tickets.filter((t) => t.status === "new" || t.status === "in_progress")
     : [];
@@ -69,9 +66,7 @@ export function HomeView() {
   const qualification = state.qualifications.find((q) => q.userId === actor.id);
   const fastRoute = state.settings.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
   const training = state.trainings.find((t) => t.userId === actor.id);
-  const trainingDue = applicant && !staff && training?.state !== "satisfied";
-  const showLauncher = applicant && !staff && !approver;
-  const canCreate = applicant || actor.roles.includes("admin");
+  const trainingDue = !approver && training?.state !== "satisfied";
 
   return (
     <>
@@ -83,14 +78,14 @@ export function HomeView() {
             {m.honorific}
           </h1>
         </div>
-        {canCreate && !showLauncher ? (
+        {approver && actor.capabilities.has("application.create") ? (
           <Link className="btn primary" href="/applications/new">
             {m.navAsk}
           </Link>
         ) : null}
       </div>
 
-      {showLauncher ? (
+      {!approver ? (
         <section className="launcher" aria-label={m.taskPrompt}>
           <h2>{m.taskPrompt}</h2>
           <div className="choices">
@@ -149,7 +144,7 @@ export function HomeView() {
         </div>
       ) : null}
 
-      {showLauncher ? (
+      {!approver || attention.length > 0 || progress.length > 0 ? (
         <section className="stack" style={{ marginTop: 24 }}>
           <h2>{m.needsAttention}</h2>
           {attention.length === 0 && !trainingDue ? <p className="muted">{m.attentionEmpty}</p> : null}
@@ -212,7 +207,7 @@ export function ApplicationsView() {
     <>
       <div className="page-head">
         <h1>{queue ? m.navToReview : m.navRequests}</h1>
-        {isApplicant(actor.roles) || actor.roles.includes("admin") ? (
+        {actor.capabilities.has("application.create") ? (
           <Link className="btn primary" href="/applications/new">
             {m.newApplication}
           </Link>
@@ -420,7 +415,7 @@ export function ApplicationDetailView({ id }: { id?: string }) {
     );
   }
 
-  const canSubmit = (detail.status === "draft" || detail.status === "returned") && (detail.applicantId === actor.id || actor.roles.includes("admin"));
+  const canSubmit = (detail.status === "draft" || detail.status === "returned") && (detail.applicantId === actor.id || actor.capabilities.has("application.transition.on_behalf"));
   const showDecision = canDecide(actor, detail);
 
   function decide(action: "approve" | "send_back" | "reject") {

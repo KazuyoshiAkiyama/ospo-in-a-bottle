@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { InfoTip } from "@/components/info-tip";
 import { ProjectForm } from "@/components/prereview-forms";
+import { can } from "@/src/server/authorize";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { listProjects } from "@/src/server/prereview";
-import { hasRole } from "@/src/server/workflow";
 import { messages, projectStatusLabel, tierLabel, warningText } from "@/src/shared/messages";
 
 export default async function ProjectsPage() {
@@ -16,7 +16,7 @@ export default async function ProjectsPage() {
   const actor = await requireActor();
   const m = messages(locale);
   const projects = await listProjects(actor);
-  const canRegister = hasRole(actor, "developer") || hasRole(actor, "ospo") || hasRole(actor, "admin");
+  const canRegister = can(actor, "project.create");
   return (
     <>
       <div className="heading-row">

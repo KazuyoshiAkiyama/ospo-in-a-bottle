@@ -5,12 +5,12 @@ import { notFound } from "next/navigation";
 import { EventActions } from "@/components/event-forms";
 import { ExternalLink } from "@/components/external-link";
 import { InfoTip } from "@/components/info-tip";
+import { can } from "@/src/server/authorize";
 import { AppError } from "@/src/server/errors";
 import { getEvent } from "@/src/server/events";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
-import { hasRole } from "@/src/server/workflow";
 import { eventStatusLabel, messages } from "@/src/shared/messages";
 
 export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,8 +24,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
     throw error;
   });
   if (!event) notFound();
-  const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
-  const canApply = event.status === "published" && (hasRole(actor, "developer") || hasRole(actor, "admin"));
+  const canApply = event.status === "published" && can(actor, "events.apply");
   return (
     <>
       <p className="eyebrow">
@@ -46,7 +45,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           {m.recommendedBy}: {event.recommendedByName}
         </p>
       ) : null}
-      {ospo ? <EventActions eventId={event.id} status={event.status} /> : null}
+      {can(actor, "events.manage") ? <EventActions eventId={event.id} status={event.status} /> : null}
       {canApply ? (
         <div className="choices" style={{ marginTop: 16 }}>
           <div className="choice">

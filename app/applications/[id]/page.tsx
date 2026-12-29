@@ -11,13 +11,13 @@ import { DecisionBar } from "@/components/decision-bar";
 import { ExternalLink } from "@/components/external-link";
 import { ExportLinks } from "@/components/export-links";
 import { RenewButton } from "@/components/renew-button";
+import { can } from "@/src/server/authorize";
 import { getApplication, listInbox } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
-import { hasRole } from "@/src/server/workflow";
 import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
 import { formatDateTime } from "@/src/shared/format";
 import { actionLabel, messages, routeText, statusLabel, stepLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
@@ -76,7 +76,7 @@ export default async function ApplicationPage({
           <span className="muted">{m.routeLabel}</span>
           <InfoTip text={routeText(detail.policy, locale)} />
         </div>
-        {hasRole(actor, "ospo") || hasRole(actor, "admin") ? (
+        {can(actor, "export.run") ? (
           <ExportLinks
             links={[
               { href: `/api/applications/${detail.id}/export?format=docx`, label: m.exportWord },

@@ -3,7 +3,6 @@
 import type { TransitionDef, WorkflowFile } from "./config";
 import { can } from "./authorize";
 import { AppError } from "./errors";
-import type { BuiltinRole } from "../shared/capabilities";
 import type { Actor, AppStatus, Policy, WorkflowAction } from "./types";
 
 export function guardMatches(guard: TransitionDef["guard"], policy: Policy): boolean {
@@ -37,10 +36,6 @@ export function availableTransitions(workflow: WorkflowFile, status: string, pol
 }
 
 type ApplicationRef = { applicantId: string; managerId: string };
-
-export function hasRole(actor: Actor, role: BuiltinRole): boolean {
-  return actor.roles.includes(role);
-}
 
 export function actorAllows(actor: Actor, application: ApplicationRef, transition: TransitionDef): boolean {
   return transition.anyOf.some(({ capability, relation }) => {

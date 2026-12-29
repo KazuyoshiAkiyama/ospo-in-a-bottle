@@ -5,6 +5,7 @@ import { AccountBoard } from "@/components/account-board";
 import { ArchiveForm } from "@/components/archive-form";
 import { SettingsForm } from "@/components/settings-form";
 import { SmtpPanel } from "@/components/smtp-panel";
+import { can } from "@/src/server/authorize";
 import { listManagedUsers } from "@/src/server/accounts";
 import { listArchives } from "@/src/server/archive";
 import { verifyAuditChain } from "@/src/server/audit";
@@ -16,16 +17,16 @@ import { listRoleOptions } from "@/src/server/roles";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
-import { hasRole } from "@/src/server/workflow";
 import { getLocale } from "@/src/server/locale";
 import { messages } from "@/src/shared/messages";
+import { opensSettings } from "@/src/shared/navigation";
 
 export default async function SettingsPage() {
   const locale = await getLocale();
   return guardedPage(locale, async () => {
   const actor = await requireActor();
   const m = messages(locale);
-  if (!hasRole(actor, "admin")) {
+  if (!opensSettings(actor.capabilities)) {
     return (
       <>
         <h1>{m.pageSettings}</h1>
@@ -39,7 +40,7 @@ export default async function SettingsPage() {
   const archives = await listArchives();
   const years = yearChoices(settings, "search");
   const localArchive = loadPluginsFile().archive === "local-dir";
-  const people = await listManagedUsers(actor);
+  const people = can(actor, "users.manage") ? await listManagedUsers(actor) : null;
   const roleOptions = await listRoleOptions({ query: sql });
   const smtp = smtpStatus(loadPluginsFile().notifier);
   return (
@@ -50,12 +51,13 @@ export default async function SettingsPage() {
       </div>
       <p className="muted">{m.fiscalYear(windowInfo.current)}</p>
       <div className="grid-2" style={{ marginTop: 16 }}>
-        <SettingsForm initial={settings} />
+        {can(actor, "settings.manage") ? <SettingsForm initial={settings} /> : null}
         <section className="card">
           <h2>{m.definitionFiles}</h2>
           <p>{m.definitionHelp}</p>
           <ul>
             <li>config/settings.yaml</li>
+            <li>config/roles.yaml</li>
             <li>config/workflows/</li>
             <li>config/forms/</li>
             <li>config/import-profiles/default.yaml</li>
@@ -68,13 +70,15 @@ export default async function SettingsPage() {
           <p>{chain.ok ? m.auditOk(chain.count) : m.auditBroken}</p>
         </section>
       </div>
-      <section className="card" style={{ marginTop: 16 }}>
-        <h2>{m.archive}</h2>
-        <p>{m.archiveHelp}</p>
-        <ArchiveForm years={years} current={windowInfo.current} archives={archives} localArchive={localArchive} />
-      </section>
-      <SmtpPanel status={smtp} />
-      <AccountBoard people={people} roleOptions={roleOptions} currentUserId={actor.id} />
+      {can(actor, "archive.manage") ? (
+        <section className="card" style={{ marginTop: 16 }}>
+          <h2>{m.archive}</h2>
+          <p>{m.archiveHelp}</p>
+          <ArchiveForm years={years} current={windowInfo.current} archives={archives} localArchive={localArchive} />
+        </section>
+      ) : null}
+      {can(actor, "settings.manage") ? <SmtpPanel status={smtp} /> : null}
+      {people ? <AccountBoard people={people} roleOptions={roleOptions} currentUserId={actor.id} /> : null}
     </>
   );
   });

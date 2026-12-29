@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { messages } from "../src/shared/messages";
-import { isStaff, mobileTabs, navigationFor, nextReviewId, type NavCopy } from "../src/shared/navigation";
+import { loadRolesFile } from "../src/server/config";
+import { defaultCapabilities } from "../src/shared/capabilities";
+import { mobileTabs, navigationFor, nextReviewId, type NavCopy } from "../src/shared/navigation";
 
 const copy: NavCopy = {
   home: "Home",
@@ -27,8 +29,12 @@ const copy: NavCopy = {
   list: "List",
 };
 
+function holding(...roles: string[]) {
+  return defaultCapabilities(loadRolesFile(), roles);
+}
+
 function hrefs(roles: string[]): string[] {
-  return navigationFor(roles, copy).flatMap((group) => group.items.map((item) => item.href));
+  return navigationFor(holding(...roles), copy).flatMap((group) => group.items.map((item) => item.href));
 }
 
 test("申請者と上長と法務には金額と設定を出さず、事前確認と相談は出す", () => {
@@ -49,8 +55,7 @@ test("申請者と上長と法務には金額と設定を出さず、事前確�
 });
 
 test("OSPO の管理には設定を含めず、管理者だけ設定を出す", () => {
-  const ospo = navigationFor(["ospo"], copy);
-  assert.equal(isStaff(["ospo"]), true);
+  const ospo = navigationFor(holding("ospo"), copy);
   assert.equal(ospo.some((group) => group.id === "admin"), true);
   assert.equal(ospo.flatMap((group) => group.items.map((item) => item.href)).includes("/settings"), false);
   assert.equal(hrefs(["admin"]).includes("/settings"), true);
@@ -58,11 +63,12 @@ test("OSPO の管理には設定を含めず、管理者だけ設定を出す", 
 });
 
 test("モバイルの下段は役割ごとに3つで、その他は無い", () => {
-  const applicant = mobileTabs(["developer"], copy);
+  const applicant = mobileTabs(holding("developer"), copy);
   assert.deepEqual(applicant.map((item) => item.label), ["Home", "Apply", "History"]);
-  const approver = mobileTabs(["manager"], copy, 2);
+  const approver = mobileTabs(holding("manager"), copy, 2);
   assert.deepEqual(approver.map((item) => item.label), ["To review", "List", "Home"]);
   assert.equal(approver[0]?.badge, 2);
+  assert.deepEqual(mobileTabs(holding("developer", "manager"), copy, 2), approver);
   const chrome = readFileSync("components/app-chrome.tsx", "utf8");
   assert.equal(chrome.includes("その他"), false);
   assert.equal(chrome.includes("nav-drawer"), true);

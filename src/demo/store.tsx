@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import defaultRoles from "@/src/generated/default-roles.json";
+import { defaultCapabilities, type Capability, type RoleDefaults } from "@/src/shared/capabilities";
 import type { Locale } from "@/src/shared/locale";
 import {
   createInitialDemoState,
@@ -42,31 +44,24 @@ export function ticketHref(id: string): string {
     : "/tickets/view?id=" + encodeURIComponent(id);
 }
 
-export function inboxForActor(state: DemoState, actor: DemoUser): DemoApplication[] {
-  const roles = new Set(actor.roles);
-  return state.applications.filter((item) => {
-    if (roles.has("admin")) return ["manager_review", "ospo_review", "legal_review"].includes(item.status);
-    if (roles.has("manager") && item.status === "manager_review") return true;
-    if (roles.has("ospo") && item.status === "ospo_review") return true;
-    if (roles.has("legal") && item.status === "legal_review") return true;
-    if (roles.has("developer") && item.applicantId === actor.id && (item.status === "draft" || item.status === "returned")) {
-      return true;
-    }
-    return false;
-  });
+export type DemoActor = DemoUser & { capabilities: ReadonlySet<Capability> };
+
+export function inboxForActor(state: DemoState, actor: DemoActor): DemoApplication[] {
+  return state.applications.filter(
+    (item) => canDecide(actor, item) || (item.applicantId === actor.id && (item.status === "draft" || item.status === "returned")),
+  );
 }
 
-export function canDecide(actor: DemoUser, app: DemoApplication): boolean {
-  if (actor.roles.includes("admin")) return ["manager_review", "ospo_review", "legal_review"].includes(app.status);
-  if (actor.roles.includes("manager") && app.status === "manager_review") return true;
-  if (actor.roles.includes("ospo") && app.status === "ospo_review") return true;
-  if (actor.roles.includes("legal") && app.status === "legal_review") return true;
+export function canDecide(actor: DemoActor, app: DemoApplication): boolean {
+  if (app.status === "manager_review") return actor.capabilities.has("application.approve.manager");
+  if (app.status === "ospo_review") return actor.capabilities.has("application.approve.ospo");
+  if (app.status === "legal_review") return actor.capabilities.has("application.approve.legal");
   return false;
 }
 
 type DemoContextValue = {
   state: DemoState;
-  actor: DemoUser;
+  actor: DemoActor;
   locale: Locale;
   setLocale: (next: Locale) => void;
   setActorId: (id: string) => void;
@@ -146,10 +141,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const actor = useMemo(
-    () => state.users.find((u) => u.id === state.actorId) ?? state.users[0],
-    [state.users, state.actorId],
-  );
+  const actor = useMemo(() => {
+    const user = state.users.find((u) => u.id === state.actorId) ?? state.users[0];
+    return { ...user, capabilities: defaultCapabilities(defaultRoles as RoleDefaults, user.roles) };
+  }, [state.users, state.actorId]);
 
   const setActorId = useCallback((id: string) => {
     setState((prev) => (prev.users.some((u) => u.id === id) ? { ...prev, actorId: id } : prev));

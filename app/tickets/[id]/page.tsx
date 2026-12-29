@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TicketActions } from "@/components/ticket-forms";
+import { can } from "@/src/server/authorize";
 import { loadInquiryCategories, loadTicketConversion } from "@/src/server/config";
 import { AppError } from "@/src/server/errors";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { TICKET_TARGETS, getTicket } from "@/src/server/tickets";
-import { hasRole } from "@/src/server/workflow";
 import { messages, ticketStatusLabel, ticketTargetLabel } from "@/src/shared/messages";
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
@@ -18,7 +18,6 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   try {
     const ticket = await getTicket(actor, id);
-    const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
     const file = loadTicketConversion();
     const targets = TICKET_TARGETS.map(([targetId]) => ({
       id: targetId,
@@ -56,7 +55,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             </p>
           ) : null}
         </section>
-        {ospo ? (
+        {can(actor, "ticket.manage") ? (
           <div style={{ marginTop: 16 }}>
             <TicketActions ticketId={ticket.id} status={ticket.status} targets={targets} />
           </div>

@@ -7,11 +7,11 @@ import { ExternalLink } from "@/components/external-link";
 import { InfoTip } from "@/components/info-tip";
 import { InsightRefresh } from "@/components/insight-refresh";
 import { ProjectStaffForm, TierForm } from "@/components/prereview-forms";
+import { can } from "@/src/server/authorize";
 import { AppError } from "@/src/server/errors";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { getProject } from "@/src/server/prereview";
-import { hasRole } from "@/src/server/workflow";
 import { messages, projectStatusLabel, tierLabel, warningText } from "@/src/shared/messages";
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -21,7 +21,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   try {
     const project = await getProject(actor, id);
-    const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
     return (
       <>
         <p className="eyebrow">
@@ -66,14 +65,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <dd>{project.warnings.length > 0 ? project.warnings.map((item) => warningText(item.message, locale)).join(" / ") : m.none}</dd>
           </dl>
         </section>
-        {ospo ? (
+        {can(actor, "insight.manage") ? (
           <section className="card" style={{ marginTop: 16 }}>
             <h2>{m.insight}</h2>
             <InfoTip text={m.insightHelp} />
             <InsightRefresh projectId={project.id} />
           </section>
         ) : null}
-        {ospo ? (
+        {can(actor, "project.manage") ? (
           <div className="grid-2" style={{ marginTop: 16 }}>
             <TierForm projectId={project.id} />
             <ProjectStaffForm projectId={project.id} />

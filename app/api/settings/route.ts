@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { appendAudit } from "@/src/server/audit";
+import { requireCapability } from "@/src/server/authorize";
 import { educationFrom, eventsFrom, prereviewFrom } from "@/src/server/config";
 import { withTransaction } from "@/src/server/db";
-import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
 import { getSettings, updateSettings } from "@/src/server/settings";
 
@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
   return withActor(request, async (actor) => {
-    if (!actor.roles.includes("admin")) throw new AppError("設定を変えられるのは管理者です", 403, "forbidden");
+    requireCapability(actor, "settings.manage", "設定を変えられるのは管理者です");
     const body = (await request.json().catch(() => null)) as {
       retentionYears?: number;
       fiscalYearStartMonth?: number;

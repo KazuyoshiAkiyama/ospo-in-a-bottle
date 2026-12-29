@@ -6,13 +6,13 @@ import { ExternalLink } from "@/components/external-link";
 import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { NoteForm, NoteStaffButtons } from "@/components/prereview-forms";
+import { can } from "@/src/server/authorize";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getQualification, listNotes, listProjects } from "@/src/server/prereview";
 import { trainingFor } from "@/src/server/qualification-profile";
 import { getSettings } from "@/src/server/settings";
-import { hasRole } from "@/src/server/workflow";
 import { messages, noteStatusLabel } from "@/src/shared/messages";
 
 export default async function ContributionNotesPage() {
@@ -22,8 +22,6 @@ export default async function ContributionNotesPage() {
   const m = messages(locale);
   const settings = await getSettings();
   const notes = await listNotes(actor);
-  const ospo = hasRole(actor, "ospo") || hasRole(actor, "admin");
-  const canWrite = hasRole(actor, "developer") || hasRole(actor, "admin");
   const projects = (await listProjects(actor)).filter(
     (project) => project.tier === "preapproved" && project.effectiveStatus === "approved",
   );
@@ -58,7 +56,7 @@ export default async function ContributionNotesPage() {
           <Link href="/applications/new?type=contribution">{m.createContribution}</Link>
         </Callout>
       ) : null}
-      {settings.prereview.fastRouteEnabled && canWrite ? (
+      {settings.prereview.fastRouteEnabled && can(actor, "note.create") ? (
         <div style={{ marginTop: 16 }}>
           <NoteForm projects={projects.map((project) => ({ id: project.id, name: project.name, tier: project.tier }))} />
         </div>
@@ -81,7 +79,7 @@ export default async function ContributionNotesPage() {
                 <Link href={`/applications/${note.fallbackApplicationId}`}>{m.openContribution}</Link>
               </p>
             ) : null}
-            {ospo ? <NoteStaffButtons noteId={note.id} lockVersion={note.lockVersion} status={note.status} /> : null}
+            {can(actor, "note.manage") ? <NoteStaffButtons noteId={note.id} lockVersion={note.lockVersion} status={note.status} /> : null}
           </article>
         ))}
       </section>

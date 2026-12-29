@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { InfoTip } from "@/components/info-tip";
 import { TicketForm } from "@/components/ticket-forms";
+import { can } from "@/src/server/authorize";
 import { loadInquiryCategories } from "@/src/server/config";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { listTickets } from "@/src/server/tickets";
-import { hasRole } from "@/src/server/workflow";
 import { messages, ticketStatusLabel } from "@/src/shared/messages";
 
 export default async function TicketsPage() {
@@ -17,7 +17,6 @@ export default async function TicketsPage() {
   const actor = await requireActor();
   const m = messages(locale);
   const tickets = await listTickets(actor);
-  const canOpen = hasRole(actor, "developer") || hasRole(actor, "admin");
   const categories = loadInquiryCategories().map((item) => ({
     id: item.id,
     label: item.label[locale],
@@ -29,7 +28,7 @@ export default async function TicketsPage() {
         <h1>{m.tickets}</h1>
         <InfoTip text={m.ticketsLede} />
       </div>
-      {canOpen ? (
+      {can(actor, "ticket.create") ? (
         <div style={{ marginTop: 16 }}>
           <TicketForm categories={categories} />
         </div>

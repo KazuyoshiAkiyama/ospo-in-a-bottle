@@ -40,8 +40,8 @@ export function DemoShell({ children }: { children: ReactNode }) {
   const inbox = inboxForActor(state, actor);
   const pending = reviewCount(inbox);
   const copy = copyFrom(m);
-  const groups = navigationFor(actor.roles, copy, pending);
-  const tabs = mobileTabs(actor.roles, copy, pending);
+  const groups = navigationFor(actor.capabilities, copy, pending);
+  const tabs = mobileTabs(actor.capabilities, copy, pending);
   const docsHref = locale === "ja" ? "/ospo-in-a-bottle/ja/" : "/ospo-in-a-bottle/";
 
   return (

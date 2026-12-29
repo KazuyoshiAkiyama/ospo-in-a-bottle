@@ -64,8 +64,8 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   const windowInfo = fiscalWindow(settings);
   const pending = reviewCount(inbox);
   const copy = copyFrom(m);
-  const groups = navigationFor(actor.roles, copy, pending);
-  const tabs = mobileTabs(actor.roles, copy, pending);
+  const groups = navigationFor(actor.capabilities, copy, pending);
+  const tabs = mobileTabs(actor.capabilities, copy, pending);
 
   return (
     <Suspense>

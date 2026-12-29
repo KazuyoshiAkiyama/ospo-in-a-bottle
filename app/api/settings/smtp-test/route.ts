@@ -1,24 +1,24 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { requireCapability } from "@/src/server/authorize";
 import { loadPluginsFile } from "@/src/server/config";
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
 import { sendSmtpMail, smtpStatus } from "@/src/plugins/notifier/smtp";
-import { hasRole } from "@/src/server/workflow";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   return withActor(request, async (actor) => {
-    if (!hasRole(actor, "admin")) throw new AppError("設定を変えられるのは管理者です", 403, "forbidden");
+    requireCapability(actor, "settings.manage", "設定を変えられるのは管理者です");
     return json(smtpStatus(loadPluginsFile().notifier));
   });
 }
 
 export async function POST(request: Request) {
   return withActor(request, async (actor) => {
-    if (!hasRole(actor, "admin")) throw new AppError("テスト送信できるのは管理者です", 403, "forbidden");
+    requireCapability(actor, "settings.manage", "テスト送信できるのは管理者です");
     if (actor.stage === "preview") throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
     const body = (await request.json().catch(() => null)) as { to?: string } | null;
     const to = (body?.to ?? "").trim();

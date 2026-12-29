@@ -6,12 +6,12 @@ import { ExternalLink } from "@/components/external-link";
 import { Icon, platformIcon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { QualificationApplyForm } from "@/components/qualification-forms";
+import { can } from "@/src/server/authorize";
 import { loadQualificationCatalog } from "@/src/server/config";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { listQualifications } from "@/src/server/prereview";
-import { hasRole } from "@/src/server/workflow";
 import { messages, qualificationStatusLabel } from "@/src/shared/messages";
 
 export default async function QualificationsPage() {
@@ -25,7 +25,7 @@ export default async function QualificationsPage() {
     const scopes = catalog.scopes.map((item) => ({ id: item.id, label: item.label[locale] }));
     const scopeLabel = (id: string) => scopes.find((item) => item.id === id)?.label ?? id;
     const platformLabel = (id: string) => platforms.find((item) => item.id === id)?.label ?? id;
-    const canApply = hasRole(actor, "developer") || hasRole(actor, "admin");
+    const canApply = can(actor, "qualification.apply");
     const own = items.find((item) => item.developerId === actor.id);
     const showApply = canApply && (!own || own.status === "draft" || own.status === "returned" || own.effectiveStatus === "expired");
     return (

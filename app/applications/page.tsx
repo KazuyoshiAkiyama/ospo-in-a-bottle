@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
 import { ExportLinks } from "@/components/export-links";
+import { can } from "@/src/server/authorize";
 import { canCreate, listApplications, listInbox } from "@/src/server/applications";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
@@ -10,7 +11,6 @@ import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
 import { listActiveUsers } from "@/src/server/users";
-import { hasRole } from "@/src/server/workflow";
 import { formatDateTime } from "@/src/shared/format";
 import { STATUS_LABEL, TYPE_LABEL } from "@/src/shared/labels";
 import { messages, statusLabel, typeLabel } from "@/src/shared/messages";
@@ -38,7 +38,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         fiscalYear: Number.isInteger(fiscalYear) ? fiscalYear : undefined,
         q: query.q,
       });
-  const canExport = hasRole(actor, "ospo") || hasRole(actor, "admin");
+  const canExport = can(actor, "export.run");
   const exportQuery = (format: string) => {
     const params = new URLSearchParams({ format });
     if (query.status) params.set("status", query.status);

@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { CAPABILITIES, type Capability } from "./capabilities";
+
 export const REVIEW_STATUSES = ["manager_review", "ospo_review", "legal_review"] as const;
 
 export type NavItem = {
@@ -35,19 +37,17 @@ export type NavCopy = {
   list: string;
 };
 
-export function isApprover(roles: readonly string[]): boolean {
-  return roles.some((role) => role === "manager" || role === "legal" || role === "ospo" || role === "admin");
+type Held = ReadonlySet<Capability>;
+
+export function reviewsApplications(held: Held): boolean {
+  return CAPABILITIES.some((item) => item.area === "approval" && held.has(item.id));
 }
 
-export function isApplicant(roles: readonly string[]): boolean {
-  return roles.includes("developer");
+export function opensSettings(held: Held): boolean {
+  return held.has("settings.manage") || held.has("users.manage") || held.has("archive.manage");
 }
 
-export function isStaff(roles: readonly string[]): boolean {
-  return roles.includes("ospo") || roles.includes("admin");
-}
-
-export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCount = 0): NavGroup[] {
+export function navigationFor(held: Held, copy: NavCopy, reviewCount = 0): NavGroup[] {
   const groups: NavGroup[] = [
     {
       id: "core",
@@ -55,7 +55,7 @@ export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCou
       items: [
         { href: "/", label: copy.home },
         { href: "/applications/new", label: copy.ask },
-        { href: "/applications", label: copy.requests, badge: isApprover(roles) && reviewCount > 0 ? reviewCount : undefined },
+        { href: "/applications", label: copy.requests, badge: reviewsApplications(held) && reviewCount > 0 ? reviewCount : undefined },
       ],
     },
     {
@@ -78,14 +78,14 @@ export function navigationFor(roles: readonly string[], copy: NavCopy, reviewCou
     },
   ];
   const adminItems: NavItem[] = [];
-  if (isStaff(roles)) adminItems.push({ href: "/amounts", label: copy.amounts });
-  if (roles.includes("admin")) adminItems.push({ href: "/settings", label: copy.settings });
+  if (held.has("amounts.read")) adminItems.push({ href: "/amounts", label: copy.amounts });
+  if (opensSettings(held)) adminItems.push({ href: "/settings", label: copy.settings });
   if (adminItems.length > 0) groups.push({ id: "admin", label: copy.administration, items: adminItems });
   return groups;
 }
 
-export function mobileTabs(roles: readonly string[], copy: NavCopy, reviewCount = 0): NavItem[] {
-  if (isApprover(roles) && !isApplicant(roles)) {
+export function mobileTabs(held: Held, copy: NavCopy, reviewCount = 0): NavItem[] {
+  if (reviewsApplications(held)) {
     return [
       { href: "/applications?queue=review", label: copy.toReview, badge: reviewCount > 0 ? reviewCount : undefined },
       { href: "/applications", label: copy.list },

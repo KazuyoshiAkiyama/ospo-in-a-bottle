@@ -24,7 +24,6 @@ import {
   trainingLabel,
   warningText,
 } from "@/src/shared/messages";
-import { isStaff } from "@/src/shared/navigation";
 import type { DemoProject, DemoTicket } from "./seed";
 import { eventHref, ticketHref, useDemo } from "./store";
 
@@ -33,7 +32,7 @@ const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto
 export function ProjectsView() {
   const { state, actor, locale, createProject } = useDemo();
   const m = messages(locale);
-  const canRegister = isStaff(actor.roles);
+  const canRegister = actor.capabilities.has("project.manage");
   const [name, setName] = useState("");
   const [repoUrl, setRepoUrl] = useState("https://github.com/example/");
   const [tier, setTier] = useState<DemoProject["tier"]>("preapproved");
@@ -166,7 +165,7 @@ export function ProjectDetailView({ id }: { id: string }) {
           <dt>{m.vulnerabilities}</dt>
           <dd>{project.vulnerabilities}</dd>
         </dl>
-        {isStaff(actor.roles) ? (
+        {actor.capabilities.has("insight.manage") ? (
           <div className="form-actions" style={{ marginTop: 12 }}>
             <button
               type="button"
@@ -289,7 +288,7 @@ export function QualificationDetailView({ id }: { id: string }) {
           <dt>Scopes</dt>
           <dd>{item.scopes.join(", ")}</dd>
         </dl>
-        {isStaff(actor.roles) ? (
+        {actor.capabilities.has("qualification.review.ospo") ? (
           <div className="form-actions" style={{ marginTop: 12 }}>
             <button type="button" className="btn primary" onClick={() => decideQualification(item.id, "qualified")}>
               {m.approve}
@@ -307,7 +306,7 @@ export function QualificationDetailView({ id }: { id: string }) {
 export function TrainingView() {
   const { state, actor, locale, recordTraining } = useDemo();
   const m = messages(locale);
-  const staff = isStaff(actor.roles);
+  const staff = actor.capabilities.has("training.manage");
   const own = state.trainings.find((t) => t.userId === actor.id);
 
   return (
@@ -372,7 +371,7 @@ export function EventsView() {
   const { state, actor, locale, createEvent } = useDemo();
   const m = messages(locale);
   const router = useRouter();
-  const staff = isStaff(actor.roles);
+  const staff = actor.capabilities.has("events.manage");
   const [title, setTitle] = useState("");
   const [startsOn, setStartsOn] = useState("2027-03-10");
   const [location, setLocation] = useState("Tokyo, Japan");
@@ -503,7 +502,7 @@ export function EventDetailView({ id }: { id?: string }) {
               </Link>
             </>
           ) : null}
-          {isStaff(actor.roles) && event.status !== "published" ? (
+          {actor.capabilities.has("events.manage") && event.status !== "published" ? (
             <button type="button" className="btn primary" onClick={() => publishEvent(event.id)}>
               {m.approve}
             </button>
@@ -631,7 +630,7 @@ export function TicketDetailView({ id }: { id?: string }) {
           </p>
         ) : null}
       </section>
-      {isStaff(actor.roles) ? (
+      {actor.capabilities.has("ticket.manage") ? (
         <form
           className="card stack"
           style={{ marginTop: 16, maxWidth: 640 }}
@@ -668,7 +667,7 @@ export function AmountsView() {
   const m = messages(locale);
   const [year, setYear] = useState("");
 
-  if (!isStaff(actor.roles)) {
+  if (!actor.capabilities.has("amounts.read")) {
     return (
       <>
         <h1>{m.pageAmounts}</h1>
@@ -752,7 +751,7 @@ export function NewAmountView() {
   const [amountJpy, setAmountJpy] = useState("50000");
   const [category, setCategory] = useState<"sponsor" | "exhibit">("sponsor");
 
-  if (!isStaff(actor.roles)) {
+  if (!actor.capabilities.has("amounts.manage")) {
     return (
       <>
         <h1>{m.manualAmountTitle}</h1>
@@ -818,7 +817,7 @@ export function NewAmountView() {
 export function ImportAmountsView() {
   const { actor, locale } = useDemo();
   const m = messages(locale);
-  if (!isStaff(actor.roles)) {
+  if (!actor.capabilities.has("amounts.manage")) {
     return (
       <>
         <h1>{m.csvImport}</h1>
@@ -853,7 +852,7 @@ export function SettingsView() {
   const m = messages(locale);
   const [saved, setSaved] = useState(false);
 
-  if (!actor.roles.includes("admin")) {
+  if (!actor.capabilities.has("settings.manage")) {
     return (
       <>
         <h1>{m.pageSettings}</h1>
