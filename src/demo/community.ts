@@ -1,9 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-/**
- * Browser-only community timeline for the static demo. It mirrors the server
- * rules in src/server/community.ts: same limits, same visibility, same views.
- */
 import { mentionHandles, plainText } from "../shared/community-markdown";
 import type { Capability } from "../shared/capabilities";
 import type { DemoActor } from "./store";

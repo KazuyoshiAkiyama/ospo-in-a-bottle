@@ -245,7 +245,6 @@ test("自分の状況は登壇予定、参加承認済み、申請中の順に�
   assert.equal(myEventState([]), "none");
 });
 
-/** tanaka's draft, shared with suzuki. */
 async function sharedDraft() {
   const eventId = await published("Summit", day(30), { cfpDeadline: day(10) });
   const draft = await upsertCfpDraft({ actor: actorOf("tanaka"), eventId, fields: { title: "Talk title" } });
@@ -253,7 +252,6 @@ async function sharedDraft() {
   return { eventId, draftId: draft.id };
 }
 
-/** Status of every write on a draft: edit, share, convert, comment. */
 async function cfpWrites(actor: Actor, draftId: string): Promise<number[]> {
   return [
     await status(updateCfpDraft({ actor, draftId, fields: { title: "x" } })),

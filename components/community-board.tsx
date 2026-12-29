@@ -550,9 +550,7 @@ export function CommunityTimelineView({
         } else {
           setData((prev) => ({ ...prev, unreadThreads: next.unreadThreads }));
         }
-      } catch {
-        /* keep showing the last timeline */
-      }
+      } catch {}
     }, POLL_MS);
     return () => window.clearInterval(timer);
   }, [backend, query]);

@@ -70,7 +70,6 @@ export function inboxForActor(state: DemoState, actor: DemoActor): DemoApplicati
   );
 }
 
-/** The buttons of the decision box, in the order of the server. */
 export function decisionsFor(actor: DemoActor, app: DemoApplication): DecisionAction[] {
   const event = app.type !== "contribution" && app.type !== "publication";
   if (canDecide(actor, app)) return ["approve", ...(event && app.status === "ospo_review" ? (["to_legal"] as const) : []), "send_back", "reject"];

@@ -2,15 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { headers } from "next/headers";
 
-/** The portal's own public base URL, without a trailing slash. */
 export async function portalBaseUrl(): Promise<string> {
   const configured = process.env.APP_BASE_URL?.trim();
   if (configured) {
     try {
       return new URL(configured).origin + new URL(configured).pathname.replace(/\/$/, "");
-    } catch {
-      // Fall through to the request host.
-    }
+    } catch {}
   }
   const list = await headers();
   const host = list.get("x-forwarded-host")?.split(",")[0]?.trim() || list.get("host") || "localhost:3000";

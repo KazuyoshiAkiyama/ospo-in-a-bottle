@@ -620,7 +620,6 @@ const ja = {
   packageCopyright: "著作権表示",
   emptyLicenses: "該当する部品はありません。",
   loginLicenses: "ライセンスと著作権",
-  // Blog and reading library
   navContentGroup: "読みもの",
   navBlog: "ブログ",
   navLibrary: "ライブラリ",
@@ -700,7 +699,6 @@ const ja = {
   catCaseStudy: "コントリビューション事例",
   catLicenses: "OSSライセンス",
   catGuides: "ガイド",
-  // Community timeline
   navCommunity: "コミュニティ",
   cmTitle: "コミュニティ",
   cmThread: "スレッド",
@@ -1380,7 +1378,6 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   packageCopyright: "Copyright notice",
   emptyLicenses: "No matching components.",
   loginLicenses: "Licenses and copyright",
-  // Blog and reading library
   navContentGroup: "Reading",
   navBlog: "Blog",
   navLibrary: "Library",
@@ -1460,7 +1457,6 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   catCaseStudy: "Contribution case studies",
   catLicenses: "OSS licenses",
   catGuides: "Guides",
-  // Community timeline
   navCommunity: "Community",
   cmTitle: "Community",
   cmThread: "Thread",

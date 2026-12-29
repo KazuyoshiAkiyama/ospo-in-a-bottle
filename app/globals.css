@@ -762,7 +762,6 @@ fieldset.checks, .permission-group { margin: 0; padding: 0; border: 0; min-width
 .license-item summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .license-text { white-space: pre-wrap; overflow: auto; max-height: 280px; font-size: 0.85rem; }
 
-/* Blog and reading library */
 .content-page, .content-article, .content-editor { display: grid; gap: var(--space-5); }
 .content-write { display: inline-flex; align-items: center; gap: 6px; }
 .content-scopes { display: inline-flex; padding: 2px; background: var(--fill); border-radius: 10px; width: fit-content; max-width: 100%; }
@@ -863,11 +862,9 @@ fieldset.checks, .permission-group { margin: 0; padding: 0; border: 0; min-width
   .md-editor .md-editor-content { padding: 12px 14px; min-height: 260px; }
   .content-mail-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* Editor toolbar: wrap onto more rows on narrow screens instead of scrolling out of sight */
 .md-editor .mdxeditor-toolbar, .md-editor .mdxeditor-toolbar > div { flex-wrap: wrap; row-gap: 4px; }
 .md-editor .mdxeditor-toolbar { overflow-x: visible; }
 html[data-theme="dark"] .md-editor .mdxeditor { color-scheme: dark; }
-/* Community timeline */
 .cm-page { display: grid; gap: var(--space-5); }
 .cm-head h1 { display: flex; align-items: center; gap: 10px; }
 .cm-head h1 .icon { width: 30px; height: 30px; color: var(--accent); }
@@ -887,7 +884,6 @@ html[data-theme="dark"] .md-editor .mdxeditor { color-scheme: dark; }
 .cm-tag.small { padding: 2px 8px; min-height: 22px; font-size: var(--text-caption); }
 button.cm-tag[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 button.cm-tag[aria-pressed="true"]::before { color: var(--on-accent); opacity: 0.8; }
-/* Phone: the search and tag filters share one row; tags scroll sideways. */
 .cm-side { grid-template-columns: minmax(0, 1fr); }
 button.cm-tag[aria-pressed="true"] { box-shadow: none; }
 .cm-unread-summary { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--label-secondary); font-size: var(--text-footnote); }
@@ -1005,7 +1001,6 @@ button.cm-tag[aria-pressed="true"] { box-shadow: none; }
   .cm-avatar { width: 36px; height: 36px; }
 }
 
-/* MCP access tokens on the account page */
 .mcp-panel { max-width: 860px; }
 .mcp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .mcp-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; }

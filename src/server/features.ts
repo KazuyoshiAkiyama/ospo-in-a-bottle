@@ -13,7 +13,6 @@ function asBool(value: unknown): boolean | null {
   return null;
 }
 
-/** The switches under `features:` in config/plugins.yaml. A missing or invalid value gives the default. */
 export function readFeatureFlags(yamlText: string): FeatureFlags {
   const file = parse(yamlText) as { features?: Record<string, unknown> | null } | null;
   const flags = { ...DEFAULT_FEATURES };
@@ -21,7 +20,6 @@ export function readFeatureFlags(yamlText: string): FeatureFlags {
   return flags;
 }
 
-/** OSPO_FEATURES="mcp=on,blog=off" overrides the file in tests and development, never in production. */
 export function loadFeatureFlags(): FeatureFlags {
   let flags: FeatureFlags;
   try {

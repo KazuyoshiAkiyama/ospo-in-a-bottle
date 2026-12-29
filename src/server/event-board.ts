@@ -107,7 +107,6 @@ function decorate(
   };
 }
 
-/** Events everyone can browse, upcoming first and past separately, with the viewer's own status. */
 export async function listEventCatalog(actor: Actor, filters: EventCatalogFilters = {}): Promise<EventCatalog> {
   const today = filters.today ?? tokyoToday();
   const { listEvents } = await import("./events");
@@ -133,7 +132,6 @@ export async function listEventCatalog(actor: Actor, filters: EventCatalogFilter
   return { upcoming, past, months, today };
 }
 
-/** One event with catalog details and the viewer's own requests. */
 export async function getEventCatalogEntry(actor: Actor, id: string): Promise<CatalogEvent> {
   const event = await getEvent(actor, id);
   const today = tokyoToday();
@@ -159,7 +157,6 @@ export type OrganizerView = {
   cfpDrafts: { draftId: string; userId: string; name: string; title: string; result: string }[];
 };
 
-/** Applicants and speakers for one event. */
 export async function getEventOrganizerView(actor: Actor, eventId: string): Promise<OrganizerView> {
   requireCapability(actor, "events.organizer.read", "参加者と申請の一覧を見る権限がありません");
   await getEvent(actor, eventId);
@@ -255,7 +252,6 @@ async function createEventDraft(
   return { id: created.id, existing: false };
 }
 
-/** One-tap attendance request: a draft with the event details already filled. Reuses an open request. */
 export async function createAttendanceDraft(input: {
   actor: Actor;
   eventId: string;
@@ -266,7 +262,6 @@ export async function createAttendanceDraft(input: {
   });
 }
 
-/** One-tap talk request draft. Reuses an open talk request for the same event. */
 export async function createTalkDraft(input: {
   actor: Actor;
   eventId: string;
@@ -279,7 +274,6 @@ export async function createTalkDraft(input: {
   });
 }
 
-/** Sets how people attend, the CFP site and the per-event CFP limits. */
 export async function updateEventCatalog(input: {
   actor: Actor;
   eventId: string;

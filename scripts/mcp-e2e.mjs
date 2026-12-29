@@ -1,8 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-// End-to-end check with the official MCP client against a running app.
-// Usage: MCP_TOKEN=<personal access token> [MCP_URL=http://localhost:3000/api/mcp] node scripts/mcp-e2e.mjs [auto|legacy]
-// The token is read from the environment and never printed.
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 const token = process.env.MCP_TOKEN;

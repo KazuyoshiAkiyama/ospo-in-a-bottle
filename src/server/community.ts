@@ -179,7 +179,6 @@ function visibleTo(actor: Actor, row: { hidden_at: string | null }): boolean {
   return !row.hidden_at;
 }
 
-/** A reply in a hidden thread is as unreadable as the thread itself. */
 async function loadOpenPost(actor: Actor, id: string): Promise<PostRow> {
   const row = await loadPost(id);
   const root = row.parent_id === null ? row : await loadPost(row.thread_id);
@@ -369,7 +368,6 @@ export async function countUnreadThreads(actor: Actor): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-/** Threads with new activity that involve the viewer, for the home screen and the navigation badge. */
 export async function communityUnreadCount(actor: Actor): Promise<number> {
   try {
     return await countUnreadThreads(actor);
@@ -430,11 +428,6 @@ async function mentionedUsers(body: string, actor: Actor): Promise<{ id: string;
     .map((user) => ({ id: user.id, handle: handleOf(user.email) }));
 }
 
-/**
- * Notify through the existing notifier, without floods:
- * - never the author, never someone who muted the thread
- * - at most one notice per person and thread in 30 minutes; a later event refreshes that notice
- */
 async function notifyThread(input: {
   actor: Actor;
   threadId: string;
@@ -535,7 +528,6 @@ export async function replyCommunityPost(
     );
   });
   const recipients: { id: string; kind: "mention" | "reply" }[] = [];
-  // Replies notify the thread author and, when answering a specific reply, that reply's author.
   if (!root.deleted_at && !root.hidden_at) recipients.push({ id: root.author_id, kind: "reply" });
   if (replyTo && !replyTo.deleted_at) recipients.push({ id: replyTo.author_id, kind: "reply" });
   for (const user of await mentionedUsers(body, actor)) recipients.push({ id: user.id, kind: "mention" });
@@ -716,7 +708,6 @@ export async function reportCommunityPost(actor: Actor, postId: string, reason: 
 
 let seeded = false;
 
-/** Demo posts for local demo runs. Only when demo seeding is on and the timeline is empty. */
 export async function seedCommunityIfDemo(): Promise<void> {
   if (seeded) return;
   const { demoSeedEnabled } = await import("./demo-seed");

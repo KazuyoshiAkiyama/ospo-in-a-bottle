@@ -122,7 +122,6 @@ async function accessOf(actor: Actor, row: DraftRow): Promise<"owner" | "shared"
 
 async function view(actor: Actor, row: DraftRow, access: "owner" | "shared" | "staff"): Promise<CfpDraftView> {
   const event = await getEventCatalogEntry(actor, row.event_id).catch(async () => {
-    // Staff and shared readers may not otherwise see a candidate event; fall back to raw columns.
     const raw = await sql<{ title: string; url: string; cfp_deadline: unknown; cfp_url: string; cfp_limits: string }>(
       "select title, url, cfp_deadline, cfp_url, cfp_limits from events where id = $1",
       [row.event_id],
@@ -196,7 +195,6 @@ export async function saveSpeakerBio(actor: Actor, bio: string): Promise<void> {
   );
 }
 
-/** Open (or create) the caller's CFP draft for an event. The bio starts from the reusable speaker bio. */
 export async function openCfpDraft(input: { actor: Actor; eventId: string }): Promise<CfpDraftView> {
   requireFeature("cfp");
   const event = await getEventCatalogEntry(input.actor, input.eventId);
@@ -215,7 +213,6 @@ export async function openCfpDraft(input: { actor: Actor; eventId: string }): Pr
   return getCfpDraft(input.actor, row[0]!.id);
 }
 
-/** Create a draft if missing, then update the given fields. Used by the UI and by the MCP server. */
 export async function upsertCfpDraft(input: {
   actor: Actor;
   eventId: string;
@@ -321,7 +318,6 @@ export async function commentOnCfpDraft(input: { actor: Actor; draftId: string; 
   return getCfpDraft(input.actor, row.id);
 }
 
-/** Turn a CFP draft into a talk request draft without retyping. Goes through the existing approval workflow. */
 export async function createTalkApplicationFromCfp(input: { actor: Actor; draftId: string }): Promise<{ id: string; existing: boolean }> {
   requireFeature("cfp");
   requireWriter(input.actor);
@@ -335,7 +331,6 @@ export async function createTalkApplicationFromCfp(input: { actor: Actor; draftI
   let result: { id: string; existing: boolean };
   if (open) {
     result = { id: open, existing: true };
-    // Fill empty talk fields of an untouched draft from the CFP text.
     const app = await getApplication(input.actor, open);
     const blank = (value: unknown) => typeof value !== "string" || !value.trim();
     if ((app.status === "draft" || app.status === "returned") && (blank(app.data.talkTitle) || blank(app.data.abstract))) {
@@ -408,7 +403,6 @@ export async function listShareCandidates(actor: Actor): Promise<{ id: string; n
 
 const REMIND_DAYS = [7, 3, 1, 0];
 
-/** Queue one reminder sweep per day. Called from the job loop. */
 export async function ensureCfpReminderSweep(today = tokyoToday()): Promise<void> {
   if (!featureEnabled("cfp")) return;
   const rows = await sql<{ id: string }>(
@@ -419,7 +413,6 @@ export async function ensureCfpReminderSweep(today = tokyoToday()): Promise<void
   await enqueueJob("cfp-reminder-sweep", { date: today });
 }
 
-/** Notify authors of unsubmitted CFP drafts 7, 3, 1 and 0 days before the deadline. */
 export async function runCfpReminderSweep(today = tokyoToday()): Promise<number> {
   if (!featureEnabled("cfp")) return 0;
   const rows = await sql<{ id: string; user_id: string; event_id: string; title: string; cfp_deadline: unknown }>(

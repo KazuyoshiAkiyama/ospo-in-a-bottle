@@ -13,7 +13,6 @@ const ALLOWED_TAGS = [
   "table", "thead", "tbody", "tr", "th", "td",
 ];
 
-/** Markdown to HTML, with scripts, event handlers, inline styles and unsafe URLs removed. */
 export function renderMarkdown(markdown: string): string {
   const raw = marked.parse(markdown ?? "", { async: false, gfm: true, breaks: false }) as string;
   return sanitizeHtml(raw, {
@@ -42,7 +41,6 @@ export function renderMarkdown(markdown: string): string {
   }).trim();
 }
 
-/** Plain text for email bodies and search snippets. */
 export function markdownToText(markdown: string): string {
   return sanitizeHtml(renderMarkdown(markdown), { allowedTags: [], allowedAttributes: {} })
     .replace(/&amp;/g, "&")

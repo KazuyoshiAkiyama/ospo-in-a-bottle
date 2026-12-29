@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-// Starter reading-library articles (Japanese and English). Shared by the server seed and the static demo.
 export type StarterArticle = {
   slug: string;
   language: "ja" | "en";

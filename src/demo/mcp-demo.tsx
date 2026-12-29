@@ -9,7 +9,6 @@ import { useDemo } from "./store";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Clearly fake values: the static demo has no server and no live MCP endpoint. */
 const FAKE_TOKEN = "ospo_mcp_DEMO-FAKE-TOKEN-NOT-VALID";
 
 function fakeTokens(actorId: string, now: number): McpTokenItem[] {

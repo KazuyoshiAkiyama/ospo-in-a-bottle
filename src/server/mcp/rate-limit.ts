@@ -1,15 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
-/** Fixed-window counters kept in memory. One app process serves the portal, so this is enough. */
 const WINDOW_MS = 60_000;
 
 export const LIMITS = {
-  /** Requests per token per minute. */
   perToken: 120,
-  /** Write tool calls per token per minute. */
   writesPerToken: 20,
-  /** Failed authentication attempts per client address per minute. */
   authFailuresPerAddress: 30,
 };
 

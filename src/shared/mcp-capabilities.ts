@@ -5,7 +5,6 @@ import { FEATURE_KEYS, type FeatureFlags } from "./features";
 
 type McpArea = { id: Area; read: readonly Capability[]; write: readonly Capability[] };
 
-/** Everything an MCP token can ever hold. Approving, submitting, publishing, mailing, administration, and deleting stay out. */
 export const MCP_AREAS: readonly McpArea[] = [
   {
     id: "application",
@@ -25,7 +24,6 @@ export const MCP_AREAS: readonly McpArea[] = [
 export const MCP_READ: readonly Capability[] = MCP_AREAS.flatMap((area) => area.read);
 export const MCP_WRITE: readonly Capability[] = MCP_AREAS.flatMap((area) => area.write);
 
-/** The areas and permissions this person can give to a new token. */
 export function grantableAreas(held: ReadonlySet<Capability>, features: FeatureFlags): McpArea[] {
   return MCP_AREAS.filter((area) => FEATURE_KEYS.every((key) => key !== area.id || features[key]))
     .map((area) => ({ ...area, read: area.read.filter((id) => held.has(id)), write: area.write.filter((id) => held.has(id)) }))

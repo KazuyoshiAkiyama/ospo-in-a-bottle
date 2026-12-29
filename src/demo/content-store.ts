@@ -307,7 +307,6 @@ export function useDemoContent() {
       if (article.status === "published") return { ok: true };
       let mailings = current.mailings;
       if (article.kind === "blog" && extra.sendEmail && !mailings.some((m) => m.articleId === id)) {
-        // The demo has no mail server, so a requested delivery is recorded as not sent.
         mailings = [...mailings, { articleId: id, status: "skipped", skipReason: "not_configured", sent: 0, failed: 0, skipped: 0, pending: 0 }];
       }
       replace({ status: "published", reviewState: "none", reviewNote: "", publishedAt: new Date().toISOString() }, mailings);

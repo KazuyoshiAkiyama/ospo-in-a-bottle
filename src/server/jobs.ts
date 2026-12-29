@@ -138,9 +138,7 @@ export async function runDueJobs(limit = 5): Promise<number> {
   try {
     const { ensureCfpReminderSweep } = await import("./cfp");
     await ensureCfpReminderSweep();
-  } catch {
-    // Reminder scheduling must not stop other jobs.
-  }
+  } catch {}
   for (let index = 0; index < limit; index += 1) {
     const job = await claimNextJob();
     if (!job) break;

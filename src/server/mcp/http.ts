@@ -26,7 +26,6 @@ function originOf(value: string | null | undefined): string | null {
   }
 }
 
-/** Origins that belong to this portal: its configured public URL and the host the request arrived on. */
 export function allowedOrigins(request: Request): Set<string> {
   const allowed = new Set<string>();
   const add = (value: string | null | undefined) => {

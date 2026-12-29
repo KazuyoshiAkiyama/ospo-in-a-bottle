@@ -58,7 +58,6 @@ async function seed(): Promise<void> {
   }
 }
 
-/** Adds the starter library articles and welcome blog posts once, when those tables are empty. */
 export function ensureStarterArticles(): Promise<void> {
   seeded ??= seed().catch((error: unknown) => {
     seeded = null;

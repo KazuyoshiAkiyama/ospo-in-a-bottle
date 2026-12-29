@@ -1,10 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-/**
- * A small, safe Markdown subset for community posts.
- * The parser returns a tree of typed nodes; renderers turn it into React
- * elements, so raw HTML is never interpreted and is shown as plain text.
- */
 export type MdInline =
   | { type: "text"; text: string }
   | { type: "code"; text: string }

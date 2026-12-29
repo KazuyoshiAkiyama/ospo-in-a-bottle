@@ -55,7 +55,6 @@ export const limitProp = { limit: { type: "integer", minimum: 1, maximum: 200, d
 export const queryProp = { query: { type: "string", maxLength: 200, description: "Optional case-insensitive text to match." } };
 const idProp = (what: string) => ({ id: { type: "string", description: `The ${what} ID (UUID) as returned by the list tool.` } });
 
-/** Leaves out the viewer's own requests when the token may not read them, so an empty list never means "unknown". */
 function eventData(actor: Actor, event: CatalogEvent) {
   const { myState, myApplications, cfpDraftId, ...shared } = event;
   return {

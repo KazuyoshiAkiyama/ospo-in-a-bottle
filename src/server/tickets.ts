@@ -115,15 +115,12 @@ function targetUrl(type: string | null, id: string | null): string | null {
   return null;
 }
 
-/** A ticket made from a community report quotes the reported post, so ticket.manage alone does not open it. */
 function visible(actor: Actor, row: TicketRow): boolean {
-  // A report quotes the post, so its sender also needs access to the community.
   const readable = !row.is_report || (featureEnabled("community") && can(actor, "community.read"));
   if (readable && can(actor, "ticket.read.own") && actor.id === row.requester_id) return true;
   return can(actor, row.is_report ? "community.reports.read" : "ticket.manage");
 }
 
-/** Answering is for `ticket.manage`; a report also needs the permission to read reports, even for its sender. */
 async function requireHandled(actor: Actor, id: string): Promise<TicketRow> {
   requireCapability(actor, "ticket.manage", "問い合わせに対応する権限がありません");
   const row = await requireVisible(actor, id);
