@@ -235,6 +235,22 @@ test("ワークフローの権限は1つの書き方だけを受け付け、未�
   }
 });
 
+test("旧い定義の管理者は、その段階のロールが並ぶときだけ段階の権限になる", async () => {
+  const read = (applicationType: string, from: string, roles: string[]) =>
+    parseWorkflow({ id: "x", applicationType, form: "x.json", transitions: [{ from, action: "approve", to: "completed", guard: "always", roles }] })
+      .transitions[0];
+  const ref = { applicantId: actorOf("tanaka").id, managerId: actorOf("suzuki").id };
+  const allowed = (type: string, from: string, roles: string[]) =>
+    (["tanaka", "suzuki", "sato", "takahashi", "yamada"] as const).filter((key) => actorAllows(actorOf(key), ref, read(type, from, roles)));
+  assert.deepEqual(allowed("publication", "ospo_review", ["admin"]), ["yamada"]);
+  assert.deepEqual(allowed("publication", "ospo_review", ["legal", "admin"]), ["takahashi", "yamada"]);
+  assert.deepEqual(allowed("publication", "ospo_review", ["admin", "ospo"]), ["sato", "yamada"]);
+  assert.deepEqual(allowed("publication", "legal_review", ["admin"]), ["yamada"]);
+  assert.deepEqual(allowed("publication", "legal_review", ["ospo", "admin"]), ["sato", "yamada"]);
+  assert.deepEqual(allowed("publication", "legal_review", ["legal", "admin"]), ["takahashi", "yamada"]);
+  assert.deepEqual(allowed("qualification", "ospo_review", ["admin"]), ["yamada"]);
+});
+
 test("進行中の申請が持つ旧い定義はそのまま残り、判断できる", async () => {
   const id = await submitted(actorOf("tanaka"));
   const rows = await sql<{ workflow_snapshot: { transitions: { from: string }[] } }>("select workflow_snapshot from applications where id = $1", [id]);
