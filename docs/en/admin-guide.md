@@ -3,9 +3,9 @@
 
 # Admin guide
 
-This guide covers operating procedures that only the administrator role `admin` performs. For ordinary requests and approvals, see the [user guide](user-guide.md).
+This guide covers operating procedures for users who have administration permissions. Among the standard roles, the administrator role `admin` has every permission. For ordinary requests and approvals, see the [user guide](user-guide.md).
 
-If a non-administrator opens the settings screen, the controls for making changes do not appear. The account management API returns 403 to anyone who is not an administrator.
+The settings screen shows only the controls you have permission to use. The account management API returns 403 to anyone who does not have permission to manage accounts.
 
 ## Prerequisites
 
@@ -18,6 +18,38 @@ The settings screen is at `/settings`. Open it from **Settings** in the menu.
 Open `/settings`. Review the retention period, the fiscal year start month, approval requirements, and the training, pre-review, and event values. Change the values you need and save.
 
 Changes apply to new requests from then on. Requests in progress keep the route they had when they were created. The `OSPO_DEMO_MODE` environment variable takes precedence over the demo mode setting.
+
+## Roles and permissions
+
+Permissions decide what a user can do. Role names do not. Every active user has the baseline permissions. With them, users create and see their own requests, project candidates, qualifications, contribution notes, and inquiries. Roles add permissions to the baseline. A user with several roles has the permissions of all of them.
+
+The standard roles add these permissions.
+
+| Role | Added permissions |
+|---|---|
+| `developer` (applicant) | None |
+| `manager` | View and decide assigned requests, and consent to assigned qualifications |
+| `ospo` | View all requests, decide at the OSPO stage, create requests on behalf of others, grant qualifications, manage projects, training, events, contribution notes, inquiries, amounts, and metrics, and export |
+| `legal` | View all requests and decide at the legal stage |
+| `admin` | Every permission, including the manager stage of any request, settings, accounts, and archives |
+
+`config/roles.yaml` defines the standard roles. Restart the app to apply a change. The app reports an error at startup if the file has an unknown permission or lacks a standard role. The permission IDs are in `src/shared/capabilities.ts`. After you change `config/roles.yaml`, run `npm run roles:generate` to update the defaults of the static demo.
+
+The files in `config/workflows/` name the permissions that each approval step needs.
+
+```yaml
+- from: manager_review
+  action: approve
+  to: ospo_review
+  anyOf:
+    - { capability: application.approve.manager, relation: assigned_manager }
+    - { capability: application.approve.manager.any }
+  guard: always
+```
+
+A user who meets any one entry of `anyOf` can take the action. `relation` is `applicant` for the person who made the request, or `assigned_manager` for the assigned manager. If the relation does not matter, use the short form, such as `capabilities: [application.approve.ospo]`. The earlier form, `roles: [ospo, admin]`, still works. Use only one of `anyOf`, `capabilities`, and `roles` in a transition.
+
+Notifications such as approval requests go to the users who have the permission. They do not go to users who have it only through the administrator role.
 
 ## Account management
 
@@ -33,7 +65,7 @@ You cannot register the same email address twice. Passwords must be at least 8 c
 
 Open **Edit** for the user. Change the name, department, manager, roles, and active state. Save.
 
-A user can have several roles. A disabled user cannot sign in, and their existing sessions end.
+A user can have several roles. To change roles, you need permission to assign roles in addition to permission to manage accounts. You cannot assign a role that includes a permission you do not have. You cannot change a user who has a permission you do not have. You cannot change roles while you are acting as a demo user. A disabled user cannot sign in, and their existing sessions end.
 
 ### Reset a password
 
@@ -43,7 +75,7 @@ The audit record for a reset does not contain the password itself.
 
 ### Prevent self-lockout
 
-Administrators cannot remove their own admin role or disable their own account. The screen blocks these actions, and the API applies the same check.
+You cannot make a change that removes your own administration permissions, and you cannot disable your own account. You also cannot make a change that leaves no active user who can manage permissions. The screen blocks these actions, and the API applies the same check.
 
 ## SMTP status and test email
 
@@ -61,7 +93,7 @@ The archive centers on Excel and Word files. It is a zip file that also contains
 
 Demo mode appears only when `OSPO_DEMO_MODE=true`. Demo users and requests are loaded only when `OSPO_SEED_DEMO=true`.
 
-Only a signed-in administrator can switch to a demo user from the top of the screen. Other roles cannot switch. In production, set both environment variables to `false`.
+Users who have permission to act as demo users can switch from the top of the screen. Among the standard roles, only administrators have it. While you act as a demo user, only the permissions of that user apply. You cannot switch where users sign in with OIDC. In production, set both environment variables to `false`.
 
 ## Litestream backup and restore
 

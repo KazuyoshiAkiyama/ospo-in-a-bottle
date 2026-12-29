@@ -3,7 +3,7 @@
 
 # User guide
 
-This guide explains how applicants and approvers use OSPO in a Bottle. In the implementation, an applicant is the general user role `developer`. Approvers are `manager`, `ospo`, and `legal`.
+This guide explains how applicants and approvers use OSPO in a Bottle. Every active user can act as an applicant, whatever their role. An approver is a user who has permission to decide requests. Among the standard roles, `manager`, `ospo`, `legal`, and `admin` have that permission.
 
 It does not cover administrator-only operations. For settings and account management, see the [admin guide](admin-guide.md).
 
@@ -13,7 +13,7 @@ You need a registered account. Depending on your organization's settings, you si
 
 Switch the display language with `JA / EN` in the top right of the screen. The portal remembers your choice the next time you open it.
 
-The general user menu shows projects, qualifications, training, events, inquiries, and contribution notes. Only the OSPO and administrators can see amounts. Only administrators can see settings.
+The menu shows projects, qualifications, training, events, inquiries, and contribution notes to everyone. Amounts and settings appear only for users who have permission. With the standard roles, the OSPO and administrators can see amounts, and administrators can see settings. Where this guide names a role, such as "the OSPO and administrators", it describes the standard roles.
 
 ## Sign in
 
@@ -53,15 +53,15 @@ Registration requests from general users are saved as candidates. The OSPO and a
 
 ## Requests, inquiries, and contribution notes
 
-Create a contribution or publication request from **New request**. Save it as a draft or submit it. Send an inquiry from **Inquiries**. Record a contribution that meets the conditions from **Contribution notes**.
+Create a contribution or publication request from **New request**. Approvers can create their own requests too. Save it as a draft or submit it. Send an inquiry from **Inquiries**. Record a contribution that meets the conditions from **Contribution notes**.
 
 You can fix and resubmit a request that was returned. A prohibited project shows the reason and blocks submission.
 
 ## Decide approvals
 
-Approvers open a request from the pending approvals on the home screen or from the request screen. Review the contents. Choose approve, return, or reject. Write a comment when you return or reject.
+The home screen shows approvers their pending approvals first. On a phone, the tabs are the pending approvals, the list, and home. Open a request from the pending approvals or from the request screen. Review the contents. Choose approve, return, or reject. Write a comment when you return or reject.
 
-Managers decide the requests they supervise. The OSPO decides next. Legal decides requests that reached legal review. General users cannot approve their own requests.
+Managers decide the requests they supervise. The OSPO decides next. Legal decides requests that reached legal review. Administrators can decide at every stage, whoever is assigned. Except in demo mode, nobody can approve their own request.
 
 ## Verify
 
