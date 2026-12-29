@@ -118,7 +118,7 @@ While MCP is off, the account page shows no token section, and `/api/mcp` and th
 | `OSPO_MCP_WRITE_RATE_LIMIT` | Write calls per token per minute. Defaults to `20` |
 | `OSPO_MCP_AUTH_FAILURE_LIMIT` | Failed authentication attempts per client address per minute. Defaults to `30` |
 
-`docker-compose.yml` does not pass these variables to the app. To change a value, also add the variable to `environment` of the `app` service.
+To change a value, set it in `.env`.
 
 Authentication uses personal access tokens that each user creates. The user chooses the permissions of each token by area. Clients send `Authorization: Bearer <token>`. No OAuth authorization server is included.
 

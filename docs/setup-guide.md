@@ -118,7 +118,7 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 | `OSPO_MCP_WRITE_RATE_LIMIT` | トークン 1 個あたり 1 分間の書き込み回数。未設定なら `20` |
 | `OSPO_MCP_AUTH_FAILURE_LIMIT` | 接続元 1 つあたり 1 分間の認証失敗の回数。未設定なら `30` |
 
-`docker-compose.yml` は、これらの変数をアプリに渡しません。値を変える場合は、`app` の `environment` にも追加します。
+値を変える場合は、`.env` に書きます。
 
 認証は、利用者が自分で作る個人アクセストークンです。トークンごとに、使える権限を分野別に選びます。`Authorization: Bearer <トークン>` で送ります。OAuth の認可サーバーは含めていません。
 

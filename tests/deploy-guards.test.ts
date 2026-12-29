@@ -49,6 +49,17 @@ test("compose はデータベースのパスワードをファイルに書かな
   assert.match(compose, /\/data\/ospo\.sqlite/);
 });
 
+test("compose は .env.example の変数をすべてコンテナーに渡す", () => {
+  const compose = readFileSync("docker-compose.yml", "utf8");
+  const names = [...readFileSync(".env.example", "utf8").matchAll(/^([A-Z_]+)=/gm)].map((match) => match[1]);
+  for (const name of ["OSPO_BOOTSTRAP_ADMIN_EMAIL", "OSPO_BOOTSTRAP_ADMIN_NAME", "OIDC_CLIENT_SECRET", "OSPO_MCP_ALLOWED_ORIGINS"]) {
+    assert.equal(names.includes(name), true, name);
+  }
+  assert.deepEqual(names.filter((name) => !compose.includes(`${name}: \${${name}:-`)), []);
+  const read = ["src/server/mcp/http.ts", "src/server/mcp/rate-limit.ts"].flatMap((file) => readFileSync(file, "utf8").match(/OSPO_MCP_[A-Z_]+/g) ?? []);
+  assert.deepEqual(read.filter((name) => !names.includes(name)), []);
+});
+
 test("本番の環境変数ではデモデータを入れず、デモモードを切る", async () => {
   const previous = {
     demo: process.env.OSPO_DEMO_MODE,
