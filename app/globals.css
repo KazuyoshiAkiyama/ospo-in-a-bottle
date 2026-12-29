@@ -405,6 +405,8 @@ h2 { font-size: var(--text-title-2); letter-spacing: var(--tracking-snug); line-
 .choice strong { font-size: var(--text-title-2); letter-spacing: var(--tracking-snug); }
 .choice .icon, .task-icon { width: 28px; height: 28px; color: var(--accent); }
 .heading-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card .heading-row h2, .card .heading-row h3 { margin: 0; }
+.card .heading-row { margin-bottom: var(--space-3); }
 .kpi-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .kpi {
   display: grid;
@@ -745,6 +747,11 @@ fieldset.checks, .permission-group { margin: 0; padding: 0; border: 0; min-width
   .training-table .row-editor { width: 100%; }
   .training-table .row-editor input { flex: 1; min-width: 0; }
   body, .shell, .main, .top { max-width: 100%; overflow-x: hidden; }
+}
+@media (max-width: 700px) {
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .heading-row { position: relative; }
+  .heading-row .tip { position: static; }
 }
 @keyframes drawer-in {
   from { transform: translateX(-12px); opacity: 0.6; }

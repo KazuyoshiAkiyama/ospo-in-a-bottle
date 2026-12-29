@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
+import { useEffect, useReducer, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useMessages } from "@/components/locale";
 import { translateError } from "@/src/shared/messages";
@@ -15,6 +15,15 @@ export function useSend() {
   const locale = useLocale();
   const [result, setResult] = useState<Result | null>(null);
   const [pending, setPending] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const [, renderAgain] = useReducer((count: number) => count + 1, 0);
+
+  // Next.js 15.5 sometimes shows a finished refresh only at the next render, which may never come.
+  useEffect(() => {
+    if (!refreshing) return;
+    const timer = setInterval(renderAgain, 300);
+    return () => clearInterval(timer);
+  }, [refreshing]);
 
   /** Resolves with the answer of the server, or with null after an error. */
   async function send<T = unknown>(url: string, method: string, body: unknown, done: string): Promise<T | null> {
@@ -32,7 +41,7 @@ export function useSend() {
         return null;
       }
       setResult({ ok: true, text: done });
-      router.refresh();
+      startRefresh(() => router.refresh());
       return payload;
     } catch {
       setResult({ ok: false, text: m.saveFailed });
