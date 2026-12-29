@@ -160,6 +160,11 @@ export function readScopes(value: unknown): string[] {
   return scopesOf(value);
 }
 
+/** Outside demo mode a reviewer is an ordinary applicant on their own qualification. */
+export function reviewsQualification(actor: Actor, developerId: string, demoMode: boolean): boolean {
+  return can(actor, "qualification.review.ospo") && (demoMode || actor.id !== developerId);
+}
+
 export async function updateQualificationProfile(input: {
   actor: Actor;
   qualificationId: string;
@@ -172,6 +177,7 @@ export async function updateQualificationProfile(input: {
   const accounts = normalizeAccounts(input.accounts ?? []);
   if (scopes.length === 0) throw new AppError("資格の範囲を1つ以上選んでください", 400, "validation");
   if (accounts.length === 0) throw new AppError("外部アカウントを1件以上入力してください", 400, "validation");
+  const settings = await getSettings();
   return withTransaction(async (tx) => {
     const rows = await tx.query<{ developer_id: string; status: string; lock_version: number }>(
       "select developer_id, status, lock_version from qualifications where id = $1 for update",
@@ -179,7 +185,7 @@ export async function updateQualificationProfile(input: {
     );
     const row = rows[0];
     if (!row) throw new AppError("資格が見つかりません", 404, "not_found");
-    const staff = can(input.actor, "qualification.review.ospo");
+    const staff = reviewsQualification(input.actor, row.developer_id, settings.demoMode);
     const owner = input.actor.id === row.developer_id && (row.status === "draft" || row.status === "returned");
     if (!staff && !owner) throw new AppError("この資格は編集できません", 403, "forbidden");
     if (Number(row.lock_version) !== input.lockVersion) {

@@ -8,12 +8,12 @@ import { Icon, platformIcon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { QualificationActions } from "@/components/prereview-forms";
 import { QualificationEditForm } from "@/components/qualification-forms";
-import { can } from "@/src/server/authorize";
 import { loadQualificationCatalog } from "@/src/server/config";
 import { AppError } from "@/src/server/errors";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { getQualificationRecord, qualificationChoices } from "@/src/server/prereview";
+import { reviewsQualification } from "@/src/server/qualification-profile";
 import { getSettings } from "@/src/server/settings";
 import { messages, qualificationStatusLabel } from "@/src/shared/messages";
 
@@ -30,7 +30,7 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
     const catalog = loadQualificationCatalog();
     const platforms = catalog.platforms.map((entry) => ({ id: entry.id, label: entry.label[locale] }));
     const scopes = catalog.scopes.map((entry) => ({ id: entry.id, label: entry.label[locale] }));
-    const staff = can(actor, "qualification.review.ospo");
+    const staff = reviewsQualification(actor, item.developerId, settings.demoMode);
     const canEdit = staff || (actor.id === item.developerId && (item.status === "draft" || item.status === "returned"));
     return (
       <>

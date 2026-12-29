@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadInquiryCategories, loadQualificationCatalog } from "../src/server/config";
 import { sql } from "../src/server/db";
-import { applyQualification, listQualifications } from "../src/server/prereview";
-import { ensureDemoQualificationProfiles, normalizeAccounts } from "../src/server/qualification-profile";
+import { AppError } from "../src/server/errors";
+import { applyQualification, getQualificationRecord, listQualifications } from "../src/server/prereview";
+import { ensureDemoQualificationProfiles, normalizeAccounts, updateQualificationProfile } from "../src/server/qualification-profile";
+import { getSettings, updateSettings } from "../src/server/settings";
 import { seedDemoTraining } from "../src/server/training";
 import { actorOf } from "../src/server/users";
 import { resetDb } from "./helpers";
@@ -75,4 +77,34 @@ test("既存の資格にはデモのアカウントを重ねて足しても増�
   assert.equal(Number(rows[0]?.n), 2);
   const scopes = await sql<{ scopes: string[] }>("select scopes from qualifications where developer_id = $1", [actorOf("tanaka").id]);
   assert.equal(scopes[0]?.scopes.includes("business_contribution"), true);
+});
+
+test("自分の資格の範囲・アカウント・審査メモは、デモモード以外では審査の権限があっても変えられない", async () => {
+  await resetDb();
+  const accounts = [{ platform: "github", handle: "ren-sato-ospo" }];
+  const { id } = await applyQualification({ actor: actorOf("sato"), scopes: ["cla_dco"], accounts });
+  await sql("update qualifications set status = 'qualified' where id = $1", [id]);
+  const change = async (key: "sato" | "yamada") =>
+    updateQualificationProfile({
+      actor: actorOf(key),
+      qualificationId: id,
+      scopes: ["cla_dco", "ai_publishing"],
+      accounts,
+      reviewNotes: `${key} の確認`,
+      lockVersion: (await getQualificationRecord(actorOf("sato"), id)).lockVersion,
+    });
+  const demoMode = async (value: boolean) => updateSettings({ ...(await getSettings()), demoMode: value });
+
+  await demoMode(false);
+  await assert.rejects(() => change("sato"), (error: unknown) => error instanceof AppError && error.status === 403);
+  assert.deepEqual((await getQualificationRecord(actorOf("sato"), id)).scopes, ["cla_dco"]);
+  await change("yamada");
+  await sql("update qualifications set status = 'returned' where id = $1", [id]);
+  await change("sato");
+  assert.equal((await getQualificationRecord(actorOf("sato"), id)).reviewNotes, "yamada の確認");
+
+  await sql("update qualifications set status = 'qualified' where id = $1", [id]);
+  await demoMode(true);
+  await change("sato");
+  assert.equal((await getQualificationRecord(actorOf("sato"), id)).reviewNotes, "sato の確認");
 });
