@@ -25,7 +25,7 @@ test("研修一覧は検索、状態、部署、ページ送り、登録、CSV�
     `insert into users (id, email, name, role, department) values ($1, 'operator@example.com', $2, 'admin', '')`,
     [operatorId, PORTAL_ADMIN_NAME],
   );
-  await sql("insert into user_roles (user_id, role) values ($1, 'admin')", [operatorId]);
+  await sql("insert into user_role_assignments (user_id, role_id) values ($1, 'admin')", [operatorId]);
 
   const ids: string[] = [];
   for (let index = 0; index < 30; index += 1) {
@@ -36,7 +36,7 @@ test("研修一覧は検索、状態、部署、ページ送り、登録、CSV�
       `insert into users (id, email, name, role, department) values ($1, $2, $3, 'developer', $4)`,
       [id, `person${String(index).padStart(2, "0")}@example.com`, `Person ${String(index).padStart(2, "0")}`, department],
     );
-    await sql("insert into user_roles (user_id, role) values ($1, 'developer')", [id]);
+    await sql("insert into user_role_assignments (user_id, role_id) values ($1, 'developer')", [id]);
   }
 
   const today = tokyoToday();

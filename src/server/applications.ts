@@ -127,7 +127,7 @@ export async function planApplicationDraft(input: {
   fiscalYear: number;
   data: unknown;
   renewedFrom?: string | null;
-  applicant?: Actor;
+  applicant?: Pick<Actor, "id" | "managerId">;
   sourceTicketId?: string | null;
   eventId?: string | null;
 }): Promise<{ id: string; settings: StoredSettings; write: (tx: Queryable) => Promise<void> }> {
@@ -217,7 +217,7 @@ export async function createApplication(input: {
   data: unknown;
   submit: boolean;
   renewedFrom?: string | null;
-  applicant?: Actor;
+  applicant?: Pick<Actor, "id" | "managerId">;
   sourceTicketId?: string | null;
   eventId?: string | null;
   tx?: Queryable;
@@ -573,8 +573,8 @@ async function transitionInTx(
 function noticeFor(row: AppRow, to: string, title: string): NotifyEvent | null {
   const href = `/applications/${row.id}`;
   if (to === "manager_review") return { userId: row.manager_id, title: "承認のお願い", body: title, href };
-  if (to === "ospo_review") return { role: "ospo", title: "OSPO審査のお願い", body: title, href };
-  if (to === "legal_review") return { role: "legal", title: "法務審査のお願い", body: title, href };
+  if (to === "ospo_review") return { capability: "application.approve.ospo", title: "OSPO審査のお願い", body: title, href };
+  if (to === "legal_review") return { capability: "application.approve.legal", title: "法務審査のお願い", body: title, href };
   if (to === "approved") return { userId: row.applicant_id, title: "申請が承認されました", body: title, href };
   if (to === "returned") return { userId: row.applicant_id, title: "申請が差し戻されました", body: title, href };
   if (to === "completed") return { userId: row.applicant_id, title: "申請が完了しました", body: title, href };

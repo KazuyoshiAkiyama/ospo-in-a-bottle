@@ -172,7 +172,7 @@ export async function recommendEvent(input: {
   });
   if (!published) {
     await safeNotify({
-      role: "ospo",
+      capability: "events.manage",
       title: "イベント登録の申請",
       body: `${title.slice(0, 120)} の登録申請が届きました。`,
       href: `/events/${id}`,

@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
+import { defaultCapabilities, type BuiltinRole } from "../shared/capabilities";
 import { appendAudit } from "./audit";
+import { loadRolesFile } from "./config";
 import { sql, withTransaction } from "./db";
 import { AppError } from "./errors";
 import { randomBytes } from "node:crypto";
 import { devLoginPassword, hashPassword, passwordCost } from "./passwords";
-import type { Actor, AuthMode, Role } from "./types";
-import { hasRole } from "./workflow";
-
-const ROLE_ORDER: Role[] = ["developer", "manager", "ospo", "legal", "admin"];
+import { ADDRESSED, assertAdministrationRemains, assignRoles, effectiveCapabilities, loadRoles, writeUserRoles } from "./roles";
+import type { Actor, AuthMode } from "./types";
 
 export const PORTAL_ADMIN_NAME = "Portal Admin";
 const OWNER_HANDLE = "マフマフ";
@@ -78,7 +78,7 @@ type UserRow = {
   id: string;
   email: string;
   name: string;
-  role: Role;
+  role: BuiltinRole;
   department: string;
   manager_id: string | null;
   password_hash: string | null;
@@ -106,28 +106,24 @@ export async function insertDemoUsers(): Promise<void> {
        where users.email = excluded.email`,
       [user.id, user.email, user.name, user.role, user.department, managerId, hash],
     );
-    await sql(
-      `insert into user_roles (user_id, role) values ($1, $2) on conflict do nothing`,
-      [user.id, user.role],
-    );
+    await withTransaction(async (tx) => {
+      if ((await loadRoles(tx, user.id)).length > 0) return;
+      await writeUserRoles(tx, { userId: user.id, roles: [user.role], assignedBy: null });
+    });
   }
-}
-
-export async function loadRoles(userId: string, fallback: Role): Promise<Role[]> {
-  const rows = await sql<{ role: Role }>("select role from user_roles where user_id = $1", [userId]);
-  const roles = rows.map((row) => row.role).filter((role) => ROLE_ORDER.includes(role));
-  return roles.length > 0 ? ROLE_ORDER.filter((role) => roles.includes(role)) : [fallback];
 }
 
 export function actorOf(key: DemoUserKey, extra: Partial<Actor> = {}): Actor {
   const user = DEMO_USERS[key];
   const role = extra.role ?? user.role;
+  const roles = extra.roles ?? [role];
   return {
     id: extra.id ?? user.id,
     email: extra.email ?? user.email,
     name: extra.name ?? user.name,
     role,
-    roles: extra.roles ?? [role],
+    roles,
+    capabilities: extra.capabilities ?? defaultCapabilities(loadRolesFile(), roles),
     department: extra.department ?? user.department,
     managerId: extra.managerId === undefined ? (user.manager ? DEMO_USERS[user.manager].id : null) : extra.managerId,
     viewerSub: extra.viewerSub ?? null,
@@ -135,34 +131,6 @@ export function actorOf(key: DemoUserKey, extra: Partial<Actor> = {}): Actor {
     authMode: extra.authMode ?? "dev",
     realUserId: extra.realUserId ?? extra.id ?? user.id,
     canSwitchDemo: extra.canSwitchDemo ?? false,
-  };
-}
-
-export function toActor(
-  row: Pick<UserRow, "id" | "email" | "name" | "role" | "department" | "manager_id">,
-  extra: {
-    viewerSub?: string | null;
-    stage?: Actor["stage"];
-    authMode: AuthMode;
-    roles?: Role[];
-    realUserId?: string;
-    canSwitchDemo?: boolean;
-  },
-): Actor {
-  const roles = extra.roles?.length ? extra.roles : [row.role];
-  return {
-    id: row.id,
-    email: row.email,
-    name: row.name,
-    role: row.role,
-    roles,
-    department: row.department,
-    managerId: row.manager_id,
-    viewerSub: extra.viewerSub ?? null,
-    stage: extra.stage ?? "production",
-    authMode: extra.authMode,
-    realUserId: extra.realUserId ?? row.id,
-    canSwitchDemo: extra.canSwitchDemo === true,
   };
 }
 
@@ -176,42 +144,49 @@ export async function actorFromRow(
     canSwitchDemo?: boolean;
   },
 ): Promise<Actor> {
-  return toActor(row, { ...extra, roles: await loadRoles(row.id, row.role) });
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    roles: await loadRoles({ query: sql }, row.id),
+    capabilities: await effectiveCapabilities({ query: sql }, row.id),
+    department: row.department,
+    managerId: row.manager_id,
+    viewerSub: extra.viewerSub ?? null,
+    stage: extra.stage ?? "production",
+    authMode: extra.authMode,
+    realUserId: extra.realUserId ?? row.id,
+    canSwitchDemo: extra.canSwitchDemo === true,
+  };
 }
 
-export async function setUserRoles(actor: Actor, userId: string, roles: Role[]): Promise<Role[]> {
+export async function setUserRoles(actor: Actor, userId: string, roles: string[]): Promise<string[]> {
   if (actor.stage === "preview") {
     throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
   }
-  if (!hasRole(actor, "admin")) throw new AppError("ロールを変えられるのは管理者です", 403, "forbidden");
-  const unique = ROLE_ORDER.filter((role) => roles.includes(role));
-  if (unique.length === 0) throw new AppError("ロールを1つ以上選んでください", 400, "validation");
-  if (actor.id === userId && !unique.includes("admin")) {
-    throw new AppError("自分の管理者ロールは外せません", 400, "validation");
-  }
   const user = await findUserById(userId);
   if (!user) throw new AppError("ユーザーが見つかりません", 404, "not_found");
-  const primary = unique.includes(user.role) ? user.role : unique[0];
-  await withTransaction(async (tx) => {
-    await tx.query("delete from user_roles where user_id = $1", [userId]);
-    for (const role of unique) {
-      await tx.query("insert into user_roles (user_id, role) values ($1, $2)", [userId, role]);
-    }
-    await tx.query("update users set role = $1 where id = $2", [primary, userId]);
+  return withTransaction(async (tx) => {
+    const saved = await assignRoles(tx, actor, userId, roles);
+    await assertAdministrationRemains(tx, actor);
     await appendAudit(tx, {
       entityType: "user",
       entityId: userId,
       actorUserId: actor.id,
       viewerSub: actor.viewerSub,
       action: "roles",
-      payload: { roles: unique },
+      payload: { roles: saved },
     });
+    return saved;
   });
-  return unique;
 }
 
 export async function ensureAdminRole(userId: string): Promise<UserRow> {
-  await sql(`insert into user_roles (user_id, role) values ($1, 'admin') on conflict do nothing`, [userId]);
+  await withTransaction(async (tx) => {
+    const roles = await loadRoles(tx, userId);
+    if (!roles.includes("admin")) await writeUserRoles(tx, { userId, roles: [...roles, "admin"], assignedBy: null });
+  });
   const row = await findUserById(userId);
   if (!row) throw new AppError("ユーザーが見つかりません", 404, "not_found");
   return row;
@@ -225,11 +200,13 @@ export async function findOrCreateAccount(email: string, name: string): Promise<
   if (existing) return presentUser(existing);
   const id = randomUUID();
   const display = sanitizeDisplayName(name.trim() || email);
-  await sql(
-    `insert into users (id, email, name, role, department, password_hash) values ($1, $2, $3, 'developer', '', null)`,
-    [id, email.trim(), display],
-  );
-  await sql("insert into user_roles (user_id, role) values ($1, 'developer')", [id]);
+  await withTransaction(async (tx) => {
+    await tx.query(
+      `insert into users (id, email, name, role, department, password_hash) values ($1, $2, $3, 'developer', '', null)`,
+      [id, email.trim(), display],
+    );
+    await writeUserRoles(tx, { userId: id, roles: ["developer"], assignedBy: null });
+  });
   const created = await findUserById(id);
   if (!created) throw new AppError("ユーザーを作成できませんでした", 500, "user");
   return created;
@@ -281,10 +258,7 @@ export async function defaultManagerId(): Promise<string> {
   const rows = await sql<{ id: string }>(
     `select u.id from users u
      where u.active = true
-       and (
-         exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'manager')
-         or (u.role = 'manager' and not exists (select 1 from user_roles r where r.user_id = u.id))
-       )
+       and u.id in (select user_id from (${ADDRESSED}) where capability_id = 'application.approve.manager')
      order by u.name limit 1`,
   );
   if (!rows[0]) throw new AppError("上長が登録されていません", 409, "manager_missing");

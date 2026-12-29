@@ -8,6 +8,7 @@ import { loadAuthFile, loadForm, loadWorkflow } from "./config";
 import { sql, withTransaction } from "./db";
 import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
+import { writeUserRoles } from "./roles";
 import { getSettings } from "./settings";
 import { actorOf, insertDemoUsers } from "./users";
 
@@ -62,12 +63,14 @@ async function bootstrapAdminIfEmpty(): Promise<void> {
   try {
     if ((await userCount()) > 0) return;
     const id = randomUUID();
-    await sql(
-      `insert into users (id, email, name, role, department, password_hash)
-       values ($1, $2, $3, 'admin', '', null)`,
-      [id, email, name],
-    );
-    await sql("insert into user_roles (user_id, role) values ($1, 'admin')", [id]);
+    await withTransaction(async (tx) => {
+      await tx.query(
+        `insert into users (id, email, name, role, department, password_hash)
+         values ($1, $2, $3, 'admin', '', null)`,
+        [id, email, name],
+      );
+      await writeUserRoles(tx, { userId: id, roles: ["admin"], assignedBy: null });
+    });
   } finally {
     await sql("select pg_advisory_unlock(481516234)").catch(() => undefined);
   }

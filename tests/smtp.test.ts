@@ -24,7 +24,7 @@ test("SMTP が未設定でもお知らせは残り、秘密は状態に出ない
   delete process.env.SMTP_FROM;
   try {
     await smtpNotifier.notify({
-      role: "ospo",
+      capability: "project.manage",
       title: "確認",
       body: "本文",
       href: "/projects",

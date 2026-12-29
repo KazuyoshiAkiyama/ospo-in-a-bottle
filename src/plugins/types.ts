@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import type { Capability } from "../shared/capabilities";
+
 export type NotifyEvent = {
   userId?: string | null;
-  role?: string | null;
+  /** Everyone who does the work of this capability. */
+  capability?: Capability | null;
   title: string;
   body: string;
   href?: string | null;

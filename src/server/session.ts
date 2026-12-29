@@ -12,12 +12,12 @@ import {
   actorFromRow,
   ensureAdminRole,
   findOrCreateAccount,
-  loadRoles,
   DEMO_USERS,
   insertDemoUsers,
 } from "./users";
+import { can } from "./authorize";
+import { effectiveCapabilities } from "./roles";
 import { getSettings } from "./settings";
-import { hasRole } from "./workflow";
 
 const DEMO_USER_IDS = new Set(Object.values(DEMO_USERS).map((user) => user.id));
 
@@ -77,15 +77,11 @@ export function isAllowlistedAdmin(email: string | undefined, sub: string | unde
   return (normalizedEmail !== "" && emails.has(normalizedEmail)) || (normalizedSub !== "" && subs.has(normalizedSub));
 }
 
-async function userIsAdmin(userId: string): Promise<boolean> {
-  const user = await findUserById(userId);
-  if (!user) return false;
-  const roles = await loadRoles(user.id, user.role);
-  return roles.includes("admin");
+async function mayImpersonate(userId: string): Promise<boolean> {
+  return can({ capabilities: await effectiveCapabilities({ query: sql }, userId) }, "demo.impersonate");
 }
 
 async function grantAllowlistedAdmin<T extends { id: string; email: string }>(user: T, sub?: string): Promise<T> {
-  if (await userIsAdmin(user.id)) return user;
   if (!isAllowlistedAdmin(user.email, sub)) return user;
   const updated = await ensureAdminRole(user.id);
   return { ...user, ...updated };
@@ -117,7 +113,8 @@ export async function actorFromSession(sessionId: string): Promise<Actor | null>
   const real = await findUserById(realId);
   if (!real) return null;
   const settings = await getSettings();
-  const canSwitch = settings.demoMode && (await userIsAdmin(real.id));
+  const mode = resolveAuthMode();
+  const canSwitch = settings.demoMode && mode !== "oidc" && (await mayImpersonate(real.id));
   let actingId = row.user_id;
   if (actingId !== real.id && (!canSwitch || !DEMO_USER_IDS.has(actingId))) {
     actingId = real.id;
@@ -125,7 +122,6 @@ export async function actorFromSession(sessionId: string): Promise<Actor | null>
   }
   const acting = actingId === real.id ? real : await findUserById(actingId);
   if (!acting) return null;
-  const mode = resolveAuthMode();
   return actorFromRow(acting, {
     authMode: mode === "cursor" ? "dev" : mode,
     realUserId: real.id,
@@ -159,7 +155,7 @@ export async function actorForViewer(viewer: {
   const created = await accountForViewer(viewer);
   const account = await grantAllowlistedAdmin(created, viewer.sub);
   const real = await actorFromRow(account, { authMode: "cursor", viewerSub: viewer.sub, stage: viewer.stage, realUserId: account.id });
-  const canSwitch = settings.demoMode && hasRole(real, "admin");
+  const canSwitch = settings.demoMode && can(real, "demo.impersonate");
   if (settings.demoMode) await insertDemoUsers();
   const key = viewerKey(viewer.sub, viewer.stage);
   await sql(
@@ -194,8 +190,8 @@ export async function actAs(actor: Actor, userId: string, sessionId: string | nu
     throw new AppError("この環境ではロールを切り替えられません", 403, "forbidden");
   }
   const real = await realAccountForSwitch(actor, sessionId);
-  if (!(await userIsAdmin(real.id))) {
-    throw new AppError("ロールを切り替えられるのは管理者です", 403, "forbidden");
+  if (!(await mayImpersonate(real.id))) {
+    throw new AppError("利用者を切り替える権限がありません", 403, "forbidden");
   }
   if (userId !== real.id && !DEMO_USER_IDS.has(userId)) {
     throw new AppError("切り替え先が不正です", 403, "forbidden");

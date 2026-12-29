@@ -20,7 +20,7 @@ test("表示名のマフマフは Portal Admin になり、管理者ロールと
       `insert into users (id, email, name, role, department) values ($1, 'owner@example.com', 'マフマフ', 'admin', '')`,
       [id],
     );
-    await sql("insert into user_roles (user_id, role) values ($1, 'admin')", [id]);
+    await sql("insert into user_role_assignments (user_id, role_id) values ($1, 'admin')", [id]);
     const migration = readFileSync("db/migrations/016_portal_admin_name.sql", "utf8");
     await sql(migration);
     await sql(migration);
@@ -32,7 +32,7 @@ test("表示名のマフマフは Portal Admin になり、管理者ロールと
     assert.equal(stored[0]?.email, "owner@example.com");
     assert.equal(stored[0]?.name, "Portal Admin");
     assert.equal(stored[0]?.role, "admin");
-    const roles = await sql<{ role: string }>("select role from user_roles where user_id = $1", [id]);
+    const roles = await sql<{ role: string }>("select role_id as role from user_role_assignments where user_id = $1", [id]);
     assert.equal(roles.some((row) => row.role === "admin"), true);
 
     const signedIn = await actorForViewer({

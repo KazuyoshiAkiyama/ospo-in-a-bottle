@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { TransitionDef, WorkflowFile } from "./config";
 import { AppError } from "./errors";
-import type { Actor, AppStatus, Policy, Role, WorkflowAction } from "./types";
+import type { BuiltinRole } from "../shared/capabilities";
+import type { Actor, AppStatus, Policy, WorkflowAction } from "./types";
 
 export function guardMatches(guard: TransitionDef["guard"], policy: Policy): boolean {
   if (guard === "always") return true;
@@ -36,9 +37,8 @@ export function availableTransitions(workflow: WorkflowFile, status: string, pol
 
 type ApplicationRef = { applicantId: string; managerId: string };
 
-export function hasRole(actor: Actor, role: Role): boolean {
-  const roles = actor.roles?.length ? actor.roles : [actor.role];
-  return roles.includes(role);
+export function hasRole(actor: Actor, role: BuiltinRole): boolean {
+  return actor.roles.includes(role);
 }
 
 export function actorAllows(actor: Actor, application: ApplicationRef, transition: TransitionDef): boolean {

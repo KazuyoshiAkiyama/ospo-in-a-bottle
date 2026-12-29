@@ -3,6 +3,7 @@
 import { loadSettingsFile } from "../src/server/config";
 import { readyDatabase, sql } from "../src/server/db";
 import { currentFiscalYear } from "../src/server/fiscal";
+import { syncRoles } from "../src/server/roles";
 import { ensureDefaultSettings, getSettings, updateSettings } from "../src/server/settings";
 import { seedDemoTraining } from "../src/server/training";
 import { actorOf, insertDemoUsers } from "../src/server/users";
@@ -37,6 +38,11 @@ export async function resetDb(): Promise<void> {
     "oidc_states",
     "app_owner",
     "user_roles",
+    "user_role_assignments",
+    "user_capabilities",
+    "role_capabilities",
+    "roles",
+    "capabilities",
     "users",
   ]) {
     await sql(`delete from ${table}`);
@@ -46,6 +52,7 @@ export async function resetDb(): Promise<void> {
   await ensureDefaultSettings();
   const defaults = loadSettingsFile();
   await updateSettings({ ...defaults, demoMode: true });
+  await syncRoles();
   await insertDemoUsers();
   await seedDemoTraining();
 }

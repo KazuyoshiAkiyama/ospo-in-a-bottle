@@ -5,10 +5,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useMessages } from "@/components/locale";
-import { roleLabel, translateError } from "@/src/shared/messages";
-import type { Role } from "@/src/server/types";
-
-const ROLES: Role[] = ["developer", "manager", "ospo", "legal", "admin"];
+import { translateError } from "@/src/shared/messages";
+import type { RoleOption } from "@/src/server/roles";
 
 export type AccountPerson = {
   id: string;
@@ -17,11 +15,19 @@ export type AccountPerson = {
   department: string;
   managerId: string | null;
   managerName: string;
-  roles: Role[];
+  roles: string[];
   active: boolean;
 };
 
-export function AccountBoard({ people, currentUserId }: { people: AccountPerson[]; currentUserId: string }) {
+export function AccountBoard({
+  people,
+  roleOptions,
+  currentUserId,
+}: {
+  people: AccountPerson[];
+  roleOptions: RoleOption[];
+  currentUserId: string;
+}) {
   const router = useRouter();
   const m = useMessages();
   const locale = useLocale();
@@ -52,7 +58,11 @@ export function AccountBoard({ people, currentUserId }: { people: AccountPerson[
       <h2>{m.accountsTitle}</h2>
       <p className="muted">{m.accountsHelp}</p>
       {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
-      <CreateUser managers={managers} onCreate={(body) => send("/api/users", "POST", body).then((saved) => saved && setMessage(m.userCreated))} />
+      <CreateUser
+        managers={managers}
+        roleOptions={roleOptions}
+        onCreate={(body) => send("/api/users", "POST", body).then((saved) => saved && setMessage(m.userCreated))}
+      />
       <div className="table-wrap" style={{ marginTop: 16 }}>
         <table>
           <thead>
@@ -72,6 +82,7 @@ export function AccountBoard({ people, currentUserId }: { people: AccountPerson[
                 key={`${person.id}:${person.roles.join(",")}:${person.active}`}
                 person={person}
                 managers={managers}
+                roleOptions={roleOptions}
                 self={person.id === currentUserId}
                 onSave={(body) => send(`/api/users/${person.id}`, "PATCH", body).then((saved) => saved && setMessage(m.userSaved))}
               />
@@ -85,9 +96,11 @@ export function AccountBoard({ people, currentUserId }: { people: AccountPerson[
 
 function CreateUser({
   managers,
+  roleOptions,
   onCreate,
 }: {
   managers: AccountPerson[];
+  roleOptions: RoleOption[];
   onCreate: (body: Record<string, unknown>) => Promise<unknown>;
 }) {
   const m = useMessages();
@@ -97,7 +110,7 @@ function CreateUser({
   const [department, setDepartment] = useState("");
   const [managerId, setManagerId] = useState("");
   const [password, setPassword] = useState("");
-  const [roles, setRoles] = useState<Role[]>(["developer"]);
+  const [roles, setRoles] = useState(roleOptions.slice(0, 1).map((role) => role.id));
   return (
     <form
       className="stack"
@@ -134,7 +147,7 @@ function CreateUser({
         <label htmlFor="newPassword">{m.initialPassword}</label>
         <input id="newPassword" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} />
       </div>
-      <RoleChecks roles={roles} onChange={setRoles} locale={locale} />
+      <RoleChecks options={roleOptions} roles={roles} onChange={setRoles} locale={locale} />
       <button className="btn primary" type="submit">
         {m.addUser}
       </button>
@@ -145,11 +158,13 @@ function CreateUser({
 function AccountRow({
   person,
   managers,
+  roleOptions,
   self,
   onSave,
 }: {
   person: AccountPerson;
   managers: AccountPerson[];
+  roleOptions: RoleOption[];
   self: boolean;
   onSave: (body: Record<string, unknown>) => Promise<unknown>;
 }) {
@@ -169,7 +184,7 @@ function AccountRow({
         <td data-label={m.email}>{person.email}</td>
         <td data-label={m.department}>{person.department || m.dash}</td>
         <td data-label={m.managerField}>{person.managerName || m.dash}</td>
-        <td data-label={m.roles}>{person.roles.map((role) => roleLabel(role, locale)).join(" / ")}</td>
+        <td data-label={m.roles}>{roleOptions.filter((role) => person.roles.includes(role.id)).map((role) => role.label[locale]).join(" / ")}</td>
         <td data-label={m.status}>{person.active ? m.userActive : m.userInactive}</td>
         <td data-label={m.editUser}>
           <button className="btn" type="button" onClick={() => setOpen((value) => !value)}>
@@ -216,10 +231,11 @@ function AccountRow({
                 </select>
               </div>
               <RoleChecks
+                options={roleOptions}
                 roles={roles}
                 locale={locale}
-                lockAdmin={self}
-                onChange={(next) => setRoles(self && !next.includes("admin") ? [...next, "admin"] : next)}
+                locked={self ? person.roles : []}
+                onChange={setRoles}
               />
               {self ? <p className="muted">{m.selfAdminLock}</p> : null}
               <label className="check">
@@ -254,27 +270,29 @@ function AccountRow({
 }
 
 function RoleChecks({
+  options,
   roles,
   onChange,
   locale,
-  lockAdmin = false,
+  locked = [],
 }: {
-  roles: Role[];
-  onChange: (roles: Role[]) => void;
+  options: RoleOption[];
+  roles: string[];
+  onChange: (roles: string[]) => void;
   locale: "ja" | "en";
-  lockAdmin?: boolean;
+  locked?: string[];
 }) {
   return (
     <div className="checks">
-      {ROLES.map((role) => (
-        <label key={role} className="check">
+      {options.map(({ id, label, administration }) => (
+        <label key={id} className="check">
           <input
             type="checkbox"
-            checked={roles.includes(role)}
-            disabled={lockAdmin && role === "admin"}
-            onChange={() => onChange(roles.includes(role) ? roles.filter((item) => item !== role) : [...roles, role])}
+            checked={roles.includes(id)}
+            disabled={administration && locked.includes(id)}
+            onChange={() => onChange(roles.includes(id) ? roles.filter((item) => item !== id) : [...roles, id])}
           />
-          {roleLabel(role, locale)}
+          {label[locale]}
         </label>
       ))}
     </div>

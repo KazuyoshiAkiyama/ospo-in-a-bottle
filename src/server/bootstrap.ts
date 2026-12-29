@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readyDatabase } from "./db";
 import { seedDemoIfEmpty } from "./demo-seed";
+import { syncRoles } from "./roles";
 import { renameDemoUsers, sanitizeOwnerDisplayNames } from "./users";
 import { ensureDefaultSettings } from "./settings";
 
@@ -22,6 +23,7 @@ export function ensureBootstrapped(): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   await readyDatabase();
+  await syncRoles();
   await ensureDefaultSettings();
   await seedDemoIfEmpty();
   await renameDemoUsers();

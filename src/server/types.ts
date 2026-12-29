@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-export type Role = "developer" | "manager" | "ospo" | "legal" | "admin";
+import type { BuiltinRole, Capability } from "../shared/capabilities";
+
 export type AppType = "contribution" | "publication" | "event_attendance" | "event_talk" | "sponsorship";
 export type AppStatus =
   | "draft"
@@ -27,8 +28,11 @@ export type Actor = {
   id: string;
   email: string;
   name: string;
-  role: Role;
-  roles: Role[];
+  /** The builtin role that lists and exports show for this person. */
+  role: BuiltinRole;
+  /** Role ids, for display only. Decide with capabilities. */
+  roles: string[];
+  capabilities: ReadonlySet<Capability>;
   department: string;
   managerId: string | null;
   viewerSub: string | null;

@@ -9,7 +9,7 @@ import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
 import { getSettings } from "./settings";
 import type { Actor, AppType } from "./types";
-import { defaultManagerId, findUserById, toActor } from "./users";
+import { defaultManagerId, findUserById } from "./users";
 import { appendAudit } from "./audit";
 
 export type TicketDraftRequest = {
@@ -44,7 +44,7 @@ export async function createDraftFromTicket(dto: TicketDraftRequest): Promise<Ti
   if (!target?.enabled) throw new AppError("この変換先は使えません", 400, "target_disabled");
   const requester = await findUserById(dto.requesterId);
   if (!requester) throw new AppError("依頼者が見つかりません", 404, "not_found");
-  const applicant = toActor(requester, { authMode: dto.requestedBy.authMode });
+  const applicant = { id: requester.id, managerId: requester.manager_id };
   const repo = dto.relatedRepoUrl.trim();
 
   if (APP_TARGETS.has(dto.targetWorkflow as AppType)) {

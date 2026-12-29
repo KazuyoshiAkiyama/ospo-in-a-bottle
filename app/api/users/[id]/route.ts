@@ -3,9 +3,6 @@
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
 import { updateManagedUser } from "@/src/server/accounts";
-import type { Role } from "@/src/server/types";
-
-const ROLES = new Set<Role>(["developer", "manager", "ospo", "legal", "admin"]);
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -23,7 +20,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     } | null;
     if (!body) throw new AppError("入力内容を確認してください", 400, "validation");
     if (body.roles !== undefined) {
-      if (!Array.isArray(body.roles) || body.roles.some((role) => typeof role !== "string" || !ROLES.has(role as Role))) {
+      if (!Array.isArray(body.roles) || body.roles.some((role) => typeof role !== "string")) {
         throw new AppError("ロールが不正です", 400, "validation");
       }
     }
@@ -32,7 +29,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         name: body.name,
         department: body.department,
         managerId: body.managerId,
-        roles: body.roles as Role[] | undefined,
+        roles: body.roles as string[] | undefined,
         active: body.active,
         password: body.password,
       }),

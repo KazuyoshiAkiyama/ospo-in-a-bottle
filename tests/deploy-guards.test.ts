@@ -66,6 +66,7 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
     await resetDb();
     await sql("pragma foreign_keys = OFF");
     await sql("delete from user_roles");
+    await sql("delete from user_role_assignments");
     await sql("delete from users");
     await sql("pragma foreign_keys = ON");
     await seedDemoIfEmpty();
@@ -73,6 +74,7 @@ test("本番の環境変数ではデモデータを入れず、デモモード�
     assert.deepEqual(users, [{ email: "admin@example.com", role: "admin" }]);
     const roles = await sql<{ role: string }>("select role from user_roles");
     assert.deepEqual(roles, [{ role: "admin" }]);
+    assert.deepEqual(await sql("select role_id from user_role_assignments"), [{ role_id: "admin" }]);
     const apps = await sql<{ n: number }>("select count(*)::int as n from applications");
     assert.equal(Number(apps[0]?.n), 0);
     assert.equal((await getSettings()).demoMode, false);
@@ -104,6 +106,7 @@ test("デモの投入は OSPO_SEED_DEMO=true のときだけ行い、既存の�
     await resetDb();
     await sql("pragma foreign_keys = OFF");
     await sql("delete from user_roles");
+    await sql("delete from user_role_assignments");
     await sql("delete from users");
     await sql("pragma foreign_keys = ON");
     await seedDemoIfEmpty();
@@ -261,8 +264,7 @@ test("上長がいない申請は 500 ではなく入力エラーになる", asy
   const { defaultManagerId } = await import("../src/server/users");
   const { AppError } = await import("../src/server/errors");
   await sql("update users set manager_id = null");
-  await sql("delete from user_roles where role = 'manager'");
-  await sql("update users set role = 'developer' where role = 'manager'");
+  await sql("delete from user_role_assignments where role_id = 'manager'");
   await assert.rejects(
     () => defaultManagerId(),
     (error: unknown) => error instanceof AppError && error.status === 409 && error.code === "manager_missing",

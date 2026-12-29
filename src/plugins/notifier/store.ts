@@ -6,7 +6,7 @@ import type { NotifyEvent } from "../types";
 
 export async function saveNotification(event: NotifyEvent): Promise<void> {
   await sql(
-    `insert into notifications (id, user_id, role, title, body, href) values ($1, $2, $3, $4, $5, $6)`,
-    [randomUUID(), event.userId ?? null, event.role ?? null, event.title, event.body, event.href ?? null],
+    `insert into notifications (id, user_id, capability, title, body, href) values ($1, $2, $3, $4, $5, $6)`,
+    [randomUUID(), event.userId ?? null, event.capability ?? null, event.title, event.body, event.href ?? null],
   );
 }

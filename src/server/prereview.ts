@@ -14,7 +14,7 @@ import { latestInsight } from "./insight";
 import { getSettings } from "./settings";
 import { addMonths, assertCourseRecord, tokyoToday } from "./training";
 import type { Actor, Policy, StoredSettings, WorkflowAction } from "./types";
-import { actorOf, defaultManagerId, findUserById, isPortalOperator, sanitizeDisplayName, toActor } from "./users";
+import { actorOf, defaultManagerId, findUserById, isPortalOperator, sanitizeDisplayName } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
 import { actorAllows, availableTransitions, findTransition, hasRole, selfApproval, SELF_APPROVAL_WARNING } from "./workflow";
 
@@ -390,7 +390,7 @@ export async function registerProject(input: {
   }
   if (!isOspo(input.actor)) {
     await safeNotify({
-      role: "ospo",
+      capability: "project.manage",
       title: "プロジェクト登録の申請",
       body: `${name} の登録申請が届きました。`,
       href: `/projects/${id}`,
@@ -466,7 +466,7 @@ export async function markProjectForRereview(input: { actor: Actor; projectId: s
     await recordDomainEvent(tx, "ProjectMarkedForRereview", { projectId: row.id, reason });
     return projectView(row, today);
   });
-  await safeNotify({ role: "ospo", title: "再審査のお願い", body: `${view.name}: ${reason}`, href: `/projects/${view.id}` });
+  await safeNotify({ capability: "project.manage", title: "再審査のお願い", body: `${view.name}: ${reason}`, href: `/projects/${view.id}` });
   return view;
 }
 
@@ -855,7 +855,7 @@ function noticesFor(
     return [{ userId: row.manager_id, title: "資格の同意のお願い", body: sanitizeDisplayName(row.developer_name), href }];
   }
   if (status === "ospo_review") {
-    return [{ role: "ospo", title: "資格確認のお願い", body: sanitizeDisplayName(row.developer_name), href }];
+    return [{ capability: "qualification.review.ospo", title: "資格確認のお願い", body: sanitizeDisplayName(row.developer_name), href }];
   }
   if (status === "qualified") {
     return [{ userId: row.developer_id, title: "資格が付与されました", body: sanitizeDisplayName(row.developer_name), href }];
@@ -1085,7 +1085,7 @@ export async function convertContributionNote(input: { actor: Actor; noteId: str
   }
   const settings = await getSettings();
   const year = currentFiscalYear(new Date(), settings.fiscalYearStartMonth);
-  const applicant = await applicantActor(row.developer_id);
+  const applicant = await applicantRef(row.developer_id);
   const reason = "OSPO が通常の貢献申請に切り替えました。";
   const created = await createApplication({
     actor: input.actor,
@@ -1154,10 +1154,10 @@ async function changeNote(input: { actor: Actor; noteId: string; lockVersion: nu
   });
 }
 
-async function applicantActor(userId: string): Promise<Actor> {
+async function applicantRef(userId: string): Promise<Pick<Actor, "id" | "managerId">> {
   const row = await findUserById(userId);
   if (!row) throw new AppError("申請者が見つかりません", 404, "not_found");
-  return toActor(row, { authMode: "dev" });
+  return { id: row.id, managerId: row.manager_id };
 }
 
 export async function assertContributionAllowed(tx: Queryable, data: Record<string, unknown>): Promise<void> {

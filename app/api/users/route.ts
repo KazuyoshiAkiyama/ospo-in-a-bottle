@@ -3,9 +3,6 @@
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
 import { createManagedUser, listManagedUsers } from "@/src/server/accounts";
-import type { Role } from "@/src/server/types";
-
-const ROLES = new Set<Role>(["developer", "manager", "ospo", "legal", "admin"]);
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,7 +22,7 @@ export async function POST(request: Request) {
       password?: string;
     } | null;
     if (!body?.name || !body.email || !body.password) throw new AppError("入力内容を確認してください", 400, "validation");
-    if (!Array.isArray(body.roles) || body.roles.some((role) => typeof role !== "string" || !ROLES.has(role as Role))) {
+    if (!Array.isArray(body.roles) || body.roles.some((role) => typeof role !== "string")) {
       throw new AppError("ロールが不正です", 400, "validation");
     }
     return json(
@@ -34,7 +31,7 @@ export async function POST(request: Request) {
         email: body.email,
         department: body.department,
         managerId: body.managerId,
-        roles: body.roles as Role[],
+        roles: body.roles as string[],
         password: body.password,
       }),
     );

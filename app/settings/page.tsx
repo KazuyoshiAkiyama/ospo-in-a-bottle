@@ -11,6 +11,8 @@ import { verifyAuditChain } from "@/src/server/audit";
 import { loadPluginsFile } from "@/src/server/config";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
 import { smtpStatus } from "@/src/plugins/notifier/smtp";
+import { sql } from "@/src/server/db";
+import { listRoleOptions } from "@/src/server/roles";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
@@ -38,6 +40,7 @@ export default async function SettingsPage() {
   const years = yearChoices(settings, "search");
   const localArchive = loadPluginsFile().archive === "local-dir";
   const people = await listManagedUsers(actor);
+  const roleOptions = await listRoleOptions({ query: sql });
   const smtp = smtpStatus(loadPluginsFile().notifier);
   return (
     <>
@@ -71,7 +74,7 @@ export default async function SettingsPage() {
         <ArchiveForm years={years} current={windowInfo.current} archives={archives} localArchive={localArchive} />
       </section>
       <SmtpPanel status={smtp} />
-      <AccountBoard people={people} currentUserId={actor.id} />
+      <AccountBoard people={people} roleOptions={roleOptions} currentUserId={actor.id} />
     </>
   );
   });

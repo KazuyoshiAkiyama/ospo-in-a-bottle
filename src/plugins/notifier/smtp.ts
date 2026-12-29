@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import nodemailer from "nodemailer";
 import { sql } from "../../server/db";
+import { ADDRESSED } from "../../server/roles";
 import type { Notifier, NotifyEvent } from "../types";
 import { saveNotification } from "./store";
 
@@ -54,15 +55,11 @@ async function recipientsFor(event: NotifyEvent): Promise<Recipient[]> {
     );
     for (const row of rows) found.set(row.email.toLowerCase(), row);
   }
-  if (event.role) {
+  if (event.capability) {
     const rows = await sql<{ email: string; name: string }>(
       `select u.email, u.name from users u
-       where u.active = true
-         and (
-           exists (select 1 from user_roles r where r.user_id = u.id and r.role = $1)
-           or (u.role = $1 and not exists (select 1 from user_roles r where r.user_id = u.id))
-         )`,
-      [event.role],
+       where u.id in (select user_id from (${ADDRESSED}) where capability_id = $1)`,
+      [event.capability],
     );
     for (const row of rows) found.set(row.email.toLowerCase(), row);
   }
