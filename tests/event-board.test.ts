@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeEach, test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import { getApplication } from "../src/server/applications";
 import {
   commentOnCfpDraft,
@@ -12,6 +12,7 @@ import {
   getCfpDraft,
   listMyCfpDrafts,
   openCfpDraft,
+  saveSpeakerBio,
   runCfpReminderSweep,
   shareCfpDraft,
   updateCfpDraft,
@@ -30,11 +31,25 @@ import { publishEvent, recommendEvent } from "../src/server/events";
 import { featureEnabled } from "../src/server/features";
 import { tokyoToday } from "../src/server/training";
 import { myEventState } from "../src/shared/event-catalog";
+import type { Actor } from "../src/server/types";
+import type { Capability } from "../src/shared/capabilities";
 import { actorOf, resetDb } from "./helpers";
 
 beforeEach(async () => {
   await resetDb();
 });
+afterEach(() => {
+  delete process.env.OSPO_FEATURES;
+});
+
+function without(key: Parameters<typeof actorOf>[0], ...removed: Capability[]): Actor {
+  const actor = actorOf(key);
+  return { ...actor, capabilities: new Set([...actor.capabilities].filter((item) => !removed.includes(item))) };
+}
+
+function only(key: Parameters<typeof actorOf>[0], ...held: Capability[]): Actor {
+  return actorOf(key, { capabilities: new Set(held) });
+}
 
 function day(offset: number): string {
   const base = new Date(`${tokyoToday()}T00:00:00Z`);
@@ -227,4 +242,95 @@ test("自分の状況は登壇予定、参加承認済み、申請中の順に�
   assert.equal(myEventState([{ type: "event_attendance", status: "ospo_review" }]), "applied");
   assert.equal(myEventState([{ type: "event_attendance", status: "rejected" }]), "rejected");
   assert.equal(myEventState([]), "none");
+});
+
+/** tanaka's draft, shared with suzuki. */
+async function sharedDraft() {
+  const eventId = await published("Summit", day(30), { cfpDeadline: day(10) });
+  const draft = await upsertCfpDraft({ actor: actorOf("tanaka"), eventId, fields: { title: "Talk title" } });
+  await shareCfpDraft({ actor: actorOf("tanaka"), draftId: draft.id, userId: actorOf("suzuki").id });
+  return { eventId, draftId: draft.id };
+}
+
+/** Status of every write on a draft: edit, share, convert, comment. */
+async function cfpWrites(actor: Actor, draftId: string): Promise<number[]> {
+  return [
+    await status(updateCfpDraft({ actor, draftId, fields: { title: "x" } })),
+    await status(shareCfpDraft({ actor, draftId, userId: actorOf("takahashi").id })),
+    await status(createTalkApplicationFromCfp({ actor, draftId })),
+    await status(commentOnCfpDraft({ actor, draftId, body: "note" })),
+  ];
+}
+
+test("CFP の下書きを書く権限を失った本人は、読めず、書けない", async () => {
+  const { eventId, draftId } = await sharedDraft();
+  const owner = without("tanaka", "cfp.write.own");
+  assert.equal(await status(getCfpDraft(owner, draftId)), 403);
+  assert.equal(await status(openCfpDraft({ actor: owner, eventId })), 403);
+  assert.deepEqual(await listMyCfpDrafts(owner), []);
+  assert.deepEqual(await cfpWrites(owner, draftId), [403, 403, 403, 403]);
+  assert.equal(await status(saveSpeakerBio(owner, "bio")), 403);
+});
+
+test("CFP の共有相手は、コメントの権限があるときだけ読めて、コメントしかできない", async () => {
+  const { draftId } = await sharedDraft();
+  const reader = only("suzuki", "events.read", "cfp.comment");
+  assert.equal((await getCfpDraft(reader, draftId)).access, "shared");
+  assert.deepEqual(await cfpWrites(reader, draftId), [403, 403, 403, 200]);
+  const revoked = without("suzuki", "cfp.comment");
+  assert.equal(await status(getCfpDraft(revoked, draftId)), 403);
+  assert.equal(await status(commentOnCfpDraft({ actor: revoked, draftId, body: "note" })), 403);
+  assert.deepEqual(await listMyCfpDrafts(revoked), []);
+});
+
+test("CFP を確認する権限の人は、すべての下書きを読んでコメントできるが、直せない", async () => {
+  const { draftId } = await sharedDraft();
+  const reviewer = only("takahashi", "events.read", "cfp.review");
+  const seen = await getCfpDraft(reviewer, draftId);
+  assert.deepEqual([seen.access, seen.canEdit], ["staff", false]);
+  assert.deepEqual(await cfpWrites(reviewer, draftId), [403, 403, 403, 200]);
+});
+
+test("共有されていない人は、CFP の下書きを読めず、何もできない", async () => {
+  const { draftId } = await sharedDraft();
+  const stranger = actorOf("takahashi");
+  assert.equal(await status(getCfpDraft(stranger, draftId)), 403);
+  assert.deepEqual(await listMyCfpDrafts(stranger), []);
+  assert.deepEqual(await cfpWrites(stranger, draftId), [403, 403, 403, 403]);
+});
+
+test("プレビューでは CFP の下書きを読めるが、書けない", async () => {
+  const { draftId } = await sharedDraft();
+  const preview = actorOf("tanaka", { stage: "preview" });
+  assert.equal((await getCfpDraft(preview, draftId)).title, "Talk title");
+  assert.deepEqual(await cfpWrites(preview, draftId), [403, 403, 403, 403]);
+});
+
+test("主催者ビューの CFP の下書きは、CFP を確認する権限の人にだけ出る", async () => {
+  const { eventId, draftId } = await sharedDraft();
+  await createAttendanceDraft({ actor: actorOf("tanaka"), eventId });
+  const organizer = only("suzuki", "events.read", "events.organizer.read");
+  const view = await getEventOrganizerView(organizer, eventId);
+  assert.equal(view.attendance.length, 1);
+  assert.deepEqual(view.cfpDrafts, []);
+  const reviewer = only("suzuki", "events.read", "events.organizer.read", "cfp.review");
+  assert.deepEqual((await getEventOrganizerView(reviewer, eventId)).cfpDrafts.map((item) => item.draftId), [draftId]);
+  assert.equal(await status(getEventOrganizerView(only("suzuki", "events.read", "cfp.review"), eventId)), 403);
+  assert.equal(await status(updateEventCatalog({ actor: organizer, eventId, format: "online" })), 403);
+  assert.equal(await status(updateEventCatalog({ actor: only("suzuki", "events.read", "events.manage"), eventId, format: "online" })), 200);
+});
+
+test("CFP を切ると CFP の操作は 404 になり、主催者ビューに下書きは出ない", async () => {
+  const { eventId, draftId } = await sharedDraft();
+  await createAttendanceDraft({ actor: actorOf("tanaka"), eventId });
+  process.env.OSPO_FEATURES = "cfp=off";
+  const owner = actorOf("tanaka");
+  assert.equal(await status(getCfpDraft(owner, draftId)), 404);
+  assert.equal(await status(openCfpDraft({ actor: owner, eventId })), 404);
+  assert.equal(await status(listMyCfpDrafts(owner)), 404);
+  assert.deepEqual(await cfpWrites(owner, draftId), [404, 404, 404, 404]);
+  assert.equal(await runCfpReminderSweep(day(9)), 0);
+  const view = await getEventOrganizerView(actorOf("sato"), eventId);
+  assert.equal(view.attendance.length, 1);
+  assert.deepEqual(view.cfpDrafts, []);
 });
