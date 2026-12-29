@@ -666,7 +666,7 @@ export function CommunityTimelineView({
                       <p className="cm-gone">{s(m, "cmDeleted")}</p>
                     ) : (
                       <div className="cm-clamp">
-                        <CommunityMarkdown source={item.body} mentions={people} />
+                        <CommunityMarkdown source={item.body} mentions={people} linked={false} />
                       </div>
                     )}
                     <div className="cm-card-foot">

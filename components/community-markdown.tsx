@@ -5,7 +5,7 @@ import { parseMarkdown, type MdInline } from "@/src/shared/community-markdown";
 
 export type MentionTarget = { handle: string; name: string };
 
-function renderInline(nodes: MdInline[], mentions: MentionTarget[], keyPrefix: string): ReactNode[] {
+function renderInline(nodes: MdInline[], mentions: MentionTarget[], linked: boolean, keyPrefix: string): ReactNode[] {
   return nodes.map((node, index) => {
     const key = keyPrefix + "-" + index;
     switch (node.type) {
@@ -14,13 +14,14 @@ function renderInline(nodes: MdInline[], mentions: MentionTarget[], keyPrefix: s
       case "code":
         return <code key={key}>{node.text}</code>;
       case "strong":
-        return <strong key={key}>{renderInline(node.children, mentions, key)}</strong>;
+        return <strong key={key}>{renderInline(node.children, mentions, linked, key)}</strong>;
       case "em":
-        return <em key={key}>{renderInline(node.children, mentions, key)}</em>;
+        return <em key={key}>{renderInline(node.children, mentions, linked, key)}</em>;
       case "link":
+        if (!linked) return <Fragment key={key}>{renderInline(node.children, mentions, linked, key)}</Fragment>;
         return (
           <a key={key} href={node.href} target="_blank" rel="noopener noreferrer nofollow">
-            {renderInline(node.children, mentions, key)}
+            {renderInline(node.children, mentions, linked, key)}
           </a>
         );
       case "mention": {
@@ -52,7 +53,7 @@ function withBreaks(nodes: ReactNode[], source: MdInline[], keyPrefix: string): 
   return out;
 }
 
-export function CommunityMarkdown({ source, mentions = [] }: { source: string; mentions?: MentionTarget[] }) {
+export function CommunityMarkdown({ source, mentions = [], linked = true }: { source: string; mentions?: MentionTarget[]; linked?: boolean }) {
   const blocks = parseMarkdown(source);
   return (
     <div className="cm-md">
@@ -66,10 +67,10 @@ export function CommunityMarkdown({ source, mentions = [] }: { source: string; m
           );
         }
         if (block.type === "list") {
-          const items = block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item, mentions, key + "-" + itemIndex)}</li>);
+          const items = block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item, mentions, linked, key + "-" + itemIndex)}</li>);
           return block.ordered ? <ol key={key}>{items}</ol> : <ul key={key}>{items}</ul>;
         }
-        const rendered = renderInline(block.children, mentions, key);
+        const rendered = renderInline(block.children, mentions, linked, key);
         return <p key={key}>{withBreaks(rendered, block.children, key)}</p>;
       })}
     </div>
