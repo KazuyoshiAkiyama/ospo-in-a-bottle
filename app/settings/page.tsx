@@ -4,6 +4,7 @@ import { InfoTip } from "@/components/info-tip";
 import { AccountBoard } from "@/components/account-board";
 import { RoleBoard } from "@/components/role-board";
 import { ArchiveForm } from "@/components/archive-form";
+import { BackupPanel } from "@/components/backup-panel";
 import { SettingsForm } from "@/components/settings-form";
 import { SmtpPanel } from "@/components/smtp-panel";
 import { can } from "@/src/server/authorize";
@@ -13,7 +14,8 @@ import { verifyAuditChain } from "@/src/server/audit";
 import { loadPluginsFile, loadRolesFile } from "@/src/server/config";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
 import { smtpStatus } from "@/src/plugins/notifier/smtp";
-import { sql } from "@/src/server/db";
+import { listDatabaseCopies, replicaDestination } from "@/src/server/backup";
+import { databasePath, sql } from "@/src/server/db";
 import { listRoleOptions } from "@/src/server/roles";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
@@ -79,6 +81,9 @@ export default async function SettingsPage() {
           <p>{m.archiveHelp}</p>
           <ArchiveForm years={years} current={windowInfo.current} archives={archives} localArchive={localArchive} />
         </section>
+      ) : null}
+      {can(actor, "settings.manage") ? (
+        <BackupPanel destination={replicaDestination(databasePath())} copies={listDatabaseCopies(databasePath())} m={m} locale={locale} />
       ) : null}
       {can(actor, "settings.manage") ? <SmtpPanel status={smtp} /> : null}
       {people ? <AccountBoard people={people} roleOptions={roleOptions} currentUserId={actor.id} own={[...actor.capabilities]} /> : null}

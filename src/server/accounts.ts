@@ -23,6 +23,7 @@ export type ManagedUser = {
   roles: string[];
   active: boolean;
   hasPassword: boolean;
+  linked: boolean;
 };
 
 type UserRecord = {
@@ -96,6 +97,7 @@ async function present(row: UserRecord): Promise<ManagedUser> {
     roles,
     active: asActive(row.active),
     hasPassword: Boolean(row.password_hash),
+    linked: (await sql("select 1 from user_identities where user_id = $1 limit 1", [row.id])).length > 0,
   };
 }
 
@@ -147,6 +149,7 @@ export async function updateManagedUser(
     roles?: string[];
     active?: boolean;
     password?: string;
+    unlinkSignIn?: boolean;
   },
 ): Promise<ManagedUser> {
   assertCanManage(actor);
@@ -173,7 +176,8 @@ export async function updateManagedUser(
     if (password) {
       await tx.query("update users set password_hash = $2 where id = $1", [userId, hashPassword(password, passwordCost())]);
     }
-    if (!active) {
+    if (input.unlinkSignIn) await tx.query("delete from user_identities where user_id = $1", [userId]);
+    if (!active || input.unlinkSignIn) {
       await tx.query("delete from sessions where user_id = $1 or real_user_id = $1", [userId]);
     }
     await appendAudit(tx, {
@@ -182,7 +186,7 @@ export async function updateManagedUser(
       actorUserId: actor.id,
       viewerSub: actor.viewerSub,
       action: password ? "password_reset" : active ? "update" : "deactivate",
-      payload: { roles, active, department, passwordReset: Boolean(password) },
+      payload: { roles, active, department, passwordReset: Boolean(password), signInUnlinked: input.unlinkSignIn === true },
     });
   });
   const updated = await findUserRecord(userId);

@@ -10,7 +10,8 @@ import ExcelJS from "exceljs";
 import PizZip from "pizzip";
 import { archiveTargetById, getArchiveTarget } from "../src/plugins/index";
 import {
-  ensureDailyAuditDigest,
+  ensureAuditDigests,
+  storeLocalArchives,
   listArchives,
   openArchiveDownload,
   requestYearlyArchive,
@@ -219,7 +220,7 @@ test("参照のみの旧年度も写しにでき、ポータルでは変更で�
 
 test("日次の監査ダイジェストは保管先へ書き、連鎖はデータベースのまま", async () => {
   await oneApplication();
-  await ensureDailyAuditDigest();
+  await ensureAuditDigests(new Date(Date.now() + 86_400_000));
   await runDueJobs();
   const listed = await listArchives();
   const digest = listed.find((item) => item.purpose === "audit-digest");
@@ -237,6 +238,31 @@ test("日次の監査ダイジェストは保管先へ書き、連鎖はデー�
   assert.equal(body.events.some((event) => event.actorName === "Misaki Tanaka" && event.actorDepartment === "開発部"), true);
   assert.equal(download.bytes.toString("utf8").includes("@example.com"), false);
   assert.equal((await verifyAuditChain()).ok, true);
+});
+
+test("フォルダーを失っても、写しはデータベースから取り出せる", async () => {
+  const { year } = await oneApplication();
+  const stored = await requestYearlyArchive({ actor: actorOf("yamada"), fiscalYear: year });
+  await sql("delete from archive_contents");
+  await storeLocalArchives();
+  await rm(archiveDir, { recursive: true, force: true });
+  const download = await openArchiveDownload(actorOf("yamada"), stored.id);
+  assert.equal(createHash("sha256").update(download.bytes).digest("hex"), stored.sha256);
+});
+
+test("止まっていた日の監査ダイジェストも作り、失敗した日はすぐには繰り返さない", async () => {
+  const day = 86_400_000;
+  const start = Date.now();
+  const dates = async () =>
+    (await sql<{ date: string }>("select payload->>'date' as date from jobs where kind = 'audit-digest' order by date")).map((row) => row.date);
+  await ensureAuditDigests(new Date(start));
+  await runDueJobs();
+  await ensureAuditDigests(new Date(start + 3 * day));
+  await ensureAuditDigests(new Date(start + 3 * day));
+  assert.deepEqual(await dates(), [-1, 0, 1, 2].map((age) => tokyoDate(new Date(start + age * day))));
+  await sql("update jobs set status = 'failed', created_at = $1 where status = 'queued'", [new Date(start + 3 * day - 60_000).toISOString()]);
+  await ensureAuditDigests(new Date(start + 3 * day));
+  assert.equal((await dates()).length, 4);
 });
 
 test("保管先は設定で選び、Azure と SharePoint はモックで送る", async () => {

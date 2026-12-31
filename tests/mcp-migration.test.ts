@@ -30,7 +30,7 @@ function tableExists(file: string, table: string): boolean {
 }
 
 function runMigrate(dir: string, dbFile: string): void {
-  const result = spawnSync(process.execPath, [path.join(dir, "scripts", "migrate.mjs")], {
+  const result = spawnSync(process.execPath, [path.resolve("dist", "ospo.mjs"), "migrate"], {
     cwd: dir,
     env: { ...process.env, OSPO_DB_PATH: dbFile, OSPO_DB: "" },
     encoding: "utf8",
@@ -48,8 +48,6 @@ test("024 can land before 018-023: on a fresh database and on an already upgrade
   const dir = mkdtempSync(path.join(tmpdir(), "ospo-mcp-migrate-"));
   try {
     mkdirSync(path.join(dir, "db", "migrations"), { recursive: true });
-    mkdirSync(path.join(dir, "scripts"), { recursive: true });
-    copyFileSync(path.join(root, "scripts", "migrate.mjs"), path.join(dir, "scripts", "migrate.mjs"));
     const all = readdirSync(source).filter((name) => name.endsWith(".sql")).sort();
     const base = all.filter((name) => name < "018");
     const mine = all.filter((name) => name >= "024" && name < "027");

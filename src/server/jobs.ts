@@ -174,15 +174,32 @@ export async function runDueJobs(limit = 5): Promise<number> {
   return ran;
 }
 
+export async function doneOrTriedWithinAnHour(kind: string, date: string, now = new Date()): Promise<boolean> {
+  const rows = await sql(
+    `select 1 from jobs where kind = $1 and payload->>'date' = $2 and (status <> 'failed' or created_at > $3) limit 1`,
+    [kind, date, new Date(now.getTime() - 3_600_000).toISOString()],
+  );
+  return rows.length > 0;
+}
+
+export async function scheduleRecurringJobs(): Promise<void> {
+  const { ensureAuditDigests } = await import("./archive");
+  const { ensureInsightSweep } = await import("./insight");
+  await ensureAuditDigests();
+  await ensureInsightSweep();
+}
+
 let loopStarted = false;
 
 export function startJobLoop(): void {
   if (loopStarted) return;
   loopStarted = true;
   const timer = setInterval(() => {
-    runDueJobs().catch((error: unknown) => {
-      console.error(error instanceof Error ? error.message : "job failed");
-    });
+    scheduleRecurringJobs()
+      .then(() => runDueJobs())
+      .catch((error: unknown) => {
+        console.error(error instanceof Error ? error.message : "job failed");
+      });
   }, 30_000);
   timer.unref();
 }

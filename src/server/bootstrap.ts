@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { readAllConfig } from "./config-check";
 import { readyDatabase } from "./db";
 import { seedDemoIfEmpty } from "./demo-seed";
 import { syncRoles } from "./roles";
@@ -22,6 +23,7 @@ export function ensureBootstrapped(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+  readAllConfig();
   await readyDatabase();
   await syncRoles();
   await ensureDefaultSettings();
@@ -30,14 +32,14 @@ async function bootstrap(): Promise<void> {
   await sanitizeOwnerDisplayNames();
   const { ensureDemoQualificationProfiles } = await import("./qualification-profile");
   await ensureDemoQualificationProfiles();
-  const { ensureDailyAuditDigest } = await import("./archive");
-  const { runDueJobs, startJobLoop } = await import("./jobs");
-  await ensureDailyAuditDigest();
+  const { storeLocalArchives } = await import("./archive");
+  const { runDueJobs, scheduleRecurringJobs, startJobLoop } = await import("./jobs");
+  await storeLocalArchives();
+  await scheduleRecurringJobs();
   const { demoSeedEnabled } = await import("./demo-seed");
   if (demoSeedEnabled()) {
-    const { seedDemoInsights, ensureInsightSweep } = await import("./insight");
+    const { seedDemoInsights } = await import("./insight");
     await seedDemoInsights();
-    await ensureInsightSweep();
   }
   const { ensureStarterArticles } = await import("./article-seed");
   await ensureStarterArticles();

@@ -28,6 +28,7 @@ export type AuthFile = {
     clientId: string;
     clientSecretEnv: string;
     scopes: string;
+    allowedDomains: string[];
   };
 };
 
@@ -76,6 +77,7 @@ export function educationFrom(raw: Partial<EducationSettings> | undefined): Educ
     requiredContributionFirst: raw?.requiredContributionFirst !== false,
     requiredPublication: raw?.requiredPublication !== false,
     requiredRenewal: raw?.requiredRenewal === true,
+    requiredQualification: raw?.requiredQualification !== false,
     courseId: String(raw?.courseId ?? "ospo-basic").trim() || "ospo-basic",
     validityMonths: Number(raw?.validityMonths ?? 12),
     guideUrl: String(raw?.guideUrl ?? "").trim(),
@@ -143,6 +145,7 @@ export function loadAuthFile(): AuthFile {
       clientId: String(raw.oidc?.clientId ?? "").trim(),
       clientSecretEnv: String(raw.oidc?.clientSecretEnv ?? "OIDC_CLIENT_SECRET").trim(),
       scopes: String(raw.oidc?.scopes ?? "openid profile email").trim(),
+      allowedDomains: (raw.oidc?.allowedDomains ?? []).map((domain) => String(domain).trim().toLowerCase()),
     },
   };
 }

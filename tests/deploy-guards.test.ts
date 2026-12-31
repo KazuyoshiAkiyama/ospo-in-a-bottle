@@ -55,7 +55,7 @@ test("compose は .env.example の変数をすべてコンテナーに渡す", (
   for (const name of ["OSPO_BOOTSTRAP_ADMIN_EMAIL", "OSPO_BOOTSTRAP_ADMIN_NAME", "OIDC_CLIENT_SECRET", "OSPO_MCP_ALLOWED_ORIGINS"]) {
     assert.equal(names.includes(name), true, name);
   }
-  assert.deepEqual(names.filter((name) => !compose.includes(`${name}: \${${name}:-`)), []);
+  assert.deepEqual(names.filter((name) => !compose.includes(`\${${name}:-`)), []);
   const read = ["src/server/mcp/http.ts", "src/server/mcp/rate-limit.ts"].flatMap((file) => readFileSync(file, "utf8").match(/OSPO_MCP_[A-Z_]+/g) ?? []);
   assert.deepEqual(read.filter((name) => !names.includes(name)), []);
 });
@@ -268,16 +268,4 @@ test("既存のデモ利用者名は、データを消さずにローマ字へ�
   await renameDemoUsers();
   const again = await sql<{ name: string }>("select name from users where email = 'tanaka@example.com'");
   assert.equal(again[0]?.name, "Misaki Tanaka");
-});
-
-test("上長がいない申請は 500 ではなく入力エラーになる", async () => {
-  await resetDb();
-  const { actorOf, defaultManagerId } = await import("../src/server/users");
-  const { AppError } = await import("../src/server/errors");
-  await sql("update users set manager_id = null");
-  await sql("delete from user_role_assignments where role_id = 'manager'");
-  await assert.rejects(
-    () => defaultManagerId(actorOf("tanaka").id),
-    (error: unknown) => error instanceof AppError && error.status === 409 && error.code === "manager_missing",
-  );
 });

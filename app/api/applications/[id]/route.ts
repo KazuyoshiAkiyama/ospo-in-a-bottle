@@ -13,6 +13,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       fiscalYear?: number;
       data?: unknown;
       lockVersion?: number;
+      managerId?: string | null;
     } | null;
     const saved = await saveApplication({
       actor,
@@ -20,6 +21,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       fiscalYear: Number(body?.fiscalYear),
       data: body?.data,
       lockVersion: Number(body?.lockVersion),
+      managerId: body?.managerId,
     });
     return json(saved);
   });

@@ -17,6 +17,8 @@ The settings screen is at `/settings`. Open it from **Settings** in the menu.
 
 Open `/settings`. Review the retention period, the fiscal year start month, approval requirements, and the training, pre-review, and event values. Change the values you need and save.
 
+In a new installation, manager approval and required training are off, and a request needs only the OSPO review. Turn them on here if you use them. When manager approval is on, applicants choose their manager from the users who have permission to approve as a manager.
+
 Changes apply to new requests from then on. Requests in progress keep the route they had when they were created. The `OSPO_DEMO_MODE` environment variable takes precedence over the demo mode setting.
 
 ## Roles and permissions
@@ -90,6 +92,8 @@ You cannot register the same email address twice. Passwords must be at least 8 c
 Open **Edit** for the user. Change the name, department, manager, roles, and active state. Save.
 
 A user can have several roles. To change roles, you need permission to assign roles in addition to permission to manage accounts. You cannot assign a role that includes a permission you do not have. You cannot change a user who has a permission you do not have. You cannot change accounts, roles, or individual permissions while you are acting as a demo user. A disabled user cannot sign in, and their existing sessions end.
+
+A user who signs in with OIDC is linked to an account at the identity provider. If that account was recreated and the user can no longer sign in, select **Unlink the company account** and save. The next person who signs in with that email address becomes this user. Do not unlink the account if the address of a former employee now belongs to someone else.
 
 ### Individual permissions and permissions in force
 
@@ -189,26 +193,70 @@ Demo mode appears only when `OSPO_DEMO_MODE=true`. Demo users and requests are l
 
 Users who have permission to act as demo users can switch from the top of the screen. Among the standard roles, only administrators have it. While you act as a demo user, only the permissions of that user apply. You cannot switch where users sign in with OIDC. In production, set both environment variables to `false`.
 
-## Litestream backup and restore
+## Backup and restore
 
-Litestream ships the WAL for as long as it runs. Check its status with this command.
+Litestream replicates the database for as long as it runs. **Backup** on the settings screen shows the target. This command lists the replica's snapshots.
 
 ```bash
-docker compose exec litestream litestream snapshots -config /etc/litestream/litestream.yml /data/ospo.sqlite
+docker compose exec litestream sh /etc/litestream/run.sh snapshots
 ```
 
-To restore:
+In production, replace `docker compose` in the following commands with `docker compose -f docker-compose.yml -f compose.prod.yml`.
 
-1. Stop the app and Litestream. Keep `./data`.
-2. Move the damaged `ospo.sqlite` and its WAL and SHM files aside.
-3. Write `./data/ospo.sqlite` back with `litestream restore`.
-4. Start the app. Check that `/api/health` returns 200.
+### Restore from the replica
 
-Restoring from a Litestream replica is safer than copying a running SQLite file by hand. The exact commands are in [deploy/single-vm/README.md](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/blob/main/deploy/single-vm/README.md).
+Use this procedure when you have lost the database, for example after a disk failure.
+
+1. Stop the app and Litestream.
+
+   ```bash
+   docker compose stop app litestream
+   ```
+
+2. If a damaged database remains, move it aside.
+
+   ```bash
+   mkdir -p ./data/broken
+   mv ./data/ospo.sqlite* ./data/broken/
+   ```
+
+3. Create the database from the replica.
+
+   ```bash
+   docker compose run --rm --no-deps litestream restore
+   ```
+
+4. Start the stack. Check that `/api/health` returns 200.
+
+   ```bash
+   docker compose up -d
+   ```
 
 ### Return to an earlier version
 
-Take a backup before you upgrade the app. To return to the earlier version, install that version and also restore the backup that you took before the upgrade. You lose everything that users entered after the upgrade.
+Before an update changes the structure of the database, the app makes a copy in `data/backups`. If it cannot make the copy, it stops without updating. The app keeps the five most recent copies.
+
+When you return to an earlier version, you lose everything that users entered after the update.
+
+1. Stop the app and Litestream.
+
+   ```bash
+   docker compose stop app litestream
+   ```
+
+2. List the copies.
+
+   ```bash
+   docker compose run --rm --no-deps app restore
+   ```
+
+3. Name the copy to restore. The current database stays in `data/backups` under a name that starts with `replaced-`.
+
+   ```bash
+   docker compose run --rm --no-deps app restore before-029_user_identities.sqlite
+   ```
+
+4. Install the earlier version of the app and start it.
 
 Versions from before the permission system write role changes only to the old table. If you run such a version on the upgraded database, a role that you remove there comes back at the next upgrade.
 

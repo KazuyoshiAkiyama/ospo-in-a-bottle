@@ -47,7 +47,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
           <h1>{m.loginTitle}</h1>
           <p>{m.loginOidc}</p>
-          {query.error ? <p className="error">{m.loginFailed}</p> : null}
+          {query.error ? <p className="error">{query.error === "denied" ? m.loginDenied : m.loginFailed}</p> : null}
           <a className="btn primary" href="/api/auth/oidc/start">
             {m.login}
           </a>

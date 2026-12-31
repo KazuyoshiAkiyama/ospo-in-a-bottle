@@ -5,11 +5,11 @@ import { defaultCapabilities, type BuiltinRole } from "../shared/capabilities";
 import { appendAudit } from "./audit";
 import { requireDirectChange } from "./authorize";
 import { loadRolesFile } from "./config";
-import { sql, withTransaction } from "./db";
+import { sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { randomBytes } from "node:crypto";
 import { devLoginPassword, hashPassword, passwordCost } from "./passwords";
-import { ADDRESSED, assertAdministrationRemains, assignRoles, effectiveCapabilities, loadRoles, writeUserRoles } from "./roles";
+import { assertAdministrationRemains, assignRoles, effectiveCapabilities, loadRoles, writeUserRoles } from "./roles";
 import type { Actor, AuthMode } from "./types";
 
 export const PORTAL_ADMIN_NAME = "Portal Admin";
@@ -191,21 +191,23 @@ export async function ensureAdminRole(userId: string): Promise<UserRow> {
   return row;
 }
 
+export async function insertApplicant(tx: Queryable, email: string, name: string): Promise<string> {
+  const id = randomUUID();
+  await tx.query(
+    `insert into users (id, email, name, role, department, password_hash) values ($1, $2, $3, 'developer', '', null)`,
+    [id, email, name],
+  );
+  await writeUserRoles(tx, { userId: id, roles: ["developer"], assignedBy: null });
+  return id;
+}
+
 export async function findOrCreateAccount(email: string, name: string): Promise<UserRow> {
   const anyRows = await sql<UserRow>("select * from users where lower(email) = lower($1)", [email.trim()]);
   if (anyRows[0] && !anyRows[0].active) throw new AppError("このアカウントは無効です", 403, "inactive");
   const existingRows = await sql<UserRow>("select * from users where lower(email) = lower($1) and active = true", [email.trim()]);
   const existing = existingRows[0];
   if (existing) return presentUser(existing);
-  const id = randomUUID();
-  const display = sanitizeDisplayName(name.trim() || email);
-  await withTransaction(async (tx) => {
-    await tx.query(
-      `insert into users (id, email, name, role, department, password_hash) values ($1, $2, $3, 'developer', '', null)`,
-      [id, email.trim(), display],
-    );
-    await writeUserRoles(tx, { userId: id, roles: ["developer"], assignedBy: null });
-  });
+  const id = await withTransaction((tx) => insertApplicant(tx, email.trim(), sanitizeDisplayName(name.trim() || email)));
   const created = await findUserById(id);
   if (!created) throw new AppError("ユーザーを作成できませんでした", 500, "user");
   return created;
@@ -251,16 +253,4 @@ export async function findUserByEmail(email: string): Promise<UserRow | null> {
 export async function listActiveUsers(): Promise<UserRow[]> {
   const rows = await sql<UserRow>("select * from users where active = true order by name");
   return Promise.all(rows.map(presentUser));
-}
-
-export async function defaultManagerId(requesterId: string): Promise<string> {
-  const rows = await sql<{ id: string }>(
-    `select u.id from users u
-     where u.active = true
-       and u.id in (select user_id from (${ADDRESSED}) where capability_id = 'application.approve.manager')
-     order by u.id = $1, u.name limit 1`,
-    [requesterId],
-  );
-  if (!rows[0]) throw new AppError("上長が登録されていません", 409, "manager_missing");
-  return rows[0].id;
 }

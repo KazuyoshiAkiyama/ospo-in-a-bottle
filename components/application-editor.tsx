@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DynamicForm, toPayload, type FormView } from "@/components/dynamic-form";
 import { useLocale, useMessages } from "@/components/locale";
+import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
 import { translateError, translateFieldErrors } from "@/src/shared/messages";
 
 export function ApplicationEditor({
@@ -16,6 +17,8 @@ export function ApplicationEditor({
   years,
   lockVersion,
   canSubmit,
+  managers,
+  managerId = null,
 }: {
   id: string;
   ui: FormView;
@@ -24,12 +27,15 @@ export function ApplicationEditor({
   years: number[];
   lockVersion: number;
   canSubmit: boolean;
+  managers?: ManagerChoice[];
+  managerId?: string | null;
 }) {
   const router = useRouter();
   const m = useMessages();
   const locale = useLocale();
   const [values, setValues] = useState(initial);
   const [year, setYear] = useState(fiscalYear);
+  const [manager, setManager] = useState(() => initialManager(managers ?? [], managerId));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -41,7 +47,7 @@ export function ApplicationEditor({
     const saved = await fetch(`/api/applications/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ fiscalYear: year, data: toPayload(ui, values), lockVersion }),
+      body: JSON.stringify({ fiscalYear: year, data: toPayload(ui, values), lockVersion, managerId: managers ? manager : undefined }),
     });
     const body = (await saved.json().catch(() => ({}))) as { lockVersion?: number; error?: string; fields?: Record<string, string> };
     if (!saved.ok || !body.lockVersion) {
@@ -91,6 +97,7 @@ export function ApplicationEditor({
           ))}
         </select>
       </div>
+      {managers ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
       <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))} />
       {message ? <p className="error">{message}</p> : null}
       <div className="form-actions">

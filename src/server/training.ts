@@ -58,6 +58,10 @@ export function trainingRequirement(input: {
   return false;
 }
 
+export function trainingInUse({ education }: StoredSettings): boolean {
+  return education.requiredContributionFirst || education.requiredPublication || education.requiredRenewal || education.requiredQualification;
+}
+
 export function trainingBlockMessage(settings: StoredSettings, state: "missing" | "expired"): string {
   const guide = safeHttpUrl(settings.education.guideUrl) ?? "";
   const reason = state === "expired" ? "必須研修の受講期限が切れています。" : "必須研修の受講が必要です。";
@@ -90,7 +94,8 @@ export async function describeTraining(
   return { state: "satisfied", label: "受講済み", guideUrl: "" };
 }
 
-export async function assertCourseRecord(tx: Queryable, userId: string, settings: StoredSettings): Promise<{ expiresOn: string }> {
+export async function assertCourseRecord(tx: Queryable, userId: string, settings: StoredSettings): Promise<{ expiresOn: string | null }> {
+  if (!settings.education.requiredQualification) return { expiresOn: null };
   const today = tokyoToday();
   const record = await latestRecord(tx, userId, settings.education.courseId);
   if (!record) {

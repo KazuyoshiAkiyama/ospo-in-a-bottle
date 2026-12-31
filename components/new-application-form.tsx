@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DynamicForm, defaultValues, toPayload, type FormView } from "@/components/dynamic-form";
 import { useLocale, useMessages } from "@/components/locale";
+import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
 import { translateError, translateFieldErrors } from "@/src/shared/messages";
 
 export function NewApplicationForm({
@@ -16,6 +17,8 @@ export function NewApplicationForm({
   route,
   eventId,
   initial,
+  managers,
+  managerId = null,
 }: {
   type: "contribution" | "publication" | "event_attendance" | "event_talk" | "sponsorship";
   ui: FormView;
@@ -24,12 +27,15 @@ export function NewApplicationForm({
   route: string;
   eventId?: string;
   initial?: Record<string, string>;
+  managers?: ManagerChoice[];
+  managerId?: string | null;
 }) {
   const router = useRouter();
   const m = useMessages();
   const locale = useLocale();
   const [values, setValues] = useState(() => ({ ...defaultValues(ui), ...initial }));
   const [fiscalYear, setFiscalYear] = useState(defaultYear);
+  const [manager, setManager] = useState(() => initialManager(managers ?? [], managerId));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -41,7 +47,7 @@ export function NewApplicationForm({
     const response = await fetch("/api/applications", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ type, fiscalYear, data: toPayload(ui, values), submit, eventId }),
+      body: JSON.stringify({ type, fiscalYear, data: toPayload(ui, values), submit, eventId, managerId: managers ? manager : undefined }),
     });
     const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string; fields?: Record<string, string> };
     setPending(false);
@@ -73,6 +79,7 @@ export function NewApplicationForm({
           ))}
         </select>
       </div>
+      {managers ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
       <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))} />
       {message ? <p className="error">{message}</p> : null}
       <div className="form-actions">

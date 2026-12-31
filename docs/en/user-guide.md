@@ -35,7 +35,7 @@ Open **Account** at the top of the screen. **My permissions** lists what you can
 
 Open **Training** in the menu. Check the courses you can take, your status, deadlines, and guidance. Check your training history too.
 
-General users see only their own status. The OSPO and administrators register completion records, manage the company-wide roster, and import and export CSV files. You cannot submit a publication request, or your first contribution request, without a record for the required training.
+General users see only their own status. The OSPO and administrators register completion records, manage the company-wide roster, and import and export CSV files. If your organization requires training, you cannot submit the requests it applies to without a completion record.
 
 ## Request project registration
 
@@ -130,7 +130,7 @@ The home screen shows approvers their pending approvals first. On a phone, the t
 
 Open a request from the pending approvals or from the request screen. Review the contents. Choose approve, return, or reject. Write a comment when you return or reject.
 
-Managers decide the requests they supervise. The OSPO decides next. Legal decides requests that reached legal review. Administrators can decide at every stage, whoever is assigned. Except in demo mode, nobody can approve their own request.
+If your organization requires manager approval, you choose a manager when you make the request. That manager decides first, and then the OSPO. Otherwise, the OSPO decides first. Legal decides requests that reached legal review. Administrators can decide at every stage, whoever is assigned. Except in demo mode, nobody can approve their own request.
 
 ## Use the portal from an MCP client
 

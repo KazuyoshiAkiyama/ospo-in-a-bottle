@@ -21,8 +21,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       scopes?: unknown;
       accounts?: unknown;
       reviewNotes?: string;
+      managerId?: string | null;
     } | null;
-    if (body?.action === "renew") return json(await renewQualification({ actor, qualificationId: id }));
+    if (body?.action === "renew") return json(await renewQualification({ actor, qualificationId: id, managerId: body.managerId }));
     if (body?.action === "update") {
       return json(
         await updateQualificationProfile({
@@ -31,6 +32,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           scopes: body.scopes,
           accounts: body.accounts,
           reviewNotes: body.reviewNotes,
+          managerId: body.managerId,
           lockVersion: Number(body.lockVersion),
         }),
       );

@@ -48,7 +48,19 @@ When `provider` is `dev` and `DEV_LOGIN_PASSWORD` is set, users can sign in with
 2. Set `issuer` and `clientId` to the values from your identity provider.
 3. Set the client secret in the `OIDC_CLIENT_SECRET` environment variable.
 
-The redirect URL is `/api/auth/oidc/callback`. While `provider` is `oidc`, the app never falls back to the development name-picker login, even if a value is empty. Only email addresses registered in advance can sign in with OIDC.
+The redirect URL is `/api/auth/oidc/callback`. While `provider` is `oidc`, the app never falls back to the development name-picker login, even if a value is empty.
+
+To register employees automatically at their first sign-in, set `allowedDomains` to your company email domains, for example `allowedDomains: [example.com]`. Users registered this way have only the baseline permissions. When the list is empty, only users whose email addresses are already registered can sign in.
+
+The app accepts only email addresses that the identity provider has verified. The condition depends on the provider.
+
+| Provider | Condition |
+| --- | --- |
+| Google | The user signs in with a Google Workspace account. The app reads the domain from the `hd` claim |
+| Microsoft Entra ID | In the app registration, add `email` and `xms_edov` to the optional claims of the ID token. Entra ID does not send `email_verified` |
+| Others | The provider sends `email_verified` as `true` in the ID token or from userinfo |
+
+The first sign-in links the provider account to the user. After that, the app identifies the user by that account and not by the email address.
 
 ## First administrator
 
@@ -61,7 +73,7 @@ Create the first administrator in an empty database with one of these methods.
 
 `OSPO_ADMIN_EMAILS` and `OSPO_ADMIN_SUBS` are comma-separated. When both are empty, only users who already have the admin role stay administrators.
 
-If you use OIDC, register the administrator's email address first. After startup, an administrator can register it on the account management screen.
+If you use OIDC, set `OSPO_BOOTSTRAP_ADMIN_EMAIL` to the email address that the administrator uses at the identity provider.
 
 ## Turn features on and off
 
@@ -126,11 +138,25 @@ Authentication uses personal access tokens that each user creates. The user choo
 
 ## Litestream replication target
 
-1. To replicate off the host, set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`.
-2. For storage other than S3, set `LITESTREAM_ENDPOINT`.
-3. For storage that needs path-style access, set `LITESTREAM_FORCE_PATH_STYLE=true`.
+By default, Litestream replicates to `./data/litestream`. This folder is on the same disk as the database, so a disk failure loses both. In production, set one of these in `.env`.
 
-When `LITESTREAM_BUCKET` is empty, Litestream replicates to `./data/litestream`.
+- Object storage: set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`. For storage other than S3, also set `LITESTREAM_ENDPOINT`. For storage that needs path-style access, set `LITESTREAM_FORCE_PATH_STYLE=true`.
+- A folder on another disk: set `OSPO_BACKUP_DIR` to a folder where another disk or a NAS is mounted.
+
+**Backup** on the settings screen shows the current target.
+
+When the archive target is `local-dir`, fiscal-year archives and audit digests are also stored in the database. The Litestream replica therefore includes them.
+
+## Configure external services
+
+Set these values in `.env` only if you use the service.
+
+| Name | Meaning |
+| --- | --- |
+| `GITHUB_TOKEN` | Token for reading project metrics from GitHub. Without it, GitHub allows 60 requests per hour |
+| `AZURE_STORAGE_ACCOUNT` | Storage account, when `archive` is `azure-blob` |
+| `AZURE_CLIENT_ID` | Client ID to use when the VM has several managed identities |
+| `SHAREPOINT_SITE_ID`, `SHAREPOINT_DRIVE_ID` | Target, when `archive` is `sharepoint` |
 
 ## Start
 
@@ -153,4 +179,4 @@ After startup, check the following.
 3. If you configured OIDC, check that the development name-picker login does not appear.
 4. Sign in as an administrator and check that account management appears on the settings screen.
 
-If the health check does not return 200, check `docker compose logs app`. Before you delete the data directory to start over, confirm that a Litestream replica exists.
+If the health check does not return 200, check `docker compose logs app`. The app does not start when a configuration file has a mistake, and the log names the file. Before you delete the data directory to start over, confirm that a Litestream replica exists.

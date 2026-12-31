@@ -82,7 +82,7 @@ test("既存の資格にはデモのアカウントを重ねて足しても増�
 test("自分の資格の範囲・アカウント・審査メモは、デモモード以外では審査の権限があっても変えられない", async () => {
   await resetDb();
   const accounts = [{ platform: "github", handle: "ren-sato-ospo" }];
-  const { id } = await applyQualification({ actor: actorOf("sato"), scopes: ["cla_dco"], accounts });
+  const { id } = await applyQualification({ actor: actorOf("sato"), scopes: ["cla_dco"], accounts, managerId: actorOf("suzuki").id });
   await sql("update qualifications set status = 'qualified' where id = $1", [id]);
   const change = async (key: "sato" | "yamada") =>
     updateQualificationProfile({
@@ -111,7 +111,7 @@ test("自分の資格の範囲・アカウント・審査メモは、デモモ�
 
 test("自分の資格の審査ボタンは、サーバーが受け付けるデモモードでだけ出る", async () => {
   await resetDb();
-  const { id } = await applyQualification({ actor: actorOf("sato"), scopes: ["cla_dco"] });
+  const { id } = await applyQualification({ actor: actorOf("sato"), scopes: ["cla_dco"], managerId: actorOf("suzuki").id });
   await sql("update qualifications set status = 'ospo_review' where id = $1", [id]);
   const view = await getQualificationRecord(actorOf("sato"), id);
   const settings = await getSettings();

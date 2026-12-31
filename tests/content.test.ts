@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -244,6 +244,7 @@ test("ブログを読む権限が無い人には、希望していてもメー�
   try {
     mkdirSync(path.join(dir, "config"));
     writeFileSync(path.join(dir, "config", "roles.yaml"), roles.replace("  - blog.read\n", ""));
+    copyFileSync(path.join(previous, "config", "plugins.yaml"), path.join(dir, "config", "plugins.yaml"));
     process.chdir(dir);
     await runDueJobs();
   } finally {

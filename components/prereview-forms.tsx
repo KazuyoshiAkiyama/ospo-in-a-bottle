@@ -5,6 +5,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLocale, useMessages } from "@/components/locale";
+import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
 import { tierLabel, translateError } from "@/src/shared/messages";
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string; id?: string }> {
@@ -208,12 +209,16 @@ export function QualificationActions({
   choices,
   canRenew,
   status,
+  managers,
+  managerId,
 }: {
   qualificationId: string;
   lockVersion: number;
   choices: { action: string; label: string; comment: boolean }[];
   canRenew: boolean;
   status: string;
+  managers?: ManagerChoice[];
+  managerId: string | null;
 }) {
   const router = useRouter();
   const m = useMessages();
@@ -222,6 +227,7 @@ export function QualificationActions({
   const [message, setMessage] = useState("");
   const [ok, setOk] = useState(false);
   const [pending, setPending] = useState(false);
+  const [manager, setManager] = useState(() => initialManager(managers ?? [], managerId));
   const needsComment = choices.some((choice) => choice.comment);
 
   function labelFor(action: string): string {
@@ -236,7 +242,12 @@ export function QualificationActions({
     setPending(true);
     setMessage("");
     setOk(false);
-    const result = await post(`/api/qualifications/${qualificationId}`, { action, comment, lockVersion });
+    const result = await post(`/api/qualifications/${qualificationId}`, {
+      action,
+      comment,
+      lockVersion,
+      managerId: managers ? manager : undefined,
+    });
     setPending(false);
     setOk(result.ok);
     setMessage(result.ok ? m.updatedOk : translateError(result.error ?? m.updateFailed, locale));
@@ -253,6 +264,7 @@ export function QualificationActions({
           <textarea id="qualificationComment" value={comment} onChange={(event) => setComment(event.target.value)} />
         </div>
       ) : null}
+      {canRenew && managers ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
       {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
       <div className="row">
         {choices.map((choice) => (

@@ -68,7 +68,6 @@ test("移行は再実行しても増えず、再起動しても行が残る", as
 
 for (const [name, args] of [
   ["アプリ", ["--import", "tsx", "--input-type=module", "-e", 'const { readyDatabase } = await import("./src/server/db.ts"); process.stdin.once("data", () => readyDatabase().then(() => process.exit(0))); console.log("ready");']],
-  ["移行のスクリプト", ["--input-type=module", "-e", 'const { migrate } = await import("./scripts/migrate.mjs"); process.stdin.once("data", () => migrate().then(() => process.exit(0))); console.log("ready");']],
 ] as const) {
   test(`移行前の同じDBを複数のプロセスが同時に開いても、${name}はどれも失敗しない`, { timeout: 60_000 }, async () => {
     const file = path.join(mkdtempSync(path.join(tmpdir(), "ospo-parallel-")), "ospo.sqlite");

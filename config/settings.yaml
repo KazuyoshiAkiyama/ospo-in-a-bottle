@@ -3,27 +3,29 @@
 # 初回起動時だけデータベースにコピーされます。以降の変更は管理画面が優先します。
 retentionYears: 5
 fiscalYearStartMonth: 4
-requireManagerApproval: true
+# 上長の承認を使うときは、管理画面で true にします。申請者が上長を選びます。
+requireManagerApproval: false
 requireLegalForPublication: true
 # true のとき、貢献申請は OSPO の承認で完了します（法務審査なし）。
 contributionSimpleRoute: true
 # 既定は false。「デモモード」表示は OSPO_DEMO_MODE=true のときだけ出します。ロール切替は、そのとき管理者だけが使えます。
 demoMode: false
-# 公開申請と、初めての貢献申請で必須研修を確かめます。記録は OSPO が登録します。
+# true にした手続きで、必須研修の受講を確かめます。記録は OSPO が登録します。
 education:
-  requiredContributionFirst: true
-  requiredPublication: true
+  requiredContributionFirst: false
+  requiredPublication: false
   requiredRenewal: false
+  requiredQualification: false
   courseId: ospo-basic
   validityMonths: 12
   guideUrl: ""
 prereview:
   projectValidityMonths: 12
   qualificationValidityMonths: 12
-  qualificationManagerConsent: true
+  qualificationManagerConsent: false
   fastRouteEnabled: true
   spotCheckRate: 0.1
 events:
-  managerApproval: true
+  managerApproval: false
   legalDefault: false
   requireLegalForSponsorship: false

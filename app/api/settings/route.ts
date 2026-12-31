@@ -24,6 +24,7 @@ export async function PATCH(request: Request) {
         requiredContributionFirst?: boolean;
         requiredPublication?: boolean;
         requiredRenewal?: boolean;
+        requiredQualification?: boolean;
         courseId?: string;
         validityMonths?: number;
         guideUrl?: string;
@@ -54,6 +55,7 @@ export async function PATCH(request: Request) {
             requiredContributionFirst: body.education.requiredContributionFirst === true,
             requiredPublication: body.education.requiredPublication === true,
             requiredRenewal: body.education.requiredRenewal === true,
+            requiredQualification: body.education.requiredQualification === true,
             courseId: body.education.courseId ?? before.education.courseId,
             validityMonths: Number(body.education.validityMonths ?? before.education.validityMonths),
             guideUrl: body.education.guideUrl ?? "",

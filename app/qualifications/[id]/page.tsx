@@ -11,6 +11,8 @@ import { QualificationEditForm } from "@/components/qualification-forms";
 import { loadQualificationCatalog } from "@/src/server/config";
 import { AppError } from "@/src/server/errors";
 import { getLocale } from "@/src/server/locale";
+import { listManagers } from "@/src/server/managers";
+import { sql } from "@/src/server/db";
 import { requireActor } from "@/src/server/page-actor";
 import { getQualificationRecord, qualificationChoices } from "@/src/server/prereview";
 import { reviewsQualification } from "@/src/server/qualification-profile";
@@ -32,6 +34,8 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
     const scopes = catalog.scopes.map((entry) => ({ id: entry.id, label: entry.label[locale] }));
     const staff = reviewsQualification(actor, item.developerId, settings.demoMode);
     const canEdit = staff || (actor.id === item.developerId && (item.status === "draft" || item.status === "returned"));
+    const editsManager = settings.prereview.qualificationManagerConsent && actor.id === item.developerId;
+    const managers = (canEdit || canRenew) && editsManager ? await listManagers({ query: sql }, actor.id, "qualification.review.manager") : undefined;
     return (
       <>
         <p className="eyebrow">
@@ -42,7 +46,7 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
           <InfoTip text={m.tipScope} />
         </div>
         <p className="lede">{qualificationStatusLabel(item.effectiveStatus, locale)}</p>
-        {item.trainingState !== "satisfied" ? <Callout title={m.criticalTraining}>{m.trainingUnlock}</Callout> : null}
+        {settings.education.requiredQualification && item.trainingState !== "satisfied" ? <Callout title={m.criticalTraining}>{m.trainingUnlock}</Callout> : null}
         <section className="card" style={{ marginTop: 16 }}>
           <dl className="facts">
             <dt>{m.scopes}</dt>
@@ -57,7 +61,7 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
             <dt>{m.approver}</dt>
             <dd>{item.approverName || m.dash}</dd>
             <dt>{m.roleManager}</dt>
-            <dd>{item.managerName}</dd>
+            <dd>{item.managerName || m.dash}</dd>
             <dt className="heading-row">
               {m.claDco}
               <InfoTip text={m.tipCla} />
@@ -109,6 +113,8 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
               }))}
               initialNotes={item.reviewNotes}
               canEditNotes={staff}
+              managers={managers}
+              managerId={item.managerName ? item.managerId : actor.managerId}
             />
           </div>
         ) : null}
@@ -119,6 +125,8 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
             choices={choices}
             canRenew={canRenew}
             status={item.status}
+            managers={managers}
+            managerId={item.managerName ? item.managerId : actor.managerId}
           />
         </div>
       </>

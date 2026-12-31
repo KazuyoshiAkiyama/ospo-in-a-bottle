@@ -16,6 +16,7 @@ export async function POST(request: Request) {
       data?: unknown;
       submit?: boolean;
       eventId?: string;
+      managerId?: string | null;
     } | null;
     if (
       body?.type !== "contribution" &&
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
       data: body.data,
       submit: body.submit === true,
       eventId: body.eventId,
+      managerId: body.managerId,
     });
     return json(created);
   });

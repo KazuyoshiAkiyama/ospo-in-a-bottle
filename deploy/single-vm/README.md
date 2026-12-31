@@ -13,14 +13,14 @@ The stack has three containers.
 | litestream | Reads the same `/data` and replicates `ospo.sqlite` |
 | caddy | Automatic HTTPS. Proxies to `app:3000` |
 
-Data lives in `./data` on the host. `ospo.sqlite`, its WAL and SHM files, and fiscal-year archives stay there.
+Data lives in `./data` on the host. `ospo.sqlite`, its WAL and SHM files, fiscal-year archives, and the copies made before updates stay there.
 
 ## Start
 
 1. Install Docker and Compose on the VM.
 2. Put the repository on the VM and copy `.env.example` to `.env`.
 3. Set `OSPO_SITE` to the public host name, for example `ospo.example.com`. Point the DNS A record at this VM and open ports 80 and 443.
-4. To replicate off the host with Litestream, set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`. For storage other than S3, set `LITESTREAM_ENDPOINT` and, if needed, `LITESTREAM_FORCE_PATH_STYLE=true`.
+4. Set the replication target: `OSPO_BACKUP_DIR` for a folder on another disk, or `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`. For storage other than S3, set `LITESTREAM_ENDPOINT` and, if needed, `LITESTREAM_FORCE_PATH_STYLE=true`.
 5. Start the stack.
 
 ```bash
@@ -29,7 +29,7 @@ docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 
 `compose.prod.yml` turns off the demo and closes port 3000 on the host. Check the deployment at `https://<OSPO_SITE>/api/health`.
 
-For a local check, `docker compose up --build` is enough. When `LITESTREAM_BUCKET` is empty, Litestream replicates to `./data/litestream`.
+For a local check, `docker compose up --build` is enough. When `LITESTREAM_BUCKET` and `OSPO_BACKUP_DIR` are empty, Litestream replicates to `./data/litestream`, on the same disk as the database.
 
 ## Environment variables
 
@@ -38,7 +38,8 @@ For a local check, `docker compose up --build` is enough. When `LITESTREAM_BUCKE
 | `OSPO_SITE` | Caddy site name. Caddy gets a certificate automatically for a host name |
 | `CADDY_EMAIL` | Contact address for certificates. Works when empty |
 | `OSPO_DB_PATH` | `/data/ospo.sqlite` inside the container |
-| `LITESTREAM_BUCKET` | Replication bucket. Local replication when empty |
+| `OSPO_BACKUP_DIR` | Folder on another disk for the replica, used when `LITESTREAM_BUCKET` is empty |
+| `LITESTREAM_BUCKET` | Replication bucket |
 | `LITESTREAM_PATH` | Prefix inside the bucket. Defaults to `ospo` |
 | `LITESTREAM_ENDPOINT` | S3-compatible endpoint. Empty for AWS S3 |
 | `LITESTREAM_REGION` | Region |
@@ -60,44 +61,9 @@ For a local check, `docker compose up --build` is enough. When `LITESTREAM_BUCKE
 
 Put keys only in `.env`. Do not write them in the compose files.
 
-## Backup
+## Backup and restore
 
-Litestream ships the WAL for as long as it runs. When `LITESTREAM_BUCKET` is set, the configuration is `deploy/litestream/litestream.yml`.
-
-Check the status:
-
-```bash
-docker compose exec litestream litestream snapshots -config /etc/litestream/litestream.yml /data/ospo.sqlite
-```
-
-## Restore after a disaster
-
-1. Stop the app and Litestream. Keep `./data`.
-
-```bash
-docker compose -f docker-compose.yml -f compose.prod.yml stop app litestream
-```
-
-2. Move the damaged files aside.
-
-```bash
-mkdir -p ./data/broken
-mv ./data/ospo.sqlite ./data/ospo.sqlite-wal ./data/ospo.sqlite-shm ./data/broken/ 2>/dev/null || true
-```
-
-3. Restore from the replica. Use the same environment variable values as in `.env`.
-
-```bash
-docker compose -f docker-compose.yml -f compose.prod.yml run --rm --no-deps --entrypoint litestream litestream restore -o /data/ospo.sqlite s3://$LITESTREAM_BUCKET/$LITESTREAM_PATH
-```
-
-For storage that needs an endpoint, add `-endpoint` to the same command.
-
-4. Start the app and check that `/api/health` returns 200.
-
-```bash
-docker compose -f docker-compose.yml -f compose.prod.yml up -d app litestream caddy
-```
+See [Backup and restore](../../docs/en/admin-guide.md#backup-and-restore) in the administrator guide.
 
 ## Replace containers
 

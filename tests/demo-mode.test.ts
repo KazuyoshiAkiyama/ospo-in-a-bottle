@@ -28,7 +28,6 @@ async function reload(id: string) {
 
 async function applicantWhoCanApprove() {
   await setUserRoles(actorOf("yamada"), DEMO_USERS.tanaka.id, ["developer", "manager", "admin"]);
-  await sql("update users set manager_id = $1 where id = $1", [DEMO_USERS.tanaka.id]);
   const tanaka = await reload(DEMO_USERS.tanaka.id);
   const year = await fiscalYearNow();
   const { id } = await createApplication({

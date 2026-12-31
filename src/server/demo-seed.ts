@@ -9,7 +9,7 @@ import { sql, withTransaction } from "./db";
 import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
 import { writeUserRoles } from "./roles";
-import { getSettings } from "./settings";
+import { getSettings, updateSettings } from "./settings";
 import { actorOf, insertDemoUsers } from "./users";
 
 export function demoSeedEnabledFor(flag: string | undefined, provider: "dev" | "oidc"): boolean {
@@ -34,6 +34,7 @@ export async function seedDemoIfEmpty(): Promise<void> {
     const again = await sql<{ n: number }>("select count(*)::int as n from users");
     if (Number(again[0]?.n ?? 0) > 0) return;
     await insertDemoUsers();
+    await showEveryStage();
     const { seedDemoTraining } = await import("./training");
     await seedDemoTraining();
     const { seedDemoPrereview } = await import("./prereview");
@@ -46,6 +47,17 @@ export async function seedDemoIfEmpty(): Promise<void> {
   } finally {
     await sql("select pg_advisory_unlock(481516234)").catch(() => undefined);
   }
+}
+
+export async function showEveryStage(): Promise<void> {
+  const settings = await getSettings();
+  await updateSettings({
+    ...settings,
+    requireManagerApproval: true,
+    education: { ...settings.education, requiredContributionFirst: true, requiredPublication: true, requiredQualification: true },
+    prereview: { ...settings.prereview, qualificationManagerConsent: true },
+    events: { ...settings.events, managerApproval: true },
+  });
 }
 
 async function userCount(): Promise<number> {

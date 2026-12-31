@@ -29,8 +29,9 @@ COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/config ./config
 COPY --from=builder --chown=node:node /app/db ./db
 COPY --from=builder --chown=node:node /app/samples ./samples
-COPY --from=builder --chown=node:node /app/scripts ./scripts
+COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --from=builder --chown=node:node /app/cursor ./cursor
 USER node
 EXPOSE 3000
-CMD ["node", "scripts/start.mjs"]
+ENTRYPOINT ["node", "dist/ospo.mjs"]
+CMD ["start"]

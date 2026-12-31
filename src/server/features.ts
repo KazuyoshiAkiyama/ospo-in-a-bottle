@@ -21,12 +21,7 @@ export function readFeatureFlags(yamlText: string): FeatureFlags {
 }
 
 export function loadFeatureFlags(): FeatureFlags {
-  let flags: FeatureFlags;
-  try {
-    flags = readFeatureFlags(readFileSync(path.join(process.cwd(), "config", "plugins.yaml"), "utf8"));
-  } catch {
-    flags = { ...DEFAULT_FEATURES };
-  }
+  const flags = readFeatureFlags(readFileSync(path.join(process.cwd(), "config", "plugins.yaml"), "utf8"));
   if (process.env.NODE_ENV === "production") return flags;
   const overrides = new Map((process.env.OSPO_FEATURES ?? "").split(",").map((part) => part.split("=").map((item) => item.trim()) as [string, string]));
   for (const key of FEATURE_KEYS) flags[key] = asBool(overrides.get(key)) ?? flags[key];

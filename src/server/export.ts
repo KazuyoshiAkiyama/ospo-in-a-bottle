@@ -14,6 +14,7 @@ import { textOf } from "../shared/text";
 import { formatDateTime, fiscalYearLabel } from "../shared/format";
 import { ACTION_LABEL, ROLE_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
 import type { Actor, FormSnapshot, Policy } from "./types";
+import { chosenManager } from "./managers";
 import { sanitizeDisplayName } from "./users";
 import { routeSummary } from "./workflow";
 
@@ -58,6 +59,8 @@ type ExportRow = {
   applicant_name: string;
   applicant_department: string;
   applicant_role: string;
+  applicant_id: string;
+  manager_id: string;
   manager_name: string;
   manager_department: string;
   manager_role: string;
@@ -133,7 +136,7 @@ export async function loadExportRecords(filters: ExportFilters, withHistory = fa
   }
   const rows = await sql<ExportRow>(
     `select a.id, a.type, a.title, a.status, a.fiscal_year, a.updated_at, a.policy, a.form_snapshot,
-            au.name as applicant_name, au.department as applicant_department, au.role as applicant_role,
+            a.applicant_id, a.manager_id, au.name as applicant_name, au.department as applicant_department, au.role as applicant_role,
             mu.name as manager_name, mu.department as manager_department, mu.role as manager_role,
             v.data
      from applications a
@@ -150,6 +153,7 @@ export async function loadExportRecords(filters: ExportFilters, withHistory = fa
     const form = row.form_snapshot ? parseJson<FormSnapshot>(row.form_snapshot) : null;
     const data = row.data ? parseJson<Record<string, unknown>>(row.data) : {};
     const policy = row.policy ? parseJson<Policy>(row.policy) : { managerRequired: true, legalRequired: false };
+    const manager = chosenManager(row.applicant_id, row.manager_id);
     return {
       id: row.id,
       fiscalYear: fiscalYearLabel(Number(row.fiscal_year)),
@@ -159,9 +163,9 @@ export async function loadExportRecords(filters: ExportFilters, withHistory = fa
       applicantName: sanitizeDisplayName(row.applicant_name),
       applicantDepartment: row.applicant_department,
       applicantRole: roleLabel(row.applicant_role),
-      managerName: sanitizeDisplayName(row.manager_name),
-      managerDepartment: row.manager_department,
-      managerRole: roleLabel(row.manager_role),
+      managerName: manager ? sanitizeDisplayName(row.manager_name) : "",
+      managerDepartment: manager ? row.manager_department : "",
+      managerRole: manager ? roleLabel(row.manager_role) : "",
       updatedAt: formatDateTime(row.updated_at instanceof Date ? row.updated_at : String(row.updated_at ?? "")),
       summary: summaryOf(form, data),
       route: routeSummary(policy),

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { loadSettingsFile } from "../src/server/config";
 import { readyDatabase, sql } from "../src/server/db";
+import { showEveryStage } from "../src/server/demo-seed";
 import { currentFiscalYear } from "../src/server/fiscal";
 import { syncRoles } from "../src/server/roles";
 import { ensureDefaultSettings, getSettings, updateSettings } from "../src/server/settings";
@@ -17,6 +18,7 @@ export async function resetDb(): Promise<void> {
     "project_insight_snapshots",
     "project_insight_failures",
     "project_insight_usage",
+    "archive_contents",
     "archive_objects",
     "jobs",
     "notifications",
@@ -51,6 +53,7 @@ export async function resetDb(): Promise<void> {
     "viewer_actors",
     "sessions",
     "oidc_states",
+    "user_identities",
     "app_owner",
     "user_roles",
     "user_role_assignments",
@@ -67,6 +70,7 @@ export async function resetDb(): Promise<void> {
   await ensureDefaultSettings();
   const defaults = loadSettingsFile();
   await updateSettings({ ...defaults, demoMode: true });
+  await showEveryStage();
   await syncRoles();
   await insertDemoUsers();
   await seedDemoTraining();

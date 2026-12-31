@@ -9,6 +9,9 @@ import { QualificationApplyForm } from "@/components/qualification-forms";
 import { can } from "@/src/server/authorize";
 import { loadQualificationCatalog } from "@/src/server/config";
 import { getLocale } from "@/src/server/locale";
+import { listManagers } from "@/src/server/managers";
+import { sql } from "@/src/server/db";
+import { getSettings } from "@/src/server/settings";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { listQualifications } from "@/src/server/prereview";
@@ -28,18 +31,22 @@ export default async function QualificationsPage() {
     const canApply = can(actor, "qualification.apply");
     const own = items.find((item) => item.developerId === actor.id);
     const showApply = canApply && (!own || own.status === "draft" || own.status === "returned" || own.effectiveStatus === "expired");
+    const settings = await getSettings();
+    const managers = settings.prereview.qualificationManagerConsent
+      ? await listManagers({ query: sql }, actor.id, "qualification.review.manager")
+      : undefined;
     return (
       <>
         <div className="heading-row">
           <h1>{m.qualificationsTitle}</h1>
           <InfoTip text={m.tipScope} />
         </div>
-        {canApply && own?.trainingState !== "satisfied" ? (
+        {canApply && settings.education.requiredQualification && own?.trainingState !== "satisfied" ? (
           <Callout title={`${m.trainingMissing} · ${m.criticalTraining}`}>{m.trainingUnlock}</Callout>
         ) : null}
         {showApply ? (
           <div style={{ marginTop: 16 }}>
-            <QualificationApplyForm platforms={platforms} scopes={scopes} />
+            <QualificationApplyForm platforms={platforms} scopes={scopes} managers={managers} managerId={actor.managerId} />
           </div>
         ) : null}
         <section className="stack" style={{ marginTop: 16 }}>

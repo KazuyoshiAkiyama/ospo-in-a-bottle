@@ -12,10 +12,11 @@ import { recordDomainEvent } from "./domain-events";
 import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
 import { latestInsight } from "./insight";
+import { assertManagerAvailable, chosenManager, managerToStore } from "./managers";
 import { getSettings } from "./settings";
 import { addMonths, assertCourseRecord, tokyoToday } from "./training";
 import type { Actor, Policy, StoredSettings, WorkflowAction } from "./types";
-import { actorOf, defaultManagerId, findUserById, isPortalOperator, sanitizeDisplayName } from "./users";
+import { actorOf, findUserById, isPortalOperator, sanitizeDisplayName } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
 import { actorAllows, availableTransitions, findTransition, selfApproval, SELF_APPROVAL_WARNING } from "./workflow";
 
@@ -274,7 +275,7 @@ function qualificationView(row: QualificationRow, today: string): QualificationV
     developerId: row.developer_id,
     developerName: sanitizeDisplayName(row.developer_name),
     managerId: row.manager_id,
-    managerName: sanitizeDisplayName(row.manager_name),
+    managerName: chosenManager(row.developer_id, row.manager_id) ? sanitizeDisplayName(row.manager_name) : "",
     status: row.status,
     effectiveStatus: effective,
     statusLabel: QUALIFICATION_STATUS_LABEL[effective] ?? effective,
@@ -631,10 +632,11 @@ export async function applyQualification(input: {
   accountUsageConfirmed?: boolean;
   scopes?: unknown;
   accounts?: unknown;
+  managerId?: string | null;
 }): Promise<{ id: string; status: string; lockVersion: number; warning: string | null }> {
   requireCapability(input.actor, "qualification.apply", "資格を申請する権限がありません");
   const settings = await getSettings();
-  const managerId = input.actor.managerId ?? (await defaultManagerId(input.actor.id));
+  const managerId = await managerToStore({ query: sql }, input.actor, input.managerId, "qualification.review.manager");
   const id = randomUUID();
   const outcome = await withTransaction(async (tx) => {
     await assertCourseRecord(tx, input.actor.id, settings);
@@ -686,6 +688,7 @@ export async function transitionQualification(input: {
 export async function renewQualification(input: {
   actor: Actor;
   qualificationId: string;
+  managerId?: string | null;
 }): Promise<{ id: string; status: string; lockVersion: number }> {
   requireCapability(input.actor, "qualification.apply", "資格を申請する権限がありません");
   assertUuid(input.qualificationId);
@@ -711,6 +714,15 @@ export async function renewQualification(input: {
     const training = await assertCourseRecord(tx, input.actor.id, settings);
     const id = randomUUID();
     const next = settings.prereview.qualificationManagerConsent ? "manager_consent" : "ospo_review";
+    const managerId = await managerToStore(
+      tx,
+      { id: current.developer_id, managerId: current.manager_id },
+      input.managerId,
+      "qualification.review.manager",
+    );
+    if (next === "manager_consent") {
+      await assertManagerAvailable(tx, current.developer_id, managerId, "qualification.review.manager");
+    }
     await tx.query(
       `insert into qualifications (
         id, developer_id, status, manager_id, note, conflict_of_interest, cla_signing_authority,
@@ -720,7 +732,7 @@ export async function renewQualification(input: {
         id,
         current.developer_id,
         next,
-        current.manager_id,
+        managerId,
         current.note,
         current.conflict_of_interest,
         current.cla_signing_authority,
@@ -742,7 +754,7 @@ export async function renewQualification(input: {
       id,
       developer_id: current.developer_id,
       developer_name: current.developer_name,
-      manager_id: current.manager_id,
+      manager_id: managerId,
     });
     return { id, status: next, lockVersion: 1, notices };
   });
@@ -788,13 +800,14 @@ async function transitionQualificationInTx(
   let trainingExpires: string | null = null;
   if (input.action === "submit") {
     const training = await assertCourseRecord(tx, row.developer_id, input.settings);
+    if (policy.managerRequired) await assertManagerAvailable(tx, row.developer_id, row.manager_id, "qualification.review.manager");
     trainingExpires = training.expiresOn;
   }
   let expiresOn: string | null = null;
   if (transition.to === "qualified") {
     const training = await assertCourseRecord(tx, row.developer_id, input.settings);
     const grantUntil = addMonths(today, input.settings.prereview.qualificationValidityMonths);
-    expiresOn = grantUntil < training.expiresOn ? grantUntil : training.expiresOn;
+    expiresOn = training.expiresOn && training.expiresOn < grantUntil ? training.expiresOn : grantUntil;
   }
   const updated = await tx.query<{ lock_version: number }>(
     `update qualifications set

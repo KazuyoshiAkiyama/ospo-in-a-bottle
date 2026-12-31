@@ -18,6 +18,7 @@ type Settings = {
     requiredContributionFirst: boolean;
     requiredPublication: boolean;
     requiredRenewal: boolean;
+    requiredQualification: boolean;
     courseId: string;
     validityMonths: number;
     guideUrl: string;
@@ -144,6 +145,14 @@ export function SettingsForm({ initial }: { initial: Settings }) {
           onChange={(event) => setValue({ ...value, education: { ...value.education, requiredRenewal: event.target.checked } })}
         />
         {m.requireTrainingRenewal}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.education.requiredQualification}
+          onChange={(event) => setValue({ ...value, education: { ...value.education, requiredQualification: event.target.checked } })}
+        />
+        {m.requireTrainingQualification}
       </label>
       <div className="field">
         <label htmlFor="courseId">{m.courseId}</label>

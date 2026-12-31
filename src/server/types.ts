@@ -81,6 +81,7 @@ export type EducationSettings = {
   requiredContributionFirst: boolean;
   requiredPublication: boolean;
   requiredRenewal: boolean;
+  requiredQualification: boolean;
   courseId: string;
   validityMonths: number;
   guideUrl: string;

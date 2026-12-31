@@ -17,6 +17,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       roles?: unknown;
       active?: boolean;
       password?: string;
+      unlinkSignIn?: boolean;
     } | null;
     if (!body) throw new AppError("入力内容を確認してください", 400, "validation");
     if (body.roles !== undefined) {
@@ -32,6 +33,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         roles: body.roles as string[] | undefined,
         active: body.active,
         password: body.password,
+        unlinkSignIn: body.unlinkSignIn === true,
       }),
     );
   });

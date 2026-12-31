@@ -3,6 +3,7 @@
 import { accessSync, constants, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { copyBeforeMigration } from "./backup";
 import { bindParams, shiftIso, toSqlite } from "./sqlite-sql";
 
 const SQLITE_BUSY = 5;
@@ -150,8 +151,11 @@ function applyMigrations(db: DatabaseSync): void {
   const done = new Set(
     (db.prepare("select name from schema_migrations").all() as { name: string }[]).map((row) => row.name),
   );
-  const files = migrationFiles();
-  for (const file of files.filter((name) => !done.has(name))) {
+  const pending = migrationFiles().filter((name) => !done.has(name));
+  if (pending[0] && done.size > 0 && databasePath() !== ":memory:") {
+    console.log(`database: copied to ${copyBeforeMigration(db, databasePath(), pending[0])}`);
+  }
+  for (const file of pending) {
     const migration = readMigration(file);
     db.exec("begin immediate");
     try {

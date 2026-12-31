@@ -9,7 +9,7 @@ import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
 import { getSettings } from "./settings";
 import type { Actor, AppType } from "./types";
-import { defaultManagerId, findUserById } from "./users";
+import { findUserById } from "./users";
 import { appendAudit } from "./audit";
 
 export type TicketDraftRequest = {
@@ -123,7 +123,7 @@ export async function createDraftFromTicket(dto: TicketDraftRequest): Promise<Ti
 
   if (dto.targetWorkflow === "contributor_qualification") {
     const id = randomUUID();
-    const managerId = applicant.managerId ?? (await defaultManagerId(applicant.id));
+    const managerId = applicant.managerId ?? applicant.id;
     return {
       result: "ok",
       draftId: id,

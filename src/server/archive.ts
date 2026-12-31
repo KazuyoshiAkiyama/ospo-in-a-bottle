@@ -8,12 +8,12 @@ import { readLocalArchive } from "../plugins/archive/local-dir";
 import type { ArchivePurpose, StoredArchive } from "../plugins/types";
 import { appendAudit, verifyAuditChain } from "./audit";
 import { sha256 } from "./csv";
-import { sql, withTransaction } from "./db";
+import { sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { loadExportRecords, recordToDocx, recordsToCsv, recordsToJson, recordsToXlsx, type ExportRecord } from "./export";
 import { currentFiscalYear } from "./fiscal";
 import type { JobView } from "./jobs";
-import { enqueueJob, getJob, runDueJobs } from "./jobs";
+import { enqueueJob, getJob, doneOrTriedWithinAnHour, runDueJobs } from "./jobs";
 import { getSettings } from "./settings";
 import type { Actor } from "./types";
 import { sanitizeDisplayName } from "./users";
@@ -151,14 +151,17 @@ async function remember(input: {
   stored: StoredArchive;
   actorUserId: string | null;
   action: string;
+  bytes: Buffer;
 }): Promise<void> {
   const id = randomUUID();
+  const target = getArchiveTarget().id;
   await withTransaction(async (tx) => {
     await tx.query(
       `insert into archive_objects (id, purpose, fiscal_year, target, object_key, sha256, byte_size, job_id)
        values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [id, input.purpose, input.fiscalYear, getArchiveTarget().id, input.stored.key, input.stored.sha256, input.stored.bytes, input.jobId],
+      [id, input.purpose, input.fiscalYear, target, input.stored.key, input.stored.sha256, input.stored.bytes, input.jobId],
     );
+    if (target === "local-dir") await saveContents(tx, id, input.bytes);
     await appendAudit(tx, {
       entityType: "archive",
       entityId: id,
@@ -187,7 +190,7 @@ export async function performJob(job: JobView): Promise<void> {
       contentType: "application/zip",
     });
     const actor = typeof job.payload.requestedBy === "string" ? job.payload.requestedBy : null;
-    await remember({ jobId: job.id, purpose: "yearly", fiscalYear, stored, actorUserId: actor, action: "archive" });
+    await remember({ jobId: job.id, purpose: "yearly", fiscalYear, stored, bytes: built.zip, actorUserId: actor, action: "archive" });
     return;
   }
   if (job.kind === "audit-digest") {
@@ -203,7 +206,7 @@ export async function performJob(job: JobView): Promise<void> {
       bytes,
       contentType: "application/json; charset=utf-8",
     });
-    await remember({ jobId: job.id, purpose: "audit-digest", fiscalYear, stored, actorUserId: null, action: "audit_digest" });
+    await remember({ jobId: job.id, purpose: "audit-digest", fiscalYear, stored, bytes, actorUserId: null, action: "audit_digest" });
     return;
   }
   throw new AppError("未知のジョブです", 500, "job");
@@ -231,8 +234,37 @@ export async function requestYearlyArchive(input: { actor: Actor; fiscalYear: nu
   return stored;
 }
 
-export async function ensureDailyAuditDigest(now = new Date()): Promise<void> {
-  await enqueueJob("audit-digest", { date: tokyoDate(now) });
+const DAY = 86_400_000;
+const CATCH_UP_DAYS = 31;
+
+export async function ensureAuditDigests(now = new Date()): Promise<void> {
+  const yesterday = tokyoDate(new Date(now.getTime() - DAY));
+  const last = await sql<{ date: string | null }>(
+    "select max(payload->>'date') as date from jobs where kind = 'audit-digest' and status = 'done' and payload->>'date' <= $1",
+    [yesterday],
+  );
+  for (let age = last[0]?.date ? CATCH_UP_DAYS : 1; age >= 1; age -= 1) {
+    const date = tokyoDate(new Date(now.getTime() - age * DAY));
+    if (last[0]?.date && date <= last[0].date) continue;
+    if (!(await doneOrTriedWithinAnHour("audit-digest", date, now))) await enqueueJob("audit-digest", { date });
+  }
+}
+
+/** Litestream copies only the database, so the bytes of a local archive are stored in it as well. */
+export async function storeLocalArchives(): Promise<void> {
+  const missing = await sql<{ id: string; object_key: string; sha256: string }>(
+    `select o.id, o.object_key, o.sha256 from archive_objects o
+     left join archive_contents c on c.archive_id = o.id
+     where o.target = 'local-dir' and c.archive_id is null`,
+  );
+  for (const { id, object_key, sha256: expected } of missing) {
+    const bytes = await readLocalArchive(object_key).catch(() => null);
+    if (bytes && sha256(bytes) === expected) await saveContents({ query: sql }, id, bytes);
+  }
+}
+
+async function saveContents(db: Queryable, archiveId: string, bytes: Buffer): Promise<void> {
+  await db.query("insert into archive_contents (archive_id, bytes) values ($1, $2) on conflict do nothing", [archiveId, bytes]);
 }
 
 async function archiveForJob(jobId: string): Promise<ArchiveListItem | null> {
@@ -266,6 +298,11 @@ export async function listArchives(): Promise<ArchiveListItem[]> {
   return rows.map(toItem);
 }
 
+async function localArchiveBytes(id: string, key: string): Promise<Buffer> {
+  const rows = await sql<{ bytes: Uint8Array }>("select bytes from archive_contents where archive_id = $1", [id]);
+  return rows[0] ? Buffer.from(rows[0].bytes) : readLocalArchive(key);
+}
+
 export async function openArchiveDownload(actor: Actor, id: string): Promise<{ filename: string; bytes: Buffer; contentType: string }> {
   if (actor.stage === "preview") {
     throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
@@ -276,7 +313,7 @@ export async function openArchiveDownload(actor: Actor, id: string): Promise<{ f
   const row = rows[0];
   if (!row) throw new AppError("写しが見つかりません", 404, "not_found");
   if (row.target !== "local-dir") throw new AppError("この写しは別の保管先にあります", 404, "not_found");
-  const bytes = await readLocalArchive(row.object_key);
+  const bytes = await localArchiveBytes(id, row.object_key);
   const filename = path.basename(row.object_key);
   const contentType = filename.endsWith(".json") ? "application/json; charset=utf-8" : "application/zip";
   return { filename, bytes, contentType };

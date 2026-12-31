@@ -30,6 +30,11 @@ services:
       OSPO_MCP_WRITE_RATE_LIMIT: ${OSPO_MCP_WRITE_RATE_LIMIT:-}
       OSPO_MCP_AUTH_FAILURE_LIMIT: ${OSPO_MCP_AUTH_FAILURE_LIMIT:-}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      AZURE_STORAGE_ACCOUNT: ${AZURE_STORAGE_ACCOUNT:-}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
+      SHAREPOINT_SITE_ID: ${SHAREPOINT_SITE_ID:-}
+      SHAREPOINT_DRIVE_ID: ${SHAREPOINT_DRIVE_ID:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -58,6 +63,7 @@ services:
       LITESTREAM_FORCE_PATH_STYLE: ${LITESTREAM_FORCE_PATH_STYLE:-false}
     volumes:
       - ./data:/data
+      - ${OSPO_BACKUP_DIR:-./data/litestream}:/backup
       - ./deploy/litestream:/etc/litestream:ro
     depends_on:
       data-init:

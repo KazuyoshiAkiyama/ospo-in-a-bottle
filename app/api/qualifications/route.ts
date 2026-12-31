@@ -19,6 +19,7 @@ export async function POST(request: Request) {
       accountUsageConfirmed?: boolean;
       scopes?: unknown;
       accounts?: unknown;
+      managerId?: string | null;
     } | null;
     return json(
       await applyQualification({
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
         accountUsageConfirmed: body?.accountUsageConfirmed === true,
         scopes: body?.scopes,
         accounts: body?.accounts,
+        managerId: body?.managerId,
       }),
     );
   });

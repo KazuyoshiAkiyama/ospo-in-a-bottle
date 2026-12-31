@@ -20,6 +20,7 @@ import { getQualification } from "@/src/server/prereview";
 import { trainingFor } from "@/src/server/qualification-profile";
 import { listRoleNames } from "@/src/server/roles";
 import { getSettings } from "@/src/server/settings";
+import { trainingInUse } from "@/src/server/training";
 import { listTickets } from "@/src/server/tickets";
 import { formatDateTime } from "@/src/shared/format";
 import { messages, noticeTitle, statusLabel, typeLabel, warningText } from "@/src/shared/messages";
@@ -77,8 +78,10 @@ export default async function HomePage() {
     if (!approver) {
       const qualification = await getQualification(actor.id);
       fastRoute = settings.prereview.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
-      const training = (await trainingFor([actor.id])).get(actor.id);
-      trainingDue = training?.state !== "satisfied";
+      if (trainingInUse(settings)) {
+        const training = (await trainingFor([actor.id])).get(actor.id);
+        trainingDue = training?.state !== "satisfied";
+      }
     }
 
     return (

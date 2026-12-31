@@ -404,8 +404,9 @@ export async function enqueueDueInsights(now = new Date()): Promise<number> {
 }
 
 export async function ensureInsightSweep(now = new Date()): Promise<void> {
-  const date = now.toISOString().slice(0, 10);
-  await enqueueJob("project-insight-sweep", { date });
+  const since = new Date(now.getTime() - loadProjectInsightConfig().scheduleHours * 3_600_000).toISOString();
+  const recent = await sql("select 1 from jobs where kind = 'project-insight-sweep' and created_at > $1 limit 1", [since]);
+  if (recent.length === 0) await enqueueJob("project-insight-sweep", { date: now.toISOString() });
 }
 
 export async function performInsightJob(job: JobView): Promise<{ deferUntil?: Date; error?: string }> {

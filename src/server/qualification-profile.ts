@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { loadQualificationCatalog } from "./config";
 import { sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
+import { managerToStore } from "./managers";
 import { getSettings } from "./settings";
 import { tokyoToday } from "./training";
 import type { Actor } from "./types";
@@ -171,6 +172,7 @@ export async function updateQualificationProfile(input: {
   scopes?: unknown;
   accounts?: unknown;
   reviewNotes?: string;
+  managerId?: string | null;
   lockVersion: number;
 }): Promise<{ lockVersion: number }> {
   const scopes = normalizeScopes(input.scopes ?? []);
@@ -179,8 +181,8 @@ export async function updateQualificationProfile(input: {
   if (accounts.length === 0) throw new AppError("外部アカウントを1件以上入力してください", 400, "validation");
   const settings = await getSettings();
   return withTransaction(async (tx) => {
-    const rows = await tx.query<{ developer_id: string; status: string; lock_version: number }>(
-      "select developer_id, status, lock_version from qualifications where id = $1 for update",
+    const rows = await tx.query<{ developer_id: string; manager_id: string; status: string; lock_version: number }>(
+      "select developer_id, manager_id, status, lock_version from qualifications where id = $1 for update",
       [input.qualificationId],
     );
     const row = rows[0];
@@ -191,16 +193,23 @@ export async function updateQualificationProfile(input: {
     if (Number(row.lock_version) !== input.lockVersion) {
       throw new AppError("この資格はすでに更新されています。最新の内容を確認してください", 409, "conflict");
     }
+    const managerId = await managerToStore(
+      tx,
+      { id: row.developer_id, managerId: row.manager_id },
+      owner ? input.managerId : undefined,
+      "qualification.review.manager",
+    );
     const reviewNotes = staff ? String(input.reviewNotes ?? "").trim().slice(0, 4000) : null;
     const updated = await tx.query<{ lock_version: number }>(
       `update qualifications set
          scopes = $2::text[],
+         manager_id = $5,
          review_notes = case when $3::text is null then review_notes else $3 end,
          lock_version = lock_version + 1,
          updated_at = now()
        where id = $1 and lock_version = $4
        returning lock_version`,
-      [row.developer_id ? input.qualificationId : input.qualificationId, scopes, reviewNotes, row.lock_version],
+      [input.qualificationId, scopes, reviewNotes, row.lock_version, managerId],
     );
     if (!updated[0]) throw new AppError("この資格はすでに更新されています。最新の内容を確認してください", 409, "conflict");
     await replaceAccounts(tx, input.qualificationId, accounts);

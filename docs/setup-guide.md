@@ -48,7 +48,19 @@
 2. `issuer` と `clientId` に IdP の値を書きます。
 3. クライアントシークレットを環境変数 `OIDC_CLIENT_SECRET` に設定します。
 
-リダイレクト URL は `/api/auth/oidc/callback` です。`provider` が `oidc` のあいだは、値が空でも開発用の名前ログインには戻りません。OIDC でログインできるのは、あらかじめ登録したメールアドレスだけです。
+リダイレクト URL は `/api/auth/oidc/callback` です。`provider` が `oidc` のあいだは、値が空でも開発用の名前ログインには戻りません。
+
+社員を最初のログインで自動登録する場合は、`allowedDomains` に会社のメールドメインを書きます。例えば `allowedDomains: [example.com]` と書きます。自動登録した利用者が持つのは、基本の権限だけです。一覧が空のときは、登録済みのメールアドレスの利用者だけがログインできます。
+
+メールアドレスは、IdP が確認したものだけを受け付けます。IdP ごとの条件は次のとおりです。
+
+| IdP | 条件 |
+| --- | --- |
+| Google | Google Workspace のアカウントでログインします。所属ドメインは `hd` クレームで判断します |
+| Microsoft Entra ID | アプリの登録で、ID トークンのオプションの要求に `email` と `xms_edov` を追加します。Entra ID は `email_verified` を送りません |
+| その他 | ID トークンか userinfo で `email_verified` を `true` にして送ります |
+
+最初にログインしたときに、IdP のアカウントと利用者が結び付きます。その後は、メールアドレスではなく、このアカウントで利用者を識別します。
 
 ## 初期管理者
 
@@ -61,7 +73,7 @@
 
 `OSPO_ADMIN_EMAILS` と `OSPO_ADMIN_SUBS` はカンマ区切りです。どちらも空なら、既に管理者ロールを持つ人だけが管理者のままです。
 
-OIDC を使う場合は、管理者のメールアドレスを先に登録しておきます。登録は、起動後に管理者のアカウント管理画面から行えます。
+OIDC を使う場合は、`OSPO_BOOTSTRAP_ADMIN_EMAIL` に、IdP で使うメールアドレスを設定します。
 
 ## 機能の切り替え
 
@@ -126,11 +138,25 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 
 ## Litestream の複製先
 
-1. 外部へ複製する場合は、`LITESTREAM_BUCKET`、`LITESTREAM_ACCESS_KEY_ID`、`LITESTREAM_SECRET_ACCESS_KEY` を設定します。
-2. S3 以外では `LITESTREAM_ENDPOINT` を設定します。
-3. path-style が必要な保管先では `LITESTREAM_FORCE_PATH_STYLE=true` にします。
+初期値の複製先は `./data/litestream` です。データベースと同じディスクなので、ディスクが壊れると両方を失います。本番では、次のどちらかを `.env` に設定します。
 
-`LITESTREAM_BUCKET` が空のとき、Litestream は `./data/litestream` へ複製します。
+- オブジェクトストレージ: `LITESTREAM_BUCKET`、`LITESTREAM_ACCESS_KEY_ID`、`LITESTREAM_SECRET_ACCESS_KEY` を設定します。S3 以外では `LITESTREAM_ENDPOINT` も設定します。path-style が必要な保管先では `LITESTREAM_FORCE_PATH_STYLE=true` にします。
+- 別のディスクのフォルダー: `OSPO_BACKUP_DIR` に、別のディスクか NAS をマウントしたフォルダーを設定します。
+
+現在の複製先は、設定画面の「バックアップ」に表示されます。
+
+年度の写しと監査ダイジェストは、保管先が `local-dir` のとき、データベースの中にも保存されます。そのため、Litestream の複製に含まれます。
+
+## 外部サービスの設定
+
+次の値は、使う場合だけ `.env` に設定します。
+
+| 名前 | 意味 |
+| --- | --- |
+| `GITHUB_TOKEN` | プロジェクトの指標を GitHub から取得するためのトークン。未設定のときは、1 時間に 60 回までに制限されます |
+| `AZURE_STORAGE_ACCOUNT` | `archive` が `azure-blob` のときのストレージアカウント |
+| `AZURE_CLIENT_ID` | Azure のマネージド ID が複数あるときに使う ID |
+| `SHAREPOINT_SITE_ID`、`SHAREPOINT_DRIVE_ID` | `archive` が `sharepoint` のときの保管先 |
 
 ## 起動
 
@@ -153,4 +179,4 @@ docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 3. OIDC を設定した場合は、開発用の名前ログインが表示されないことを確認します。
 4. 管理者で入り、設定画面にアカウント管理が表示されることを確認します。
 
-ヘルスチェックが 200 以外の場合は、`docker compose logs app` を確認します。データディレクトリを消してやり直す場合は、先に Litestream の複製があることを確認してください。
+ヘルスチェックが 200 以外の場合は、`docker compose logs app` を確認します。設定ファイルに誤りがあるとアプリは起動せず、誤りのあるファイルの名前がログに出ます。データディレクトリを消してやり直す場合は、先に Litestream の複製があることを確認してください。

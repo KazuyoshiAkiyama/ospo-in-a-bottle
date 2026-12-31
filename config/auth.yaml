@@ -11,3 +11,6 @@ oidc:
   clientId: ""
   clientSecretEnv: OIDC_CLIENT_SECRET
   scopes: openid profile email
+  # この一覧のドメインに属する社員を、最初のログインのときに基本の権限だけで登録します。
+  # 空のときは、登録済みの利用者だけがログインできます。例: [example.com]
+  allowedDomains: []

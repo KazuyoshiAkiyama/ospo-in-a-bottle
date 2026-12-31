@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Icon, platformIcon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { useLocale, useMessages } from "@/components/locale";
+import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
 import { translateError } from "@/src/shared/messages";
 
 type Option = { id: string; label: string };
@@ -90,11 +91,22 @@ export function AccountFields({
   );
 }
 
-export function QualificationApplyForm({ platforms, scopes }: { platforms: Option[]; scopes: Option[] }) {
+export function QualificationApplyForm({
+  platforms,
+  scopes,
+  managers,
+  managerId,
+}: {
+  platforms: Option[];
+  scopes: Option[];
+  managers?: ManagerChoice[];
+  managerId: string | null;
+}) {
   const router = useRouter();
   const m = useMessages();
   const locale = useLocale();
   const [note, setNote] = useState("");
+  const [manager, setManager] = useState(() => initialManager(managers ?? [], managerId));
   const [selected, setSelected] = useState<string[]>(scopes[0] ? [scopes[0].id] : []);
   const [accounts, setAccounts] = useState<AccountDraft[]>([emptyAccount(platforms[0]?.id ?? "github")]);
   const [accountUsageConfirmed, setAccountUsageConfirmed] = useState(false);
@@ -114,6 +126,7 @@ export function QualificationApplyForm({ platforms, scopes }: { platforms: Optio
       accountUsageConfirmed,
       conflictOfInterest,
       claSigningAuthority,
+      managerId: managers ? manager : undefined,
     });
     setPending(false);
     if (!result.ok || !result.id) {
@@ -130,6 +143,7 @@ export function QualificationApplyForm({ platforms, scopes }: { platforms: Optio
         <h2>{m.applyQualification}</h2>
         <InfoTip text={m.tipScope} />
       </div>
+      {managers ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
       <fieldset className="stack">
         <legend className="heading-row">
           {m.scopes}
@@ -183,6 +197,8 @@ export function QualificationEditForm({
   initialAccounts,
   initialNotes,
   canEditNotes,
+  managers,
+  managerId,
 }: {
   qualificationId: string;
   lockVersion: number;
@@ -192,11 +208,14 @@ export function QualificationEditForm({
   initialAccounts: AccountDraft[];
   initialNotes: string;
   canEditNotes: boolean;
+  managers?: ManagerChoice[];
+  managerId: string | null;
 }) {
   const router = useRouter();
   const m = useMessages();
   const locale = useLocale();
   const [selected, setSelected] = useState(initialScopes);
+  const [manager, setManager] = useState(() => initialManager(managers ?? [], managerId));
   const [accounts, setAccounts] = useState(initialAccounts.length > 0 ? initialAccounts : [emptyAccount(platforms[0]?.id ?? "github")]);
   const [reviewNotes, setReviewNotes] = useState(initialNotes);
   const [message, setMessage] = useState("");
@@ -211,6 +230,7 @@ export function QualificationEditForm({
       scopes: selected,
       accounts,
       reviewNotes,
+      managerId: managers ? manager : undefined,
     });
     setPending(false);
     setMessage(result.ok ? m.updatedOk : translateError(result.error ?? m.updateFailed, locale));
@@ -220,6 +240,7 @@ export function QualificationEditForm({
   return (
     <form className="card stack" onSubmit={save}>
       <h2>{m.edit}</h2>
+      {managers ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
       {scopes.map((scope) => (
         <label className="check" key={scope.id}>
           <input

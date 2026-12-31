@@ -18,6 +18,7 @@ export type AccountPerson = {
   managerName: string;
   roles: string[];
   active: boolean;
+  linked: boolean;
 };
 
 export function AccountBoard({
@@ -65,7 +66,7 @@ export function AccountBoard({
           <tbody>
             {people.map((person) => (
               <AccountRow
-                key={`${person.id}:${person.roles.join(",")}:${person.active}`}
+                key={`${person.id}:${person.roles.join(",")}:${person.active}:${person.linked}`}
                 person={person}
                 managers={managers}
                 roleOptions={roleOptions}
@@ -171,6 +172,7 @@ function AccountRow({
   const [managerId, setManagerId] = useState(person.managerId ?? "");
   const [roles, setRoles] = useState(person.roles);
   const [active, setActive] = useState(person.active);
+  const [unlinkSignIn, setUnlinkSignIn] = useState(false);
   const [password, setPassword] = useState("");
   return (
     <>
@@ -201,6 +203,7 @@ function AccountRow({
                   roles,
                   active,
                   password: password || undefined,
+                  unlinkSignIn,
                 });
               }}
             >
@@ -250,6 +253,15 @@ function AccountRow({
                     {m.userActive}
                   </label>
                   {self ? <p className="muted">{m.selfActiveLock}</p> : null}
+                  {person.linked ? (
+                    <div>
+                      <label className="check">
+                        <input type="checkbox" checked={unlinkSignIn} onChange={(event) => setUnlinkSignIn(event.target.checked)} />
+                        {m.unlinkSignIn}
+                      </label>
+                      <p className="muted">{m.unlinkSignInHelp}</p>
+                    </div>
+                  ) : null}
                   <div className="field">
                     <label htmlFor={`password-${person.id}`}>{m.resetPassword}</label>
                     <input

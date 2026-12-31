@@ -11,7 +11,7 @@ import type { Actor } from "./types";
 const ADMINISTRATION: Capability[] = ["users.roles.assign", "users.manage", "roles.manage"];
 
 /** What each user holds besides the baseline, also for inactive users. role_id is null for an individual grant. */
-const HOLDINGS = `select a.user_id, c.capability_id, a.role_id, null as expires_at
+export const HOLDINGS = `select a.user_id, c.capability_id, a.role_id, null as expires_at
   from user_role_assignments a join role_capabilities c on c.role_id = a.role_id
   union all
   select user_id, capability_id, null, expires_at from user_capabilities

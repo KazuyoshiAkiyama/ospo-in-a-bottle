@@ -65,9 +65,11 @@ export default async function ApplicationPage({
           <span>{typeLabel(detail.type, locale)}</span>
           <span>{m.fiscalYear(detail.fiscalYear)}</span>
           <span>{detail.applicant.name}</span>
-          <span>
-            {m.roleManager} {detail.manager.name}
-          </span>
+          {detail.manager ? (
+            <span>
+              {m.roleManager} {detail.manager.name}
+            </span>
+          ) : null}
         </p>
         <div className="heading-row">
           <span className="muted">{m.routeLabel}</span>
@@ -192,6 +194,8 @@ export default async function ApplicationPage({
             years={years}
             lockVersion={detail.lockVersion}
             canSubmit={canSubmit}
+            managers={detail.policy.managerRequired ? detail.managers : undefined}
+            managerId={detail.manager?.id ?? actor.managerId}
           />
         ) : (
           <section className="card">

@@ -225,11 +225,12 @@ test("features.cfp が false なら CFP は見つからない扱いになる", a
   const previous = process.cwd();
   try {
     process.chdir(dir);
-    assert.equal(featureEnabled("cfp"), true);
     const { mkdirSync } = await import("node:fs");
     mkdirSync(path.join(dir, "config"));
     writeFileSync(path.join(dir, "config", "plugins.yaml"), "notifier: log\nfeatures:\n  cfp: false\n");
     assert.equal(featureEnabled("cfp"), false);
+    writeFileSync(path.join(dir, "config", "plugins.yaml"), "features:\n  cfp: false\n broken: [\n");
+    assert.throws(() => featureEnabled("cfp"));
     writeFileSync(path.join(dir, "config", "plugins.yaml"), "notifier: log\nfeatures: {}\n");
     assert.equal(featureEnabled("cfp"), true);
   } finally {

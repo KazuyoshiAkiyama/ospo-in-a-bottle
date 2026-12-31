@@ -13,10 +13,11 @@ import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { isFiscalYearLocked } from "./fiscal";
 import { diffData, displayValue, normalizeFormData, titleFrom, validateForSubmit } from "./forms";
+import { assertManagerAvailable, chosenManager, listManagers, managerToStore, type ManagerOption } from "./managers";
 import { getSettings, policyFor } from "./settings";
 import type { Actor, AppStatus, AppType, FormSnapshot, Policy, StoredSettings, WorkflowAction } from "./types";
 import { assertTrainingAllowsSubmit, describeTraining } from "./training";
-import { defaultManagerId, sanitizeDisplayName } from "./users";
+import { sanitizeDisplayName } from "./users";
 import {
   actorAllows,
   availableTransitions,
@@ -87,7 +88,8 @@ export type ApplicationDetail = {
   currentVersion: number;
   viewingVersion: number;
   applicant: { id: string; name: string };
-  manager: { id: string; name: string };
+  manager: { id: string; name: string } | null;
+  managers: ManagerOption[];
   policy: Policy;
   route: string;
   steps: RouteStep[];
@@ -129,6 +131,7 @@ export async function planApplicationDraft(input: {
   data: unknown;
   renewedFrom?: string | null;
   applicant?: Pick<Actor, "id" | "managerId">;
+  managerId?: string | null;
   sourceTicketId?: string | null;
   eventId?: string | null;
 }): Promise<{ id: string; settings: StoredSettings; write: (tx: Queryable) => Promise<void> }> {
@@ -169,7 +172,7 @@ export async function planApplicationDraft(input: {
   const form = loadForm(workflow.form);
   const data = normalizeFormData(form, input.data);
   const policy = policyFor(input.type, settings);
-  const managerId = applicant.managerId ?? (await defaultManagerId(applicant.id));
+  const managerId = await managerToStore({ query: sql }, applicant, input.managerId, "application.approve.manager");
   const id = randomUUID();
   return {
     id,
@@ -221,6 +224,7 @@ export async function createApplication(input: {
   submit: boolean;
   renewedFrom?: string | null;
   applicant?: Pick<Actor, "id" | "managerId">;
+  managerId?: string | null;
   sourceTicketId?: string | null;
   eventId?: string | null;
   tx?: Queryable;
@@ -258,6 +262,7 @@ export async function saveApplication(input: {
   fiscalYear: number;
   data: unknown;
   lockVersion: number;
+  managerId?: string | null;
 }): Promise<{ lockVersion: number }> {
   assertWritable(input.actor);
   if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");
@@ -273,12 +278,18 @@ export async function saveApplication(input: {
     assertYearOpen(input.fiscalYear, settings);
     const form = parseJson<FormSnapshot>(row.form_snapshot);
     const data = normalizeFormData(form, input.data);
+    const managerId = await managerToStore(
+      tx,
+      { id: row.applicant_id, managerId: row.manager_id },
+      input.managerId,
+      "application.approve.manager",
+    );
     const updated = await tx.query<{ lock_version: number }>(
       `update applications
-       set title = $1, fiscal_year = $2, lock_version = lock_version + 1, updated_at = now()
+       set title = $1, fiscal_year = $2, manager_id = $5, lock_version = lock_version + 1, updated_at = now()
        where id = $3 and lock_version = $4
        returning lock_version`,
-      [titleFrom(data), input.fiscalYear, row.id, row.lock_version],
+      [titleFrom(data), input.fiscalYear, row.id, row.lock_version, managerId],
     );
     if (!updated[0]) conflict();
     await tx.query(
@@ -404,6 +415,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
   const diff = previous ? diffData(form, parseJson<Record<string, unknown>>(previous.data), data) : [];
   const locked = isFiscalYearLocked(Number(row.fiscal_year), settings);
   const onCurrent = viewing === Number(row.current_version);
+  const canEdit = onCurrent && !locked && row.applicant_id === actor.id && (row.status === "draft" || row.status === "returned");
   const actions = !onCurrent || locked
     ? []
     : availableTransitions(workflow, row.status, policy)
@@ -431,7 +443,10 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     currentVersion: Number(row.current_version),
     viewingVersion: viewing,
     applicant: { id: row.applicant_id, name: sanitizeDisplayName(row.applicant_name) },
-    manager: { id: row.manager_id, name: sanitizeDisplayName(row.manager_name) },
+    manager: chosenManager(row.applicant_id, row.manager_id)
+      ? { id: row.manager_id, name: sanitizeDisplayName(row.manager_name) }
+      : null,
+    managers: canEdit && policy.managerRequired ? await listManagers({ query: sql }, row.applicant_id, "application.approve.manager") : [],
     policy,
     route: routeSummary(policy),
     steps: routeSteps(row.status, policy),
@@ -451,7 +466,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
       createdAt: asIso(item.created_at),
     })),
     actions,
-    canEdit: onCurrent && !locked && row.applicant_id === actor.id && (row.status === "draft" || row.status === "returned"),
+    canEdit,
     history: history.map((item) => ({
       id: item.id,
       action: item.action,
@@ -524,6 +539,9 @@ async function transitionInTx(
     const form = parseJson<FormSnapshot>(row.form_snapshot);
     const data = await versionData(tx, row.id, Number(row.current_version));
     validateForSubmit(form, data);
+    if (policy.managerRequired) {
+      await assertManagerAvailable(tx, row.applicant_id, row.manager_id, "application.approve.manager");
+    }
     await assertTrainingAllowsSubmit(tx, {
       userId: row.applicant_id,
       applicationId: row.id,
