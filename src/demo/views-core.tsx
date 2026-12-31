@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { NewApplicationForm } from "@/components/new-application-form";
 import { NoticeConditions } from "@/components/route-check";
@@ -20,7 +20,6 @@ import { Badge } from "@/components/badge";
 import { ExternalLink } from "@/components/external-link";
 import { decisionLabels } from "@/components/decision-bar";
 import type { DecisionAction } from "@/src/shared/workflow-actions";
-import { Icon } from "@/components/icons";
 import { PersonName } from "@/components/person-name";
 import { HomeView } from "@/components/home-view";
 import { QueueSwitch } from "@/components/queue-switch";

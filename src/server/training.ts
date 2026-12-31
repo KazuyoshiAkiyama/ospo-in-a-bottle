@@ -193,7 +193,7 @@ export async function recordTraining(input: {
   return { ids: created };
 }
 
-export type RecordCourse = { code: string; validityMonths: number; version: number };
+type RecordCourse = { code: string; validityMonths: number; version: number };
 
 async function courseByCode(code?: string): Promise<RecordCourse> {
   const wanted = code?.trim();

@@ -9,7 +9,7 @@ import type { Locale } from "@/src/shared/locale";
 import { routeText, translateError } from "@/src/shared/messages";
 import { noticeText, type NoticeCondition, type RoutePreview } from "@/src/shared/notice";
 
-export type RouteCheckState = { preview: RoutePreview | null; failed: boolean };
+type RouteCheckState = { preview: RoutePreview | null; failed: boolean };
 
 export type LoadPreview = (request: string, signal: AbortSignal) => Promise<RoutePreview>;
 

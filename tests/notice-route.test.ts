@@ -418,6 +418,7 @@ test("デモでも、差し戻しが残る間は承認へ進む", () => {
   const applicant = { id: owner, capabilities: new Set(["note.create"]) };
   const data = ready({ repositoryUrl });
   const preview = () => demoPreview(state, applicant, "contribution", data).judgment;
+  assert.equal(demoPreview(state, applicant, "contribution", { ...data, repositoryUrl: `https://github.com/acme/${"a".repeat(2000)}` }).blocked?.message, "URLが長すぎます");
   state.applications = state.applications.filter((item) => item.applicantId !== owner);
   assert.equal(preview().allowed, true);
   const sent = { ...createInitialDemoState().applications.find((item) => item.type === "contribution")!, id: "back", applicantId: owner, status: "ospo_review" as const, data: { repositoryUrl } };

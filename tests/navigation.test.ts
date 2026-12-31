@@ -17,7 +17,6 @@ const copy: NavCopy = {
   eventsGroup: "Events",
   events: "Events",
   inquiries: "Inquiries",
-  notes: "Notices",
   administration: "Administration",
   projects: "Projects",
   qualifications: "Qualifications",

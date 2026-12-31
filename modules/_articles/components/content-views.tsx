@@ -127,7 +127,7 @@ export function ContentListView({
             <Link
               key={lang || "all"}
               href={listHref(kind, query, { language: lang }, basePath)}
-              aria-pressed={(query.language ?? "") === lang}
+              aria-current={(query.language ?? "") === lang}
             >
               {lang === "" ? m.contentAll : lang.toUpperCase()}
             </Link>

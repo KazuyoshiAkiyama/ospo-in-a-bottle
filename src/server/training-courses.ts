@@ -12,7 +12,7 @@ import { AppError } from "./errors";
 import { suspendQualifications } from "./qualification-status";
 import { getSettings } from "./settings";
 import { insertRecord, tokyoToday, trainingInUse } from "./training";
-import { filesOf } from "./training-files";
+import { assertManager, filesOf } from "./training-files";
 import type { Actor } from "./types";
 
 type Content = { title: string; summary: string; url: string; body: string; files: string[] };
@@ -20,10 +20,6 @@ type CourseRow = { id: string; code: string; kind: CourseKind; required: number;
 
 const db: Queryable = { query: sql };
 const COURSES = "select c.*, v.content from training_courses c join training_course_versions v on v.course_id = c.id and v.version = c.version";
-
-function assertManager(actor: Actor): void {
-  if (!can(actor, "training.manage")) throw new AppError("研修を管理する権限がありません", 403, "forbidden");
-}
 
 export async function ensureCourses(): Promise<void> {
   const settings = await getSettings();
@@ -297,7 +293,7 @@ export async function signUp(actor: Actor, id: string, joining: boolean): Promis
   });
 }
 
-export type Attendee = { sessionId: string; userId: string; name: string; department: string; attended: boolean; reported: boolean };
+type Attendee = { sessionId: string; userId: string; name: string; department: string; attended: boolean; reported: boolean };
 
 export async function attendeesOf(actor: Actor, courseId: string): Promise<Attendee[]> {
   assertManager(actor);

@@ -783,7 +783,7 @@ fieldset.checks, .permission-group { margin: 0; padding: 0; border: 0; min-width
 .content-search:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 .content-lang { display: inline-flex; padding: 2px; background: var(--fill); border-radius: 999px; }
 .content-lang a, .content-lang button { min-height: 34px; min-width: 44px; border: 0; background: transparent; color: var(--label); font: inherit; font-size: var(--text-footnote); font-weight: 600; padding: 2px 12px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
-.content-lang a[aria-pressed="true"], .content-lang button[aria-pressed="true"] { background: var(--elevated); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
+.content-lang a[aria-current="true"], .content-lang button[aria-pressed="true"] { background: var(--elevated); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
 .content-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .content-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 4px 12px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 0.5px var(--separator); color: var(--label); text-decoration: none; font-size: var(--text-footnote); }
 .content-chip small { color: var(--label-secondary); }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from "node:crypto";
-import { coversUrl, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch } from "../shared/notice";
+import { coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch } from "../shared/notice";
 import type { WorkflowFile } from "./config";
 import type { Queryable } from "./db";
 import { AppError } from "./errors";
@@ -19,10 +19,6 @@ type ProjectRow = { requested_by: string | null; repo_url: string; tier: string;
 export function noticeGaps(workflow: WorkflowFile, form: FormSnapshot): string[] {
   const gaps = ["noticeAllowed", "noticeFiled"].filter((guard) => !workflow.transitions.some((item) => item.guard === guard)).map((guard) => `a transition with guard: ${guard}`);
   return [...gaps, ...JUDGED_FIELDS.filter((key) => !form.schema.properties[key] || !form.ui.order.includes(key)).map((key) => `the form field ${key}`)];
-}
-
-function hasLongAddress(data: Record<string, unknown>): boolean {
-  return [data.repositoryUrl, data.pullRequestUrl].some((url) => String(url ?? "").length > 2000);
 }
 
 export function assertAddressLength(data: Record<string, unknown>): void {
@@ -130,7 +126,7 @@ export async function assertContributionAllowed(tx: Queryable, data: Record<stri
 }
 
 function textAt(data: Record<string, unknown>, key: string): string {
-  return typeof data[key] === "string" ? (data[key] as string).trim() : "";
+  return typeof data[key] === "string" ? data[key].trim() : "";
 }
 
 export function spotCheckTarget(id: string, rate: number): boolean {

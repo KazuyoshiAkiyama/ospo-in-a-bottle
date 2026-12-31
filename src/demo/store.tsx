@@ -371,7 +371,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const updateTraining = useCallback<DemoContextValue["updateTraining"]>((change) => setState(change), []);
 
   const createEvent = useCallback<DemoContextValue["createEvent"]>((input) => {
     const id = "evt-" + Date.now();
@@ -569,7 +568,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       refreshInsight,
       applyQualification,
       decideQualification,
-      updateTraining,
+      updateTraining: setState,
       createEvent,
       publishEvent,
       createTicket,
@@ -600,7 +599,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       refreshInsight,
       applyQualification,
       decideQualification,
-      updateTraining,
       createEvent,
       publishEvent,
       createTicket,

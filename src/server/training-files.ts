@@ -37,7 +37,7 @@ export function maxFileBytes(): number {
   return (Number.isFinite(megabytes) && megabytes > 0 ? megabytes : 1024) * 1024 * 1024;
 }
 
-function assertManager(actor: Actor): void {
+export function assertManager(actor: Actor): void {
   if (!can(actor, "training.manage")) throw new AppError("研修を管理する権限がありません", 403, "forbidden");
 }
 
@@ -87,7 +87,7 @@ export async function receiveChunk(actor: Actor, input: { id: string; offset: nu
 
 async function finish(actor: Actor, id: string, upload: { name: string; size: number }): Promise<TrainingFile> {
   const hash = createHash("sha256");
-  for await (const part of createReadStream(incoming(id))) hash.update(part as Buffer);
+  for await (const part of createReadStream(incoming(id))) hash.update(part);
   const sha256 = hash.digest("hex");
   const stored = path.join(folder(), sha256);
   const mediaType = FILE_TYPES[extension(upload.name)];

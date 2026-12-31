@@ -13,12 +13,12 @@ import type { AppType } from "@/src/server/types";
 import { translateError, translateFieldErrors } from "@/src/shared/messages";
 import { noticeText } from "@/src/shared/notice";
 
-export type RequestKind = { type: AppType; label: string; ui: FormView; managerRequired: boolean };
-export type EventChoice = { id: string; title: string; url: string; startsOn: string; fiscalYear: number };
+type RequestKind = { type: AppType; label: string; ui: FormView; managerRequired: boolean };
+type EventChoice = { id: string; title: string; url: string; startsOn: string; fiscalYear: number };
 type Values = Record<string, string | boolean>;
 
-export type RequestBody = { type: AppType; fiscalYear: number; data: Record<string, unknown>; submit: boolean; eventId?: string; managerId?: string };
-export type SendResult = { id?: string; error?: string; fields?: Record<string, string> };
+type RequestBody = { type: AppType; fiscalYear: number; data: Record<string, unknown>; submit: boolean; eventId?: string; managerId?: string };
+type SendResult = { id?: string; error?: string; fields?: Record<string, string> };
 
 async function postRequest(body: RequestBody): Promise<SendResult> {
   const response = await fetch("/api/applications", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);

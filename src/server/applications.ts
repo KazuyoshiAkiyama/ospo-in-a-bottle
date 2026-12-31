@@ -278,13 +278,10 @@ export async function previewRoute(input: {
     if (error instanceof AppError) return error;
     throw error;
   });
-  const training = stop && stop.code !== "contribution_prohibited"
-    ? await describeTraining(db, { userId: actor.id, applicationId: input.applicationId ?? "", type: target.type, renewedFrom: target.renewedFrom, settings })
-    : null;
   return {
     policy: { ...target.policy, ...(judgment.allowed ? { notice: "filed" } : {}) },
     judgment,
-    blocked: stop ? { message: stop.message, href: training?.courseHref ?? "" } : null,
+    blocked: stop ? { message: stop.message, href: String(stop.details?.courseHref ?? "") } : null,
   };
 }
 
@@ -293,7 +290,7 @@ function newRequest(actor: Actor, type: AppType | undefined, settings: StoredSet
   if (!canCreate(actor)) throw new AppError("申請を作成する権限がありません", 403, "forbidden");
   if (type !== "contribution" && type !== "publication") requireModule("events");
   const workflow = loadWorkflow(type);
-  return { type, workflow, form: loadForm(workflow.form), policy: policyFor(type, settings), status: "draft", renewedFrom: null as string | null };
+  return { type, workflow, form: loadForm(workflow.form), policy: policyFor(type, settings), status: "draft", renewedFrom: null };
 }
 
 async function ownDraft(actor: Actor, id: string) {
@@ -305,7 +302,7 @@ async function ownDraft(actor: Actor, id: string) {
     workflow: parseWorkflow(parseJson(row.workflow_snapshot)),
     form: parseJson<FormSnapshot>(row.form_snapshot),
     policy: parseJson<Policy>(row.policy),
-    status: row.status as string,
+    status: row.status,
     renewedFrom: row.renewed_from,
   };
 }

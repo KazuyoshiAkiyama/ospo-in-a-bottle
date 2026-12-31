@@ -17,7 +17,6 @@ import {
   transitionQualification,
   type ProjectTier,
 } from "../src/server/prereview";
-import { getSettings, updateSettings } from "../src/server/settings";
 import { addMonths, tokyoToday } from "../src/server/training";
 import { DEMO_USERS } from "../src/server/users";
 import { actorOf, contribution, fiscalYearNow, resetDb } from "./helpers";

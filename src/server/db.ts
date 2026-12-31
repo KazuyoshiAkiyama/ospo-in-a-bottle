@@ -103,7 +103,7 @@ export function pragmaValue(name: string): string {
 }
 
 export function assertOutsideTransaction(): void {
-  // A query would wait for the transaction that waits for it, and stop every later query.
+  // The query and the transaction would wait for each other, and block the queue.
   if (transaction.getStore()?.open) throw new Error("inside withTransaction, use its tx for every query, and send notifications after it");
 }
 

@@ -27,7 +27,6 @@ export type NavCopy = {
   eventsGroup: string;
   events: string;
   inquiries: string;
-  notes: string;
   administration: string;
   projects: string;
   qualifications: string;
@@ -127,7 +126,7 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, mo
 export function mobileTabs(held: Held, copy: NavCopy, reviewCount: number, modules: ModuleFlags): NavItem[] {
   return [
     { href: "/", label: copy.home },
-    ...when(!modules.requests && Boolean(copy.guide), [{ href: "/guide", label: copy.guide ?? "" }]),
+    ...(!modules.requests && copy.guide ? [{ href: "/guide", label: copy.guide }] : []),
     ...communityItems(held, copy, modules),
     ...(modules.requests
       ? [...when(held.has("application.create"), [{ href: "/applications/new", label: copy.apply }]), { href: "/applications", label: copy.requests }, ...reviewItems(held, copy, reviewCount)]

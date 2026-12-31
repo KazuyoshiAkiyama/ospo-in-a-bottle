@@ -33,7 +33,6 @@ function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
     eventsGroup: m.navEventsGroup,
     events: m.navEvents,
     inquiries: m.navTickets,
-    notes: m.navNotes,
     administration: m.navAdministration,
     projects: m.navProjects,
     qualifications: m.navQualifications,

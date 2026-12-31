@@ -7,7 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Callout } from "@/components/callout";
 import { ExternalLink } from "@/components/external-link";
-import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { PersonName } from "@/components/person-name";
 import { TitledSection } from "@/components/titled-section";

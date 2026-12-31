@@ -105,7 +105,7 @@ export function AppChrome({
         >
           <span className="hamburger" />
         </button>
-        <Link className="brand mobile-brand" href="/">
+        <Link className="brand mobile-brand" href="/" aria-label={name}>
           <img className="mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icon.svg`} alt="" width={32} height={32} />
           <strong>{name}</strong>
         </Link>

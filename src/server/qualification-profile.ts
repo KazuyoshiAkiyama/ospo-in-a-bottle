@@ -6,7 +6,6 @@ import { sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { managerToStore } from "./managers";
 import { getSettings } from "./settings";
-import { tokyoToday } from "./training";
 import { requiredStanding } from "./training-courses";
 import type { Actor } from "./types";
 import { safeHttpUrl } from "../shared/safe-url";

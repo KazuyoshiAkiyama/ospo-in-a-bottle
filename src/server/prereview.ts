@@ -23,14 +23,6 @@ import { actorOf, findUserById } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
 import { actorAllows, availableTransitions, findTransition, selfApproval, SELF_APPROVAL_WARNING } from "./workflow";
 
-function safeChangeUrl(value: string | undefined): string {
-  const raw = (value ?? "").trim();
-  if (!raw) return "";
-  const safe = safeHttpUrl(raw);
-  if (!safe) throw new AppError("変更のURLは http または https だけです", 400, "validation");
-  return safe.slice(0, 300);
-}
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const TIERS = ["preapproved", "conditional", "individual", "prohibited"] as const;

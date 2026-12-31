@@ -4,7 +4,7 @@ import type { Locale } from "./locale";
 
 export type ProjectMatch = "ok" | "no_url" | "not_listed" | "rereview" | "not_reviewed" | "individual" | "other_pull_request";
 
-export type NoticeFacts = {
+type NoticeFacts = {
   permitted: boolean;
   project: ProjectMatch;
   reviewedScope: string;
@@ -48,7 +48,6 @@ export function judge(facts: NoticeFacts): NoticeJudgment {
   return { offered: true, allowed: conditions.every((item) => item.ok), sentBack: false, conditions };
 }
 
-/** One spelling for the addresses that a browser, git, or a pull request gives for the same repository. Empty when the address names none. */
 export function repositoryKey(raw: string): string {
   const spelled = raw
     .trim()
@@ -69,7 +68,7 @@ export function repositoryKey(raw: string): string {
   return [host, ...names.map((name) => name.replace(/\.git$/, ""))].join("/") + query;
 }
 
-/** An encoded slash stays encoded, because it does not separate the parts of a path. */
+/** An encoded slash or backslash stays encoded, because it does not separate the parts of a path. */
 function decodedPart(part: string): string {
   try {
     return decodeURIComponent(part).toLowerCase().replaceAll("/", "%2f").replaceAll("\\", "%5c");
@@ -92,7 +91,7 @@ export function reachesUrl(repository: string, url: string): boolean {
   return coversUrl(repository, url) || coversUrl(repository, url.replace(/[?#].*$/s, ""));
 }
 
-/** For addresses that people typed with other words. The length limit bounds the work, because drafts have none. */
+/** People type other words around an address, and a saved address can be very long. */
 export function mentionsUrl(repository: string, texts: unknown[]): boolean {
   const base = repositoryKey(repository);
   return texts.some((raw) => {
@@ -210,4 +209,8 @@ TEXT satisfies Record<Locale, unknown>;
 
 export function noticeText(locale: Locale) {
   return TEXT[locale];
+}
+
+export function hasLongAddress(data: Record<string, unknown>): boolean {
+  return [data.repositoryUrl, data.pullRequestUrl].some((url) => String(url ?? "").length > 2000);
 }

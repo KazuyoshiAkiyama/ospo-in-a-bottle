@@ -89,7 +89,6 @@ export function navIcon(href: string): IconName {
   if (href.startsWith("/community")) return "community";
   if (href.startsWith("/events")) return "events";
   if (href.startsWith("/tickets")) return "inbox";
-  if (href.startsWith("/contribution-notes")) return "notes";
   if (href.startsWith("/projects")) return "projects";
   if (href.startsWith("/qualifications")) return "badge";
   if (href.startsWith("/training")) return "training";

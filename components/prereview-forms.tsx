@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLocale, useMessages } from "@/components/locale";
 import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
-import { tierLabel, translateError } from "@/src/shared/messages";
+import { translateError } from "@/src/shared/messages";
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string; id?: string }> {
   const response = await fetch(url, {

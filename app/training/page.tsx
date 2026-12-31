@@ -57,7 +57,7 @@ export default async function TrainingPage({
             {roster ? (
               <>
                 <h2>{m.roster}</h2>
-                <TrainingBoard roster={roster} query={{ ...query, course: roster.course }} courses={rostered.map(({ code, title }) => ({ code, title }))} />
+                <TrainingBoard roster={roster} query={query} courses={rostered.map(({ code, title }) => ({ code, title }))} />
               </>
             ) : null}
           </section>

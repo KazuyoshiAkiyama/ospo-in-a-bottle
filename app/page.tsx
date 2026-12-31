@@ -16,7 +16,7 @@ import { getLocale } from "@/src/server/locale";
 import { listNotices } from "@/src/server/notices";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
-import { getQualification, listWaitingQualifications, qualifiedUserIds } from "@/src/server/prereview";
+import { listWaitingQualifications, qualifiedUserIds } from "@/src/server/prereview";
 import { trainingFor } from "@/src/server/qualification-profile";
 import { listRoleNames } from "@/src/server/roles";
 import { getSettings } from "@/src/server/settings";
@@ -52,7 +52,6 @@ export default async function HomePage() {
       qualifiedUserIds(),
     ]);
     const attention = inbox.filter((item) => item.status === "draft" || item.status === "returned");
-    const qualification = await getQualification(actor.id);
     let trainingDue = false;
     if (modules.requests && trainingInUse(settings)) {
       const training = (await trainingFor([actor.id])).get(actor.id);

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { coversUrl, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
+import { coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
 import type { DemoApplication, DemoState } from "./seed";
 import { appHref } from "./store";
 import { demoTrained } from "./training";
@@ -57,6 +57,7 @@ export function demoJudgment(state: DemoState, actor: Applicant, app: Pick<DemoA
 }
 
 export function demoPreview(state: DemoState, actor: Applicant, type: DemoApplication["type"], data: Data): RoutePreview {
+  if (hasLongAddress(data)) return { policy: demoPolicy(state, type), judgment: NOT_OFFERED, blocked: { message: "URLが長すぎます", href: "" } };
   const judgment = demoJudgment(state, actor, { type, status: "draft", applicantId: actor.id }, data);
   const urls = type === "contribution" ? [data.repositoryUrl, data.pullRequestUrl].map((url) => String(url ?? "")) : [];
   const closed = state.projects.find((item) => item.tier === "prohibited" && urls.some((url) => reachesUrl(item.repoUrl, url)));

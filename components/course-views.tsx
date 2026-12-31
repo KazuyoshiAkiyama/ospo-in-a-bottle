@@ -23,7 +23,7 @@ export type RunCourseAction = (courseId: string, action: CourseAction) => Promis
 
 export type CourseAttendee = { sessionId: string; userId: string; name: string; department: string; attended: boolean; reported: boolean };
 
-export const runCourseAction: RunCourseAction = async (courseId, action) => {
+const runCourseAction: RunCourseAction = async (courseId, action) => {
   const response = await fetch(`/api/training/courses/${courseId}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action) }).catch(() => null);
   if (response?.ok) return null;
   return ((await response?.json().catch(() => null)) as { error?: string } | null)?.error ?? "";
@@ -47,7 +47,7 @@ function useRun(run: RunCourseAction) {
   return { m, locale, pending, message, act };
 }
 
-export function CourseStatus({ course }: { course: CourseView }) {
+function CourseStatus({ course }: { course: CourseView }) {
   const m = trainingMessages(useLocale());
   return (
     <p className="course-status">
@@ -74,7 +74,7 @@ function CompleteButton({ course, pending, onClick }: { course: CourseView; pend
 }
 
 export function CourseList({ courses, canReport, run = runCourseAction, hrefFor = (id) => `/training/${id}` }: { courses: CourseView[]; canReport: boolean; run?: RunCourseAction; hrefFor?: (id: string) => string }) {
-  const { m } = useRun(run);
+  const m = trainingMessages(useLocale());
   if (courses.length === 0) return <p className="muted">{m.empty}</p>;
   return (
     <div className="stack">

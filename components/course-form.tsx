@@ -163,7 +163,7 @@ export function CourseForm({
         <MarkdownEditor ref={editor} initialMarkdown={course?.body ?? ""} label={m.body} locale={locale} />
       </div>
       <div className="field">
-        <span className="label">{m.files}</span>
+        <span>{m.files}</span>
         <p className="muted">{m.filesHelp(maxMegabytes)}</p>
         <ul className="attendees">
           {files.map((file) => (
