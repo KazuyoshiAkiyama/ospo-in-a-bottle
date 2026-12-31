@@ -118,7 +118,7 @@ function compose(image: string, tls: Tls): string {
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        mkdir -p /data/archives /data/litestream
+        mkdir -p /data/archives /data/litestream /data/training
         chown -R 1000:1000 /data
         cp /app/deploy/litestream/* /litestream/${caddy ? "\n        cp /app/deploy/caddy/* /caddy/" : ""}
     volumes:
@@ -162,6 +162,27 @@ ${caddy ? "" : '    ports:\n      - "127.0.0.1:3000:3000"\n'}    volumes:
         condition: service_completed_successfully
       app:
         condition: service_started
+    restart: unless-stopped
+
+  # Copies the training files next to the database copy. Litestream copies only the database.
+  files:
+    image: rclone/rclone:1.71
+    entrypoint: ["/bin/sh", "/etc/litestream/files.sh"]
+    environment:
+      LITESTREAM_BUCKET: \${LITESTREAM_BUCKET:-}
+      LITESTREAM_PATH: \${LITESTREAM_PATH:-ospo}
+      LITESTREAM_ENDPOINT: \${LITESTREAM_ENDPOINT:-}
+      LITESTREAM_REGION: \${LITESTREAM_REGION:-us-east-1}
+      LITESTREAM_ACCESS_KEY_ID: \${LITESTREAM_ACCESS_KEY_ID:-}
+      LITESTREAM_SECRET_ACCESS_KEY: \${LITESTREAM_SECRET_ACCESS_KEY:-}
+      LITESTREAM_FORCE_PATH_STYLE: \${LITESTREAM_FORCE_PATH_STYLE:-false}
+    volumes:
+      - ./data:/data
+      - \${OSPO_BACKUP_DIR:-./data/litestream}:/backup
+      - litestream_config:/etc/litestream:ro
+    depends_on:
+      data-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 ${caddy ? `
   caddy:

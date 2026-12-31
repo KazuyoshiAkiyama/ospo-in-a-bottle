@@ -5,6 +5,8 @@ import { requireCapability } from "@/src/server/authorize";
 import { educationFrom, eventsFrom, prereviewFrom } from "@/src/server/config";
 import { withTransaction } from "@/src/server/db";
 import { json, withActor } from "@/src/server/http";
+import { trainingInUse } from "@/src/server/training";
+import { assertRequiredCourse } from "@/src/server/training-courses";
 import { getSettings, updateSettings } from "@/src/server/settings";
 
 export const dynamic = "force-dynamic";
@@ -25,9 +27,6 @@ export async function PATCH(request: Request) {
         requiredPublication?: boolean;
         requiredRenewal?: boolean;
         requiredQualification?: boolean;
-        courseId?: string;
-        validityMonths?: number;
-        guideUrl?: string;
       };
       prereview?: {
         projectValidityMonths?: number;
@@ -43,6 +42,15 @@ export async function PATCH(request: Request) {
       };
     } | null;
     const before = await getSettings();
+    const education = body?.education
+      ? educationFrom({
+          requiredContributionFirst: body.education.requiredContributionFirst === true,
+          requiredPublication: body.education.requiredPublication === true,
+          requiredRenewal: body.education.requiredRenewal === true,
+          requiredQualification: body.education.requiredQualification ?? before.education.requiredQualification,
+        })
+      : before.education;
+    if (trainingInUse({ ...before, education }) && !trainingInUse(before)) await assertRequiredCourse();
     const saved = await updateSettings({
       retentionYears: Number(body?.retentionYears),
       fiscalYearStartMonth: Number(body?.fiscalYearStartMonth),
@@ -50,17 +58,7 @@ export async function PATCH(request: Request) {
       requireLegalForPublication: body?.requireLegalForPublication === true,
       contributionSimpleRoute: body?.contributionSimpleRoute === true,
       demoMode: body?.demoMode === true,
-      education: body?.education
-        ? educationFrom({
-            requiredContributionFirst: body.education.requiredContributionFirst === true,
-            requiredPublication: body.education.requiredPublication === true,
-            requiredRenewal: body.education.requiredRenewal === true,
-            requiredQualification: body.education.requiredQualification ?? before.education.requiredQualification,
-            courseId: body.education.courseId ?? before.education.courseId,
-            validityMonths: Number(body.education.validityMonths ?? before.education.validityMonths),
-            guideUrl: body.education.guideUrl ?? "",
-          })
-        : before.education,
+      education,
       prereview: body?.prereview
         ? prereviewFrom({
             projectValidityMonths: Number(body.prereview.projectValidityMonths ?? before.prereview.projectValidityMonths),

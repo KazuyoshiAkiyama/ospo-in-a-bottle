@@ -26,6 +26,7 @@ import {
   type DemoTicket,
   type DemoUser,
 } from "./seed";
+import { demoTrained } from "./training";
 
 import { createInitialCommunity, type DemoCommunityState } from "./community";
 
@@ -123,7 +124,7 @@ type DemoContextValue = {
   refreshInsight: (id: string) => void;
   applyQualification: (input: { platforms: string[]; scopes: string[] }) => void;
   decideQualification: (id: string, status: DemoQualification["effectiveStatus"]) => void;
-  recordTraining: (userId: string) => void;
+  updateTraining: (change: (state: DemoState) => DemoState) => void;
   createEvent: (input: { title: string; startsOn: string; location: string; url: string; description: string; publish: boolean }) => string;
   publishEvent: (id: string) => void;
   createTicket: (input: { title: string; category: string; body: string }) => string;
@@ -150,7 +151,7 @@ const DemoContext = createContext<DemoContextValue | null>(null);
 export function restoreDemoState(saved: string, viewer: string | null): DemoState | null {
   const parsed = JSON.parse(saved) as DemoState | null;
   if (!parsed || !Array.isArray(parsed.applications) || !Array.isArray(parsed.users)) return null;
-  return { ...parsed, actorId: viewer ?? INITIAL_DEMO_USERS[0].id };
+  return { ...createInitialDemoState(), ...parsed, actorId: viewer ?? INITIAL_DEMO_USERS[0].id };
 }
 
 export function DemoProvider({ children }: { children: ReactNode }) {
@@ -355,14 +356,14 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         userId: actor.id,
         developerName: actor.name,
         effectiveStatus: "pending",
-        trainingState: "satisfied",
+        trainingState: demoTrained(state, actor.id) ? "satisfied" : "missing",
         platforms: input.platforms,
         scopes: input.scopes,
         expiresOn: null,
       };
       setState((prev) => ({ ...prev, qualifications: [next, ...prev.qualifications] }));
     },
-    [actor.id, actor.name],
+    [actor.id, actor.name, state],
   );
 
   const decideQualification = useCallback((id: string, status: DemoQualification["effectiveStatus"]) => {
@@ -374,15 +375,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const recordTraining = useCallback((userId: string) => {
-    const today = new Date().toISOString().slice(0, 10);
-    setState((prev) => ({
-      ...prev,
-      trainings: prev.trainings.map((t) =>
-        t.userId === userId ? { ...t, state: "satisfied", completedOn: today, expiresOn: "2027-03-31" } : t,
-      ),
-    }));
-  }, []);
+  const updateTraining = useCallback<DemoContextValue["updateTraining"]>((change) => setState(change), []);
 
   const createEvent = useCallback<DemoContextValue["createEvent"]>((input) => {
     const id = "evt-" + Date.now();
@@ -581,7 +574,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       refreshInsight,
       applyQualification,
       decideQualification,
-      recordTraining,
+      updateTraining,
       createEvent,
       publishEvent,
       createTicket,
@@ -613,7 +606,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       refreshInsight,
       applyQualification,
       decideQualification,
-      recordTraining,
+      updateTraining,
       createEvent,
       publishEvent,
       createTicket,

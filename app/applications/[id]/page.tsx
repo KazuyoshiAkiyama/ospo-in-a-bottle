@@ -10,7 +10,6 @@ import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { Badge } from "@/components/badge";
 import { DecisionBar } from "@/components/decision-bar";
-import { ExternalLink } from "@/components/external-link";
 import { ExportLinks } from "@/components/export-links";
 import { RenewButton } from "@/components/renew-button";
 import { can } from "@/src/server/authorize";
@@ -120,10 +119,10 @@ export default async function ApplicationPage({
         {detail.training.state === "missing" || detail.training.state === "expired" ? (
           <Callout title={`${trainingLabel(detail.training.state, locale)} · ${m.criticalTraining}`}>
             {m.trainingUnlock}
-            {detail.training.guideUrl ? (
+            {detail.training.courseHref ? (
               <>
                 {" "}
-                <ExternalLink href={detail.training.guideUrl}>{m.guide}</ExternalLink>
+                <Link href={detail.training.courseHref}>{m.navTraining}</Link>
               </>
             ) : null}
           </Callout>

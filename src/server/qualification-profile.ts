@@ -7,6 +7,7 @@ import { AppError } from "./errors";
 import { managerToStore } from "./managers";
 import { getSettings } from "./settings";
 import { tokyoToday } from "./training";
+import { requiredStanding } from "./training-courses";
 import type { Actor } from "./types";
 import { safeHttpUrl } from "../shared/safe-url";
 import { can } from "./authorize";
@@ -136,24 +137,8 @@ export async function accountsFor(ids: string[]): Promise<Map<string, Qualificat
 export async function trainingFor(userIds: string[]): Promise<Map<string, TrainingSnapshot>> {
   const map = new Map<string, TrainingSnapshot>();
   if (userIds.length === 0) return map;
-  const settings = await getSettings();
-  const today = tokyoToday();
-  const rows = await sql<{ user_id: string; expires_on: string }>(
-    `select t.user_id, t.expires_on
-     from training_records t
-     where t.course_id = $1
-       and t.user_id in (select value from json_each($2))
-       and t.expires_on = (
-         select max(t2.expires_on) from training_records t2
-         where t2.user_id = t.user_id and t2.course_id = t.course_id
-       )`,
-    [settings.education.courseId, userIds],
-  );
-  for (const id of userIds) map.set(id, { state: "missing", expiresOn: null });
-  for (const row of rows) {
-    const expiresOn = String(row.expires_on).slice(0, 10);
-    map.set(row.user_id, { state: expiresOn >= today ? "satisfied" : "expired", expiresOn });
-  }
+  const standing = await requiredStanding({ query: sql }, userIds);
+  for (const id of userIds) map.set(id, standing?.get(id) ?? { state: "satisfied", expiresOn: null });
   return map;
 }
 

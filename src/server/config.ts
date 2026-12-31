@@ -75,10 +75,14 @@ export function educationFrom(raw: Partial<EducationSettings> | undefined): Educ
     requiredPublication: raw?.requiredPublication !== false,
     requiredRenewal: raw?.requiredRenewal === true,
     requiredQualification: raw?.requiredQualification !== false,
-    courseId: String(raw?.courseId ?? "ospo-basic").trim() || "ospo-basic",
-    validityMonths: Number(raw?.validityMonths ?? 12),
-    guideUrl: String(raw?.guideUrl ?? "").trim(),
   };
+}
+
+export function initialCourse(stored?: Record<string, unknown> | null): { code: string; validityMonths: number; url: string } {
+  const raw = { ...(readMergedSettings("settings.yaml").education as Record<string, unknown> | undefined), ...stored };
+  const validityMonths = Number(raw.validityMonths ?? 12);
+  if (!Number.isInteger(validityMonths) || validityMonths < 1 || validityMonths > 120) throw new AppError("研修の有効月数は1から120です", 400, "settings");
+  return { code: String(raw.courseId ?? "").trim() || "ospo-basic", validityMonths, url: safeHttpUrl(String(raw.guideUrl ?? "").trim()) ?? "" };
 }
 
 export function prereviewFrom(raw: Partial<PrereviewSettings> | undefined): PrereviewSettings {
@@ -113,13 +117,6 @@ export function validateSettings(input: SettingsFile): void {
   }
   if (!Number.isInteger(input.fiscalYearStartMonth) || input.fiscalYearStartMonth < 1 || input.fiscalYearStartMonth > 12) {
     throw new AppError("年度の開始月は1から12です", 400, "settings");
-  }
-  if (!Number.isInteger(input.education.validityMonths) || input.education.validityMonths < 1 || input.education.validityMonths > 120) {
-    throw new AppError("研修の有効月数は1から120です", 400, "settings");
-  }
-  if (!input.education.courseId) throw new AppError("研修のコースIDが空です", 400, "settings");
-  if (input.education.guideUrl && !safeHttpUrl(input.education.guideUrl)) {
-    throw new AppError("案内URLは http または https だけです", 400, "settings");
   }
   if (!Number.isInteger(input.prereview.projectValidityMonths) || input.prereview.projectValidityMonths < 1 || input.prereview.projectValidityMonths > 120) {
     throw new AppError("プロジェクト審査の有効月数は1から120です", 400, "settings");

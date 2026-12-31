@@ -6,7 +6,7 @@ services:
     user: "0:0"
     volumes:
       - ./data:/data
-    command: ["sh", "-c", "mkdir -p /data/archives /data/litestream && chown -R 1000:1000 /data"]
+    command: ["sh", "-c", "mkdir -p /data/archives /data/litestream /data/training && chown -R 1000:1000 /data"]
     restart: "no"
 
   app:
@@ -69,6 +69,27 @@ services:
         condition: service_completed_successfully
       app:
         condition: service_started
+    restart: unless-stopped
+
+  # Copies the training files next to the database copy. Litestream copies only the database.
+  files:
+    image: rclone/rclone:1.71
+    entrypoint: ["/bin/sh", "/etc/litestream/files.sh"]
+    environment:
+      LITESTREAM_BUCKET: ${LITESTREAM_BUCKET:-}
+      LITESTREAM_PATH: ${LITESTREAM_PATH:-ospo}
+      LITESTREAM_ENDPOINT: ${LITESTREAM_ENDPOINT:-}
+      LITESTREAM_REGION: ${LITESTREAM_REGION:-us-east-1}
+      LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:-}
+      LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY:-}
+      LITESTREAM_FORCE_PATH_STYLE: ${LITESTREAM_FORCE_PATH_STYLE:-false}
+    volumes:
+      - ./data:/data
+      - ${OSPO_BACKUP_DIR:-./data/litestream}:/backup
+      - ./deploy/litestream:/etc/litestream:ro
+    depends_on:
+      data-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   caddy:

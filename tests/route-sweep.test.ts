@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { cpSync, existsSync, mkdirSync as mkdirSyncFs, writeFileSync } from "node:fs";
 import { once } from "node:events";
@@ -446,11 +447,11 @@ test("全ロールが同じ画面を使い、権限があるときだけ要素�
   const base = `http://127.0.0.1:${port}`;
   const databasePath = await prepareDatabase("roles");
   const { child, log } = startServer(port, databasePath, true);
-  const common: Record<string, string[]> = { qualifications: [], home: ["何をしたいですか？", "今すぐ対応が必要", "お知らせ"], training: ["受講できる研修", "受講の履歴"], list: ["<h1>申請一覧</h1>"], account: ["毎回申請せずに届け出だけで済むことがあります"] };
+  const common: Record<string, string[]> = { qualifications: [], home: ["何をしたいですか？", "今すぐ対応が必要", "お知らせ"], training: ["<h1>研修</h1>", "受講の履歴"], list: ["<h1>申請一覧</h1>"], account: ["毎回申請せずに届け出だけで済むことがあります"] };
   const added = {
     account: [],
     home: ["あなたの確認・承認待ち", "未対応の相談", "プロジェクトの注意"],
-    training: ["全員の受講状況"],
+    training: ["研修の管理", "全員の受講状況"],
     list: ['href="/applications?queue=review"'],
     qualifications: ["同意・付与待ち", "全員の資格"],
   };
@@ -497,6 +498,53 @@ test("全ロールが同じ画面を使い、権限があるときだけ要素�
     assert.deepEqual(await see("takahashi"), { account: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });
     assert.deepEqual(await see("sato", -1), { account: [], home, training, list, qualifications, approve: 409, record: 400 });
     assert.deepEqual(await see("yamada", -1), { account: [], home, training, list, qualifications, approve: 409, record: 400 });
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
+
+test("大きなファイルが壊れずに登録され、受講者が途中から読める", { timeout: 120_000 }, async (t) => {
+  if (!existsSync(".next/BUILD_ID")) {
+    t.skip("先に npm run build が必要です");
+    return;
+  }
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const { child, log } = startServer(port, await prepareDatabase("upload"), true);
+  try {
+    await waitForServer(child, base);
+    const login = async (user: string) => {
+      const jar: Jar = new Map();
+      assert.equal((await hit(base, jar, "/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: `${user}@example.com`, password: "demo" }) })).status, 200, log());
+      return jar;
+    };
+    const [ospo, applicant] = [await login("sato"), await login("tanaka")];
+    const send = async (jar: Jar, method: string, url: string, body: unknown) => hit(base, jar, url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const bytes = randomBytes(20 * 1024 * 1024 + 123);
+    bytes.write("ftyp", 4, "latin1");
+    const start = { name: "動画.mp4", size: bytes.length };
+    assert.equal((await send(new Map(), "POST", "/api/training/upload", start)).status, 401);
+    assert.equal((await send(applicant, "POST", "/api/training/upload", start)).status, 403);
+    const { id, chunk } = (await (await send(ospo, "POST", "/api/training/upload", start)).json()) as { id: string; chunk: number };
+    let file: { id: string } | null = null;
+    for (let offset = 0; offset < bytes.length; offset += chunk) {
+      const response = await hit(base, ospo, `/api/training/upload?id=${id}&offset=${offset}`, { method: "PUT", body: bytes.subarray(offset, offset + chunk) });
+      assert.equal(response.status, 200, log());
+      file = ((await response.json()) as { file: { id: string } | null }).file;
+    }
+    const course = { code: "VIDEO", kind: "content", required: false, validityMonths: 12, status: "published", title: "動画の研修", summary: "", url: "", body: "", files: [file!.id] };
+    const saved = await send(ospo, "POST", "/api/training/courses", course);
+    assert.equal(saved.status, 200, log());
+    const { id: courseId } = (await saved.json()) as { id: string };
+    const got = Buffer.from(await (await hit(base, applicant, `/api/training/files/${file!.id}`)).arrayBuffer());
+    assert.equal(got.equals(bytes), true);
+    const middle = await hit(base, applicant, `/api/training/files/${file!.id}`, { headers: { range: "bytes=9000000-9000099" } });
+    assert.equal(middle.status, 206);
+    assert.equal(Buffer.from(await middle.arrayBuffer()).equals(bytes.subarray(9000000, 9000100)), true);
+    assert.equal((await send(applicant, "PUT", `/api/training/courses/${courseId}`, { ...course, version: 1 })).status, 403);
+    assert.equal((await send(applicant, "POST", `/api/training/courses/${courseId}`, { action: "complete" })).status, 200);
+    assert.match(await (await hit(base, applicant, `/training/${courseId}`)).text(), /受講済み/);
+    assert.equal((await hit(base, applicant, `/training/${courseId}/edit`)).status === 200 && (await (await hit(base, applicant, `/training/${courseId}/edit`)).text()).includes("course-title"), false);
   } finally {
     child.kill("SIGTERM");
   }

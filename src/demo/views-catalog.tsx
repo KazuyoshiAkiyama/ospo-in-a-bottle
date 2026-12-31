@@ -12,7 +12,6 @@ import { InfoTip } from "@/components/info-tip";
 import { PersonName } from "@/components/person-name";
 import { TitledSection } from "@/components/titled-section";
 import { seesAllQualifications } from "@/src/shared/navigation";
-import { OwnTraining } from "@/components/own-training";
 import { PermissionList } from "@/components/permission-list";
 import { RoleTable } from "@/components/role-board";
 import { LicensesBoard, type NoticePackage } from "@/components/licenses-board";
@@ -340,63 +339,6 @@ export function QualificationDetailView({ id }: { id: string }) {
           </div>
         ) : null}
       </section>
-    </>
-  );
-}
-
-export function TrainingView() {
-  const { state, actor, locale, recordTraining } = useDemo();
-  const m = messages(locale);
-  const staff = actor.capabilities.has("training.manage");
-  const own = state.trainings.find((t) => t.userId === actor.id);
-
-  return (
-    <>
-      <div className="heading-row">
-        <h1>{m.pageTraining}</h1>
-        <InfoTip text={m.tipTraining} />
-      </div>
-      <OwnTraining
-        locale={locale}
-        courseId={state.settings.courseId}
-        guideUrl={state.settings.guideUrl}
-        status={trainingLabel(own?.state ?? "missing", locale)}
-        expiresOn={own?.expiresOn ?? null}
-        records={own?.completedOn && own.expiresOn ? [{ id: own.userId, courseId: state.settings.courseId, completedOn: own.completedOn, expiresOn: own.expiresOn }] : []}
-      />
-      {staff ? (
-        <section className="card" style={{ marginTop: 16 }}>
-          <h2>{m.trainingRoster}</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>{m.name}</th>
-                  <th>{m.trainingStatus}</th>
-                  <th>{m.due}</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.trainings.map((row) => (
-                  <tr key={row.userId}>
-                    <td data-label={m.name}>{row.name}</td>
-                    <td data-label={m.trainingStatus}>{trainingLabel(row.state, locale)}</td>
-                    <td data-label={m.due}>{row.expiresOn ?? m.dash}</td>
-                    <td>
-                      {row.state !== "satisfied" ? (
-                        <button type="button" className="btn primary" onClick={() => recordTraining(row.userId)}>
-                          {m.recordTraining}
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
     </>
   );
 }

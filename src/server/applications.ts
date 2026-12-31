@@ -108,7 +108,7 @@ export type ApplicationDetail = {
   renewedFrom: string | null;
   sourceTicketId: string | null;
   eventId: string | null;
-  training: { state: string; label: string; guideUrl: string };
+  training: { state: string; label: string; courseHref: string };
 };
 
 type Filters = {

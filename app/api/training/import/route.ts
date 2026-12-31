@@ -13,6 +13,6 @@ export async function POST(request: Request) {
     const file = form.get("file");
     if (!(file instanceof File)) throw new AppError("ファイルを選んでください", 400, "file_missing");
     const bytes = new Uint8Array(await file.arrayBuffer());
-    return json(await importTrainingCsv({ actor, bytes }));
+    return json(await importTrainingCsv({ actor, bytes, courseId: String(form.get("course") ?? "") }));
   });
 }

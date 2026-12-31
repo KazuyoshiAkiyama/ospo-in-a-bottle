@@ -80,9 +80,6 @@ export type EducationSettings = {
   requiredPublication: boolean;
   requiredRenewal: boolean;
   requiredQualification: boolean;
-  courseId: string;
-  validityMonths: number;
-  guideUrl: string;
 };
 
 export type PrereviewSettings = {

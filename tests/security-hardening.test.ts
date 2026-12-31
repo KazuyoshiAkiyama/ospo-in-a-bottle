@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { validateSettings, loadSettingsFile } from "../src/server/config";
-import { AppError } from "../src/server/errors";
 import { assertSameOrigin } from "../src/server/http";
 import { devLoginPassword } from "../src/server/passwords";
 import { safeHttpUrl } from "../src/shared/safe-url";
@@ -13,12 +11,6 @@ test("案内URLは http と https だけを許可する", () => {
   assert.equal(safeHttpUrl("http://example.com/guide"), "http://example.com/guide");
   assert.equal(safeHttpUrl("javascript:alert(1)"), null);
   assert.equal(safeHttpUrl("data:text/html,hi"), null);
-  const settings = loadSettingsFile();
-  assert.throws(
-    () => validateSettings({ ...settings, education: { ...settings.education, guideUrl: "javascript:alert(1)" } }),
-    (error: unknown) => error instanceof AppError && error.status === 400,
-  );
-  validateSettings({ ...settings, education: { ...settings.education, guideUrl: "https://example.com/ospo-basic" } });
 });
 
 test("デモ用パスワードは環境変数があるときだけ使う", () => {

@@ -255,7 +255,6 @@ test("高速ルートを切ると届け出を作れず、貢献申請を案内�
   await updateSettings({ ...settings, prereview: { ...settings.prereview, fastRouteEnabled: false } });
   const kept = await getSettings();
   assert.equal(kept.prereview.fastRouteEnabled, false);
-  assert.equal(kept.education.courseId, settings.education.courseId);
   const project = await openProject("queue-js", "https://example.com/queue-js", "preapproved");
   await grantTanaka();
   await assert.rejects(

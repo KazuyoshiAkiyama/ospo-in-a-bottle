@@ -427,6 +427,12 @@ h2 { font-size: var(--text-title-2); letter-spacing: var(--tracking-snug); line-
 .status-badge .icon { width: 16px; height: 16px; }
 .status-badge.satisfied { color: var(--ok); }
 .status-badge.missing, .status-badge.expired { color: var(--warn); }
+.course-status { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.course-status .chip { padding: 2px 8px; border: 0.5px solid var(--separator); border-radius: 999px; font-size: var(--text-footnote); color: var(--label-secondary); }
+.course-file video { display: block; width: 100%; max-height: 70vh; margin-top: 8px; border-radius: var(--radius-md); background: #000; }
+.course-session { padding: 12px 0; border-top: 0.5px solid var(--separator); }
+.attendees { list-style: none; margin: 0; padding: 0; }
+.attendees li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 0; border-bottom: 0.5px solid var(--separator); }
 .row-editor { display: inline-flex; gap: 6px; align-items: center; }
 .row-editor input { min-height: 36px; border: 0.5px solid var(--separator); border-radius: var(--radius-md); padding: 4px 8px; background: var(--elevated); color: var(--label); }
 .tip { position: relative; display: inline-flex; }

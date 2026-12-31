@@ -28,6 +28,7 @@ import {
 import { reviewsApplications } from "@/src/shared/navigation";
 import type { DemoApplication } from "./seed";
 import { appHref, canDecide, decisionsFor, demoQualified, inboxForActor, ticketHref, useDemo, visibleTo } from "./store";
+import { demoTrained } from "./training";
 import { DemoContentHome } from "./views-content";
 import { DemoCommunityHomeCard } from "./community-view";
 
@@ -49,7 +50,6 @@ export function DemoHome() {
   const alerts = actor.capabilities.has("insight.manage") ? state.projects.filter((p) => p.warnings.length > 0) : null;
   const qualification = state.qualifications.find((q) => q.userId === actor.id);
   const fastRoute = state.settings.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
-  const training = state.trainings.find((t) => t.userId === actor.id);
 
   return (
     <HomeView
@@ -61,7 +61,7 @@ export function DemoHome() {
       fastRoute={fastRoute}
       attention={attention}
       progress={progress}
-      trainingDue={training?.state !== "satisfied"}
+      trainingDue={!demoTrained(state, actor.id)}
       reviews={reviews}
       waitingQualifications={
         actor.capabilities.has("qualification.review.ospo")
@@ -440,8 +440,7 @@ export function ContributionNotesView() {
 
   const qualification = state.qualifications.find((q) => q.userId === actor.id);
   const qualified = qualification?.effectiveStatus === "qualified";
-  const training = state.trainings.find((t) => t.userId === actor.id);
-  const trained = training?.state === "satisfied";
+  const trained = demoTrained(state, actor.id);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
