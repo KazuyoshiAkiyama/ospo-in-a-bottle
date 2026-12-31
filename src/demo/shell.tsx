@@ -66,7 +66,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
           tagline={m.tagline}
           groups={groups}
           tabs={tabs}
-          viewingAs={m.viewingAs(actor.name, roleLabel(actor.role, locale))}
+          viewingAs={m.viewingAs(actor.name, actor.roles.map((role) => roleLabel(role, locale)).join(" "))}
           top={
             <>
               <span className="year-chip">{m.fiscalYear(2026)}</span>
