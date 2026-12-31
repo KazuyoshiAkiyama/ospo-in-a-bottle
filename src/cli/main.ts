@@ -33,7 +33,7 @@ async function run([command, ...args]: string[]): Promise<number> {
     case "init":
       return init(args);
     case "check":
-      readAllConfig();
+      if (readAllConfig().length > 0) return 1;
       console.log("the settings are correct");
       return 0;
     case "version":

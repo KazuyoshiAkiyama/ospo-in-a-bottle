@@ -40,7 +40,7 @@ The `init` command of the image writes a compose file, the settings that differ 
 
 The app does not start until you set a destination for the database copy. `docker compose logs data-init` shows the reason.
 
-To check the files after a change, run `docker compose run --rm --no-deps app check`. It reads the settings in the same way as the start, and lists every mistake.
+To check the files after a change, run `docker compose run --rm --no-deps app check`. It reads the settings in the same way as the start, and lists the mistakes with the file names. A setting that this version does not know, such as a misspelled name, also makes the check fail.
 
 ## Run from the repository
 
@@ -104,9 +104,9 @@ If you provide a page in only one language, the app shows it in the other langua
 
 ## Set the public name
 
-1. Set `OSPO_SITE` in `.env` to the public host name.
-2. Point the DNS A record for that name at this VM.
-3. Set `APP_BASE_URL` to the public URL, starting with `https://`.
+1. Point the DNS A record for the public host name at this VM.
+2. Set `APP_BASE_URL` in `.env` to the public URL, for example `https://ospo.example.com`. Do not add a slash or a path at the end.
+3. If you run the app from the repository, set `OSPO_SITE` to the public host name too. The files from `init` do not use it.
 
 When `APP_BASE_URL` starts with `https://`, the session cookie gets the Secure attribute. Links in notification emails also use this URL.
 
@@ -218,7 +218,7 @@ Authentication uses personal access tokens that each user creates. The user choo
 
 ## Litestream replication target
 
-By default, Litestream replicates to `./data/litestream`. This folder is on the same disk as the database, so a disk failure loses both. In production, set one of these in `.env`.
+Set one of these in `.env`. The files from `init` require it. If you run the app from the repository without a setting, Litestream replicates to `./data/litestream`. This folder is on the same disk as the database, so a disk failure loses both.
 
 - Object storage: set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`. For storage other than S3, also set `LITESTREAM_ENDPOINT`. For storage that needs path-style access, set `LITESTREAM_FORCE_PATH_STYLE=true`.
 - A folder on another disk: set `OSPO_BACKUP_DIR` to a folder where another disk or a NAS is mounted.
@@ -246,7 +246,7 @@ If you use `azure-blob`, prepare Azure first. The app does not create the contai
 
 ## Start
 
-Start production with this command.
+If you used `init`, run `docker compose up -d`. To run production from the repository, use this command.
 
 ```bash
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
@@ -260,7 +260,7 @@ For a local check, `docker compose up --build` is enough. To use the demo, run `
 
 After startup, check the following.
 
-1. Check that `https://<OSPO_SITE>/api/health` returns 200.
+1. Check that `<APP_BASE_URL>/api/health` returns 200.
 2. Check that the login screen opens.
 3. If you configured OIDC, check that the development name-picker login does not appear.
 4. Sign in as an administrator and check that account management appears on the settings screen.

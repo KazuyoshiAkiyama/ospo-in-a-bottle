@@ -40,7 +40,7 @@
 
 データベースの複製先を設定するまで、アプリは起動しません。理由は `docker compose logs data-init` で確認できます。
 
-ファイルを変えたら、`docker compose run --rm --no-deps app check` で確かめます。起動時と同じ方法で設定を読み、誤りをすべて表示します。
+ファイルを変えたら、`docker compose run --rm --no-deps app check` で確かめます。起動時と同じ方法で設定を読み、誤りをファイル名とともに表示します。綴りの誤りなど、この版にない設定がある場合も失敗します。
 
 ## リポジトリから動かす
 
@@ -104,9 +104,9 @@ accent:
 
 ## 公開名の設定
 
-1. `.env` の `OSPO_SITE` に公開ホスト名を書きます。
-2. DNS の A レコードをこの VM に向けます。
-3. `APP_BASE_URL` に `https://` で始まる公開 URL を書きます。
+1. 公開ホスト名の DNS の A レコードをこの VM に向けます。
+2. `.env` の `APP_BASE_URL` に、`https://ospo.example.com` のような公開 URL を書きます。末尾にスラッシュやパスを付けません。
+3. リポジトリから動かす場合は、`OSPO_SITE` にも公開ホスト名を書きます。`init` が出力したファイルでは使いません。
 
 `APP_BASE_URL` が `https://` のとき、セッション Cookie に Secure が付きます。メール本文のリンクにも、この URL を使います。
 
@@ -218,7 +218,7 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 
 ## Litestream の複製先
 
-初期値の複製先は `./data/litestream` です。データベースと同じディスクなので、ディスクが壊れると両方を失います。本番では、次のどちらかを `.env` に設定します。
+次のどちらかを `.env` に設定します。`init` が出力したファイルでは必須です。リポジトリから動かす場合、設定がなければ `./data/litestream` に複製します。データベースと同じディスクなので、ディスクが壊れると両方を失います。
 
 - オブジェクトストレージ: `LITESTREAM_BUCKET`、`LITESTREAM_ACCESS_KEY_ID`、`LITESTREAM_SECRET_ACCESS_KEY` を設定します。S3 以外では `LITESTREAM_ENDPOINT` も設定します。path-style が必要な保管先では `LITESTREAM_FORCE_PATH_STYLE=true` にします。
 - 別のディスクのフォルダー: `OSPO_BACKUP_DIR` に、別のディスクか NAS をマウントしたフォルダーを設定します。
@@ -246,7 +246,7 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 
 ## 起動
 
-本番は次のコマンドで起動します。
+`init` を使った場合は、`docker compose up -d` を実行します。リポジトリから動かす場合は、本番を次のコマンドで起動します。
 
 ```bash
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
@@ -260,7 +260,7 @@ docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 
 起動後に、次を確認します。
 
-1. `https://<OSPO_SITE>/api/health` が 200 を返すことを確認します。
+1. `<APP_BASE_URL>/api/health` が 200 を返すことを確認します。
 2. ログイン画面が開くことを確認します。
 3. OIDC を設定した場合は、開発用の名前ログインが表示されないことを確認します。
 4. 管理者で入り、設定画面にアカウント管理が表示されることを確認します。

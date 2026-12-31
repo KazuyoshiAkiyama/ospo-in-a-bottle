@@ -170,7 +170,7 @@ Users who have permission to view community reports get a notice about each new 
 
 Open the fiscal-year archive section on the settings screen. Select the fiscal year. Create the archive. Download the archive.
 
-The archive centers on Excel and Word files. It is a zip file that also contains CSV, JSON, and `manifest.json`. Creating an archive does not delete requests from the portal. The storage target is `adapters.archive` in `org/config/plugins.yaml`. The default on a single VM is `local-dir`.
+The archive centers on Excel and Word files. It is a zip file that also contains CSV, JSON, and `manifest.json`. Creating an archive does not delete requests from the portal. The archive holds the requests of the year even while the `requests` module is off, so that you can keep the records. The storage target is `adapters.archive` in `org/config/plugins.yaml`. The default on a single VM is `local-dir`.
 
 ## Operate the MCP server
 

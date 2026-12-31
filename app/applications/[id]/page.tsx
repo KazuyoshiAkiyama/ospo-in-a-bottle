@@ -16,6 +16,7 @@ import { getApplication, listInbox } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
+import { moduleEnabled } from "@/src/server/modules";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
 import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
@@ -90,7 +91,7 @@ export default async function ApplicationPage({
             {m.trainingStatus}: {trainingLabel(detail.training.state, locale)}
           </p>
         ) : null}
-        {detail.eventId ? (
+        {detail.eventId && moduleEnabled("events") ? (
           <p className="muted">
             {m.eventTarget}: <Link href={`/events/${detail.eventId}`}>{m.openEvent}</Link>
           </p>

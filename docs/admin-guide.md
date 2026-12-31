@@ -170,7 +170,7 @@ CFP 締切のお知らせは、既存のジョブ処理と通知の仕組みで�
 
 設定画面の年度の写しを開きます。対象の年度を選びます。写しを作ります。できた写しをダウンロードします。
 
-写しは Excel と Word を主にします。CSV、JSON、`manifest.json` を入れた zip です。写しを作っても、ポータルの申請は消えません。保管先は `org/config/plugins.yaml` の `adapters.archive` です。単一 VM の既定は `local-dir` です。
+写しは Excel と Word を主にします。CSV、JSON、`manifest.json` を入れた zip です。写しを作っても、ポータルの申請は消えません。`requests` モジュールが無効でも、記録を残せるように、その年度の申請を写しに入れます。保管先は `org/config/plugins.yaml` の `adapters.archive` です。単一 VM の既定は `local-dir` です。
 
 ## MCP サーバーの運用
 

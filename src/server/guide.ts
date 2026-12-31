@@ -7,7 +7,7 @@ import { LOCALES, type Locale } from "../shared/locale";
 import { GUIDE_FILE, orgDirectory } from "./config-files";
 import { moduleEnabled } from "./modules";
 
-const PAGE_MODULE: Record<string, ModuleId> = { requests: "requests" };
+const PAGE_MODULE: Record<string, ModuleId> = { requests: "requests", "event-requests": "events" };
 
 export type GuidePage = { slug: string; title: string; body: string; language: Locale };
 

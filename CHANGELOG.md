@@ -17,6 +17,7 @@ Each version lists what you must do before you update, and then what changed. Th
 6. If you use another OIDC provider, make sure that it sends `email_verified` as `true` in the ID token or from userinfo. Otherwise nobody can sign in, administrators included.
 7. In `plugins.yaml`, replace `features` with `modules`, and write `notifier` and `archive` under `adapters`. The switches `blog` and `library` are now `articles`, and `cfp` is now `events`. If you turned only one of them off, that choice is no longer available.
 8. Remove `OSPO_ADMIN_EMAILS`, `OSPO_ADMIN_SUBS`, and `CURSOR_APP_ID`. The app no longer reads them. To make someone an administrator, use the settings page.
+9. If `APP_BASE_URL` ends with a slash or a path, remove that part. The app does not start with it.
 
 ### Added
 

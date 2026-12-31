@@ -13,6 +13,7 @@ import { getEvent } from "@/src/server/events";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { listManagers } from "@/src/server/managers";
+import { requireModule } from "@/src/server/modules";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getSettings, policyFor } from "@/src/server/settings";
@@ -33,6 +34,7 @@ export default async function NewApplicationPage({
   const m = messages(locale);
   const { type, eventId } = await searchParams;
   if (type === "event_attendance" || type === "event_talk" || type === "sponsorship") {
+    requireModule("events");
     if (!eventId) redirect("/events");
     const event = await getEvent(actor, eventId);
     if (event.status !== "published") redirect(`/events/${event.id}`);

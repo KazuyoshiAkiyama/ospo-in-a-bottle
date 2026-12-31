@@ -27,7 +27,9 @@ const READERS: [string, () => unknown][] = [
   ["settings.yaml", loadSettingsFile],
   ["site.yaml", loadSite],
   ["auth.yaml", checkSignIn],
-  ["plugins.yaml", () => [getNotifier(), getArchiveTarget(), checkDependencies(loadModules())]],
+  ["plugins.yaml", getNotifier],
+  ["plugins.yaml", getArchiveTarget],
+  ["plugins.yaml", () => checkDependencies(loadModules())],
   ["roles.yaml", loadRolesFile],
   ["ticket-conversion.yaml", loadTicketConversion],
   ["qualification.yaml", loadQualificationCatalog],
@@ -42,8 +44,10 @@ const READERS: [string, () => unknown][] = [
 function checkSignIn(): void {
   const { provider, oidc } = loadAuthFile();
   if (provider !== "oidc") return;
-  if (!oidc.clientId) throw new Error("oidc.clientId is empty");
-  if (!URL.canParse(oidc.issuer)) throw new Error(`oidc.issuer must be a URL like https://idp.example.com: ${oidc.issuer}`);
+  const errors = [];
+  if (!oidc.clientId) errors.push("oidc.clientId is empty");
+  if (!URL.canParse(oidc.issuer)) errors.push(`oidc.issuer must be a URL like https://idp.example.com: ${oidc.issuer}`);
+  if (errors.length > 0) throw new Error(errors.join("\n"));
 }
 
 function checkTemplates(): void {
@@ -69,15 +73,25 @@ function checkWorkflows(): void {
   }
 }
 
-export function readAllConfig(): void {
+function baseUrlProblem(): string[] {
+  const value = process.env.APP_BASE_URL?.trim();
+  if (!value || (URL.canParse(value) && /^https?:$/.test(new URL(value).protocol) && new URL(value).origin === value.toLowerCase())) return [];
+  return [`APP_BASE_URL must be an address like https://ospo.example.com, without a slash or a path at the end: ${value}`];
+}
+
+/** Returns the warnings, and throws when the app cannot start. */
+export function readAllConfig(): string[] {
   const { errors, warnings } = orgProblems();
-  for (const warning of warnings) console.warn(warning);
+  errors.push(...baseUrlProblem());
   for (const [name, read] of READERS) {
     try {
       read();
     } catch (error) {
-      errors.push(`config/${name}: ${error instanceof Error ? error.message : String(error)}`);
+      const message = error instanceof Error ? error.message : String(error);
+      errors.push(...message.split("\n").map((line) => `config/${name}: ${line}`));
     }
   }
+  for (const warning of warnings) console.warn(warning);
   if (errors.length > 0) throw new Error([...new Set(errors)].join("\n"));
+  return warnings;
 }

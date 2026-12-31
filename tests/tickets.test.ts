@@ -5,7 +5,7 @@ import { beforeEach, test } from "node:test";
 import { getApplication, transitionApplication } from "../src/server/applications";
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
-import { assignTicket, convertTicket, createTicket, listTickets } from "../src/server/tickets";
+import { assignTicket, convertTicket, createTicket, listTickets, openTicketTargets } from "../src/server/tickets";
 import { DEMO_USERS } from "../src/server/users";
 import { actorOf, resetDb } from "./helpers";
 
@@ -135,3 +135,18 @@ async function openedTicket(): Promise<{ id: string }> {
   await assignTicket({ actor: actorOf("sato"), ticketId: created.id });
   return created;
 }
+
+test("イベントを切ると、問い合わせをイベントの申請へ変換できず、変換先にも出ない", async () => {
+  const ticket = await openedTicket();
+  process.env.OSPO_MODULES = "events=off";
+  try {
+    for (const targetWorkflow of ["event_attendance", "sponsorship"] as const) {
+      await assert.rejects(convertTicket({ actor: actorOf("sato"), ticketId: ticket.id, targetWorkflow }), { code: "not_found" });
+    }
+    assert.deepEqual(openTicketTargets(), ["contribution", "publication", "project_review", "contributor_qualification"]);
+    process.env.OSPO_MODULES = "events=off,requests=off";
+    assert.deepEqual(openTicketTargets(), []);
+  } finally {
+    delete process.env.OSPO_MODULES;
+  }
+});

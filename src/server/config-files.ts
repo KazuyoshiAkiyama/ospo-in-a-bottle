@@ -42,7 +42,7 @@ export function readMergedSettings(relative: string): Tree {
   return keepSettings(relative, () => {
     const defaults = readTree(defaultFile(relative));
     const file = orgFile(relative);
-    return file ? merge(defaults, readTree(file), "") : defaults;
+    return file ? merge(defaults, readTree(file)) : defaults;
   });
 }
 
@@ -67,14 +67,28 @@ function kindOf(value: unknown): string {
   return isTree(value) ? "tree" : typeof value;
 }
 
-function merge(defaults: Tree, changes: Tree, at: string): Tree {
-  const merged = { ...defaults };
-  for (const [key, value] of Object.entries(changes)) {
+function merge(defaults: Tree, changes: Tree): Tree {
+  const errors = wrongKinds(defaults, changes, "");
+  if (errors.length > 0) throw new Error(errors.join("\n"));
+  return merged(defaults, changes);
+}
+
+function merged(defaults: Tree, changes: Tree): Tree {
+  const values = Object.entries(changes).map(([key, value]) => {
     const base = defaults[key];
-    if (base !== undefined && base !== null && kindOf(base) !== kindOf(value)) throw new Error(`${at}${key} must be ${KINDS[kindOf(base)]}`);
-    merged[key] = isTree(base) && isTree(value) ? merge(base, value, `${at}${key}.`) : value;
-  }
-  return merged;
+    return [key, isTree(base) ? merged(base, isTree(value) ? value : {}) : value];
+  });
+  return { ...defaults, ...Object.fromEntries(values) };
+}
+
+function wrongKinds(defaults: Tree, changes: Tree, at: string): string[] {
+  return Object.entries(changes).flatMap(([key, value]) => {
+    const base = defaults[key];
+    // A section with only comments below it reads as null, and changes nothing.
+    if (base === undefined || base === null || (isTree(base) && value === null)) return [];
+    if (kindOf(base) !== kindOf(value)) return [`${at}${key} must be ${KINDS[kindOf(base)]}`];
+    return isTree(base) && isTree(value) ? wrongKinds(base, value, `${at}${key}.`) : [];
+  });
 }
 
 export const GUIDE_FILE = /^(?:\d+-)?([a-z0-9-]+)\.md$/;

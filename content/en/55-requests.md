@@ -14,7 +14,3 @@ You can apply for a [qualification](/qualifications). With a qualification, a no
 ## Your plan changed while the request was open
 
 You can edit a draft before you submit it. After you submit it, ask for it to be sent back, or tell the OSPO through an inquiry.
-
-## The event is not in the list
-
-A request to speak at or sponsor an event starts from the page of the event. If the event is not in the list, ask for it to be added through an inquiry.

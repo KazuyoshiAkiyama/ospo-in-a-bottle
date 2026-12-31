@@ -6,6 +6,7 @@ import { TicketForm } from "@/components/ticket-forms";
 import { can } from "@/src/server/authorize";
 import { loadInquiryCategories } from "@/src/server/config";
 import { getLocale } from "@/src/server/locale";
+import { moduleEnabled } from "@/src/server/modules";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { listTickets } from "@/src/server/tickets";
@@ -26,7 +27,7 @@ export default async function TicketsPage() {
     <>
       <div className="heading-row">
         <h1>{m.tickets}</h1>
-        <InfoTip text={m.ticketsLede} />
+        {moduleEnabled("requests") ? <InfoTip text={m.ticketsLede} /> : null}
       </div>
       {can(actor, "ticket.create") ? (
         <div style={{ marginTop: 16 }}>

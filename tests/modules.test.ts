@@ -112,7 +112,8 @@ test("init の2つのプリセットは、選んだモジュールだけを有�
   for (const [preset, on] of [["intake", ["community"]], ["requests", ["community", "requests"]]] as const) {
     const target = initialize(preset, "--preset", preset);
     const { modules } = parse(readFileSync(path.join(target, "org/config/plugins.yaml"), "utf8"));
-    assert.deepEqual(Object.keys(modules).filter((id) => modules[id]).sort(), [...on].sort());
+    const defaults: Record<string, boolean> = { ...ALL_MODULES, mcp: false };
+    assert.deepEqual(modules, Object.fromEntries(Object.entries(defaults).filter(([id, value]) => (on as readonly string[]).includes(id) !== value).map(([id, value]) => [id, !value])));
     assert.deepEqual(readdirSync(path.join(target, "org/config")).sort(), ["auth.yaml", "plugins.yaml", "site.yaml"]);
     const env = { OSPO_ORG_DIR: path.join(target, "org") };
     const unfinished = ospo(["check"], env);
@@ -124,12 +125,34 @@ test("init の2つのプリセットは、選んだモジュールだけを有�
   }
 });
 
+test("init で初期値と同じ組み合わせを選んでも、check を通る", () => {
+  const target = initialize("defaults", "--preset", "requests", "--with", "events,articles,amounts");
+  assert.equal(parse(readFileSync(path.join(target, "org/config/plugins.yaml"), "utf8")).modules, null);
+  writeFileSync(path.join(target, "org/config/auth.yaml"), "provider: dev\n");
+  const { status, stderr } = ospo(["check"], { OSPO_ORG_DIR: path.join(target, "org") });
+  assert.equal(status, 0, String(stderr));
+});
+
 test("check は、すべての誤りを一度に示す", () => {
   const target = initialize("errors", "--preset", "intake");
-  writeFileSync(path.join(target, "org/config/plugins.yaml"), "modules: { requests: false }\n");
-  const { status, stderr } = ospo(["check"], { OSPO_ORG_DIR: path.join(target, "org") });
+  const env = { OSPO_ORG_DIR: path.join(target, "org"), APP_BASE_URL: "https://ospo.example.com/" };
+  writeFileSync(path.join(target, "org/config/auth.yaml"), "provider: oidc\noidc: { issuer: idp }\n");
+  writeFileSync(path.join(target, "org/config/plugins.yaml"), "modules: { requests: false }\nadapters: { notifier: slack, archive: s3 }\n");
+  const { status, stderr } = ospo(["check"], env);
   assert.equal(status, 1);
-  assert.match(String(stderr), /auth\.yaml[^]*events needs requests/);
+  for (const expected of ["APP_BASE_URL must be", "clientId is empty", "issuer must be", "slack", "s3", "events needs requests"]) assert.ok(String(stderr).includes(expected), expected);
+  writeFileSync(path.join(target, "org/config/plugins.yaml"), 'modules: { requests: "yes", events: 1 }\n');
+  assert.match(String(ospo(["check"], env).stderr), /modules\.requests must be[^]*modules\.events must be/);
+});
+
+test("check は、綴りを誤ったモジュール名で失敗する", () => {
+  const target = initialize("spelling", "--preset", "intake");
+  writeFileSync(path.join(target, "org/config/auth.yaml"), "provider: dev\n");
+  writeFileSync(path.join(target, "org/config/plugins.yaml"), "modules: { comunity: false }\n");
+  const { status, stdout, stderr } = ospo(["check"], { OSPO_ORG_DIR: path.join(target, "org") });
+  assert.equal(status, 1);
+  assert.match(String(stderr), /modules\.comunity is not in the defaults/);
+  assert.equal(String(stdout), "");
 });
 
 test("モジュールを切っていても、デモのデータを入れられる", async () => {

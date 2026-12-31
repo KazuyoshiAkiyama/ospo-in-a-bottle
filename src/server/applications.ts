@@ -147,6 +147,7 @@ export async function planApplicationDraft(input: {
     if (!event || event.status !== "published") throw new AppError("登録済みのイベントだけ申請できます", 400, "validation");
     if (Number(event.fiscal_year) !== input.fiscalYear) throw new AppError("イベントの年度と申請の年度が違います", 400, "validation");
   }
+  if (input.type !== "contribution" && input.type !== "publication") requireModule("events");
   const applicant = input.applicant ?? input.actor;
   const onBehalf = applicant.id !== input.actor.id;
   if (onBehalf) {
@@ -156,7 +157,6 @@ export async function planApplicationDraft(input: {
   } else if (!canCreate(input.actor)) {
     throw new AppError("申請を作成する権限がありません", 403, "forbidden");
   } else if (input.type !== "contribution" && input.type !== "publication") {
-    requireModule("events");
     requireCapability(input.actor, "events.apply", "イベントの申請を作成する権限がありません");
   }
   if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");

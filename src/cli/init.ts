@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { manifests, type ModuleId } from "../../modules/manifests";
-import { checkDependencies } from "../server/modules";
+import { checkDependencies, loadModules } from "../server/modules";
 
 const PRESETS: Record<string, readonly ModuleId[]> = {
   intake: ["community"],
@@ -90,9 +90,11 @@ export function organizationFiles(args: string[], version: string | undefined): 
 }
 
 function modulesFile(on: ReadonlySet<string>): string {
+  const defaults = loadModules();
   const lines = manifests.map(({ id, label, dependsOn }) => {
     const needs = dependsOn.length > 0 ? `. Needs ${dependsOn.join(" and ")}.` : "";
-    return `  # ${label.en}${needs}\n  ${id}: ${on.has(id)}\n`;
+    const value = on.has(id) === defaults[id] ? `# ${id}: ${defaults[id]} is the default` : `${id}: ${on.has(id)}`;
+    return `  # ${label.en}${needs}\n  ${value}\n`;
   });
   return `# false removes the module from the menu, and stops its pages, API, and scheduled jobs. Its data and permissions stay.\nmodules:\n${lines.join("")}`;
 }
@@ -186,7 +188,7 @@ ${caddy ? "  caddy_site:\n  caddy_data:\n  caddy_config:\n" : ""}`;
 function environment(): string {
   return `# Copy this file to .env, and fill in the values. Never commit .env.
 
-# The address that employees open, for example https://ospo.example.com.
+# The address that employees open, for example https://ospo.example.com, without a slash at the end.
 APP_BASE_URL=
 
 # The first administrator. The app reads it only while it has no users.
@@ -196,7 +198,7 @@ OSPO_BOOTSTRAP_ADMIN_EMAIL=
 OIDC_CLIENT_SECRET=
 
 # Where Litestream copies the database. Set one of them.
-# A folder on another disk:
+# The absolute path of a folder on another disk:
 OSPO_BACKUP_DIR=
 # Or S3-compatible object storage:
 LITESTREAM_BUCKET=
@@ -271,6 +273,8 @@ docker compose run --rm --no-deps app check
 docker compose restart app
 \`\`\`
 
+After a change in \`.env\` or \`compose.yaml\`, run \`docker compose up -d\` instead of the restart.
+
 ## Update
 
 1. Read "Before you update" in the changelog of the new version.
@@ -279,5 +283,16 @@ docker compose restart app
 4. Run \`docker compose up -d --force-recreate\`.
 
 The app copies the database before an update changes it. \`docker compose run --rm --no-deps app restore\` lists the copies.
+
+## Restore
+
+Litestream copies every change of the database to the destination in \`.env\`. To put the last state back, stop the services, keep the damaged files, and restore:
+
+\`\`\`bash
+docker compose down
+mkdir -p data/damaged && mv data/ospo.sqlite* data/damaged/
+docker compose run --rm --no-deps litestream restore
+docker compose up -d
+\`\`\`
 `;
 }

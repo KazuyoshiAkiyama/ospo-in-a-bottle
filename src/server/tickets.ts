@@ -6,7 +6,7 @@ import { createDraftFromTicket, recordTicketConverted } from "./application-faca
 import { appendAudit } from "./audit";
 import { asIso, sql, withTransaction } from "./db";
 import { AppError } from "./errors";
-import { moduleEnabled, requireModule } from "./modules";
+import { loadModules, moduleEnabled, requireModule } from "./modules";
 import type { Actor } from "./types";
 import { actorOf } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
@@ -37,6 +37,12 @@ export const TICKET_TARGETS = [
   ["event_attendance", "イベント参加"],
   ["sponsorship", "スポンサー・展示"],
 ] as const;
+
+export function openTicketTargets(): (typeof TICKET_TARGETS)[number][0][] {
+  const { requests, events } = loadModules();
+  if (!requests) return [];
+  return TICKET_TARGETS.map(([id]) => id).filter((id) => events || (id !== "event_attendance" && id !== "sponsorship"));
+}
 
 export type TicketView = {
   id: string;
