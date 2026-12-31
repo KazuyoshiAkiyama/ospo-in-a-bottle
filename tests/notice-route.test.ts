@@ -360,6 +360,21 @@ test("通常の申請の差し戻しと、後から直したURLと、PRだけの
   }
 });
 
+test("括弧を含む別のリポジトリは、禁止にも保留にも巻き込まず、長い入力でも止まらない", async () => {
+  await project("https://example.com/banned", "prohibited");
+  const blocked = async (repositoryUrl: string) => (await previewRoute({ actor: tanaka(), type: "contribution", data: ready({ repositoryUrl }) })).blocked;
+  assert.ok(await blocked("https://example.com/banned"));
+  assert.equal(await blocked("https://example.com/banned(old)"), null);
+  assert.equal(await blocked("https://example.com/other (fork of https://example.com/banned )"), null);
+  const back = await submit(ready({ repositoryUrl: `${REPO}(old)` }));
+  await act("suzuki", back.id, "send_back");
+  assert.deepEqual(await lacking(ready()), []);
+  await sql("update application_versions set data = json_set(data, '$.repositoryUrl', $2) where application_id = $1", [back.id, "a ".repeat(500_000)]);
+  const start = performance.now();
+  await lacking(ready({ repositoryUrl: "a ".repeat(500_000) }));
+  assert.ok(performance.now() - start < 2000);
+});
+
 test("版を増やさないワークフローでも見つけ、締まった年度の差し戻しは数えない", async () => {
   const back = await submit();
   await sql("update applications set workflow_snapshot = replace(workflow_snapshot, '\"newVersion\":true', '\"newVersion\":false') where id = $1", [back.id]);

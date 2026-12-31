@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { coversUrl, judge, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
+import { coversUrl, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
 import type { DemoApplication, DemoState } from "./seed";
 import { appHref } from "./store";
 import { demoTrained } from "./training";
@@ -20,7 +20,7 @@ function openSendBack(state: DemoState, app: { id?: string; applicantId: string 
       item.type === "contribution" &&
       ["returned", "manager_review", "ospo_review", "legal_review"].includes(item.status) &&
       item.history.some((entry) => entry.action === "send_back") &&
-      [...(item.sentBackUrls ?? []), ...repositoryUrls(item)].some((sent) => reachesUrl(url, sent)),
+      mentionsUrl(url, [...(item.sentBackUrls ?? []), ...repositoryUrls(item)]),
   );
   return open ? appHref(open.id) : null;
 }

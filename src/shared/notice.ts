@@ -78,14 +78,28 @@ function decodedPart(part: string): string {
   }
 }
 
-export function coversUrl(repository: string, url: string): boolean {
-  const [base, target] = [repositoryKey(repository), repositoryKey(url)];
+function covers(base: string, url: string): boolean {
+  const target = repositoryKey(url);
   return base !== "" && (target === base || target.startsWith(`${base}/`));
 }
 
-/** Wider than coversUrl: added text must not hide a prohibited project or a request that was sent back. */
+export function coversUrl(repository: string, url: string): boolean {
+  return covers(repositoryKey(repository), url);
+}
+
+/** Wider than coversUrl: added query text must not hide a prohibited project. */
 export function reachesUrl(repository: string, url: string): boolean {
-  return [url, ...url.split(/[\s()（）、。]+/)].some((part) => coversUrl(repository, part) || coversUrl(repository, part.replace(/[?#].*$/s, "")));
+  return coversUrl(repository, url) || coversUrl(repository, url.replace(/[?#].*$/s, ""));
+}
+
+/** For addresses that people typed with other words. The length limit bounds the work, because drafts have none. */
+export function mentionsUrl(repository: string, texts: unknown[]): boolean {
+  const base = repositoryKey(repository);
+  return texts.some((raw) => {
+    if (typeof raw !== "string") return false;
+    const text = raw.slice(0, 1000);
+    return [text, ...text.split(/[\s（）、。]+/)].some((part) => covers(base, part) || covers(base, part.replace(/[?#].*$/s, "")));
+  });
 }
 
 const TEXT = {

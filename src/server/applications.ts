@@ -654,7 +654,7 @@ async function transitionInTx(
     fromStatus: row.status,
     toStatus: transition.to,
     comment,
-    payload: { version: nextVersion, selfApproval: duty, ...(input.action === "send_back" && row.type === "contribution" ? { addresses: [data.repositoryUrl, data.pullRequestUrl].filter(Boolean).join(" ") } : {}), ...(judgment?.offered ? { notice: { ...judgment, spotCheck: nextPolicy.spotCheck ?? false } } : {}) },
+    payload: { version: nextVersion, selfApproval: duty, ...(input.action === "send_back" && row.type === "contribution" ? { addresses: [data.repositoryUrl, data.pullRequestUrl].filter((url) => typeof url === "string") } : {}), ...(judgment?.offered ? { notice: { ...judgment, spotCheck: nextPolicy.spotCheck ?? false } } : {}) },
   });
   return {
     status: transition.to as AppStatus,
