@@ -79,7 +79,8 @@ export function ApplicationEditor({
       router.refresh();
       return;
     }
-    router.refresh();
+    // Next.js 15.5 sometimes fetches a refresh and does not show it.
+    window.location.reload();
   }
 
   return (

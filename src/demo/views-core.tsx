@@ -202,6 +202,7 @@ export function ApplicationsView() {
           </div>
         ) : null}
       </section>
+      {visibleTo(actor, state).notes.length > 0 ? <p><Link href="/contribution-notes">{noticeText(locale).earlier}</Link></p> : null}
     </>
   );
 }

@@ -7,8 +7,7 @@ export type ProjectMatch = "ok" | "no_url" | "not_listed" | "rereview" | "not_re
 export type NoticeFacts = {
   permitted: boolean;
   project: ProjectMatch;
-  /** What the reviewed scope of the project is, as its reviewer wrote it. */
-  scope: string;
+  reviewedScope: string;
   withinScope: boolean;
   qualified: boolean;
   training: { completed: boolean; href: string } | null;
@@ -37,7 +36,7 @@ export type RoutePreview = {
 export function judge(facts: NoticeFacts): NoticeJudgment {
   const conditions: NoticeCondition[] = [
     { key: "project", ok: facts.project === "ok", match: facts.project, href: "/projects" },
-    { key: "scope", ok: facts.withinScope, scope: facts.scope },
+    { key: "scope", ok: facts.withinScope, scope: facts.reviewedScope },
     { key: "qualification", ok: facts.qualified, href: "/account" },
     ...(facts.training ? [{ key: "training" as const, ok: facts.training.completed, href: facts.training.href }] : []),
     { key: "cla", ok: facts.cla },
@@ -47,25 +46,36 @@ export function judge(facts: NoticeFacts): NoticeJudgment {
   return { offered: true, allowed: conditions.every((item) => item.ok), sentBack: false, conditions };
 }
 
-/** One spelling for the addresses that a browser, git, or a pull request gives for the same repository. */
+/** One spelling for the addresses that a browser, git, or a pull request gives for the same repository. Empty when the address names none. */
 export function repositoryKey(raw: string): string {
-  const path = raw
+  const spelled = raw
     .trim()
-    .toLowerCase()
-    .replace(/^(?:ssh:\/\/)?git@([^:/]+)[:/]/, "$1/")
-    .replace(/^[a-z+]+:\/\//, "")
-    .replace(/^[^/@]*@/, "")
-    .replace(/^www\./, "")
-    .replace(/[?#].*$/, "")
-    .replace(/\/-\/.*$/, "");
-  const parts = path.split("/").filter(Boolean);
-  const whole = /^(github\.com|codeberg\.org|bitbucket\.org)$/.test(parts[0] ?? "") ? parts.slice(0, 3) : parts;
-  return whole.join("/").replace(/\.git$/, "");
+    .replace(/^(?:ssh:\/\/)?git@([^:/]+)(?::\d+(?=\/))?[:/]+/i, "https://$1/")
+    .replace(/^git(?:\+https?)?:\/\//i, "https://");
+  let url: URL;
+  let parts: string[];
+  try {
+    url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(spelled) ? spelled : `https://${spelled}`);
+    parts = url.pathname.split("/").filter(Boolean).map((part) => decodeURIComponent(part).toLowerCase());
+  } catch {
+    return "";
+  }
+  if (!/^https?:$/.test(url.protocol) || parts.some((part) => /^\.*$|[/\\\s]/.test(part))) return "";
+  const host = url.host.replace(/\.(?=:|$)/, "").replace(/^www\./, "").replace(/:(?:80|443)$/, "");
+  const names = (parts.includes("-") ? parts.slice(0, parts.indexOf("-")) : parts).map((part) => part.replace(/\.git$/, ""));
+  if (/^(github\.com|codeberg\.org|bitbucket\.org)$/.test(host)) return [host, ...names.slice(0, 2)].join("/");
+  const inQuery = url.search + (/^#[!/]/.test(url.hash) ? url.hash : "");
+  return [host, ...names].join("/") + inQuery;
 }
 
 export function coversUrl(repository: string, url: string): boolean {
   const [base, target] = [repositoryKey(repository), repositoryKey(url)];
   return base !== "" && (target === base || target.startsWith(`${base}/`));
+}
+
+/** Wider than coversUrl: added query text must not hide a prohibited project. */
+export function reachesUrl(repository: string, url: string): boolean {
+  return coversUrl(repository, url) || coversUrl(repository, url.replace(/[?#].*$/s, ""));
 }
 
 const TEXT = {
@@ -102,7 +112,7 @@ const TEXT = {
     allowed: "承認は要りません。申請すると、届け出としてすぐに成立します。",
     needed: "承認が必要です。",
     canSimplify: "次の条件がすべてそろうと、承認なしで成立します。いまのままでも申請できます。",
-    sentBack: "差し戻された申請、または OSPO が通常の申請に切り替えた申請です。条件がそろっても承認へ進みます。",
+    sentBack: "差し戻された申請、OSPO が通常の申請に切り替えた申請、またはその更新です。条件がそろっても承認へ進みます。",
     blocked: "いまは申請できません。",
     takeTraining: "研修を受ける",
     checking: "確かめています…",
@@ -151,7 +161,7 @@ const TEXT = {
     allowed: "No approval is needed. When you submit, the request is complete at once as a notice.",
     needed: "Approval is needed.",
     canSimplify: "The request completes without approval when all of these conditions are met. You can also submit it as it is.",
-    sentBack: "This request was sent back, or the OSPO changed it to a full request. It goes to approval even when the conditions are met.",
+    sentBack: "This request was sent back, the OSPO changed it to a full request, or it renews such a request. It goes to approval even when the conditions are met.",
     blocked: "You cannot submit this request now.",
     takeTraining: "Take the training",
     checking: "Checking…",

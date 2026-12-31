@@ -29,8 +29,7 @@ function isEventType(type: AppType): boolean {
   return type !== "contribution" && type !== "publication";
 }
 
-/** Keeps what the person typed under the same field names, and fills the rest of the form. */
-function fitValues(ui: FormView, values: Values): Values {
+function keepMatchingValues(ui: FormView, values: Values): Values {
   const fitted = defaultValues(ui);
   for (const key of ui.order) {
     const options = ui.fields[key]?.options;
@@ -84,7 +83,7 @@ export function NewApplicationForm({
   const { ui, managerRequired } = kinds.find((kind) => kind.type === type) ?? kinds[0];
   const forEvent = isEventType(type);
   const event = forEvent ? events.find((item) => item.id === eventId) : undefined;
-  const values = fitValues(ui, typed);
+  const values = keepMatchingValues(ui, typed);
   const data = toPayload(ui, values);
   const check = useRoutePreview(JSON.stringify({ type, data }), loadPreview);
   const asksManager = managerRequired && !check.preview?.judgment.allowed;
@@ -133,7 +132,9 @@ export function NewApplicationForm({
               disabled={pending}
               onChange={(change) => {
                 setEventId(change.target.value);
-                setTyped((current) => ({ ...current, ...eventValues(events.find((item) => item.id === change.target.value)) }));
+                const filled = eventValues(events.find((item) => item.id === eventId));
+                const next = eventValues(events.find((item) => item.id === change.target.value));
+                setTyped((current) => ({ ...current, ...Object.fromEntries(Object.entries(next).filter(([key]) => !current[key] || current[key] === filled[key])) }));
               }}
             >
               <option value="">{t.chooseEvent}</option>

@@ -1,10 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { beforeEach, test } from "node:test";
-import { createApplication, getApplication, listApplications, listInbox, previewRoute, transitionApplication } from "../src/server/applications";
+import { createApplication, getApplication, listApplications, listInbox, previewRoute, renewApplication, transitionApplication } from "../src/server/applications";
 import { verifyAuditChain } from "../src/server/audit";
 import { loadForm, loadWorkflow } from "../src/server/config";
+import { readAllConfig } from "../src/server/config-check";
+import { loadExportRecords } from "../src/server/export";
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
 import { noticeGaps } from "../src/server/notice-route";
@@ -13,7 +18,7 @@ import { getSettings, updateSettings } from "../src/server/settings";
 import { tokyoToday } from "../src/server/training";
 import { DEMO_USERS } from "../src/server/users";
 import { findTransition, routeSummary } from "../src/server/workflow";
-import { coversUrl, repositoryKey } from "../src/shared/notice";
+import { coversUrl, reachesUrl, repositoryKey } from "../src/shared/notice";
 import type { Actor, Policy } from "../src/server/types";
 import { actorOf, contribution, fiscalYearNow, resetDb } from "./helpers";
 
@@ -159,7 +164,7 @@ test("以前の定義で作った下書きは、これまでの承認へ進む",
   assert.equal((await previewRoute({ actor: tanaka(), applicationId: id, data: ready() })).judgment.offered, false);
   await transitionApplication({ actor: tanaka(), applicationId: id, action: "submit", lockVersion: 1 });
   assert.equal((await getApplication(tanaka(), id)).status, "manager_review");
-  assert.deepEqual(noticeGaps(old, loadForm(workflow.form)), ["a transition with guard: noticeAllowed"]);
+  assert.deepEqual(noticeGaps(old, loadForm(workflow.form)), ["a transition with guard: noticeAllowed", "a transition with guard: noticeFiled"]);
   assert.deepEqual(noticeGaps(workflow, loadForm(workflow.form)), []);
 });
 
@@ -224,4 +229,84 @@ test("抜き取り確認の割合が1なら、一覧と通知に印が付く", a
   const done = await submit();
   assert.equal(done.notice?.spotCheck, true);
   assert.equal((await sql("select 1 from notifications where title = '届け出が成立しました（抜き取り確認の対象）' and capability = 'note.manage'")).length, 1);
+});
+
+const OTHERS = [
+  "https://github.com/acme/lib/../../evil/repo",
+  "https://github.com/acme/lib/%2e%2e/%2e%2e/evil/repo",
+  "https://github.com/acme%2flib",
+  "https://evil.example#@github.com/acme/lib",
+  "https://evil.example?@github.com/acme/lib",
+  "https://evil.example\\@github.com/acme/lib",
+  "javascript://github.com/acme/lib",
+  "https://github.com:8443/acme/lib",
+  "https://github.com.evil.example/acme/lib",
+  "https://github.com/acme/%zz",
+];
+
+test("別のリポジトリを開くURLは、承認済みのリポジトリとして扱わない", async () => {
+  const approved = "https://github.com/acme/lib";
+  await project(approved, "preapproved");
+  assert.deepEqual(await lacking(ready({ repositoryUrl: approved })), []);
+  for (const url of OTHERS) {
+    assert.deepEqual(await lacking(ready({ repositoryUrl: url })), ["project"], url);
+    assert.deepEqual(await lacking(ready({ repositoryUrl: approved, pullRequestUrl: url })), ["project"], url);
+    assert.notEqual((await submit(ready({ repositoryUrl: url }))).status, "completed", url);
+  }
+  await project("https://git.example.org/?p=public.git", "preapproved");
+  assert.deepEqual(await lacking(ready({ repositoryUrl: "https://git.example.org/?p=public.git" })), []);
+  assert.deepEqual(await lacking(ready({ repositoryUrl: "https://git.example.org/?p=secret.git" })), ["project"]);
+});
+
+test("禁止したリポジトリは、どの書き方でも見つける", () => {
+  for (const url of ["https://github.com:443/bad/repo", "http://github.com:443/bad/repo", "https://github.com./bad/repo", "github.com/bad/%72epo", "https://github.com/x/../bad/repo", "https://user@github.com/bad/repo", "git://github.com/bad/repo.git", "ssh://git@github.com:22/bad/repo"]) {
+    assert.equal(reachesUrl("https://github.com/bad/repo", url), true, url);
+  }
+  assert.equal(coversUrl("https://gitlab.com/grp/app", "https://gitlab.com/grp/app.git/tree"), true);
+  assert.equal(reachesUrl("https://gitlab.com/grp/app", "https://gitlab.com/grp/app?x=1"), true);
+  assert.equal(coversUrl("not a url", "not a url"), false);
+});
+
+test("条件付き承認のプロジェクトも成立する", async () => {
+  await project("https://example.com/conditional", "conditional");
+  assert.equal((await submit(ready({ repositoryUrl: "https://example.com/conditional" }))).status, "completed");
+});
+
+test("差し戻された届け出を更新しても、すぐには成立しない", async () => {
+  const done = await submit();
+  const copy = await renewApplication({ actor: tanaka(), applicationId: done.id });
+  assert.equal((await previewRoute({ actor: tanaka(), applicationId: copy.id, data: ready() })).judgment.allowed, true);
+  await transitionApplication({ actor: actorOf("sato"), applicationId: done.id, action: "send_back", comment: "範囲外", lockVersion: done.lockVersion });
+  assert.equal((await previewRoute({ actor: tanaka(), applicationId: copy.id, data: ready() })).judgment.sentBack, true);
+  const draft = await getApplication(tanaka(), copy.id);
+  await transitionApplication({ actor: tanaka(), applicationId: copy.id, action: "submit", lockVersion: draft.lockVersion });
+  assert.equal((await getApplication(tanaka(), copy.id)).status, "manager_review");
+});
+
+test("見られないプロジェクトの状態と条件は、判定結果に出さない", async () => {
+  const { id } = await registerProject({ actor: actorOf("sato"), name: "hidden", repoUrl: "https://example.com/hidden" });
+  await sql("update projects set conditions = '非公開の条件' where id = $1", [id]);
+  const shown = async (actor: Actor) => (await previewRoute({ actor, type: "contribution", data: ready({ repositoryUrl: "https://example.com/hidden" }) })).judgment.conditions;
+  const mine = await shown(tanaka());
+  assert.equal(mine.find((item) => item.key === "project")?.match, "not_listed");
+  assert.equal(JSON.stringify(mine).includes("非公開の条件"), false);
+  assert.equal((await shown(actorOf("sato"))).find((item) => item.key === "project")?.match, "not_reviewed");
+});
+
+test("届け出の絞り込みは、書き出しにも効く", async () => {
+  const done = await submit();
+  await createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), submit: false, data: ready() });
+  assert.deepEqual((await loadExportRecords({ status: "notice" })).map((item) => item.id), [done.id]);
+});
+
+test("組織のワークフローに届け出の遷移が足りないと、判定せずに警告する", (t) => {
+  const workflow = loadWorkflow("contribution");
+  const without = { ...workflow, transitions: workflow.transitions.filter((item) => item.guard !== "noticeFiled") };
+  assert.deepEqual(noticeGaps(without, loadForm(workflow.form)), ["a transition with guard: noticeFiled"]);
+  const org = mkdtempSync(path.join(tmpdir(), "ospo-org-"));
+  mkdirSync(path.join(org, "config/workflows"), { recursive: true });
+  writeFileSync(path.join(org, "config/workflows/contribution.yaml"), JSON.stringify(without));
+  process.env.OSPO_ORG_DIR = org;
+  t.after(() => delete process.env.OSPO_ORG_DIR);
+  assert.match(readAllConfig().join("\n"), /guard: noticeFiled/);
 });

@@ -342,7 +342,7 @@ function noteView(row: NoteRow): NoteView {
 
 const PROJECT_COLUMNS = `id, name, repo_url, tier, conditions, prohibition_reason, status, expires_at, rereview_reason, decided_at, requested_by`;
 
-function canSeeProject(actor: Actor, row: { status: string; requested_by: string | null }, effectiveStatus: string): boolean {
+export function canSeeProject(actor: Actor, row: { status: string; requested_by: string | null }, effectiveStatus: string): boolean {
   if (can(actor, "project.manage")) return true;
   if (can(actor, "insight.manage")) return row.status !== "excluded";
   if (!can(actor, "project.read")) return false;

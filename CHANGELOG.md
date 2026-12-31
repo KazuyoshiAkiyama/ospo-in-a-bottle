@@ -23,7 +23,7 @@ The first version with a published image. These steps are for installations that
 10. If you wrote your own compose file, add the `files` service from `docker-compose.yml`. Without it, the documents and videos of training courses are not backed up.
 11. The training course in your settings becomes the first required course. People can now report completion themselves, and it counts at once. To check the records, open **Everyone's training**. In API calls, `education.courseId`, `education.validityMonths`, and `education.guideUrl` no longer change anything.
 12. If you have your own `workflows/contribution.yaml` or `forms/contribution.json`, add the two transitions with `guard: noticeAllowed` and `guard: noticeFiled`, and the form field `withinScope`, from the files in `config/`. Without them, every contribution request needs approval. `ospo check` and the log show a warning.
-13. Remove calls to `POST /api/contribution-notes`. Contributions now go through `POST /api/applications`. The notices that you already have stay readable.
+13. Remove calls to `POST /api/contribution-notes`. Contributions now go through `POST /api/applications`. The notices that you already have stay readable. The new requests have no separate contribution date, and the app no longer emits the `ContributionNoteSubmitted` event.
 
 ### Added
 

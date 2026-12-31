@@ -593,7 +593,7 @@ async function transitionInTx(
   const data = await versionData(tx, row.id, Number(row.current_version));
   const { assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
   const judgment = input.action === "submit"
-    ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, workflow, form, policy: stored, data, settings: input.settings })
+    ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, renewedFrom: row.renewed_from, workflow, form, policy: stored, data, settings: input.settings })
     : null;
   const policy: Policy = judgment?.allowed ? { ...stored, notice: "allowed" } : stored;
   const transition = findTransition(workflow, row.status, input.action, policy);
@@ -733,7 +733,7 @@ function canDecide(actor: Actor, row: AppRow): boolean {
   );
 }
 
-const FILED = "json_extract(a.policy, '$.notice') = 'filed'";
+export const FILED = "json_extract(a.policy, '$.notice') = 'filed'";
 
 function scopeClause(actor: Actor, params: unknown[]): string {
   if (can(actor, "application.read.all")) return "true";

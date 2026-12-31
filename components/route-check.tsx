@@ -19,14 +19,13 @@ const fetchPreview: LoadPreview = async (body, signal) => {
   return (await response.json()) as RoutePreview;
 };
 
-/** `request` is the JSON body for the preview, so that the check runs again only when its text changes. */
-export function useRoutePreview(request: string, load = fetchPreview): RouteCheckState {
+export function useRoutePreview(requestJson: string, load = fetchPreview): RouteCheckState {
   const [state, setState] = useState<RouteCheckState>({ preview: null, failed: false });
   useEffect(() => {
     const control = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const preview = await load(request, control.signal);
+        const preview = await load(requestJson, control.signal);
         if (!control.signal.aborted) setState({ preview, failed: false });
       } catch {
         if (!control.signal.aborted) setState({ preview: null, failed: true });
@@ -36,7 +35,7 @@ export function useRoutePreview(request: string, load = fetchPreview): RouteChec
       clearTimeout(timer);
       control.abort();
     };
-  }, [request, load]);
+  }, [requestJson, load]);
   return state;
 }
 
@@ -59,7 +58,7 @@ export function NoticeConditions({ conditions, locale }: { conditions: NoticeCon
   );
 }
 
-/** The result alone, kept in view on narrow screens. RouteCheck below the fields announces it to screen readers. */
+/** Hidden from screen readers because RouteCheck announces the result. */
 export function RouteLine({ preview, locale }: RouteCheckState & { locale: Locale }) {
   const t = noticeText(locale);
   if (!preview) return null;

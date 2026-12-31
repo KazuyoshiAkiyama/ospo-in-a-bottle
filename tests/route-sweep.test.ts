@@ -470,6 +470,7 @@ test("全ロールが同じ画面を使い、権限があるときだけ要素�
     qualify.run("q-consent", idOf("yamada"), "manager_consent", idOf("suzuki"), null);
     qualify.run("q-grant", idOf("takahashi"), "ospo_review", idOf("suzuki"), null);
     db.prepare("insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note) values ('t-other', ?, 'TANAKA-ONLY', '2026-04-01', '2099-01-01', ?, '')").run(idOf("tanaka"), idOf("sato"));
+    const event = db.prepare("select id, fiscal_year from events limit 1").get() as { id: string; fiscal_year: number };
     const waiting = db.prepare("select id, lock_version from applications where status = 'ospo_review'").get() as { id: string; lock_version: number };
     db.close();
     const see = async (user: string, lockVersion = waiting.lock_version) => {
@@ -495,6 +496,11 @@ test("全ロールが同じ画面を使い、権限があるときだけ要素�
       const record = await post(jar, "/api/training", { userIds: [], completedOn: "2026-04-01" });
       return { ...shown, approve: approve.status, record: record.status };
     };
+    const jar: Jar = new Map();
+    await post(jar, "/api/auth/login", { email: "takahashi@example.com", password: "demo" });
+    const attend = (submit: boolean) => post(jar, "/api/applications", { type: "event_attendance", fiscalYear: event.fiscal_year, eventId: event.id, submit, data: {} });
+    assert.deepEqual([(await attend(false)).status, (await attend(true)).status], [200, 409]);
+    assert.equal((await post(jar, "/api/applications/preview", { type: ["contribution"], data: {} })).status, 400);
     const { account: [], request: [], home, training, list, qualifications } = added;
     assert.deepEqual(await see("tanaka"), { account: [], request: [], home: [], training: [], list: [], qualifications: [], approve: 403, record: 403 });
     assert.deepEqual(await see("suzuki"), { account: [], request: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });

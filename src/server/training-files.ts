@@ -95,7 +95,7 @@ async function finish(actor: Actor, id: string, upload: { name: string; size: nu
     await tx.query("insert into training_files (id, name, media_type, size, sha256, uploaded_by) values ($1, $2, $3, $4, $5, $6)", [id, upload.name, mediaType, upload.size, sha256, actor.id]);
     await tx.query("delete from training_uploads where id = $1", [id]);
     await appendAudit(tx, { entityType: "training_file", entityId: id, actorUserId: actor.id, action: "training_file_add", payload: { name: upload.name, size: upload.size, sha256 } });
-    // A second copy would change the time of the stored file, and the backup refuses files that changed.
+    // rclone --immutable refuses a stored file whose time changed.
     if (existsSync(stored) && statSync(stored).size === upload.size) rmSync(incoming(id));
     else await rename(incoming(id), stored);
   });

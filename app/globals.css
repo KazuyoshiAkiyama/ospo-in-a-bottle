@@ -1074,6 +1074,9 @@ button.cm-tag[aria-pressed="true"] { box-shadow: none; }
 .conditions { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
 .conditions li { display: flex; gap: 8px; align-items: flex-start; }
 .conditions p { margin: 2px 0; }
+@media (max-width: 1099px) {
+  html:has(.route-line) { scroll-padding-bottom: 160px; }
+}
 @media (max-width: 720px) {
   .route-line { bottom: 84px; }
 }

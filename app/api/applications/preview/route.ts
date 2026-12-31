@@ -10,6 +10,6 @@ export const runtime = "nodejs";
 export async function POST(request: Request) {
   return withActor(request, async (actor) => {
     const body = ((await request.json().catch(() => null)) ?? {}) as { applicationId?: string; type?: AppType; data?: unknown };
-    return json(await previewRoute({ actor, applicationId: body.applicationId, type: body.type, data: body.data }));
+    return json(await previewRoute({ actor, applicationId: body.applicationId, type: typeof body.type === "string" ? body.type : undefined, data: body.data }));
   });
 }

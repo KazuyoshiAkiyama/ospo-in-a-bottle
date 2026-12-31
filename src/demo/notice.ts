@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { coversUrl, judge, NOT_OFFERED, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
+import { coversUrl, judge, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
 import type { DemoApplication, DemoState } from "./seed";
 import { demoTrained } from "./training";
 
@@ -12,11 +12,11 @@ export function demoPolicy(state: DemoState, type: DemoApplication["type"]): Dem
   return { managerRequired: state.settings.managerApproval, legalRequired: type === "publication" && state.settings.legalPublication, ...(event ? { closesByReport: true } : {}) };
 }
 
-function matchProject(state: DemoState, url: string, pullRequest: string): { project: ProjectMatch; scope: string } {
-  if (!url) return { project: "no_url", scope: "" };
+function matchProject(state: DemoState, url: string, pullRequest: string): { project: ProjectMatch; reviewedScope: string } {
+  if (!repositoryKey(url)) return { project: "no_url", reviewedScope: "" };
   const found = state.projects.find((item) => repositoryKey(item.repoUrl) === repositoryKey(url));
-  if (!found) return { project: "not_listed", scope: "" };
-  const at = (project: ProjectMatch) => ({ project, scope: found.conditions });
+  if (!found) return { project: "not_listed", reviewedScope: "" };
+  const at = (project: ProjectMatch) => ({ project, reviewedScope: found.conditions });
   if (found.effectiveStatus === "rereview") return at("rereview");
   if (found.effectiveStatus !== "approved") return at("not_reviewed");
   if (found.tier !== "preapproved" && found.tier !== "conditional") return at("individual");
@@ -40,7 +40,7 @@ export function demoJudgment(state: DemoState, actor: Applicant, app: Pick<DemoA
 export function demoPreview(state: DemoState, actor: Applicant, type: DemoApplication["type"], data: Data): RoutePreview {
   const judgment = demoJudgment(state, actor, { type, status: "draft", applicantId: actor.id }, data);
   const urls = type === "contribution" ? [data.repositoryUrl, data.pullRequestUrl].map((url) => String(url ?? "")) : [];
-  const closed = state.projects.find((item) => item.tier === "prohibited" && urls.some((url) => coversUrl(item.repoUrl, url)));
+  const closed = state.projects.find((item) => item.tier === "prohibited" && urls.some((url) => reachesUrl(item.repoUrl, url)));
   return {
     policy: { ...demoPolicy(state, type), ...(judgment.allowed ? { notice: "filed" } : {}) },
     judgment,
