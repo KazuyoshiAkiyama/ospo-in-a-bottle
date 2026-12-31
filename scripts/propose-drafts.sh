@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 # SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+
 branch=triage/not-affected
 file=security/not-affected.json
 proposed=()
@@ -8,7 +10,8 @@ if git fetch --quiet origin "$branch" 2> /dev/null; then
   git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/proposed.json"
   proposed=("$RUNNER_TEMP/proposed.json")
 fi
-[ "$(node scripts/vulnerability-triage.mjs drafts "$1" "${proposed[@]}")" -gt 0 ] || exit 0
+count=$(node scripts/vulnerability-triage.mjs drafts "$1" "${proposed[@]}")
+[ "$count" -gt 0 ] || exit 0
 
 if [ ${#proposed[@]} -gt 0 ]; then git switch --quiet --create "$branch" FETCH_HEAD; else git switch --quiet --create "$branch"; fi
 cp "$1/not-affected.json" "$file"

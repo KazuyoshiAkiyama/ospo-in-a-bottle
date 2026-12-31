@@ -9,6 +9,11 @@ if [ "$DRY_RUN" = true ]; then
   exit 0
 fi
 
+if [ "$(gh pr list --state merged --head "$BRANCH" --json number --jq length)" != 0 ]; then
+  gh workflow run pages.yml --ref main
+  exit 0
+fi
+
 gh pr list --state open --limit 100 --json number,headRefName --jq '.[] | select((.headRefName | startswith("update/dependencies-")) and .headRefName != env.BRANCH) | .number' | while read -r number; do
   gh pr close "$number" --delete-branch --comment "A newer update replaces this one."
 done

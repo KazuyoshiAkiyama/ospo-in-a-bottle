@@ -81,11 +81,20 @@ function override(name, known) {
 function attempt(change, limit, known) {
   const first = readFileSync(LOCK, "utf8");
   const manifest = readFileSync(MANIFEST, "utf8");
-  change();
+  const restore = () => {
+    writeFileSync(LOCK, first);
+    writeFileSync(MANIFEST, manifest);
+  };
+  try {
+    change();
+  } catch {
+    restore();
+    return { left: known, reasons: ["npm could not install the new version"] };
+  }
   const changes = changesOf(first, readFileSync(LOCK, "utf8"));
   if (changes.length === 0) {
-    writeFileSync(MANIFEST, manifest);
-    return { left: known, reasons: [] };
+    restore();
+    return { left: known };
   }
   const left = scan();
   const isIn = (list, { id, name: other }) => list.some((finding) => finding.id === id && finding.name === other);
@@ -95,10 +104,7 @@ function attempt(change, limit, known) {
     return reason ? [`${change.name} ${change.from ?? "(new)"} to ${change.to} ${reason}`] : [];
   });
   for (const finding of left) if (!isIn(known, finding)) reasons.push(`it brings ${finding.id} in ${finding.name}`);
-  if (reasons.length > 0) {
-    writeFileSync(LOCK, first);
-    writeFileSync(MANIFEST, manifest);
-  }
+  if (reasons.length > 0) restore();
   return { left, reasons };
 }
 
@@ -114,8 +120,8 @@ function updateLock(limit) {
     // The later ways are worth it only for a vulnerability that the ones before do not fix.
     for (const change of [() => npmUpdate(name, limit), () => npmUpdate(name), () => override(name, known)]) {
       const result = attempt(change, limit, known);
-      reasons = result.reasons;
-      if (reasons.length === 0) known = result.left;
+      known = result.reasons?.length === 0 ? result.left : known;
+      reasons = result.reasons ?? reasons;
       if (!known.some((finding) => finding.name === name)) break;
     }
     if (reasons.length > 0) held.push({ name, reasons });
