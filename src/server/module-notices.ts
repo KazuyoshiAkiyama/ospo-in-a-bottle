@@ -5,10 +5,6 @@ import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
 import { moduleEnabled } from "./modules";
 
-/**
- * Does nothing while the module is off. Never await this inside withTransaction: the database deadlocks.
- * A capability reaches people who have it through a role other than admin or an individual grant, not through the baseline.
- */
 export async function sendModuleNotice(kind: string, event: Omit<NotifyEvent, "title">): Promise<void> {
   const owner = externalManifests.find(({ notices }) => Object.hasOwn(notices, kind));
   if (!owner) throw new Error(`add ${kind} to notices in the manifest of the module`);

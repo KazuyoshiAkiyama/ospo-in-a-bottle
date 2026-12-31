@@ -23,6 +23,7 @@ export const CAPABILITIES = [
   { id: "application.approve.ospo", area: "approval", label: { ja: "OSPO の段階で判断する", en: "Decide at the OSPO stage" } },
   { id: "application.approve.legal", area: "approval", label: { ja: "法務の段階で判断する", en: "Decide at the legal stage" } },
   { id: "training.read.own", area: "training", label: { ja: "自分の研修を見る", en: "View own training" } },
+  { id: "training.report.own", area: "training", label: { ja: "研修に申し込み、完了を申告する", en: "Sign up for training and report completion" } },
   { id: "training.manage", area: "training", label: { ja: "研修の名簿と記録を管理する", en: "Manage the training roster and records" } },
   { id: "project.read", area: "project", label: { ja: "プロジェクトを見る", en: "View projects" } },
   { id: "project.create", area: "project", label: { ja: "プロジェクトの登録を申請する", en: "Request project registration" } },

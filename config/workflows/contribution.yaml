@@ -1,13 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 # SPDX-License-Identifier: Apache-2.0
 id: contribution
-version: 2
+version: 3
 applicationType: contribution
 label:
   ja: 貢献申請
   en: Contribution request
 form: contribution.json
 transitions:
+  - from: draft
+    action: submit
+    to: completed
+    anyOf:
+      - { capability: note.create, relation: applicant }
+    guard: noticeAllowed
+    comment: optional
   - from: draft
     action: submit
     to: manager_review
@@ -109,3 +116,10 @@ transitions:
     capabilities: [application.approve.legal]
     guard: always
     comment: required
+  - from: completed
+    action: send_back
+    to: returned
+    capabilities: [note.manage]
+    guard: noticeFiled
+    comment: required
+    newVersion: true

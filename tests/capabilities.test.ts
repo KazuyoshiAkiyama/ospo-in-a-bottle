@@ -19,7 +19,7 @@ import { AppError } from "../src/server/errors";
 import { archiveEvent, getEvent, listEvents, publishEvent, recommendEvent } from "../src/server/events";
 import { listInsightAlerts } from "../src/server/insight";
 import { listNotices } from "../src/server/notices";
-import { applyQualification, getProject, listProjects, registerProject, submitContributionNote } from "../src/server/prereview";
+import { applyQualification, getProject, listProjects, registerProject } from "../src/server/prereview";
 import { effectiveCapabilities, loadRoles, syncRoles, writeUserRoles } from "../src/server/roles";
 import { actAs, actorFromSession, createSession } from "../src/server/session";
 import { convertTicket, createTicket, listTickets } from "../src/server/tickets";
@@ -241,13 +241,14 @@ test("6つのワークフローの全段階で、許す人と拒む人が決ま�
   for (const workflow of workflows) {
     const legacy = parseWorkflow({
       ...workflow,
-      transitions: workflow.transitions.map((item) => ({ ...item, anyOf: undefined, roles: STAGES[item.from] })),
+      transitions: workflow.transitions.filter((item) => !item.guard.startsWith("notice")).map((item) => ({ ...item, anyOf: undefined, roles: STAGES[item.from] })),
     });
     for (const [name, file] of [["current", workflow], ["legacy", legacy]] as const) {
       for (const transition of file.transitions) {
         const allowed = Object.keys(people).filter((key) => actorAllows(people[key], ref, transition));
         const at = `${workflow.id} ${name} ${transition.from} ${transition.action}`;
-        assert.deepEqual(allowed, STAGES[transition.from], at);
+        const expected = transition.guard === "noticeAllowed" ? ["applicant"] : transition.guard === "noticeFiled" ? ["ospo", "admin"] : STAGES[transition.from];
+        assert.deepEqual(allowed, expected, at);
       }
     }
   }
@@ -535,7 +536,7 @@ test("どのロールでも、自分の申請・候補・資格・届け出・�
     assert.ok((await registerProject({ actor, name: key, repoUrl: `https://example.com/${key}` })).id);
     for (const attempt of [
       () => applyQualification({ actor }),
-      () => submitContributionNote({ actor, projectId: "99999999-9999-4999-8999-999999999999", content: "届け出" }),
+      () => createApplication({ actor, type: "contribution", fiscalYear: 2026, submit: true, data: {} }),
     ]) {
       await attempt().catch((error: unknown) => assert.equal(forbidden(error), false, key));
     }

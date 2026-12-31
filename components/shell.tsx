@@ -6,7 +6,7 @@ import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { LogoutButton } from "@/components/logout-button";
 import { RoleSwitch } from "@/components/role-switch";
-import { listInbox } from "@/src/server/applications";
+import { listApplications } from "@/src/server/applications";
 import { fiscalWindow } from "@/src/server/fiscal";
 import { communityUnreadCount } from "@/src/server/community";
 import { getLocale } from "@/src/server/locale";
@@ -14,8 +14,10 @@ import { getSettings } from "@/src/server/settings";
 import { loadSite } from "@/src/server/site";
 import type { Locale } from "@/src/shared/locale";
 import { messages, roleLabel } from "@/src/shared/messages";
-import { loadModules } from "@/src/server/modules";
-import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
+import { loadModules, moduleEnabled } from "@/src/server/modules";
+import { PersonName } from "@/components/person-name";
+import { qualifiedUserIds } from "@/src/server/prereview";
+import { mobileTabs, navigationFor, reviewsApplications, type NavCopy } from "@/src/shared/navigation";
 import type { Actor } from "@/src/server/types";
 import { DEMO_USERS, listActiveUsers } from "@/src/server/users";
 
@@ -31,7 +33,6 @@ function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
     eventsGroup: m.navEventsGroup,
     events: m.navEvents,
     inquiries: m.navTickets,
-    notes: m.navNotes,
     administration: m.navAdministration,
     projects: m.navProjects,
     qualifications: m.navQualifications,
@@ -39,9 +40,7 @@ function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
     amounts: m.navAmounts,
     settings: m.navSettings,
     apply: m.navApply,
-    history: m.navHistory,
     toReview: m.navToReview,
-    list: m.navList,
     contentGroup: m.navContentGroup,
     blog: m.navBlog,
     library: m.navLibrary,
@@ -55,11 +54,11 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   const locale = await getLocale();
   const m = messages(locale);
   let settings;
-  let inbox;
+  let pending = 0;
   let people: { id: string; name: string; role: string; roleLabel: string }[] = [];
   try {
     settings = await getSettings();
-    inbox = await listInbox(actor);
+    if (moduleEnabled("requests") && reviewsApplications(actor.capabilities)) pending = (await listApplications(actor, { review: true })).length;
     const demoIds = new Set(Object.values(DEMO_USERS).map((user) => user.id));
     people =
       actor.canSwitchDemo && settings.demoMode && actor.authMode !== "oidc"
@@ -74,7 +73,6 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   }
   const site = loadSite();
   const windowInfo = fiscalWindow(settings);
-  const pending = reviewCount(inbox);
   const copy = copyFrom(m, locale);
   const modules = loadModules();
   const groups = navigationFor(actor.capabilities, copy, pending, modules);
@@ -91,6 +89,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
         tagline={site.tagline[locale]}
         groups={groups}
         tabs={tabs}
+        viewingAs={people.length > 0 ? m.viewingAs(actor.name, people.find((person) => person.id === actor.id)?.roleLabel ?? "") : undefined}
         top={
           <>
             <span className="year-chip">{m.fiscalYear(windowInfo.current)}</span>
@@ -99,7 +98,9 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
             <ThemeSwitch />
             {people.length > 0 ? <RoleSwitch people={people} currentId={actor.id} /> : null}
             <div className="who">
-              <b>{actor.name}</b>
+              <b>
+                <PersonName name={actor.name} qualified={(await qualifiedUserIds()).has(actor.id)} locale={locale} />
+              </b>
               <a href="/account">{m.navAccount}</a>
               <LogoutButton />
             </div>

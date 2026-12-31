@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { loadPluginsFile } from "../server/config";
+import { assertOutsideTransaction } from "../server/db";
 import { AppError } from "../server/errors";
 import { azureBlobTarget, type AzureBlobDeps } from "./archive/azure-blob";
 import { localDirTarget } from "./archive/local-dir";
@@ -31,6 +32,7 @@ export function getArchiveTarget(): ArchiveTarget {
 }
 
 export async function safeNotify(event: Parameters<Notifier["notify"]>[0]): Promise<void> {
+  assertOutsideTransaction();
   try {
     await getNotifier().notify(event);
   } catch (error) {

@@ -34,7 +34,9 @@ A module adds pages, an API, permissions, a card on the home page, notifications
 
 A module cannot add a type of request or a page of the static demo. To propose one of these, open an issue.
 
-If a module is useful only inside your company, add it to a fork, build your own image, and write the name of that image in the `compose.yaml` of your organization. `api` in `manifest.ts` is the number of the module API: the types in `modules/types.ts` and `modules/server-types.ts`, and the functions that this page names. We raise it when a change breaks modules. The build of your fork then fails until you update your module, and the changelog says what to change. We update the modules in this repository in the same pull request.
+If a module is useful only inside your company, add it to a fork, build your own image, and write the name of that image in the `compose.yaml` of your organization.
+
+The module API is the types in `modules/types.ts` and `modules/server-types.ts`, and the functions that this page names. `api` in `manifest.ts` is its version number. We raise the number when a change breaks modules. The build of your fork then fails until you update your module. The changelog says what to change. We update the modules in this repository in the same pull request.
 
 This example adds a module named `books`. The folder [`modules/_template/`](modules/_template/) is a small module that works.
 
@@ -64,7 +66,7 @@ This example adds a module named `books`. The folder [`modules/_template/`](modu
 - **Database**: Use `sql` and `withTransaction` from `src/server/db.ts`. Add tables in `db/migrations/` with the next number, for example `032_books.sql`, and start each table name with `books_`. The tables exist even while the module is off. Do not write to the tables of other modules. `sql` returns a text that is valid JSON, such as `{}`, as an object, so convert a text that people typed before you show it.
 - **Audit log**: When a change must be traceable, call `appendAudit` from `src/server/audit.ts` in the same transaction.
 - **Home card**: Write `homeCard` in `routes.tsx`. It returns the title and the items, and the app draws the card for people who have the permission in `needs`.
-- **Notifications**: List each type under `notices` in `manifest.ts` with its title in both languages, and start its name with `books-`. Send one with `sendModuleNotice` from `src/server/module-notices.ts`, after the transaction and not inside it. It goes to one person, or to everyone who has a permission through a role other than `admin`. A permission that is only under `baseline` or `admin` reaches nobody. Emails use the Japanese title. The home page shows only the five newest notifications, so send one only when a person must know something.
+- **Notifications**: List each type under `notices` in `manifest.ts` with its title in both languages, and start its name with `books-`. Send one with `sendModuleNotice` from `src/server/module-notices.ts`. The notification goes to one person, or to everyone who has a permission through a role other than `admin`. A permission that is only under `baseline` or `admin` reaches nobody. Emails use the Japanese title. The home page shows only the five newest notifications, so send one only when a person must know something.
 - **Jobs, MCP tools, and work at the start**: Export `services` from `modules/books/services.ts`. `enqueueJob` in `src/server/jobs.ts` adds a job that runs once within about 30 seconds, and `everyHours` repeats a job. Start the name of each job with `books-`. While the module is off, its jobs do not run. `modules/server-types.ts` describes the parts, and `modules/blog/services.ts` is an example with MCP tools.
 - **Settings**: Read them from a file `config/books.yaml` with `readMergedSettings`, and add the file to `READERS` in `src/server/config-check.ts`. Secrets come only from environment variables.
 

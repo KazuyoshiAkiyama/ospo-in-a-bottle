@@ -3,6 +3,7 @@
 import { notFound } from "next/navigation";
 import { ServerCfpWorkspace, type CfpModel } from "@/components/cfp-workspace";
 import { getCfpDraft, listShareCandidates } from "@/src/server/cfp";
+import { qualifiedUserIds } from "@/src/server/prereview";
 import { AppError } from "@/src/server/errors";
 import { moduleEnabled } from "@/src/server/modules";
 import { getLocale } from "@/src/server/locale";
@@ -25,6 +26,7 @@ export default async function CfpDraftPage({ params }: { params: Promise<{ id: s
     if (!draft) notFound();
     const model: CfpModel = {
       ...draft,
+      qualified: [...(await qualifiedUserIds())],
       eventHref: `/events/${draft.eventId}`,
       applicationHref: draft.applicationId ? `/applications/${draft.applicationId}` : null,
     };

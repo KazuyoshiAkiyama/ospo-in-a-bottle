@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ModuleFlags } from "@/modules/manifests";
 import { useLocale, useMessages } from "@/components/locale";
@@ -20,9 +21,6 @@ type Settings = {
     requiredPublication: boolean;
     requiredRenewal: boolean;
     requiredQualification: boolean;
-    courseId: string;
-    validityMonths: number;
-    guideUrl: string;
   };
   prereview: {
     projectValidityMonths: number;
@@ -161,33 +159,9 @@ export function SettingsForm({ initial, modules }: { initial: Settings; modules:
             />
             {m.requireTrainingQualification}
           </label>
-          <div className="field">
-            <label htmlFor="courseId">{m.courseId}</label>
-            <input
-              id="courseId"
-              value={value.education.courseId}
-              onChange={(event) => setValue({ ...value, education: { ...value.education, courseId: event.target.value } })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="validityMonths">{m.validityMonths}</label>
-            <input
-              id="validityMonths"
-              type="number"
-              min={1}
-              max={120}
-              value={value.education.validityMonths}
-              onChange={(event) => setValue({ ...value, education: { ...value.education, validityMonths: Number(event.target.value) } })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="guideUrl">{m.guideUrl}</label>
-            <input
-              id="guideUrl"
-              value={value.education.guideUrl}
-              onChange={(event) => setValue({ ...value, education: { ...value.education, guideUrl: event.target.value } })}
-            />
-          </div>
+          <p className="muted">
+            {m.trainingCoursesMoved} <Link href="/training">{m.navTraining}</Link>
+          </p>
           <label className="check">
             <input
               type="checkbox"

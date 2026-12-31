@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { AsyncLocalStorage } from "node:async_hooks";
 import { accessSync, constants, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -19,7 +20,10 @@ const cache = globalThis as unknown as {
   sqlitePath?: string;
   dbReady?: Promise<void>;
   dbQueue?: Promise<unknown>;
+  dbTransaction?: AsyncLocalStorage<{ open: boolean }>;
 };
+
+const transaction = (cache.dbTransaction ??= new AsyncLocalStorage());
 
 function building(): boolean {
   return process.env.npm_lifecycle_event === "build" || process.env.NEXT_PHASE === "phase-production-build";
@@ -53,13 +57,16 @@ export async function withTransaction<T>(fn: (tx: Queryable) => Promise<T>): Pro
     const tx: Queryable = {
       query: async <T = Row>(text: string, params: unknown[] = []) => queryNow<T>(text, params),
     };
+    const current = { open: true };
     try {
-      const result = await fn(tx);
+      const result = await transaction.run(current, () => fn(tx));
       db.exec("commit");
       return result;
     } catch (error) {
       db.exec("rollback");
       throw error;
+    } finally {
+      current.open = false;
     }
   });
 }
@@ -95,7 +102,13 @@ export function pragmaValue(name: string): string {
   return String(value ?? "");
 }
 
+export function assertOutsideTransaction(): void {
+  // The query and the transaction would wait for each other, and block the queue.
+  if (transaction.getStore()?.open) throw new Error("inside withTransaction, use its tx for every query, and send notifications after it");
+}
+
 function enqueue<T>(fn: () => T | Promise<T>): Promise<T> {
+  assertOutsideTransaction();
   const run = (cache.dbQueue ?? Promise.resolve()).then(fn, fn);
   cache.dbQueue = run.then(
     () => undefined,

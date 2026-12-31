@@ -22,7 +22,9 @@ export type Guard =
   | "legalRequired"
   | "legalSkipped"
   | "qualificationManagerRequired"
-  | "qualificationManagerSkipped";
+  | "qualificationManagerSkipped"
+  | "noticeAllowed"
+  | "noticeFiled";
 export type Relation = "applicant" | "assigned_manager";
 export type Requirement = { capability: Capability; relation?: Relation };
 export type AuthMode = "dev" | "oidc";
@@ -47,6 +49,8 @@ export type Policy = {
   managerRequired: boolean;
   legalRequired: boolean;
   closesByReport?: boolean;
+  notice?: "allowed" | "filed" | "withheld";
+  spotCheck?: boolean;
 };
 
 export type FieldWidget = "text" | "textarea" | "number" | "select" | "date" | "checkbox";
@@ -80,9 +84,6 @@ export type EducationSettings = {
   requiredPublication: boolean;
   requiredRenewal: boolean;
   requiredQualification: boolean;
-  courseId: string;
-  validityMonths: number;
-  guideUrl: string;
 };
 
 export type PrereviewSettings = {

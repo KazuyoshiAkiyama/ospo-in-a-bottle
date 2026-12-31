@@ -74,8 +74,9 @@ function makeInline(locale) {
     let html = escapeHtml(text);
     html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
     html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label, href) => {
-      const page = pages.find((item) => item.file === href);
-      let target = page ? page.href : href;
+      const [file, anchor] = href.split("#");
+      const page = pages.find((item) => item.file === file);
+      let target = page ? page.href + (anchor ? `#${anchor}` : "") : href;
       if (locale.code === "ja") {
         if (target === "THIRD_PARTY_NOTICES.md" || target === "LICENSE") target = `../${target}`;
         if (/^\.?\/?demo\/?$/.test(target)) target = "../demo/?lang=ja";
@@ -126,7 +127,7 @@ function renderMarkdown(source, locale) {
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     if (heading) {
       const level = heading[1].length;
-      html.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      html.push(`<h${level} id="${heading[2].toLowerCase().replace(/[^\p{L}\p{N} -]/gu, "").replace(/ /g, "-")}">${inline(heading[2])}</h${level}>`);
       i += 1;
       continue;
     }

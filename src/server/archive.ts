@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { trainingOfYear } from "./training-courses";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import PizZip from "pizzip";
@@ -68,6 +69,7 @@ export async function buildYearlyZip(fiscalYear: number): Promise<{ zip: Buffer;
     { path: "applications.xlsx", body: await recordsToXlsx(records) },
     { path: "applications.csv", body: Buffer.from(recordsToCsv(records), "utf8") },
     { path: "applications.json", body: Buffer.from(recordsToJson(records), "utf8") },
+    { path: "training.json", body: Buffer.from(`${JSON.stringify(await trainingOfYear(fiscalYear), null, 2)}\n`, "utf8") },
   ];
   for (const record of [...records].sort((a, b) => a.id.localeCompare(b.id))) {
     files.push({ path: `word/${record.id}.docx`, body: recordToDocx(record) });

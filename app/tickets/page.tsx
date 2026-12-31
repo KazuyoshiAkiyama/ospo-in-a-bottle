@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
+import { PersonName } from "@/components/person-name";
+import { qualifiedUserIds } from "@/src/server/prereview";
 import { InfoTip } from "@/components/info-tip";
 import { TicketForm } from "@/components/ticket-forms";
 import { can } from "@/src/server/authorize";
@@ -18,6 +20,7 @@ export default async function TicketsPage() {
   const actor = await requireActor();
   const m = messages(locale);
   const tickets = await listTickets(actor);
+  const qualified = await qualifiedUserIds();
   const categories = loadInquiryCategories().map((item) => ({
     id: item.id,
     label: item.label[locale],
@@ -58,7 +61,9 @@ export default async function TicketsPage() {
                       {categories.find((item) => item.id === ticket.category)?.label ?? ticket.category}
                     </td>
                     <td data-label={m.status}>{ticketStatusLabel(ticket.status, locale)}</td>
-                    <td data-label={m.requester}>{ticket.requesterName}</td>
+                    <td data-label={m.requester}>
+                      <PersonName name={ticket.requesterName} qualified={qualified.has(ticket.requesterId)} locale={locale} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

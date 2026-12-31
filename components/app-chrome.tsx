@@ -28,6 +28,7 @@ export function AppChrome({
   groups,
   tabs,
   top,
+  viewingAs,
   children,
 }: {
   name: string;
@@ -35,6 +36,7 @@ export function AppChrome({
   groups: NavGroup[];
   tabs: NavItem[];
   top: ReactNode;
+  viewingAs?: string;
   children: ReactNode;
 }) {
   const path = usePathname();
@@ -103,7 +105,7 @@ export function AppChrome({
         >
           <span className="hamburger" />
         </button>
-        <Link className="brand mobile-brand" href="/">
+        <Link className="brand mobile-brand" href="/" aria-label={name}>
           <img className="mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icon.svg`} alt="" width={32} height={32} />
           <strong>{name}</strong>
         </Link>
@@ -132,6 +134,7 @@ export function AppChrome({
         </>
       ) : null}
       <main id="main" className="main">
+        {viewingAs ? <p className="viewing-as">{viewingAs}</p> : null}
         {children}
       </main>
       <nav className="tabbar" aria-label={m.navMain}>

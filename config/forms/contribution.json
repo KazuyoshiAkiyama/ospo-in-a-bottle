@@ -1,6 +1,6 @@
 {
   "id": "contribution",
-  "version": 1,
+  "version": 2,
   "schema": {
     "type": "object",
     "additionalProperties": false,
@@ -72,6 +72,9 @@
       },
       "confidentialClear": {
         "type": "boolean"
+      },
+      "withinScope": {
+        "type": "boolean"
       }
     }
   },
@@ -86,6 +89,7 @@
       "estimatedHours",
       "description",
       "purpose",
+      "withinScope",
       "claDcoConfirmed",
       "confidentialClear"
     ],
@@ -291,6 +295,17 @@
         "help": {
           "ja": "社内の認証情報や未公開の仕様をパッチに含めていないことを確認します。",
           "en": "Confirm the patch contains no internal credentials or unpublished specifications."
+        }
+      },
+      "withinScope": {
+        "label": {
+          "ja": "承認された範囲内の変更である",
+          "en": "The change is within the approved scope"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "プロジェクトの審査で決めた範囲です。範囲外でも申請でき、その場合は承認へ進みます。",
+          "en": "The scope comes from the review of the project. You can also submit a change outside it. It then goes to approval."
         }
       }
     }

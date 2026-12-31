@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ContentListView, type ContentScope } from "@/modules/_articles/components/content-views";
 import type { PageProps } from "@/modules/server-types";
+import { qualifiedUserIds } from "@/src/server/prereview";
 import { can } from "@/src/server/authorize";
 import { listArticles, type ArticleKind } from "../articles";
 import { seesAllDrafts } from "../model";
@@ -22,5 +23,5 @@ export const listPage = (kind: ArticleKind) => async ({ actor, locale, searchPar
   const counts = new Map<string, number>();
   for (const item of tagSource) for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
   const tags = [...counts.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
-  return <ContentListView kind={kind} locale={locale} items={items} tags={tags} query={query} allDrafts={allDrafts} canWrite={can(actor, `${kind}.write`)} />;
+  return <ContentListView kind={kind} locale={locale} items={items} tags={tags} query={query} allDrafts={allDrafts} canWrite={can(actor, `${kind}.write`)} qualified={await qualifiedUserIds()} />;
 };

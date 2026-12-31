@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
+import type { NoticeCondition } from "@/src/shared/notice";
+import { initialTraining, type DemoCourse, type DemoSignup, type DemoTrainingRecord } from "./training";
+
 export type DemoRole = "developer" | "manager" | "ospo" | "legal" | "admin";
 
 export type DemoUser = {
@@ -29,7 +32,9 @@ export type DemoApplication = {
   applicantName: string;
   managerName: string;
   updatedAt: string;
-  policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean };
+  policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: "filed" };
+  conditions?: NoticeCondition[];
+  sentBackUrls?: string[];
   data: Record<string, string | number | boolean>;
   history: DemoHistoryEntry[];
   eventId?: string;
@@ -56,19 +61,10 @@ export type DemoQualification = {
   id: string;
   userId: string;
   developerName: string;
-  effectiveStatus: "qualified" | "pending" | "revoked";
+  effectiveStatus: "qualified" | "pending" | "revoked" | "suspended";
   trainingState: "satisfied" | "missing" | "expired";
   platforms: string[];
   scopes: string[];
-  expiresOn: string | null;
-};
-
-export type DemoTrainingRecord = {
-  userId: string;
-  name: string;
-  department: string;
-  state: "satisfied" | "missing" | "expired";
-  completedOn: string | null;
   expiresOn: string | null;
 };
 
@@ -106,7 +102,7 @@ export type DemoNote = {
   projectName: string;
   title: string;
   url: string;
-  status: "recorded" | "flagged";
+  status: "notified" | "recorded" | "converted";
   authorName: string;
   createdAt: string;
 };
@@ -130,8 +126,6 @@ export type DemoSettings = {
   legalPublication: boolean;
   demoMode: boolean;
   fastRouteEnabled: boolean;
-  courseId: string;
-  guideUrl: string;
 };
 
 export type DemoState = {
@@ -141,7 +135,9 @@ export type DemoState = {
   applications: DemoApplication[];
   projects: DemoProject[];
   qualifications: DemoQualification[];
-  trainings: DemoTrainingRecord[];
+  courses: DemoCourse[];
+  trainingRecords: DemoTrainingRecord[];
+  trainingSignups: DemoSignup[];
   events: DemoEvent[];
   tickets: DemoTicket[];
   notes: DemoNote[];
@@ -234,8 +230,6 @@ export function createInitialDemoState(): DemoState {
       legalPublication: true,
       demoMode: true,
       fastRouteEnabled: true,
-      courseId: "OSS-101",
-      guideUrl: "https://example.com/oss-training",
     },
     users: INITIAL_DEMO_USERS.map((u) => ({ ...u, roles: [...u.roles] })),
     applications: [
@@ -526,13 +520,7 @@ export function createInitialDemoState(): DemoState {
         expiresOn: null,
       },
     ],
-    trainings: [
-      { userId: INITIAL_DEMO_USERS[0].id, name: "Misaki Tanaka", department: "Engineering", state: "satisfied", completedOn: "2026-04-12", expiresOn: "2027-03-31" },
-      { userId: INITIAL_DEMO_USERS[1].id, name: "Sho Suzuki", department: "Engineering", state: "satisfied", completedOn: "2026-04-18", expiresOn: "2027-03-31" },
-      { userId: INITIAL_DEMO_USERS[2].id, name: "Ren Sato", department: "OSPO", state: "satisfied", completedOn: "2026-04-05", expiresOn: "2027-03-31" },
-      { userId: INITIAL_DEMO_USERS[3].id, name: "Aoi Takahashi", department: "Legal", state: "satisfied", completedOn: "2026-04-09", expiresOn: "2027-03-31" },
-      { userId: INITIAL_DEMO_USERS[4].id, name: "Ichiro Yamada", department: "IT", state: "missing", completedOn: null, expiresOn: null },
-    ],
+    ...initialTraining(INITIAL_DEMO_USERS.map((user) => user.id)),
     events: [
       {
         id: "evt-1",
@@ -673,7 +661,7 @@ export function createInitialDemoState(): DemoState {
         projectName: "example-cli",
         title: "Fix typo in installation guide",
         url: "https://github.com/example/example-cli/pull/142",
-        status: "recorded",
+        status: "notified",
         authorName: "Misaki Tanaka",
         createdAt: "2026-12-16T05:30:00Z",
       },

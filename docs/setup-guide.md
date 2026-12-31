@@ -223,7 +223,7 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 次のどちらかを `.env` に設定します。設定がなくても起動しますが、複製先はデータベースと同じディスクの `./data/litestream` になり、ディスクが壊れると両方を失います。このときは、`litestream` コンテナのログと設定画面に警告が出ます。
 
 - オブジェクトストレージ: `LITESTREAM_BUCKET`、`LITESTREAM_ACCESS_KEY_ID`、`LITESTREAM_SECRET_ACCESS_KEY` を設定します。S3 以外では `LITESTREAM_ENDPOINT` も設定します。path-style が必要な保管先では `LITESTREAM_FORCE_PATH_STYLE=true` にします。
-- 別のディスクのフォルダー: `OSPO_BACKUP_DIR` に、別のディスクか NAS をマウントしたフォルダーを設定します。
+- 別のディスクのフォルダー: `OSPO_BACKUP_DIR` に、別のディスクか NAS をマウントしたフォルダーを設定します。同じディスクの別のパーティションでは、ディスクの故障で両方を失います。アプリはこの状態を見分けられず、警告を出しません。
 
 現在の複製先は、設定画面の「バックアップ」に表示されます。
 

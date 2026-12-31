@@ -409,7 +409,6 @@ export async function ensureInsightSweep(now = new Date()): Promise<void> {
 }
 
 export async function performInsightJob(job: JobView): Promise<{ deferUntil?: Date; error?: string }> {
-  if (!moduleEnabled("requests")) return {};
   if (job.kind === "project-insight-sweep") {
     await enqueueDueInsights();
     return {};

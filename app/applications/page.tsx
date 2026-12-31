@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Badge } from "@/components/badge";
 import { ExportLinks } from "@/components/export-links";
 import { can } from "@/src/server/authorize";
-import { canCreate, listApplications, listInbox } from "@/src/server/applications";
+import { canCreate, listApplications } from "@/src/server/applications";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -13,8 +14,12 @@ import { getSettings } from "@/src/server/settings";
 import { listActiveUsers } from "@/src/server/users";
 import { formatDateTime } from "@/src/shared/format";
 import { STATUS_LABEL, TYPE_LABEL } from "@/src/shared/labels";
+import { noticeText } from "@/src/shared/notice";
 import { messages, statusLabel, typeLabel } from "@/src/shared/messages";
-import { REVIEW_STATUSES } from "@/src/shared/navigation";
+import { PersonName } from "@/components/person-name";
+import { listNotes, qualifiedUserIds } from "@/src/server/prereview";
+import { QueueSwitch } from "@/components/queue-switch";
+import { reviewsApplications } from "@/src/shared/navigation";
 
 type Search = { status?: string; type?: string; applicant?: string; fiscalYear?: string; q?: string; queue?: string };
 
@@ -28,16 +33,19 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const years = yearChoices(settings, "search");
   const people = await listActiveUsers();
   const fiscalYear = query.fiscalYear ? Number(query.fiscalYear) : undefined;
+  const reviewer = reviewsApplications(actor.capabilities);
   const queue = query.queue === "review";
-  const items = queue
-    ? (await listInbox(actor)).filter((item) => (REVIEW_STATUSES as readonly string[]).includes(item.status))
-    : await listApplications(actor, {
-        status: query.status,
-        type: query.type,
-        applicantId: query.applicant,
-        fiscalYear: Number.isInteger(fiscalYear) ? fiscalYear : undefined,
-        q: query.q,
-      });
+  if (queue && !reviewer) redirect("/applications");
+  const items = await listApplications(actor, {
+    status: query.status,
+    type: query.type,
+    applicantId: query.applicant,
+    fiscalYear: Number.isInteger(fiscalYear) ? fiscalYear : undefined,
+    q: query.q,
+    review: queue,
+  });
+  const earlier = (await listNotes(actor)).length > 0;
+  const qualified = await qualifiedUserIds();
   const canExport = can(actor, "export.run");
   const exportQuery = (format: string) => {
     const params = new URLSearchParams({ format });
@@ -52,14 +60,15 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   return (
     <>
       <div className="page-head">
-        <h1>{queue ? m.navToReview : m.navRequests}</h1>
+        <h1>{m.navRequests}</h1>
         {canCreate(actor) ? (
           <Link className="btn primary" href="/applications/new">
             {m.newApplication}
           </Link>
         ) : null}
       </div>
-      {canExport ? (
+      {reviewer ? <QueueSwitch queue={queue} locale={locale} /> : null}
+      {canExport && !queue ? (
         <>
           <p className="muted">{m.exportNote}</p>
           <ExportLinks
@@ -72,6 +81,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         </>
       ) : null}
       <form className="filters card" style={{ margin: "16px 0" }} method="get">
+        {queue ? <input type="hidden" name="queue" value="review" /> : null}
         <div className="field">
           <label htmlFor="status">{m.status}</label>
           <select id="status" name="status" defaultValue={query.status ?? ""}>
@@ -81,6 +91,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                 {statusLabel(value, locale)}
               </option>
             ))}
+            <option value="notice">{noticeText(locale).filed}</option>
           </select>
         </div>
         <div className="field">
@@ -125,6 +136,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         </button>
       </form>
       {items.length === 0 ? <p className="muted">{m.noMatches}</p> : null}
+      {earlier ? <p><Link href="/contribution-notes">{noticeText(locale).earlier}</Link></p> : null}
       {items.length > 0 ? (
         <div className="table-wrap card">
           <table>
@@ -147,10 +159,14 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                     </Link>
                   </td>
                   <td className="nowrap" data-label={m.type}>{typeLabel(item.type, locale)}</td>
-                  <td className="nowrap" data-label={m.applicant}>{item.applicantName}</td>
+                  <td className="nowrap" data-label={m.applicant}>
+                    <PersonName name={item.applicantName} qualified={qualified.has(item.applicantId)} locale={locale} />
+                  </td>
                   <td className="nowrap" data-label={m.year}>{m.fiscalYear(item.fiscalYear)}</td>
                   <td className="nowrap" data-label={m.status}>
                     <Badge status={item.status}>{statusLabel(item.status, locale)}</Badge>
+                    {item.notice ? <p className="muted">{noticeText(locale).filed}</p> : null}
+                    {item.notice?.spotCheck ? <p className="muted">{noticeText(locale).spotCheck}</p> : null}
                   </td>
                   <td className="nowrap" data-label={m.updated}>{formatDateTime(item.updatedAt)}</td>
                 </tr>

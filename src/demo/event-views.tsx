@@ -10,7 +10,7 @@ import { CfpWorkspace, type CfpAdapter, type CfpModel } from "@/components/cfp-w
 import { BoardGlyph, CfpCountdown, DateBlock, EventBoard, formatGlyph, MyStateChip, type BoardEvent } from "@/components/event-board";
 import { ExternalLink } from "@/components/external-link";
 import { InfoTip } from "@/components/info-tip";
-import { appHref, cfpHref, eventHref, useDemo, type DemoActor } from "@/src/demo/store";
+import { demoQualified, appHref, cfpHref, eventHref, useDemo, type DemoActor } from "@/src/demo/store";
 import type { DemoApplication, DemoCfpDraft, DemoEvent, DemoState, DemoUser } from "@/src/demo/seed";
 import { isPastEvent, myEventState, normalizeFormat, parseLimits } from "@/src/shared/event-catalog";
 import { cfpResultLabel, eventMessages, formatLabel } from "@/src/shared/event-messages";
@@ -491,7 +491,9 @@ export function DemoCfpView({ id }: { id?: string }) {
     cfpUrl: event?.cfpUrl || event?.url || "",
     cfpDeadline: event?.cfpDeadline ?? "",
     limits: parseLimits(event?.cfpLimits ?? {}),
+    ownerId: draft.userId,
     ownerName: draft.ownerName,
+    qualified: [...demoQualified(state)],
     title: draft.title,
     abstract: draft.abstract,
     audience: draft.audience,
@@ -505,7 +507,7 @@ export function DemoCfpView({ id }: { id?: string }) {
     applicationId: draft.applicationId,
     applicationHref: draft.applicationId ? appHref(draft.applicationId) : null,
     shares: draft.sharedWith.map((userId) => ({ userId, name: state.users.find((u) => u.id === userId)?.name ?? userId })),
-    comments: draft.comments.map((c) => ({ id: c.id, authorName: c.authorName, body: c.body, createdAt: c.at })),
+    comments: draft.comments.map((c) => ({ id: c.id, authorId: c.authorId, authorName: c.authorName, body: c.body, createdAt: c.at })),
     canEdit: owner,
   };
   const adapter: CfpAdapter = {

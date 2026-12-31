@@ -220,12 +220,12 @@ Authentication uses personal access tokens that each user creates. The user choo
 
 ## Litestream replication target
 
-Set one of these in `.env`. The app also starts without them, but the replica is then in `./data/litestream`, on the same disk as the database, and a disk failure loses both. In that case, the log of the `litestream` container and the settings page show a warning.
+Set one of these in `.env`. The app also starts without them. The replica is then in `./data/litestream`, on the same disk as the database, and a disk failure loses both. In that case, the log of the `litestream` container and the settings page show a warning.
 
 - Object storage: set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`. For storage other than S3, also set `LITESTREAM_ENDPOINT`. For storage that needs path-style access, set `LITESTREAM_FORCE_PATH_STYLE=true`.
-- A folder on another disk: set `OSPO_BACKUP_DIR` to a folder where another disk or a NAS is mounted.
+- A folder on another disk: set `OSPO_BACKUP_DIR` to a folder where another disk or a NAS is mounted. With another partition of the same disk, a disk failure loses both. The app cannot detect this case, and shows no warning.
 
-**Backup** on the settings screen shows the current target.
+**Backup** on the settings page shows the current target.
 
 When the archive target is `local-dir`, fiscal-year archives and audit digests are also stored in the database. The Litestream replica therefore includes them.
 
@@ -254,7 +254,7 @@ If you used `init`, run `docker compose up -d`. To run production from the repos
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 ```
 
-`compose.prod.yml` turns off the demo, and closes port 3000 on the host. Only ports 80 and 443 of Caddy are exposed.
+`compose.prod.yml` turns off the demo and closes port 3000 on the host. Only ports 80 and 443 of Caddy are exposed.
 
 For a local check, `docker compose up --build` is enough. To use the demo, run `make demo`.
 

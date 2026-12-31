@@ -16,7 +16,10 @@ import { sql } from "@/src/server/db";
 import { requireActor } from "@/src/server/page-actor";
 import { getQualificationRecord, qualificationChoices } from "@/src/server/prereview";
 import { reviewsQualification } from "@/src/server/qualification-profile";
+import { formatDate } from "@/src/shared/format";
 import { getSettings } from "@/src/server/settings";
+import { PersonName } from "@/components/person-name";
+import { seesAllQualifications } from "@/src/shared/navigation";
 import { messages, qualificationStatusLabel } from "@/src/shared/messages";
 
 export default async function QualificationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +31,9 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
   try {
     const item = await getQualificationRecord(actor, id);
     const choices = qualificationChoices(actor, item, settings);
-    const canRenew = item.effectiveStatus === "expired" && actor.id === item.developerId;
+    const own = actor.id === item.developerId;
+    const seesAll = seesAllQualifications(actor.capabilities);
+    const canRenew = item.effectiveStatus === "expired" && own;
     const catalog = loadQualificationCatalog();
     const platforms = catalog.platforms.map((entry) => ({ id: entry.id, label: entry.label[locale] }));
     const scopes = catalog.scopes.map((entry) => ({ id: entry.id, label: entry.label[locale] }));
@@ -39,14 +44,24 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
     return (
       <>
         <p className="eyebrow">
-          <Link href="/qualifications">{m.qualifications}</Link>
+          {seesAll ? <Link href="/qualifications">{m.qualifications}</Link> : own ? <Link href="/account#qualification">{m.navAccount}</Link> : <Link href="/">{m.navHome}</Link>}
         </p>
         <div className="heading-row">
-          <h1>{item.developerName}</h1>
+          <h1>
+            <PersonName name={item.developerName} qualified={item.effectiveStatus === "qualified"} locale={locale} />
+          </h1>
           <InfoTip text={m.tipScope} />
         </div>
         <p className="lede">{qualificationStatusLabel(item.effectiveStatus, locale)}</p>
+        <p className="muted">{m.qualificationsLede}</p>
+        {own ? null : <p className="muted">{seesAll ? m.allQualificationsWhy : m.assignedQualificationWhy}</p>}
         {settings.education.requiredQualification && item.trainingState !== "satisfied" ? <Callout title={m.criticalTraining}>{m.trainingUnlock}</Callout> : null}
+        {item.effectiveStatus === "suspended" ? (
+          <Callout title={`${m.qualSuspended} · ${item.suspendedAt ? formatDate(item.suspendedAt) : ""}`}>
+            {m.suspendReason}: {item.suspendReason}
+            {own ? <><br />{m.suspendedNext}</> : null}
+          </Callout>
+        ) : null}
         <section className="card" style={{ marginTop: 16 }}>
           <dl className="facts">
             <dt>{m.scopes}</dt>

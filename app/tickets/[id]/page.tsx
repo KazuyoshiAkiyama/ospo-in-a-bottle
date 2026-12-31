@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
+import { PersonName } from "@/components/person-name";
+import { qualifiedUserIds } from "@/src/server/prereview";
 import { notFound } from "next/navigation";
 import { TicketActions } from "@/components/ticket-forms";
 import { can } from "@/src/server/authorize";
@@ -34,7 +36,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         <p className="meta">
           <span>{ticketStatusLabel(ticket.status, locale)}</span>
           <span>{loadInquiryCategories().find((item) => item.id === ticket.category)?.label[locale] ?? ticket.category}</span>
-          {ticket.requesterName ? <span>{ticket.requesterName}</span> : null}
+          {ticket.requesterName ? <PersonName name={ticket.requesterName} qualified={(await qualifiedUserIds()).has(ticket.requesterId)} locale={locale} /> : null}
           {ticket.assigneeName ? (
             <span>
               {m.assignee} {ticket.assigneeName}

@@ -299,7 +299,10 @@ button { cursor: pointer; }
 .demo-badge { color: var(--warn); background: rgba(255, 204, 0, 0.22); font-weight: 650; }
 .who { font-size: var(--text-footnote); display: flex; gap: var(--space-3); align-items: center; }
 .who b { font-weight: 650; }
-.lang { display: inline-flex; padding: 2px; background: var(--fill); border-radius: 999px; }
+.person-name { display: inline-flex; align-items: center; gap: 4px; }
+.person-name .icon { width: 16px; height: 16px; color: var(--accent); }
+.viewing-as { width: fit-content; margin-bottom: 16px; padding: 6px 14px; border-radius: 999px; background: var(--fill); font-weight: 600; }
+.lang, .queue-switch { display: inline-flex; padding: 2px; background: var(--fill); border-radius: 999px; }
 .lang button {
   min-width: 44px;
   min-height: 44px;
@@ -310,7 +313,9 @@ button { cursor: pointer; }
   font-weight: 650;
   letter-spacing: var(--tracking-wide);
 }
-.lang button[aria-pressed="true"] { background: var(--elevated); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.queue-switch { margin-top: 12px; }
+.queue-switch a { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 16px; border-radius: 999px; color: inherit; text-decoration: none; }
+.lang button[aria-pressed="true"], .queue-switch a[aria-current="page"] { background: var(--elevated); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 .theme-btn {
   width: 44px;
   height: 44px;
@@ -422,6 +427,12 @@ h2 { font-size: var(--text-title-2); letter-spacing: var(--tracking-snug); line-
 .status-badge .icon { width: 16px; height: 16px; }
 .status-badge.satisfied { color: var(--ok); }
 .status-badge.missing, .status-badge.expired { color: var(--warn); }
+.course-status { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.course-status .chip { padding: 2px 8px; border: 0.5px solid var(--separator); border-radius: 999px; font-size: var(--text-footnote); color: var(--label-secondary); }
+.course-file video { display: block; width: 100%; max-height: 70vh; margin-top: 8px; border-radius: var(--radius-md); background: #000; }
+.course-session { padding: 12px 0; border-top: 0.5px solid var(--separator); }
+.attendees { list-style: none; margin: 0; padding: 0; }
+.attendees li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 0; border-bottom: 0.5px solid var(--separator); }
 .row-editor { display: inline-flex; gap: 6px; align-items: center; }
 .row-editor input { min-height: 36px; border: 0.5px solid var(--separator); border-radius: var(--radius-md); padding: 4px 8px; background: var(--elevated); color: var(--label); }
 .tip { position: relative; display: inline-flex; }
@@ -692,6 +703,7 @@ fieldset.checks, .permission-group { margin: 0; padding: 0; border: 0; min-width
     gap: 2px;
   }
   .tabbar a[aria-current="page"] { color: var(--accent); font-weight: 650; }
+  .tabbar a:nth-child(5), .tabbar a:has(~ a:nth-child(5)) { font-size: 10px; letter-spacing: 0; padding-inline: 0; }
   .tabbar .icon { width: 20px; height: 20px; }
   .drawer-backdrop {
     display: block;
@@ -742,7 +754,8 @@ fieldset.checks, .permission-group { margin: 0; padding: 0; border: 0; min-width
   .table-wrap .role-table td .icon, .table-wrap .role-table td.off { display: none; }
   .training-table .row-editor { width: 100%; }
   .training-table .row-editor input { flex: 1; min-width: 0; }
-  body, .shell, .main, .top { max-width: 100%; overflow-x: hidden; }
+  body, .shell, .main, .top { max-width: 100%; overflow-x: clip; }
+  .top { position: relative; }
 }
 @media (max-width: 700px) {
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
@@ -770,7 +783,7 @@ fieldset.checks, .permission-group { margin: 0; padding: 0; border: 0; min-width
 .content-search:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 .content-lang { display: inline-flex; padding: 2px; background: var(--fill); border-radius: 999px; }
 .content-lang a, .content-lang button { min-height: 34px; min-width: 44px; border: 0; background: transparent; color: var(--label); font: inherit; font-size: var(--text-footnote); font-weight: 600; padding: 2px 12px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
-.content-lang a[aria-pressed="true"], .content-lang button[aria-pressed="true"] { background: var(--elevated); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
+.content-lang a[aria-current="true"], .content-lang button[aria-pressed="true"] { background: var(--elevated); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
 .content-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .content-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 4px 12px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 0.5px var(--separator); color: var(--label); text-decoration: none; font-size: var(--text-footnote); }
 .content-chip small { color: var(--label-secondary); }
@@ -1051,4 +1064,24 @@ button.cm-tag[aria-pressed="true"] { box-shadow: none; }
   .mcp-head .btn { width: 100%; }
   .mcp-secret { flex-wrap: wrap; }
   .mcp-secret code { flex-basis: 100%; }
+}
+
+.request-form { display: grid; gap: 20px; }
+.route-line { position: sticky; bottom: 12px; z-index: 2; margin: 0; padding: 10px 14px; border: 0.5px solid var(--separator); border-radius: var(--radius-md); background: var(--elevated); font-weight: 600; }
+.conditions .state { white-space: nowrap; }
+.route-check { align-self: start; border: 0.5px solid var(--separator); border-radius: 12px; padding: 16px; }
+.route-check h2 { margin-top: 0; }
+.conditions { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.conditions li { display: flex; gap: 8px; align-items: flex-start; }
+.conditions p { margin: 2px 0; }
+@media (max-width: 1099px) {
+  html:has(.route-line) { scroll-padding-bottom: 160px; }
+}
+@media (max-width: 720px) {
+  .route-line { bottom: 84px; }
+}
+@media (min-width: 1100px) {
+  .route-line { display: none; }
+  .request-form { grid-template-columns: minmax(0, 1fr) 320px; }
+  .request-form .route-check { position: sticky; top: 80px; }
 }

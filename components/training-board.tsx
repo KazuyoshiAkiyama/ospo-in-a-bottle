@@ -8,10 +8,13 @@ import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { useLocale, useMessages } from "@/components/locale";
 import { translateError } from "@/src/shared/messages";
+import type { RecordSource } from "@/src/shared/training";
+import { trainingMessages } from "@/src/shared/training-messages";
 
 type TrainingRosterStatus = "missing" | "satisfied" | "expired";
 
 type TrainingRoster = {
+  course: string;
   rows: {
     id: string;
     name: string;
@@ -19,6 +22,7 @@ type TrainingRoster = {
     department: string;
     status: TrainingRosterStatus;
     recordId: string | null;
+    source: RecordSource | null;
     completedOn: string | null;
     expiresOn: string | null;
   }[];
@@ -29,15 +33,16 @@ type TrainingRoster = {
   summary: { targeted: number; completed: number; incomplete: number; expired: number; rate: number };
 };
 
-export function TrainingBoard({ roster, query }: { roster: TrainingRoster; query: { q: string; status: string; department: string } }) {
+export function TrainingBoard({ roster, query, courses }: { roster: TrainingRoster; query: { course: string; q: string; status: string; department: string }; courses: { code: string; title: string }[] }) {
   const m = useMessages();
   const locale = useLocale();
+  const t = trainingMessages(locale);
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
 
-  function go(next: Partial<{ q: string; status: string; department: string; page: number }>) {
-    const params = new URLSearchParams();
+  function go(next: Partial<{ course: string; q: string; status: string; department: string; page: number }>) {
+    const params = new URLSearchParams({ course: next.course ?? query.course });
     const q = next.q ?? query.q;
     const status = next.status ?? query.status;
     const department = next.department ?? query.department;
@@ -46,8 +51,7 @@ export function TrainingBoard({ roster, query }: { roster: TrainingRoster; query
     if (status) params.set("status", status);
     if (department) params.set("department", department);
     if (page > 1) params.set("page", String(page));
-    const suffix = params.toString();
-    router.push(suffix ? `/training?${suffix}` : "/training");
+    router.push(`/training?${params}`);
   }
 
   async function save(userId: string, recordId: string | null, completedOn: string) {
@@ -56,7 +60,7 @@ export function TrainingBoard({ roster, query }: { roster: TrainingRoster; query
     const response = await fetch("/api/training", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(recordId ? { id: recordId, completedOn } : { userIds: [userId], completedOn }),
+      body: JSON.stringify(recordId ? { id: recordId, completedOn } : { userIds: [userId], courseId: query.course, completedOn }),
     });
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     setPending(false);
@@ -67,11 +71,23 @@ export function TrainingBoard({ roster, query }: { roster: TrainingRoster; query
     router.refresh();
   }
 
+  async function revoke(recordId: string, revokeReason: string) {
+    setPending(true);
+    setMessage("");
+    const response = await fetch("/api/training", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: recordId, revokeReason }) });
+    const body = (await response.json().catch(() => ({}))) as { error?: string; suspended?: number };
+    setPending(false);
+    if (!response.ok) return setMessage(translateError(body.error ?? m.registerFailed, locale));
+    setMessage(body.suspended ? `${t.revokedDone}${locale === "ja" ? "" : " "}${t.revokedSuspended}` : t.revokedDone);
+    router.refresh();
+  }
+
   async function importFile(file: File) {
     setPending(true);
     setMessage("");
     const form = new FormData();
     form.set("file", file);
+    form.set("course", query.course);
     const response = await fetch("/api/training/import", { method: "POST", body: form });
     const body = (await response.json().catch(() => ({}))) as { error?: string; count?: number };
     setPending(false);
@@ -83,16 +99,26 @@ export function TrainingBoard({ roster, query }: { roster: TrainingRoster; query
     router.refresh();
   }
 
-  const exportParams = new URLSearchParams();
+  const exportParams = new URLSearchParams({ course: query.course });
   if (query.q) exportParams.set("q", query.q);
   if (query.status) exportParams.set("status", query.status);
   if (query.department) exportParams.set("department", query.department);
-  const exportHref = `/api/training/export${exportParams.toString() ? `?${exportParams}` : ""}`;
+  const exportHref = `/api/training/export?${exportParams}`;
   const start = roster.total === 0 ? 0 : (roster.page - 1) * roster.pageSize + 1;
   const end = Math.min(roster.total, roster.page * roster.pageSize);
 
   return (
     <div className="stack">
+      <div className="field">
+        <label htmlFor="training-course">{t.course}</label>
+        <select id="training-course" value={query.course} onChange={(event) => go({ course: event.target.value, page: 1 })}>
+          {courses.map((course) => (
+            <option key={course.code} value={course.code}>
+              {course.title}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="kpi-bar">
         <Kpi label={m.kpiTargeted} value={String(roster.summary.targeted)} active={!query.status} onClick={() => go({ status: "", page: 1 })} />
         <Kpi label={m.trainingSatisfied} value={String(roster.summary.completed)} active={query.status === "satisfied"} onClick={() => go({ status: "satisfied", page: 1 })} />
@@ -162,7 +188,7 @@ export function TrainingBoard({ roster, query }: { roster: TrainingRoster; query
         <InfoTip text={m.tipTrainingCsv} />
       </div>
 
-      {message ? <p className="muted">{message}</p> : null}
+      <p role="status">{message}</p>
 
       <div className="table-wrap training-table">
         <table>
@@ -173,6 +199,7 @@ export function TrainingBoard({ roster, query }: { roster: TrainingRoster; query
               <th>{m.filterStatus}</th>
               <th>{m.completedOn}</th>
               <th>{m.due}</th>
+              <th>{t.sourceLabel}</th>
               <th>{m.recordAction}</th>
             </tr>
           </thead>
@@ -189,18 +216,22 @@ export function TrainingBoard({ roster, query }: { roster: TrainingRoster; query
                 </td>
                 <td data-label={m.completedOn}>{row.completedOn ?? "—"}</td>
                 <td data-label={m.due}>{row.expiresOn ?? "—"}</td>
+                <td data-label={t.sourceLabel}>{row.source ? t.source[row.source] : "—"}</td>
                 <td data-label={m.recordAction}>
                   {row.status === "missing" ? (
                     <button className="btn" type="button" disabled={pending} onClick={() => void save(row.id, null, tokyoToday())}>
                       {m.markComplete}
                     </button>
                   ) : (
-                    <RowEditor
-                      disabled={pending}
-                      completedOn={row.completedOn ?? ""}
-                      label={m.updateRecord}
-                      onSave={(completedOn) => void save(row.id, row.recordId, completedOn)}
-                    />
+                    <>
+                      <RowEditor
+                        disabled={pending}
+                        completedOn={row.completedOn ?? ""}
+                        label={m.updateRecord}
+                        onSave={(completedOn) => void save(row.id, row.recordId, completedOn)}
+                      />
+                      <RevokeForm disabled={pending} onRevoke={(reason) => void revoke(row.recordId!, reason)} />
+                    </>
                   )}
                 </td>
               </tr>
@@ -242,6 +273,27 @@ function StatusBadge({ status }: { status: TrainingRosterStatus }) {
     <span className={`status-badge ${status}`}>
       <Icon name={status === "satisfied" ? "check" : "warning"} />
       {label}
+    </span>
+  );
+}
+
+function RevokeForm({ disabled, onRevoke }: { disabled: boolean; onRevoke: (reason: string) => void }) {
+  const t = trainingMessages(useLocale());
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  if (!open) {
+    return (
+      <button className="btn" type="button" onClick={() => setOpen(true)}>
+        {t.revoke}
+      </button>
+    );
+  }
+  return (
+    <span className="row-editor">
+      <input autoFocus aria-label={t.revokeReason} placeholder={t.revokeReason} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+      <button className="btn danger" type="button" disabled={disabled || !reason.trim()} onClick={() => onRevoke(reason)}>
+        {t.revoke}
+      </button>
     </span>
   );
 }

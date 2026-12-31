@@ -30,6 +30,7 @@ export function normalizeFormData(form: FormSnapshot, input: unknown): Record<st
       continue;
     }
     if (raw === undefined || raw === null) continue;
+    if (typeof raw === "object") throw new AppError("入力内容が不正です", 400, "validation");
     if (hint.widget === "number") {
       if (raw === "") continue;
       const numeric = typeof raw === "number" ? raw : Number(String(raw).trim());

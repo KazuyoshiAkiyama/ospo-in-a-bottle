@@ -11,7 +11,8 @@ import type { Locale } from "@/src/shared/locale";
 import { messages, roleLabel } from "@/src/shared/messages";
 import { ALL_MODULES, externalManifests } from "@/modules/manifests";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
-import { inboxForActor, useDemo } from "./store";
+import { PersonName } from "@/components/person-name";
+import { demoQualified, inboxForActor, useDemo } from "./store";
 import { demoCommunityUnread } from "./community";
 
 function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
@@ -23,7 +24,6 @@ function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
     eventsGroup: m.navEventsGroup,
     events: m.navEvents,
     inquiries: m.navTickets,
-    notes: m.navNotes,
     administration: m.navAdministration,
     projects: m.navProjects,
     qualifications: m.navQualifications,
@@ -31,9 +31,7 @@ function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
     amounts: m.navAmounts,
     settings: m.navSettings,
     apply: m.navApply,
-    history: m.navHistory,
     toReview: m.navToReview,
-    list: m.navList,
     contentGroup: m.navContentGroup,
     blog: m.navBlog,
     library: m.navLibrary,
@@ -67,6 +65,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
           tagline={m.tagline}
           groups={groups}
           tabs={tabs}
+          viewingAs={m.viewingAs(actor.name, actor.roles.map((role) => roleLabel(role, locale)).join(" "))}
           top={
             <>
               <span className="year-chip">{m.fiscalYear(2026)}</span>
@@ -102,7 +101,9 @@ export function DemoShell({ children }: { children: ReactNode }) {
                 {locale === "ja" ? "初期化" : "Reset"}
               </button>
               <div className="who">
-                <b>{actor.name}</b>
+                <b>
+                  <PersonName name={actor.name} qualified={demoQualified(state).has(actor.id)} locale={locale} />
+                </b>
                 <Link href="/account">{m.navAccount}</Link>
               </div>
             </>

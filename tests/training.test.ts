@@ -17,11 +17,6 @@ beforeEach(async () => {
 
 test("受講記録がない公開申請は提出できず、案内が出る", async () => {
   await clearTraining(DEMO_USERS.tanaka.id);
-  const settings = await getSettings();
-  await updateSettings({
-    ...settings,
-    education: { ...settings.education, guideUrl: "https://example.com/ospo-basic" },
-  });
   const year = await fiscalYearNow();
   const { id } = await createApplication({
     actor: actorOf("tanaka"),
@@ -36,7 +31,8 @@ test("受講記録がない公開申請は提出できず、案内が出る", as
       assert.ok(error instanceof AppError);
       assert.equal(error.status, 400);
       assert.match(error.message, /受講が必要/);
-      assert.match(error.message, /https:\/\/example.com\/ospo-basic/);
+      assert.match(error.message, /「ospo-basic」/);
+      assert.match(String(error.details?.courseHref), /^\/training\/./);
       return true;
     },
   );

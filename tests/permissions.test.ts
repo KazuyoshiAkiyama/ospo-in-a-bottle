@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { beforeEach, test } from "node:test";
 import { createManualAmount, listAmounts, listImports } from "../src/server/amounts";
-import { createApplication, getApplication, listApplications, transitionApplication } from "../src/server/applications";
+import { createApplication, getApplication, listApplications, listInbox, transitionApplication } from "../src/server/applications";
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
+import { getSettings, updateSettings } from "../src/server/settings";
 import { loginWithPassword } from "../src/server/session";
 import { hashPassword } from "../src/server/passwords";
 import { actorOf, fiscalYearNow, publication, resetDb } from "./helpers";
@@ -166,4 +167,30 @@ test("上長の一覧でも、絞り込みと検索は自分の申請に効く",
   assert.deepEqual(await ids({ status: "draft" }), [own.id]);
   assert.deepEqual(await ids({ q: "担当する" }), [team.id]);
   assert.deepEqual(await ids({ fiscalYear: fiscalYear - 1 }), []);
+});
+
+test("承認待ちの一覧は承認できる申請だけを返し、絞り込みが効く", async () => {
+  const submitted = await createApplication({
+    actor: actorOf("tanaka"),
+    type: "publication",
+    fiscalYear: await fiscalYearNow(),
+    data: publication(),
+    submit: true,
+  });
+  await createApplication({ actor: actorOf("suzuki"), type: "publication", fiscalYear: await fiscalYearNow(), data: publication(), submit: false });
+  const waiting = async (user: Parameters<typeof actorOf>[0], q?: string) =>
+    (await listApplications(actorOf(user), { review: true, q })).map((item) => item.id);
+  assert.deepEqual(await waiting("suzuki"), [submitted.id]);
+  assert.deepEqual(await waiting("suzuki", "desk-cli"), [submitted.id]);
+  assert.deepEqual(await waiting("suzuki", "見つからない語"), []);
+  assert.deepEqual(await waiting("tanaka"), []);
+  assert.deepEqual(await waiting("takahashi"), []);
+});
+
+test("自分の申請は承認待ちに数えない", async () => {
+  await updateSettings({ ...(await getSettings()), demoMode: false });
+  await createApplication({ actor: actorOf("sato"), type: "publication", fiscalYear: await fiscalYearNow(), data: publication(), submit: false });
+  await sql("update applications set status = 'ospo_review'");
+  for (const list of [await listApplications(actorOf("sato"), { review: true }), await listInbox(actorOf("sato"))]) assert.deepEqual(list, []);
+  assert.equal((await listInbox(actorOf("yamada"))).length, 1);
 });

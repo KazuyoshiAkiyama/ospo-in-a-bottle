@@ -4,7 +4,7 @@
 
 import { useMessages } from "@/components/locale";
 
-export function RoleSwitch({ people, currentId }: { people: { id: string; name: string; role: string }[]; currentId: string }) {
+export function RoleSwitch({ people, currentId }: { people: { id: string; name: string; roleLabel: string }[]; currentId: string }) {
   const m = useMessages();
   async function act(userId: string) {
     if (userId === currentId) return;
@@ -22,7 +22,7 @@ export function RoleSwitch({ people, currentId }: { people: { id: string; name: 
       <select aria-label={m.roleSelect} value={currentId} onChange={(event) => void act(event.target.value)}>
         {people.map((person) => (
           <option key={person.id} value={person.id}>
-            {person.name}
+            {person.name} ({person.roleLabel})
           </option>
         ))}
       </select>

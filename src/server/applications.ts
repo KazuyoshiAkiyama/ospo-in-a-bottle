@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { ACTION_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
 import { REVIEW_STATUSES } from "../shared/navigation";
+import type { NoticeCondition, NoticeJudgment, RoutePreview } from "../shared/notice";
 import { textOf } from "../shared/text";
 import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
@@ -65,8 +66,10 @@ export type ApplicationListItem = {
   status: AppStatus;
   statusLabel: string;
   fiscalYear: number;
+  applicantId: string;
   applicantName: string;
   updatedAt: string;
+  notice: { spotCheck: boolean } | null;
 };
 
 export type ApplicationDetail = {
@@ -107,7 +110,8 @@ export type ApplicationDetail = {
   renewedFrom: string | null;
   sourceTicketId: string | null;
   eventId: string | null;
-  training: { state: string; label: string; guideUrl: string };
+  training: { state: string; label: string; courseHref: string };
+  notice: { spotCheck: boolean; conditions: NoticeCondition[] } | null;
 };
 
 type Filters = {
@@ -116,6 +120,7 @@ type Filters = {
   applicantId?: string;
   fiscalYear?: number;
   q?: string;
+  review?: boolean;
 };
 
 export async function planApplicationDraft(input: {
@@ -128,6 +133,7 @@ export async function planApplicationDraft(input: {
   managerId?: string | null;
   sourceTicketId?: string | null;
   eventId?: string | null;
+  withoutNotice?: boolean;
 }): Promise<{ id: string; settings: StoredSettings; write: (tx: Queryable) => Promise<void> }> {
   if (
     input.type !== "contribution" &&
@@ -165,7 +171,7 @@ export async function planApplicationDraft(input: {
   const workflow = loadWorkflow(input.type);
   const form = loadForm(workflow.form);
   const data = normalizeFormData(form, input.data);
-  const policy = policyFor(input.type, settings);
+  const policy: Policy = { ...policyFor(input.type, settings), ...(input.withoutNotice ? { notice: "withheld" } : {}) };
   const managerId = await managerToStore({ query: sql }, applicant, input.managerId, "application.approve.manager");
   const id = randomUUID();
   return {
@@ -220,6 +226,7 @@ export async function createApplication(input: {
   managerId?: string | null;
   sourceTicketId?: string | null;
   eventId?: string | null;
+  withoutNotice?: boolean;
   tx?: Queryable;
 }): Promise<{ id: string }> {
   const plan = await planApplicationDraft(input);
@@ -247,6 +254,57 @@ export async function createApplication(input: {
   });
   if (outcome?.notice) await safeNotify(outcome.notice);
   return { id: plan.id };
+}
+
+export async function previewRoute(input: {
+  actor: Actor;
+  applicationId?: string;
+  type?: AppType;
+  data: unknown;
+}): Promise<RoutePreview> {
+  const { actor } = input;
+  const db: Queryable = { query: sql };
+  const settings = await getSettings();
+  const target = input.applicationId ? await ownDraft(actor, input.applicationId) : newRequest(actor, input.type, settings);
+  const data = normalizeFormData(target.form, input.data);
+  const { assertAddressLength, assertContributionAllowed, judgeNotice } = await import("./notice-route");
+  assertAddressLength(data);
+  const judgment = await judgeNotice(db, { ...target, applicationId: input.applicationId ?? "", actor, applicantId: actor.id, managerId: actor.managerId ?? "", data, settings });
+  const stop = await (async () => {
+    if (target.type === "contribution") await assertContributionAllowed(db, data);
+    await assertTrainingAllowsSubmit(db, { userId: actor.id, applicationId: input.applicationId ?? "", type: target.type, renewedFrom: target.renewedFrom, settings });
+    return null;
+  })().catch((error: unknown) => {
+    if (error instanceof AppError) return error;
+    throw error;
+  });
+  return {
+    policy: { ...target.policy, ...(judgment.allowed ? { notice: "filed" } : {}) },
+    judgment,
+    blocked: stop ? { message: stop.message, href: String(stop.details?.courseHref ?? "") } : null,
+  };
+}
+
+function newRequest(actor: Actor, type: AppType | undefined, settings: StoredSettings) {
+  if (!type || !Object.hasOwn(TYPE_LABEL, type)) throw new AppError("申請種別が不正です", 400, "validation");
+  if (!canCreate(actor)) throw new AppError("申請を作成する権限がありません", 403, "forbidden");
+  if (type !== "contribution" && type !== "publication") requireModule("events");
+  const workflow = loadWorkflow(type);
+  return { type, workflow, form: loadForm(workflow.form), policy: policyFor(type, settings), status: "draft", renewedFrom: null };
+}
+
+async function ownDraft(actor: Actor, id: string) {
+  if (!UUID_RE.test(id)) throw new AppError("申請が見つかりません", 404, "not_found");
+  const row = (await sql<AppRow>(`${detailSelect()} where a.id = $1`, [id]))[0];
+  if (!row || row.applicant_id !== actor.id || (row.status !== "draft" && row.status !== "returned")) throw new AppError("申請が見つかりません", 404, "not_found");
+  return {
+    type: row.type,
+    workflow: parseWorkflow(parseJson(row.workflow_snapshot)),
+    form: parseJson<FormSnapshot>(row.form_snapshot),
+    policy: parseJson<Policy>(row.policy),
+    status: row.status,
+    renewedFrom: row.renewed_from,
+  };
 }
 
 export async function saveApplication(input: {
@@ -319,8 +377,9 @@ export async function transitionApplication(input: {
 
 export async function listApplications(actor: Actor, filters: Filters = {}): Promise<ApplicationListItem[]> {
   const params: unknown[] = [];
-  const where = [scopeClause(actor, params)];
-  if (filters.status && filters.status in STATUS_LABEL) {
+  const where = [filters.review ? reviewClause(actor, params) : scopeClause(actor, params)];
+  if (filters.status === "notice") where.push(FILED);
+  else if (filters.status && filters.status in STATUS_LABEL) {
     params.push(filters.status);
     where.push(`a.status = $${params.length}`);
   }
@@ -350,7 +409,7 @@ export async function listApplications(actor: Actor, filters: Filters = {}): Pro
       `(a.title ilike ${mark} escape '\\' or au.name ilike ${mark} escape '\\' or v.data::text ilike ${mark} escape '\\')`,
     );
   }
-  return queryList(where.join(" and "), params);
+  return queryList(where.join(" and "), params, filters.review ? await reviewable(actor) : undefined);
 }
 
 export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
@@ -360,6 +419,18 @@ export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
     params.push(actor.id);
     parts.push(`a.applicant_id = $${params.length} and a.status in ('draft', 'returned')`);
   }
+  parts.push(reviewClause(actor, params));
+  const review = await reviewable(actor);
+  return queryList(parts.map((part) => `(${part})`).join(" or "), params, (row) => row.status === "draft" || row.status === "returned" || review(row));
+}
+
+async function reviewable(actor: Actor): Promise<(row: AppRow) => boolean> {
+  const { demoMode } = await getSettings();
+  return (row) => canDecide(actor, row) && selfApproval(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, "approve", demoMode) !== "block";
+}
+
+function reviewClause(actor: Actor, params: unknown[]): string {
+  const parts: string[] = [];
   if (can(actor, "application.approve.manager.any")) {
     parts.push(`a.status = 'manager_review'`);
   } else if (can(actor, "application.approve.manager")) {
@@ -368,8 +439,7 @@ export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
   }
   if (can(actor, "application.approve.ospo")) parts.push(`a.status = 'ospo_review'`);
   if (can(actor, "application.approve.legal")) parts.push(`a.status = 'legal_review'`);
-  if (parts.length === 0) return [];
-  return queryList(parts.map((part) => `(${part})`).join(" or "), params);
+  return parts.length === 0 ? "false" : `(${parts.join(" or ")})`;
 }
 
 export async function listInProgress(actor: Actor): Promise<ApplicationListItem[]> {
@@ -412,14 +482,16 @@ export async function getApplication(actor: Actor, id: string, version?: number)
         .filter((item) => actorAllows(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item))
         .filter((item) => selfApproval(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item.action, settings.demoMode) !== "block")
         .map((item) => ({ action: item.action, comment: item.comment }));
-  const history = await sql<{ id: string; action: string; comment: string; actor_name: string | null; created_at: unknown }>(
-    `select e.id, e.action, e.comment, u.name as actor_name, e.created_at
+  const history = await sql<{ id: string; action: string; comment: string; payload: unknown; actor_name: string | null; created_at: unknown }>(
+    `select e.id, e.action, e.comment, e.payload, u.name as actor_name, e.created_at
      from audit_events e
      left join users u on u.id = e.actor_user_id
      where e.entity_type = 'application' and e.entity_id = $1
      order by e.seq asc`,
     [id],
   );
+  const complete = filed(row);
+  const submitted = complete ? history.findLast((item) => item.action === "submit") : undefined;
   return {
     id: row.id,
     type: row.type,
@@ -470,6 +542,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     renewedFrom: row.renewed_from,
     sourceTicketId: row.source_ticket_id,
     eventId: row.event_id,
+    notice: complete && submitted ? { ...complete, conditions: parseJson<{ notice: NoticeJudgment }>(submitted.payload).notice.conditions } : null,
     training: await describeTraining(
       { query: (text, params) => sql(text, params ?? []) },
       {
@@ -512,8 +585,15 @@ async function transitionInTx(
   const row = await lockRow(tx, input.applicationId);
   if (Number(row.lock_version) !== input.lockVersion) conflict();
   assertYearOpen(Number(row.fiscal_year), input.settings);
-  const policy = parseJson<Policy>(row.policy);
+  const stored = parseJson<Policy>(row.policy);
   const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
+  const form = parseJson<FormSnapshot>(row.form_snapshot);
+  const data = await versionData(tx, row.id, Number(row.current_version));
+  const { assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
+  const judgment = input.action === "submit"
+    ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, applicationId: row.id, renewedFrom: row.renewed_from, workflow, form, policy: stored, data, settings: input.settings })
+    : null;
+  const policy: Policy = judgment?.allowed ? { ...stored, notice: "allowed" } : stored;
   const transition = findTransition(workflow, row.status, input.action, policy);
   const ref = { applicantId: row.applicant_id, managerId: row.manager_id };
   if (!actorAllows(input.actor, ref, transition)) throw new AppError("この操作をする権限がありません", 403, "forbidden");
@@ -525,10 +605,8 @@ async function transitionInTx(
   }
   if (comment.length > 1000) throw new AppError("コメントが長すぎます", 400, "validation");
   if (input.action === "submit") {
-    const form = parseJson<FormSnapshot>(row.form_snapshot);
-    const data = await versionData(tx, row.id, Number(row.current_version));
     validateForSubmit(form, data);
-    if (policy.managerRequired) {
+    if (policy.managerRequired && !judgment?.allowed) {
       await assertManagerAvailable(tx, row.applicant_id, row.manager_id, "application.approve.manager");
     }
     await assertTrainingAllowsSubmit(tx, {
@@ -538,10 +616,7 @@ async function transitionInTx(
       renewedFrom: row.renewed_from,
       settings: input.settings,
     });
-    if (row.type === "contribution") {
-      const { assertContributionAllowed } = await import("./prereview");
-      await assertContributionAllowed(tx, data);
-    }
+    if (row.type === "contribution") await assertContributionAllowed(tx, data);
   }
   let nextVersion = Number(row.current_version);
   if (transition.newVersion) {
@@ -554,7 +629,13 @@ async function transitionInTx(
       [randomUUID(), nextVersion, input.actor.id, comment, row.id, row.current_version],
     );
   }
-  const nextPolicy = input.action === "to_legal" ? { ...policy, legalRequired: true } : policy;
+  const nextPolicy: Policy = judgment?.allowed
+    ? { ...stored, notice: "filed", spotCheck: spotCheckTarget(row.id, input.settings.prereview.spotCheckRate) }
+    : transition.guard === "noticeFiled"
+      ? { ...stored, notice: "withheld", spotCheck: undefined }
+      : input.action === "to_legal"
+        ? { ...stored, legalRequired: true }
+        : stored;
   const updated = await tx.query<{ status: AppStatus }>(
     `update applications
      set status = $1, current_version = $2, lock_version = lock_version + 1, updated_at = now(), policy = $6::jsonb
@@ -571,24 +652,28 @@ async function transitionInTx(
     fromStatus: row.status,
     toStatus: transition.to,
     comment,
-    payload: { version: nextVersion, selfApproval: duty },
+    payload: { version: nextVersion, selfApproval: duty, ...(input.action === "send_back" && row.type === "contribution" ? { addresses: [data.repositoryUrl, data.pullRequestUrl].filter((url) => typeof url === "string") } : {}), ...(judgment?.offered ? { notice: { ...judgment, spotCheck: nextPolicy.spotCheck ?? false } } : {}) },
   });
   return {
     status: transition.to as AppStatus,
-    notice: noticeFor(row, transition.to, row.title),
+    notice: noticeFor(row, transition.to, nextPolicy),
     warning: duty === "warn" ? SELF_APPROVAL_WARNING : null,
   };
 }
 
-function noticeFor(row: AppRow, to: string, title: string): NotifyEvent | null {
+function noticeFor(row: AppRow, to: string, policy: Policy): NotifyEvent | null {
   const href = `/applications/${row.id}`;
-  if (to === "manager_review") return { userId: row.manager_id, title: "承認のお願い", body: title, href };
-  if (to === "ospo_review") return { capability: "application.approve.ospo", title: "OSPO審査のお願い", body: title, href };
-  if (to === "legal_review") return { capability: "application.approve.legal", title: "法務審査のお願い", body: title, href };
-  if (to === "approved") return { userId: row.applicant_id, title: "申請が承認されました", body: title, href };
-  if (to === "returned") return { userId: row.applicant_id, title: "申請が差し戻されました", body: title, href };
-  if (to === "completed") return { userId: row.applicant_id, title: "申請が完了しました", body: title, href };
-  if (to === "rejected") return { userId: row.applicant_id, title: "申請は却下されました", body: title, href };
+  const body = row.title;
+  if (policy.notice === "filed") {
+    return { capability: "note.manage", title: policy.spotCheck ? "届け出が成立しました（抜き取り確認の対象）" : "届け出が成立しました", body, href };
+  }
+  if (to === "manager_review") return { userId: row.manager_id, title: "承認のお願い", body, href };
+  if (to === "ospo_review") return { capability: "application.approve.ospo", title: "OSPO審査のお願い", body, href };
+  if (to === "legal_review") return { capability: "application.approve.legal", title: "法務審査のお願い", body, href };
+  if (to === "approved") return { userId: row.applicant_id, title: "申請が承認されました", body, href };
+  if (to === "returned") return { userId: row.applicant_id, title: "申請が差し戻されました", body, href };
+  if (to === "completed") return { userId: row.applicant_id, title: "申請が完了しました", body, href };
+  if (to === "rejected") return { userId: row.applicant_id, title: "申請は却下されました", body, href };
   return null;
 }
 
@@ -634,6 +719,7 @@ function canView(actor: Actor, row: AppRow): boolean {
   if (can(actor, "application.read.all")) return true;
   if (can(actor, "application.read.own") && actor.id === row.applicant_id) return true;
   if (can(actor, "application.read.team") && actor.id === row.manager_id) return true;
+  if (can(actor, "note.manage") && parseJson<Policy>(row.policy).notice) return true;
   return canDecide(actor, row);
 }
 
@@ -645,6 +731,8 @@ function canDecide(actor: Actor, row: AppRow): boolean {
   );
 }
 
+export const FILED = "json_extract(a.policy, '$.notice') = 'filed'";
+
 function scopeClause(actor: Actor, params: unknown[]): string {
   if (can(actor, "application.read.all")) return "true";
   params.push(actor.id);
@@ -652,6 +740,7 @@ function scopeClause(actor: Actor, params: unknown[]): string {
   const parts: string[] = [];
   if (can(actor, "application.read.own")) parts.push(`a.applicant_id = ${mark}`);
   if (can(actor, "application.read.team")) parts.push(`a.manager_id = ${mark}`);
+  if (can(actor, "note.manage")) parts.push(FILED);
   if (parts.length === 0) return "false";
   return `(${parts.join(" or ")})`;
 }
@@ -663,7 +752,12 @@ function detailSelect(): string {
     join users mu on mu.id = a.manager_id`;
 }
 
-async function queryList(where: string, params: unknown[]): Promise<ApplicationListItem[]> {
+function filed(row: AppRow): { spotCheck: boolean } | null {
+  const policy = parseJson<Policy>(row.policy);
+  return policy.notice === "filed" ? { spotCheck: policy.spotCheck === true } : null;
+}
+
+async function queryList(where: string, params: unknown[], keep: (row: AppRow) => boolean = () => true): Promise<ApplicationListItem[]> {
   const rows = await sql<AppRow>(
     `${detailSelect()}
      left join application_versions v on v.application_id = a.id and v.version_number = a.current_version
@@ -672,7 +766,7 @@ async function queryList(where: string, params: unknown[]): Promise<ApplicationL
      limit 200`,
     params,
   );
-  return rows.map((row) => ({
+  return rows.filter(keep).map((row) => ({
     id: row.id,
     title: row.title,
     type: row.type,
@@ -680,8 +774,10 @@ async function queryList(where: string, params: unknown[]): Promise<ApplicationL
     status: row.status,
     statusLabel: STATUS_LABEL[row.status] ?? row.status,
     fiscalYear: Number(row.fiscal_year),
+    applicantId: row.applicant_id,
     applicantName: row.applicant_name,
     updatedAt: asIso(row.updated_at),
+    notice: filed(row),
   }));
 }
 

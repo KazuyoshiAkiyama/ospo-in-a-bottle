@@ -8,6 +8,7 @@ baseline:
   - application.submit
   - application.report
   - training.read.own
+  - training.report.own
   - project.read
   - project.create
   - note.create
@@ -98,6 +99,7 @@ roles:
       - application.approve.ospo
       - application.approve.legal
       - training.read.own
+      - training.report.own
       - training.manage
       - project.read
       - project.create

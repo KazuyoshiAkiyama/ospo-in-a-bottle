@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
+import { PersonName } from "@/components/person-name";
+import { qualifiedUserIds } from "@/src/server/prereview";
 import { notFound } from "next/navigation";
 import { ApplicationEditor } from "@/components/application-editor";
 import { Callout } from "@/components/callout";
@@ -8,8 +10,8 @@ import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
 import { Badge } from "@/components/badge";
 import { DecisionBar } from "@/components/decision-bar";
-import { ExternalLink } from "@/components/external-link";
 import { ExportLinks } from "@/components/export-links";
+import { NoticeConditions } from "@/components/route-check";
 import { RenewButton } from "@/components/renew-button";
 import { can } from "@/src/server/authorize";
 import { getApplication, listInbox } from "@/src/server/applications";
@@ -22,7 +24,8 @@ import { getSettings } from "@/src/server/settings";
 import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
 import { formatDateTime } from "@/src/shared/format";
 import { actionLabel, messages, routeText, statusLabel, stepLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
-import { nextReviewId } from "@/src/shared/navigation";
+import { nextReviewId, REVIEW_STATUSES } from "@/src/shared/navigation";
+import { noticeText } from "@/src/shared/notice";
 import { textOf } from "@/src/shared/text";
 
 export default async function ApplicationPage({
@@ -44,7 +47,7 @@ export default async function ApplicationPage({
     const years = yearChoices(settings, "edit");
     const nextId = nextReviewId(await listInbox(actor), detail.id);
     const review = detail.actions.flatMap(({ action, comment }) => (action === "submit" ? [] : [{ action, comment }]));
-    const judging = review.some((item) => item.action !== "report");
+    const judging = (REVIEW_STATUSES as readonly string[]).includes(detail.status) && review.some((item) => item.action !== "report");
     const canSubmit = detail.actions.some((item) => item.action === "submit");
     const returned = detail.versions.find((item) => item.number === detail.currentVersion && item.reason === "send_back");
     const initial: Record<string, string | boolean> = {};
@@ -65,7 +68,7 @@ export default async function ApplicationPage({
         <p className="meta">
           <span>{typeLabel(detail.type, locale)}</span>
           <span>{m.fiscalYear(detail.fiscalYear)}</span>
-          <span>{detail.applicant.name}</span>
+          <PersonName name={detail.applicant.name} qualified={(await qualifiedUserIds()).has(detail.applicant.id)} locale={locale} />
           {detail.manager ? (
             <span>
               {m.roleManager} {detail.manager.name}
@@ -114,14 +117,23 @@ export default async function ApplicationPage({
             </li>
           ))}
         </ol>
+        {detail.notice ? (
+          <section className="card">
+            <h2>{noticeText(locale).filed}</h2>
+            <p className="muted">{noticeText(locale).filedBody}</p>
+            {detail.notice.spotCheck ? <p><strong>{noticeText(locale).spotCheck}</strong></p> : null}
+            <NoticeConditions conditions={detail.notice.conditions} locale={locale} />
+            {review.length > 0 ? <p className="muted">{noticeText(locale).sendBackNote}</p> : null}
+          </section>
+        ) : null}
         {detail.fiscalYearLocked ? <Callout title={m.yearLocked} /> : null}
         {detail.training.state === "missing" || detail.training.state === "expired" ? (
           <Callout title={`${trainingLabel(detail.training.state, locale)} · ${m.criticalTraining}`}>
             {m.trainingUnlock}
-            {detail.training.guideUrl ? (
+            {detail.training.courseHref ? (
               <>
                 {" "}
-                <ExternalLink href={detail.training.guideUrl}>{m.guide}</ExternalLink>
+                <Link href={detail.training.courseHref}>{m.navTraining}</Link>
               </>
             ) : null}
           </Callout>

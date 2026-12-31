@@ -4,10 +4,12 @@ import { randomUUID } from "node:crypto";
 import { appendAudit } from "./audit";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
-import { safeHttpUrl } from "../shared/safe-url";
+import { validOn } from "./qualification-status";
 import type { Actor, AppType, StoredSettings } from "./types";
 import { DEMO_USERS } from "./users";
+import type { RecordSource } from "../shared/training";
 import { can } from "./authorize";
+import { requiredStanding, type TrainingStanding } from "./training-courses";
 
 export type TrainingState = "satisfied" | "missing" | "expired" | "exempt" | "not_required";
 
@@ -20,6 +22,8 @@ export type TrainingRecord = {
   expiresOn: string;
   note: string;
   recordedByName: string;
+  source: RecordSource;
+  revoked: boolean;
   createdAt: string;
 };
 
@@ -62,11 +66,18 @@ export function trainingInUse({ education }: StoredSettings): boolean {
   return education.requiredContributionFirst || education.requiredPublication || education.requiredRenewal || education.requiredQualification;
 }
 
-export function trainingBlockMessage(settings: StoredSettings, state: "missing" | "expired"): string {
-  const guide = safeHttpUrl(settings.education.guideUrl) ?? "";
-  const reason = state === "expired" ? "必須研修の受講期限が切れています。" : "必須研修の受講が必要です。";
-  const hint = guide ? `案内: ${guide}` : "OSPO に受講記録の登録を依頼してください。";
-  return `${reason}${hint}`;
+function blocked(standing: TrainingStanding): AppError {
+  const reason = standing.state === "expired" ? "必須研修の受講期限が切れています。" : "必須研修の受講が必要です。";
+  const titles = standing.lacking.map((course) => `「${course.title}」`).join("");
+  return new AppError(`${reason}「研修」の画面で${titles}を受講してください`, 400, "training_required", { courseHref: courseHref(standing) });
+}
+
+function courseHref(standing: TrainingStanding): string {
+  return standing.lacking.length === 1 ? `/training/${standing.lacking[0].id}` : "/training";
+}
+
+async function standingOf(tx: Queryable, userId: string, today?: string): Promise<TrainingStanding | null> {
+  return (await requiredStanding(tx, [userId], today))?.get(userId) ?? null;
 }
 
 export async function describeTraining(
@@ -79,32 +90,28 @@ export async function describeTraining(
     settings: StoredSettings;
     today?: string;
   },
-): Promise<{ state: TrainingState; label: string; guideUrl: string }> {
+): Promise<{ state: TrainingState; label: string; courseHref: string }> {
   const today = input.today ?? tokyoToday();
   const completed = await completedContributionCount(tx, input.userId, input.applicationId);
-  if (!trainingRequirement({ type: input.type, renewedFrom: input.renewedFrom, completedContributions: completed, settings: input.settings })) {
-    return { state: "not_required", label: "対象外", guideUrl: "" };
-  }
-  if (await exemptByQualification(tx, input.userId, today)) {
-    return { state: "exempt", label: "資格で免除", guideUrl: "" };
-  }
-  const record = await latestRecord(tx, input.userId, input.settings.education.courseId);
-  if (!record) return { state: "missing", label: "未受講", guideUrl: safeHttpUrl(input.settings.education.guideUrl) ?? "" };
-  if (record.expires_on < today) return { state: "expired", label: "期限切れ", guideUrl: safeHttpUrl(input.settings.education.guideUrl) ?? "" };
-  return { state: "satisfied", label: "受講済み", guideUrl: "" };
+  const required = trainingRequirement({ type: input.type, renewedFrom: input.renewedFrom, completedContributions: completed, settings: input.settings });
+  const standing = required ? await standingOf(tx, input.userId, today) : null;
+  if (!standing) return { state: "not_required", label: "対象外", courseHref: "" };
+  if (await exemptByQualification(tx, input.userId, today)) return { state: "exempt", label: "資格で免除", courseHref: "" };
+  if (standing.state === "satisfied") return { state: "satisfied", label: "受講済み", courseHref: "" };
+  return { state: standing.state, label: standing.state === "expired" ? "期限切れ" : "未受講", courseHref: courseHref(standing) };
 }
 
 export async function assertCourseRecord(tx: Queryable, userId: string, settings: StoredSettings): Promise<{ expiresOn: string | null }> {
-  if (!settings.education.requiredQualification) return { expiresOn: null };
-  const today = tokyoToday();
-  const record = await latestRecord(tx, userId, settings.education.courseId);
-  if (!record) {
-    throw new AppError(trainingBlockMessage(settings, "missing"), 400, "training_required", { guideUrl: safeHttpUrl(settings.education.guideUrl) ?? "" });
+  const standing = await standingOf(tx, userId);
+  if (!standing) return { expiresOn: null };
+  if (!settings.education.requiredQualification) {
+    const revoked = await tx.query<{ course_id: string }>("select distinct course_id from training_records where user_id = $1 and revoked_at is not null", [userId]);
+    const lacking = standing.lacking.filter((course) => revoked.some((row) => row.course_id === course.code));
+    if (lacking.length > 0) throw blocked({ ...standing, lacking });
+    return { expiresOn: null };
   }
-  if (record.expires_on < today) {
-    throw new AppError(trainingBlockMessage(settings, "expired"), 400, "training_required", { guideUrl: safeHttpUrl(settings.education.guideUrl) ?? "" });
-  }
-  return { expiresOn: record.expires_on };
+  if (standing.state !== "satisfied") throw blocked(standing);
+  return { expiresOn: standing.expiresOn };
 }
 
 export async function assertTrainingAllowsSubmit(
@@ -118,24 +125,21 @@ export async function assertTrainingAllowsSubmit(
   },
 ): Promise<void> {
   const described = await describeTraining(tx, input);
-  if (described.state === "missing" || described.state === "expired") {
-    throw new AppError(trainingBlockMessage(input.settings, described.state), 400, "training_required", {
-      guideUrl: described.guideUrl,
-    });
-  }
+  if (described.state !== "missing" && described.state !== "expired") return;
+  throw blocked((await standingOf(tx, input.userId))!);
 }
 
-export async function listTraining(actor: Actor): Promise<TrainingRecord[]> {
+export async function listTraining(actor: Actor, ownOnly = false): Promise<TrainingRecord[]> {
   const params: unknown[] = [];
   let where = "";
-  if (!canRecordTraining(actor)) {
+  if (ownOnly || !canRecordTraining(actor)) {
     if (!can(actor, "training.read.own")) return [];
     params.push(actor.id);
     where = "where t.user_id = $1";
   }
   const rows = await sql<Record<string, unknown>>(
     `select t.id, t.user_id, u.name as user_name, t.course_id, t.completed_on::text as completed_on,
-            t.expires_on::text as expires_on, t.note, r.name as recorded_by_name, t.created_at
+            t.expires_on::text as expires_on, t.note, t.source, t.revoked_at, r.name as recorded_by_name, t.created_at
      from training_records t
      join users u on u.id = t.user_id
      join users r on r.id = t.recorded_by
@@ -152,6 +156,8 @@ export async function listTraining(actor: Actor): Promise<TrainingRecord[]> {
     expiresOn: String(row.expires_on),
     note: String(row.note ?? ""),
     recordedByName: String(row.recorded_by_name),
+    source: row.source as RecordSource,
+    revoked: Boolean(row.revoked_at),
     createdAt: asIso(row.created_at),
   }));
 }
@@ -164,16 +170,13 @@ export async function recordTraining(input: {
   note?: string;
 }): Promise<{ ids: string[] }> {
   assertRecorder(input.actor);
-  const settings = await (await import("./settings")).getSettings();
-  const courseId = (input.courseId ?? settings.education.courseId).trim();
-  if (!courseId) throw new AppError("コースが不正です", 400, "validation");
+  const course = await courseByCode(input.courseId);
   const completedOn = input.completedOn.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(completedOn)) throw new AppError("受講日が不正です", 400, "validation");
   const ids = [...new Set(input.userIds.map((id) => id.trim()).filter(Boolean))];
   if (ids.length === 0 || ids.length > 30) throw new AppError("利用者を1人から30人まで選んでください", 400, "validation");
   const note = (input.note ?? "").trim();
   if (note.length > 500) throw new AppError("メモが長すぎます", 400, "validation");
-  const expiresOn = addMonths(completedOn, settings.education.validityMonths);
   const created = await withTransaction(async (tx) => {
     const marks = ids.map((_, index) => `$${index + 1}`).join(", ");
     const found = await tx.query<{ id: string }>(
@@ -183,24 +186,61 @@ export async function recordTraining(input: {
     if (found.length !== ids.length) throw new AppError("利用者が見つかりません", 400, "validation");
     const written: string[] = [];
     for (const userId of ids) {
-      const id = randomUUID();
-      await tx.query(
-        `insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note)
-         values ($1,$2,$3,$4,$5,$6,$7)`,
-        [id, userId, courseId, completedOn, expiresOn, input.actor.id, note],
-      );
-      await appendAudit(tx, {
-        entityType: "training_record",
-        entityId: id,
-        actorUserId: input.actor.id,
-        action: "training_record",
-        payload: { userId, courseId, completedOn, expiresOn },
-      });
-      written.push(id);
+      written.push(await insertRecord(tx, { actor: input.actor, userId, course, completedOn, source: "staff", sessionId: null, note }));
     }
     return written;
   });
   return { ids: created };
+}
+
+type RecordCourse = { code: string; validityMonths: number; version: number };
+
+async function courseByCode(code?: string): Promise<RecordCourse> {
+  const wanted = code?.trim();
+  const rows = await sql<{ code: string; validity_months: number; version: number }>(
+    `select code, validity_months, version from training_courses
+     where ($1::text is null and status = 'published') or code = $1
+     order by required desc, created_at limit 1`,
+    [wanted || null],
+  );
+  if (!rows[0]) throw new AppError("研修が見つかりません", 400, "validation");
+  return { code: rows[0].code, validityMonths: Number(rows[0].validity_months), version: Number(rows[0].version) };
+}
+
+export async function insertRecord(
+  tx: Queryable,
+  input: { actor: Actor; userId: string; course: RecordCourse; completedOn: string; source: RecordSource; sessionId: string | null; note: string },
+): Promise<string> {
+  const { course, completedOn, userId } = input;
+  const same = await tx.query<{ id: string; source: RecordSource; note: string }>(
+    `select id, source, note from training_records where user_id = $1 and course_id = $2 and completed_on = $3::date and revoked_at is null
+     order by created_at limit 1`,
+    [userId, course.code, completedOn],
+  );
+  const id = same[0]?.id ?? randomUUID();
+  if (same[0] && input.source === "self") return id;
+  const expiresOn = addMonths(completedOn, course.validityMonths);
+  const confirmedAt = input.source === "self" ? null : new Date().toISOString();
+  if (same[0]) {
+    const attended = same[0].source === "attendance" && input.source === "csv";
+    await tx.query("update training_records set source = $2, session_id = coalesce($3, session_id), recorded_by = $4, expires_on = $5::date, note = $6, confirmed_at = $7 where id = $1", [
+      id, attended ? "attendance" : input.source, input.sessionId, input.actor.id, expiresOn, input.note || same[0].note, confirmedAt,
+    ]);
+  } else {
+    await tx.query(
+      `insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note, source, course_version, session_id, confirmed_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [id, userId, course.code, completedOn, expiresOn, input.actor.id, input.note, input.source, course.version, input.sessionId, confirmedAt],
+    );
+  }
+  await appendAudit(tx, {
+    entityType: "training_record",
+    entityId: id,
+    actorUserId: input.actor.id,
+    action: "training_record",
+    payload: { userId, courseId: course.code, completedOn, expiresOn, source: input.source },
+  });
+  return id;
 }
 
 export async function updateTraining(input: {
@@ -210,18 +250,20 @@ export async function updateTraining(input: {
   note?: string;
 }): Promise<void> {
   assertRecorder(input.actor);
-  const settings = await (await import("./settings")).getSettings();
   const completedOn = input.completedOn.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(completedOn)) throw new AppError("受講日が不正です", 400, "validation");
   const note = (input.note ?? "").trim();
   if (note.length > 500) throw new AppError("メモが長すぎます", 400, "validation");
-  const expiresOn = addMonths(completedOn, settings.education.validityMonths);
   await withTransaction(async (tx) => {
-    const rows = await tx.query<{ id: string }>("select id from training_records where id = $1", [input.id]);
+    const rows = await tx.query<{ validity_months: number }>(
+      "select c.validity_months from training_records r join training_courses c on c.code = r.course_id where r.id = $1 and r.revoked_at is null",
+      [input.id],
+    );
     if (!rows[0]) throw new AppError("受講記録が見つかりません", 404, "not_found");
+    const expiresOn = addMonths(completedOn, Number(rows[0].validity_months));
     await tx.query(
-      `update training_records set completed_on = $1, expires_on = $2, note = $3, recorded_by = $4 where id = $5`,
-      [completedOn, expiresOn, note, input.actor.id, input.id],
+      `update training_records set completed_on = $1, expires_on = $2, note = $3, recorded_by = $4, confirmed_at = $6 where id = $5`,
+      [completedOn, expiresOn, note, input.actor.id, input.id, new Date().toISOString()],
     );
     await appendAudit(tx, {
       entityType: "training_record",
@@ -242,11 +284,13 @@ export type TrainingRosterRow = {
   department: string;
   status: TrainingRosterStatus;
   recordId: string | null;
+  source: RecordSource | null;
   completedOn: string | null;
   expiresOn: string | null;
 };
 
 export type TrainingRosterQuery = {
+  course?: string;
   q?: string;
   status?: string;
   department?: string;
@@ -255,6 +299,7 @@ export type TrainingRosterQuery = {
 };
 
 export type TrainingRoster = {
+  course: string;
   rows: TrainingRosterRow[];
   total: number;
   page: number;
@@ -267,9 +312,8 @@ const ROSTER_PAGE_SIZE = 25;
 
 export async function listTrainingRoster(actor: Actor, query: TrainingRosterQuery = {}): Promise<TrainingRoster> {
   if (!canRecordTraining(actor)) throw new AppError("受講記録を見る権限がありません", 403, "forbidden");
-  const settings = await (await import("./settings")).getSettings();
-  const today = tokyoToday();
-  const people = await rosterPeople(settings.education.courseId, today);
+  const course = await courseByCode(query.course);
+  const people = await rosterPeople(course.code, tokyoToday());
   const summary = summarizeRoster(people);
   const departments = [...new Set(people.map((person) => person.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
   const filtered = filterRoster(people, query);
@@ -278,6 +322,7 @@ export async function listTrainingRoster(actor: Actor, query: TrainingRosterQuer
   const page = Math.min(pageCount, Math.max(1, query.page ?? 1));
   const start = (page - 1) * pageSize;
   return {
+    course: course.code,
     rows: filtered.slice(start, start + pageSize),
     total: filtered.length,
     page,
@@ -289,8 +334,8 @@ export async function listTrainingRoster(actor: Actor, query: TrainingRosterQuer
 
 export async function exportTrainingRoster(actor: Actor, query: TrainingRosterQuery = {}): Promise<string> {
   if (!canRecordTraining(actor)) throw new AppError("受講記録を見る権限がありません", 403, "forbidden");
-  const settings = await (await import("./settings")).getSettings();
-  const people = filterRoster(await rosterPeople(settings.education.courseId, tokyoToday()), query);
+  const course = await courseByCode(query.course);
+  const people = filterRoster(await rosterPeople(course.code, tokyoToday()), query);
   const header = ["name", "email", "department", "status", "completed_on", "expires_on"];
   const lines = [header.join(",")];
   for (const row of people) {
@@ -303,7 +348,7 @@ export function sampleTrainingCsv(): string {
   return "email,completed_on,note\ntanaka@example.com,2026-04-01,\n";
 }
 
-export async function importTrainingCsv(input: { actor: Actor; bytes: Uint8Array }): Promise<{ count: number }> {
+export async function importTrainingCsv(input: { actor: Actor; bytes: Uint8Array; courseId?: string }): Promise<{ count: number }> {
   assertRecorder(input.actor);
   const text = new TextDecoder("utf-8").decode(input.bytes).replace(/^\uFEFF/, "");
   const rows = parseCsv(text);
@@ -315,8 +360,8 @@ export async function importTrainingCsv(input: { actor: Actor; bytes: Uint8Array
   if (emailAt < 0 || dateAt < 0) throw new AppError("CSVの列は email と completed_on です", 400, "validation");
   const entries = rows.slice(1).filter((row) => row.some((cell) => cell.trim() !== ""));
   if (entries.length === 0 || entries.length > 2000) throw new AppError("CSVは1行から2000行までです", 400, "validation");
-  const settings = await (await import("./settings")).getSettings();
-  const prepared: { userId: string; completedOn: string; note: string; expiresOn: string }[] = [];
+  const course = await courseByCode(input.courseId);
+  const prepared: { userId: string; completedOn: string; note: string }[] = [];
   for (const [index, row] of entries.entries()) {
     const email = (row[emailAt] ?? "").trim();
     const completedOn = (row[dateAt] ?? "").trim();
@@ -327,29 +372,10 @@ export async function importTrainingCsv(input: { actor: Actor; bytes: Uint8Array
     if (note.length > 500) throw new AppError(`${index + 2}行目のメモが長すぎます`, 400, "validation");
     const users = await sql<{ id: string }>("select id from users where lower(email) = lower($1) and active = true", [email]);
     if (!users[0]) throw new AppError(`${index + 2}行目の利用者が見つかりません`, 400, "validation");
-    prepared.push({
-      userId: users[0].id,
-      completedOn,
-      note,
-      expiresOn: addMonths(completedOn, settings.education.validityMonths),
-    });
+    prepared.push({ userId: users[0].id, completedOn, note });
   }
   await withTransaction(async (tx) => {
-    for (const entry of prepared) {
-      const id = randomUUID();
-      await tx.query(
-        `insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note)
-         values ($1,$2,$3,$4,$5,$6,$7)`,
-        [id, entry.userId, settings.education.courseId, entry.completedOn, entry.expiresOn, input.actor.id, entry.note],
-      );
-      await appendAudit(tx, {
-        entityType: "training_record",
-        entityId: id,
-        actorUserId: input.actor.id,
-        action: "training_record",
-        payload: { userId: entry.userId, courseId: settings.education.courseId, completedOn: entry.completedOn, expiresOn: entry.expiresOn },
-      });
-    }
+    for (const entry of prepared) await insertRecord(tx, { actor: input.actor, course, source: "csv", sessionId: null, ...entry });
   });
   return { count: prepared.length };
 }
@@ -361,15 +387,16 @@ async function rosterPeople(courseId: string, today: string): Promise<TrainingRo
     email: string;
     department: string;
     record_id: string | null;
+    source: RecordSource | null;
     completed_on: string | null;
     expires_on: string | null;
   }>(
     `select u.id, u.name, u.email, u.department,
-            latest.id as record_id, latest.completed_on::text as completed_on, latest.expires_on::text as expires_on
+            latest.id as record_id, latest.source, latest.completed_on::text as completed_on, latest.expires_on::text as expires_on
      from users u
      left join training_records latest on latest.id = (
        select t.id from training_records t
-       where t.user_id = u.id and t.course_id = $1
+       where t.user_id = u.id and t.course_id = $1 and t.revoked_at is null
        order by t.expires_on desc, t.created_at desc
        limit 1
      )
@@ -387,6 +414,7 @@ async function rosterPeople(courseId: string, today: string): Promise<TrainingRo
       department: row.department,
       status,
       recordId: row.record_id,
+      source: row.source,
       completedOn: row.completed_on ? String(row.completed_on).slice(0, 10) : null,
       expiresOn,
     };
@@ -462,10 +490,11 @@ function parseCsv(text: string): string[][] {
 }
 
 export async function seedDemoTraining(): Promise<void> {
-  const { getSettings } = await import("./settings");
-  const settings = await getSettings();
+  const { ensureCourses } = await import("./training-courses");
+  await ensureCourses();
+  await sql("update training_courses set status = 'published' where status = 'draft'");
+  const course = await courseByCode();
   const today = tokyoToday();
-  const expiresOn = addMonths(today, settings.education.validityMonths);
   for (const user of Object.values(DEMO_USERS)) {
     await sql(
       `insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note)
@@ -473,7 +502,7 @@ export async function seedDemoTraining(): Promise<void> {
        where not exists (
          select 1 from training_records where user_id = $2 and course_id = $3 and expires_on >= $4::date
        )`,
-      [randomUUID(), user.id, settings.education.courseId, today, expiresOn, DEMO_USERS.sato.id],
+      [randomUUID(), user.id, course.code, today, addMonths(today, course.validityMonths), DEMO_USERS.sato.id],
     );
   }
 }
@@ -491,31 +520,12 @@ async function completedContributionCount(tx: Queryable, userId: string, exceptI
   return Number(rows[0]?.n ?? 0);
 }
 
-async function latestRecord(tx: Queryable, userId: string, courseId: string): Promise<{ expires_on: string } | null> {
-  const rows = await tx.query<{ expires_on: string }>(
-    `select expires_on::text as expires_on
-     from training_records
-     where user_id = $1 and course_id = $2
-     order by expires_on desc
-     limit 1`,
-    [userId, courseId],
-  );
-  const row = rows[0];
-  if (!row) return null;
-  return { expires_on: asDate(row.expires_on) };
-}
-
-function asDate(value: unknown): string {
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  return String(value).slice(0, 10);
-}
-
 async function exemptByQualification(tx: Queryable, userId: string, today: string): Promise<boolean> {
   const found = await tx.query<{ name: string }>("select name from sqlite_master where type = 'table' and name = 'qualifications'");
   if (!found[0]?.name) return false;
   const rows = await tx.query<{ n: number }>(
     `select 1 as n from qualifications
-     where developer_id = $1 and status = 'qualified' and expires_at::date >= $2::date
+     where developer_id = $1 and ${validOn("$2")}
      limit 1`,
     [userId, today],
   );

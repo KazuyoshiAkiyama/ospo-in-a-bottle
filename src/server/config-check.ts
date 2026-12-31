@@ -16,9 +16,11 @@ import {
   loadRolesFile,
   loadSettingsFile,
   loadTicketConversion,
+  loadWorkflow,
   WORKFLOW_TYPES,
 } from "./config";
 import { orgProblems, replaceableFile, readMergedSettings } from "./config-files";
+import { noticeGaps } from "./notice-route";
 import { checkDependencies, loadModules } from "./modules";
 import { compileForm } from "./forms";
 import { loadSite } from "./site";
@@ -86,6 +88,13 @@ function checkWorkflows(): void {
   }
 }
 
+function noticeWarnings(): string[] {
+  if (!loadSettingsFile().prereview.fastRouteEnabled) return [];
+  const workflow = loadWorkflow("contribution");
+  const gaps = noticeGaps(workflow, loadForm(workflow.form));
+  return gaps.length > 0 ? [`contribution requests always need approval, because your workflow or form lacks ${gaps.join(", ")}`] : [];
+}
+
 function baseUrlProblem(): string[] {
   const value = process.env.APP_BASE_URL?.trim();
   if (!value || (/^https?:\/\/[^/\\?#@]+$/i.test(value) && URL.canParse(value))) return [];
@@ -103,6 +112,7 @@ export function readAllConfig(): string[] {
       errors.push(...message.split("\n").map((line) => `config/${name}: ${line}`));
     }
   }
+  if (errors.length === 0) warnings.push(...noticeWarnings());
   for (const warning of warnings) console.warn(warning);
   if (errors.length > 0) throw new Error([...new Set(errors)].join("\n"));
   return warnings;

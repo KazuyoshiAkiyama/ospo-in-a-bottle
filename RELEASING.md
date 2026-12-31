@@ -12,7 +12,7 @@ The `Release` workflow builds the image and publishes it to the GitHub container
 
 ## Each release
 
-1. In `CHANGELOG.md`, replace `not released` in the heading of the version with the date, for example `## 0.1.0 (2027-01-15)`. The first version is 0.1.0. After that, raise the second number when **Before you update** has a step, and otherwise the third number.
+1. In `CHANGELOG.md`, replace `not released` in the heading of the version with the date, for example `## 0.1.0 (2027-01-15)`. The first version is 0.1.0. For later versions, raise the second number when **Before you update** has a step. Otherwise, raise the third number.
 2. Try the update from the previous version, and the way back:
    1. Start the previous image with a test database.
    2. Start the new image with the same database, and check that the data is there.
@@ -25,6 +25,6 @@ The `Release` workflow builds the image and publishes it to the GitHub container
 
 After the release, add a heading for the next version to `CHANGELOG.md`, for example `## 0.1.1 (not released)`.
 
-To fix an older version, create a branch from its tag, add the fix and the changelog entry there, and push the new tag from that branch.
+To fix an older version, create a branch from its tag, for example `feat/fix-0.1`. Add the fix and the changelog entry there. When CI succeeds on the branch, push the new tag from it. Then make the same fix and changelog entry on `main`.
 
 Never move a published tag. If a release is wrong, publish a new version. If a step fails after the image was pushed, publish a new version too.

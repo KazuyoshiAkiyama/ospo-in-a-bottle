@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { DynamicForm, toPayload, type FormView } from "@/components/dynamic-form";
 import { useLocale, useMessages } from "@/components/locale";
 import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
+import { RouteCheck, RouteLine, useRoutePreview } from "@/components/route-check";
 import { translateError, translateFieldErrors } from "@/src/shared/messages";
 
 export function ApplicationEditor({
@@ -40,6 +41,10 @@ export function ApplicationEditor({
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
 
+  const data = toPayload(ui, values);
+  const check = useRoutePreview(JSON.stringify({ applicationId: id, data }));
+  const asksManager = managers && !check.preview?.judgment.allowed;
+
   async function save(submit: boolean) {
     setPending(true);
     setMessage("");
@@ -47,7 +52,7 @@ export function ApplicationEditor({
     const saved = await fetch(`/api/applications/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ fiscalYear: year, data: toPayload(ui, values), lockVersion, managerId: managers ? manager : undefined }),
+      body: JSON.stringify({ fiscalYear: year, data, lockVersion, managerId: managers ? manager : undefined }),
     });
     const body = (await saved.json().catch(() => ({}))) as { lockVersion?: number; error?: string; fields?: Record<string, string> };
     if (!saved.ok || !body.lockVersion) {
@@ -74,17 +79,19 @@ export function ApplicationEditor({
       router.refresh();
       return;
     }
-    router.refresh();
+    // Next.js 15.5 sometimes fetches a refresh and does not show it.
+    window.location.reload();
   }
 
   return (
     <form
-      className="card stack editor"
+      className="card request-form editor"
       onSubmit={(event) => {
         event.preventDefault();
         void save(true);
       }}
     >
+      <div className="stack">
       <h2>{m.contents}</h2>
       <div className="field">
         <label htmlFor="fiscalYear">{m.year}</label>
@@ -97,9 +104,13 @@ export function ApplicationEditor({
           ))}
         </select>
       </div>
-      {managers ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
+      {asksManager ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
       <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))} />
-      {message ? <p className="error">{message}</p> : null}
+        <RouteLine {...check} locale={locale} />
+      </div>
+      <RouteCheck {...check} locale={locale} />
+      <div className="stack">
+      {message ? <p className="error" role="alert">{message}</p> : null}
       <div className="form-actions">
         <button className="btn" type="button" disabled={pending} onClick={() => void save(false)}>
           {m.saveDraft}
@@ -109,6 +120,7 @@ export function ApplicationEditor({
             {m.submit}
           </button>
         ) : null}
+      </div>
       </div>
     </form>
   );

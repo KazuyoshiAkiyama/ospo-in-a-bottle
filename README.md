@@ -46,6 +46,7 @@ Events include a browsable event list with search, filters, CFP deadline countdo
 | --- | --- |
 | app | Next.js UI and API in one process, SQLite at `/data/ospo.sqlite` |
 | litestream | Continuously replicates `ospo.sqlite` to S3-compatible storage |
+| files | Copies the training files to the same storage every 10 minutes |
 | caddy | Terminates HTTPS and proxies to `app:3000` |
 
 Sessions, audit logs, amounts, and jobs all live in SQLite. There is no Redis, message broker, separate worker, or separate database server.

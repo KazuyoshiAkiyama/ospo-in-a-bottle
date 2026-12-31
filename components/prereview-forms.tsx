@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLocale, useMessages } from "@/components/locale";
 import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
-import { tierLabel, translateError } from "@/src/shared/messages";
+import { translateError } from "@/src/shared/messages";
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string; id?: string }> {
   const response = await fetch(url, {
@@ -279,77 +279,6 @@ export function QualificationActions({
         ) : null}
       </div>
     </div>
-  );
-}
-
-export function NoteForm({ projects }: { projects: { id: string; name: string; tier: string }[] }) {
-  const router = useRouter();
-  const m = useMessages();
-  const locale = useLocale();
-  const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
-  const [content, setContent] = useState("");
-  const [changeUrl, setChangeUrl] = useState("");
-  const [changeCategory, setChangeCategory] = useState("bugfix");
-  const [outOfScope, setOutOfScope] = useState(false);
-  const [message, setMessage] = useState("");
-  const [ok, setOk] = useState(false);
-  const [pending, setPending] = useState(false);
-
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
-    setPending(true);
-    setMessage("");
-    setOk(false);
-    const result = await post("/api/contribution-notes", { projectId, content, outOfScope, changeUrl, changeCategory });
-    setPending(false);
-    if (!result.ok) {
-      setMessage(translateError(result.error ?? m.submitFailed, locale));
-      return;
-    }
-    setContent("");
-    setOk(true);
-    setMessage(m.submitted);
-    router.refresh();
-  }
-
-  return (
-    <form className="card stack" onSubmit={save}>
-      <h2>{m.fileNote}</h2>
-      <div className="field">
-        <label htmlFor="noteUrl">{m.pullRequestUrl}</label>
-        <input id="noteUrl" value={changeUrl} placeholder="https://github.com/example/queue-js/pull/12" onChange={(event) => setChangeUrl(event.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="noteCategory">{m.changeCategory}</label>
-        <select id="noteCategory" value={changeCategory} onChange={(event) => setChangeCategory(event.target.value)}>
-          <option value="bugfix">{m.changeBugfix}</option>
-          <option value="docs">{m.changeDocs}</option>
-          <option value="chore">{m.changeChore}</option>
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor="noteProject">{m.eligibleProject}</label>
-        <select id="noteProject" value={projectId} onChange={(event) => setProjectId(event.target.value)} required>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name} ({tierLabel(project.tier, locale)})
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor="noteContent">{m.body}</label>
-        <textarea id="noteContent" value={content} placeholder={m.noteSummary} onChange={(event) => setContent(event.target.value)} required />
-      </div>
-      <label className="check">
-        <input type="checkbox" checked={outOfScope} onChange={(event) => setOutOfScope(event.target.checked)} />
-        {m.outOfScope}
-      </label>
-      {message ? <p className={ok ? "muted" : "error"}>{message}</p> : null}
-      <button className="btn primary" type="submit" disabled={pending || projects.length === 0}>
-        {m.fileAction}
-      </button>
-    </form>
   );
 }
 

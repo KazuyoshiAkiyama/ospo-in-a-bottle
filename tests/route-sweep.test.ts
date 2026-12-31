@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { cpSync, existsSync, mkdirSync as mkdirSyncFs, writeFileSync } from "node:fs";
 import { once } from "node:events";
@@ -128,6 +129,8 @@ const PAGES = [
   "/applications/new",
   "/applications/new?type=contribution",
   "/applications/new?type=publication",
+  "/applications/new?type=sponsorship",
+  "/applications?status=notice",
   "/projects",
   "/qualifications",
   "/contribution-notes",
@@ -321,7 +324,7 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     const applicantHtml = await assertNoServerError(applicantHome, "GET applicant home");
     assert.equal(applicantHtml.includes('aria-label="ロール"') || applicantHtml.includes('aria-label="Role"'), false);
     assert.equal(applicantHtml.includes('href="/projects"'), true);
-    assert.equal(applicantHtml.includes('href="/qualifications"'), true);
+    assert.equal(applicantHtml.includes('href="/qualifications"'), false);
     assert.equal(applicantHtml.includes('href="/training"'), true);
     assert.equal(applicantHtml.includes('href="/amounts"'), false);
     assert.equal(applicantHtml.includes('href="/settings"'), false);
@@ -434,6 +437,126 @@ test("CFP とブログだけを切ると、イベントとアカウントの画�
     }
   };
   assert.deepEqual(await Promise.all([texts("modules: {}\n"), texts("modules: { cfp: false, blog: false }\n")]), [[true, true, true], [false, false, false]]);
+});
+
+test("全ロールが同じ画面を使い、権限があるときだけ要素が足され、権限のない操作は拒否される", { timeout: 120_000 }, async (t) => {
+  if (!existsSync(".next/BUILD_ID")) {
+    assert.equal(process.env.CI, undefined, "CI ではビルドの後に実行します");
+    t.skip("先に npm run build が必要です");
+    return;
+  }
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const databasePath = await prepareDatabase("roles");
+  const { child, log } = startServer(port, databasePath, true);
+  const common: Record<string, string[]> = { qualifications: [], home: ["何をしたいですか？", "今すぐ対応が必要", "お知らせ"], training: ["<h1>研修</h1>", "受講の履歴"], list: ["<h1>申請一覧</h1>"], request: ["承認の要否", "参加申請", "スポンサー・展示"], account: ["申請するとすぐに成立することがあります"] };
+  const added = {
+    account: [],
+    request: [],
+    home: ["あなたの確認・承認待ち", "未対応の相談", "プロジェクトの注意"],
+    training: ["研修の管理", "全員の受講状況"],
+    list: ['href="/applications?queue=review"'],
+    qualifications: ["同意・付与待ち", "全員の資格"],
+  };
+  const post = (jar: Jar, url: string, body: unknown) =>
+    hit(base, jar, url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  try {
+    await waitForServer(child, base);
+    const db = new DatabaseSync(databasePath);
+    db.function("now", () => new Date().toISOString());
+    const idOf = (user: string) => (db.prepare("select id from users where email = ?").get(`${user}@example.com`) as { id: string }).id;
+    const qualify = db.prepare("insert into qualifications (id, developer_id, status, manager_id, expires_at) values (?, ?, ?, ?, ?)");
+    qualify.run("q-valid", idOf("tanaka"), "qualified", idOf("suzuki"), "2099-01-01");
+    qualify.run("q-consent", idOf("yamada"), "manager_consent", idOf("suzuki"), null);
+    qualify.run("q-grant", idOf("takahashi"), "ospo_review", idOf("suzuki"), null);
+    db.prepare("insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note) values ('t-other', ?, 'TANAKA-ONLY', '2026-04-01', '2099-01-01', ?, '')").run(idOf("tanaka"), idOf("sato"));
+    const event = db.prepare("select id, fiscal_year from events limit 1").get() as { id: string; fiscal_year: number };
+    const waiting = db.prepare("select id, lock_version from applications where status = 'ospo_review'").get() as { id: string; lock_version: number };
+    db.close();
+    const see = async (user: string, lockVersion = waiting.lock_version) => {
+      const jar: Jar = new Map([["ospo_lang", "ja"]]);
+      assert.equal((await post(jar, "/api/auth/login", { email: `${user}@example.com`, password: "demo" })).status, 200, log());
+      const shown: Record<string, string[]> = {};
+      for (const [name, url] of [["home", "/"], ["training", "/training"], ["list", "/applications"], ["account", "/account"], ["request", "/applications/new"], ["qualifications", "/qualifications"]] as const) {
+        const response = await hit(base, jar, url);
+        const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<!-- -->/g, "");
+        const main = html.slice(html.indexOf("<main")).replace(/<nav class="tabbar"[\s\S]*?<\/nav>/g, "");
+        if (response.status === 200) assert.equal(html.includes("として表示しています"), user === "yamada", `${user} ${url}`);
+        if (name === "training") assert.equal(main.includes("TANAKA-ONLY"), user === "tanaka", user);
+        if (name === "home" && ["tanaka", "suzuki"].includes(user)) assert.ok(html.includes('aria-label="貢献者資格あり"'), user);
+        if (name === "home") assert.equal(main.includes("同意・付与待ち"), ["suzuki", "sato", "yamada"].includes(user), user);
+        if (response.status === 307) {
+          shown[name] = [];
+          continue;
+        }
+        for (const text of common[name]) assert.ok(main.includes(text), `${user} ${url} ${text}`);
+        shown[name] = added[name].filter((text: string) => main.includes(text));
+      }
+      const approve = await post(jar, `/api/applications/${waiting.id}/transition`, { action: "approve", lockVersion });
+      const record = await post(jar, "/api/training", { userIds: [], completedOn: "2026-04-01" });
+      return { ...shown, approve: approve.status, record: record.status };
+    };
+    const jar: Jar = new Map();
+    await post(jar, "/api/auth/login", { email: "takahashi@example.com", password: "demo" });
+    const attend = (submit: boolean) => post(jar, "/api/applications", { type: "event_attendance", fiscalYear: event.fiscal_year, eventId: event.id, submit, data: {} });
+    assert.deepEqual([(await attend(false)).status, (await attend(true)).status], [200, 409]);
+    assert.equal((await post(jar, "/api/applications/preview", { type: ["contribution"], data: {} })).status, 400);
+    const { account: [], request: [], home, training, list, qualifications } = added;
+    assert.deepEqual(await see("tanaka"), { account: [], request: [], home: [], training: [], list: [], qualifications: [], approve: 403, record: 403 });
+    assert.deepEqual(await see("suzuki"), { account: [], request: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });
+    assert.deepEqual(await see("takahashi"), { account: [], request: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });
+    assert.deepEqual(await see("sato", -1), { account: [], request: [], home, training, list, qualifications, approve: 409, record: 400 });
+    assert.deepEqual(await see("yamada", -1), { account: [], request: [], home, training, list, qualifications, approve: 409, record: 400 });
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
+
+test("大きなファイルが壊れずに登録され、受講者が途中から読める", { timeout: 120_000 }, async (t) => {
+  if (!existsSync(".next/BUILD_ID")) {
+    t.skip("先に npm run build が必要です");
+    return;
+  }
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const { child, log } = startServer(port, await prepareDatabase("upload"), true);
+  try {
+    await waitForServer(child, base);
+    const login = async (user: string) => {
+      const jar: Jar = new Map();
+      assert.equal((await hit(base, jar, "/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: `${user}@example.com`, password: "demo" }) })).status, 200, log());
+      return jar;
+    };
+    const [ospo, applicant] = [await login("sato"), await login("tanaka")];
+    const send = async (jar: Jar, method: string, url: string, body: unknown) => hit(base, jar, url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const bytes = randomBytes(20 * 1024 * 1024 + 123);
+    bytes.write("ftyp", 4, "latin1");
+    const start = { name: "動画.mp4", size: bytes.length };
+    assert.equal((await send(new Map(), "POST", "/api/training/upload", start)).status, 401);
+    assert.equal((await send(applicant, "POST", "/api/training/upload", start)).status, 403);
+    const { id, chunk } = (await (await send(ospo, "POST", "/api/training/upload", start)).json()) as { id: string; chunk: number };
+    let file: { id: string } | null = null;
+    for (let offset = 0; offset < bytes.length; offset += chunk) {
+      const response = await hit(base, ospo, `/api/training/upload?id=${id}&offset=${offset}`, { method: "PUT", body: bytes.subarray(offset, offset + chunk) });
+      assert.equal(response.status, 200, log());
+      file = ((await response.json()) as { file: { id: string } | null }).file;
+    }
+    const course = { code: "VIDEO", kind: "content", required: false, validityMonths: 12, status: "published", title: "動画の研修", summary: "", url: "", body: "", files: [file!.id] };
+    const saved = await send(ospo, "POST", "/api/training/courses", course);
+    assert.equal(saved.status, 200, log());
+    const { id: courseId } = (await saved.json()) as { id: string };
+    const got = Buffer.from(await (await hit(base, applicant, `/api/training/files/${file!.id}`)).arrayBuffer());
+    assert.equal(got.equals(bytes), true);
+    const middle = await hit(base, applicant, `/api/training/files/${file!.id}`, { headers: { range: "bytes=9000000-9000099" } });
+    assert.equal(middle.status, 206);
+    assert.equal(Buffer.from(await middle.arrayBuffer()).equals(bytes.subarray(9000000, 9000100)), true);
+    assert.equal((await send(applicant, "PUT", `/api/training/courses/${courseId}`, { ...course, version: 1 })).status, 403);
+    assert.equal((await send(applicant, "POST", `/api/training/courses/${courseId}`, { action: "complete" })).status, 200);
+    assert.match(await (await hit(base, applicant, `/training/${courseId}`)).text(), /受講済み/);
+    assert.equal((await hit(base, applicant, `/training/${courseId}/edit`)).status === 200 && (await (await hit(base, applicant, `/training/${courseId}/edit`)).text()).includes("course-title"), false);
+  } finally {
+    child.kill("SIGTERM");
+  }
 });
 
 test("デモモードがオフの本番サーバーはロール切替を 403 にし、画面は 500 にしない", { timeout: 120_000 }, async (t) => {

@@ -5,6 +5,8 @@ import { readyDatabase } from "./db";
 import { manifests } from "../../modules/manifests";
 import { moduleEnabled } from "./modules";
 import { seedDemoIfEmpty } from "./demo-seed";
+import { ensureCourses } from "./training-courses";
+import { reportMissingFiles } from "./training-files";
 import { syncRoles } from "./roles";
 import { renameDemoUsers } from "./users";
 import { ensureDefaultSettings } from "./settings";
@@ -30,6 +32,8 @@ async function bootstrap(): Promise<void> {
   await syncRoles();
   await ensureDefaultSettings();
   await seedDemoIfEmpty();
+  await ensureCourses();
+  await reportMissingFiles();
   await renameDemoUsers();
   const { ensureDemoQualificationProfiles } = await import("./qualification-profile");
   await ensureDemoQualificationProfiles();

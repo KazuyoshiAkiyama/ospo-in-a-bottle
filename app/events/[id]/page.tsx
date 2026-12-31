@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
+import { PersonName } from "@/components/person-name";
+import { qualifiedUserIds } from "@/src/server/prereview";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/badge";
 import { EventCatalogSettings, EventRequestButtons } from "@/components/event-detail-actions";
@@ -48,6 +50,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
     });
     if (!event) notFound();
     const manages = can(actor, "events.manage");
+    const qualified = await qualifiedUserIds();
     const canApply = event.status === "published" && !event.past && can(actor, "events.apply");
     const cfp = moduleEnabled("cfp") && can(actor, "cfp.write.own");
     const today = tokyoToday();
@@ -82,7 +85,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         </p>
         {event.recommendedByName ? (
           <p className="muted">
-            {m.recommendedBy}: {event.recommendedByName}
+            {m.recommendedBy}: <PersonName name={event.recommendedByName} qualified={qualified.has(event.recommendedBy ?? "")} locale={locale} />
           </p>
         ) : null}
         {manages ? <EventActions eventId={event.id} status={event.status} /> : null}
@@ -159,7 +162,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                         {rows.map((row) => (
                           <tr key={row.applicationId}>
                             <td data-label={em.person}>
-                              {row.applicantName}
+                              <PersonName name={row.applicantName} qualified={qualified.has(row.applicantId)} locale={locale} />
                               {row.department ? <span className="muted"> · {row.department}</span> : null}
                             </td>
                             <td data-label={m.status}>

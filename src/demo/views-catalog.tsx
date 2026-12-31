@@ -4,11 +4,13 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Callout } from "@/components/callout";
 import { ExternalLink } from "@/components/external-link";
-import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
+import { PersonName } from "@/components/person-name";
+import { TitledSection } from "@/components/titled-section";
+import { seesAllQualifications } from "@/src/shared/navigation";
 import { PermissionList } from "@/components/permission-list";
 import { RoleTable } from "@/components/role-board";
 import { LicensesBoard, type NoticePackage } from "@/components/licenses-board";
@@ -26,8 +28,9 @@ import {
   trainingLabel,
   warningText,
 } from "@/src/shared/messages";
-import type { DemoProject, DemoTicket } from "./seed";
-import { DEMO_ROLES, demoPermissions, ticketHref, useDemo } from "./store";
+import type { DemoQualification, DemoProject, DemoTicket } from "./seed";
+import { DEMO_ROLES, demoPermissions, demoQualified, ticketHref, useDemo, visibleTo } from "./store";
+import { demoMustRetrain } from "./training";
 import { DemoBlogSubscription } from "./views-content";
 
 const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>";
@@ -35,7 +38,7 @@ const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto
 export function ProjectsView() {
   const { state, actor, locale, createProject } = useDemo();
   const m = messages(locale);
-  const canRegister = actor.capabilities.has("project.manage");
+  const canRegister = actor.capabilities.has("project.create");
   const [name, setName] = useState("");
   const [repoUrl, setRepoUrl] = useState("https://github.com/example/");
   const [tier, setTier] = useState<DemoProject["tier"]>("preapproved");
@@ -188,12 +191,65 @@ export function ProjectDetailView({ id }: { id: string }) {
   );
 }
 
+function DemoQualificationCard({ item }: { item: DemoQualification }) {
+  const { locale } = useDemo();
+  return (
+    <article className="card qual-card">
+      <div className="heading-row">
+        <Link href={"/qualifications/" + item.id}>
+          <PersonName name={item.developerName} qualified={item.effectiveStatus === "qualified"} locale={locale} strong />
+        </Link>
+        <span className="muted">{qualificationStatusLabel(item.effectiveStatus, locale)}</span>
+      </div>
+      <div className="scope-row">
+        {item.scopes.map((s) => (
+          <span key={s} className="year-chip">
+            {s}
+          </span>
+        ))}
+        {item.platforms.map((p) => (
+          <span key={p} className="muted">
+            {p}
+          </span>
+        ))}
+      </div>
+    </article>
+  );
+}
+
 export function QualificationsView() {
+  const { state, actor, locale } = useDemo();
+  const m = messages(locale);
+  const router = useRouter();
+  const seesAll = seesAllQualifications(actor.capabilities);
+  useEffect(() => {
+    if (!seesAll) router.replace("/account#qualification");
+  }, [seesAll, router]);
+  if (!seesAll) return null;
+  const waiting = state.qualifications.filter((item) => item.effectiveStatus === "pending");
+  return (
+    <>
+      <div className="heading-row">
+        <h1>{m.qualificationsTitle}</h1>
+        <InfoTip text={m.tipScope} />
+      </div>
+      <p className="lede">{m.qualificationsLede}</p>
+      <TitledSection title={m.waitingQualifications} why={m.waitingQualificationsWhy} count={waiting.length} empty={m.waitingQualificationsEmpty}>
+        {waiting.map((item) => <DemoQualificationCard key={item.id} item={item} />)}
+      </TitledSection>
+      <TitledSection title={m.allQualifications} why={m.allQualificationsWhy} count={state.qualifications.length} empty={m.emptyQualifications}>
+        {state.qualifications.map((item) => <DemoQualificationCard key={item.id} item={item} />)}
+      </TitledSection>
+    </>
+  );
+}
+
+function DemoOwnQualification() {
   const { state, actor, locale, applyQualification } = useDemo();
   const m = messages(locale);
   const [platform, setPlatform] = useState("GitHub");
   const [scope, setScope] = useState("docs");
-  const own = state.qualifications.find((q) => q.userId === actor.id);
+  const own = state.qualifications.find((item) => item.userId === actor.id);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -201,12 +257,15 @@ export function QualificationsView() {
   }
 
   return (
-    <>
+    <section id="qualification" className="stack" style={{ marginTop: 24 }}>
       <div className="heading-row">
-        <h1>{m.qualificationsTitle}</h1>
+        <h2>{m.qualificationsTitle}</h2>
         <InfoTip text={m.tipScope} />
       </div>
-      {!own ? (
+      <p className="muted">{m.qualificationsLede}</p>
+      {own ? <DemoQualificationCard item={own} /> : <p className="muted">{m.emptyQualifications}</p>}
+      {demoMustRetrain(state, actor.id) ? <p>{m.suspendedNext}</p> : null}
+      {(own && own.effectiveStatus !== "suspended") || demoMustRetrain(state, actor.id) ? null : (
         <form className="card stack" style={{ marginTop: 16, maxWidth: 520 }} onSubmit={onSubmit}>
           <div className="field">
             <label htmlFor="qual-platform">Platform</label>
@@ -226,40 +285,15 @@ export function QualificationsView() {
             </button>
           </div>
         </form>
-      ) : null}
-      <section className="stack" style={{ marginTop: 16 }}>
-        {state.qualifications.map((item) => (
-          <article className="card qual-card" key={item.id}>
-            <div className="heading-row">
-              <Icon name="badge" />
-              <Link href={"/qualifications/" + item.id}>
-                <strong>{item.developerName}</strong>
-              </Link>
-              <span className="muted">{qualificationStatusLabel(item.effectiveStatus, locale)}</span>
-            </div>
-            <div className="scope-row">
-              {item.scopes.map((s) => (
-                <span key={s} className="year-chip">
-                  {s}
-                </span>
-              ))}
-              {item.platforms.map((p) => (
-                <span key={p} className="muted">
-                  {p}
-                </span>
-              ))}
-            </div>
-          </article>
-        ))}
-      </section>
-    </>
+      )}
+    </section>
   );
 }
 
 export function QualificationDetailView({ id }: { id: string }) {
   const { state, actor, locale, decideQualification } = useDemo();
   const m = messages(locale);
-  const item = state.qualifications.find((q) => q.id === id);
+  const item = visibleTo(actor, state).qualifications.find((q) => q.id === id);
 
   if (!item) {
     return (
@@ -277,7 +311,11 @@ export function QualificationDetailView({ id }: { id: string }) {
       <p className="eyebrow">
         <Link href="/qualifications">{m.qualifications}</Link>
       </p>
-      <h1>{item.developerName}</h1>
+      <h1>
+        <PersonName name={item.developerName} qualified={item.effectiveStatus === "qualified"} locale={locale} />
+      </h1>
+      <p className="muted">{m.qualificationsLede}</p>
+      {item.userId === actor.id ? null : <p className="muted">{seesAllQualifications(actor.capabilities) ? m.allQualificationsWhy : m.assignedQualificationWhy}</p>}
       <section className="card" style={{ marginTop: 16 }}>
         <dl className="facts">
           <dt>{m.status}</dt>
@@ -291,9 +329,9 @@ export function QualificationDetailView({ id }: { id: string }) {
           <dt>Scopes</dt>
           <dd>{item.scopes.join(", ")}</dd>
         </dl>
-        {actor.capabilities.has("qualification.review.ospo") ? (
+        {actor.capabilities.has("qualification.review.ospo") && item.effectiveStatus !== "suspended" ? (
           <div className="form-actions" style={{ marginTop: 12 }}>
-            <button type="button" className="btn primary" onClick={() => decideQualification(item.id, "qualified")}>
+            <button type="button" className="btn primary" disabled={demoMustRetrain(state, item.userId)} onClick={() => decideQualification(item.id, "qualified")}>
               {m.approve}
             </button>
             <button type="button" className="btn" onClick={() => decideQualification(item.id, "revoked")}>
@@ -306,72 +344,8 @@ export function QualificationDetailView({ id }: { id: string }) {
   );
 }
 
-export function TrainingView() {
-  const { state, actor, locale, recordTraining } = useDemo();
-  const m = messages(locale);
-  const staff = actor.capabilities.has("training.manage");
-  const own = state.trainings.find((t) => t.userId === actor.id);
-
-  return (
-    <>
-      <div className="heading-row">
-        <h1>{m.pageTraining}</h1>
-        <InfoTip text={m.tipTraining} />
-      </div>
-      {staff ? (
-        <section className="card" style={{ marginTop: 16 }}>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>{m.name}</th>
-                  <th>{m.trainingStatus}</th>
-                  <th>{m.due}</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.trainings.map((row) => (
-                  <tr key={row.userId}>
-                    <td data-label={m.name}>{row.name}</td>
-                    <td data-label={m.trainingStatus}>{trainingLabel(row.state, locale)}</td>
-                    <td data-label={m.due}>{row.expiresOn ?? m.dash}</td>
-                    <td>
-                      {row.state !== "satisfied" ? (
-                        <button type="button" className="btn primary" onClick={() => recordTraining(row.userId)}>
-                          {m.recordTraining}
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : (
-        <section className="card" style={{ marginTop: 16 }}>
-          <h2>{m.trainingAvailable}</h2>
-          <dl className="facts">
-            <dt>{m.course}</dt>
-            <dd>{state.settings.courseId}</dd>
-            <dt>{m.trainingStatus}</dt>
-            <dd>{trainingLabel(own?.state ?? "missing", locale)}</dd>
-            <dt>{m.due}</dt>
-            <dd>{own?.expiresOn ?? m.dash}</dd>
-            <dt>{m.guide}</dt>
-            <dd>
-              <ExternalLink href={state.settings.guideUrl}>{state.settings.guideUrl}</ExternalLink>
-            </dd>
-          </dl>
-        </section>
-      )}
-    </>
-  );
-}
-
 export function TicketsView() {
-  const { state, locale, createTicket } = useDemo();
+  const { state, actor, locale, createTicket } = useDemo();
   const m = messages(locale);
   const router = useRouter();
   const [title, setTitle] = useState("");
@@ -430,14 +404,16 @@ export function TicketsView() {
               </tr>
             </thead>
             <tbody>
-              {state.tickets.map((ticket) => (
+              {visibleTo(actor, state).tickets.map((ticket) => (
                 <tr key={ticket.id}>
                   <td data-label={m.title}>
                     <Link href={ticketHref(ticket.id)}>{ticket.title}</Link>
                   </td>
                   <td data-label={m.inquiryCategory}>{ticket.category}</td>
                   <td data-label={m.status}>{ticketStatusLabel(ticket.status, locale)}</td>
-                  <td data-label={m.requester}>{ticket.requesterName}</td>
+                  <td data-label={m.requester}>
+                    <PersonName name={ticket.requesterName} qualified={demoQualified(state).has(ticket.requesterId)} locale={locale} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -453,7 +429,7 @@ export function TicketDetailView({ id }: { id?: string }) {
   const m = messages(locale);
   const search = useSearchParams();
   const resolvedId = id ?? search.get("id") ?? "";
-  const ticket = state.tickets.find((t) => t.id === resolvedId);
+  const ticket = visibleTo(actor, state).tickets.find((t) => t.id === resolvedId);
   const [status, setStatus] = useState<DemoTicket["status"]>(ticket?.status ?? "in_progress");
   const [reply, setReply] = useState(ticket?.reply ?? "");
 
@@ -837,6 +813,7 @@ export function AccountView() {
         </div>
         <PermissionList permissions={demoPermissions(actor)} />
       </section>
+      <DemoOwnQualification />
       <DemoBlogSubscription />
       <div style={{ marginTop: 16 }}>
         <DemoMcpSection />

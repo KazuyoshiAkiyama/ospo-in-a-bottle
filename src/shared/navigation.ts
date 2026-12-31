@@ -27,7 +27,6 @@ export type NavCopy = {
   eventsGroup: string;
   events: string;
   inquiries: string;
-  notes: string;
   administration: string;
   projects: string;
   qualifications: string;
@@ -35,9 +34,7 @@ export type NavCopy = {
   amounts: string;
   settings: string;
   apply: string;
-  history: string;
   toReview: string;
-  list: string;
   contentGroup: string;
   blog: string;
   library: string;
@@ -52,6 +49,10 @@ export function reviewsApplications(held: Held): boolean {
   return CAPABILITIES.some((item) => item.area === "approval" && held.has(item.id));
 }
 
+export function seesAllQualifications(held: Held): boolean {
+  return held.has("qualification.review.ospo") || held.has("qualification.review.manager.any");
+}
+
 export function opensSettings(held: Held): boolean {
   return CAPABILITIES.some((item) => item.area === "administration" && held.has(item.id));
 }
@@ -64,6 +65,10 @@ function communityItems(held: Held, copy: NavCopy, modules: ModuleFlags): NavIte
   return modules.community && held.has("community.read") ? [{ href: "/community", label: copy.community }] : [];
 }
 
+function reviewItems(held: Held, copy: NavCopy, count: number): NavItem[] {
+  return when(reviewsApplications(held), [{ href: "/applications?queue=review", label: copy.toReview, badge: count || undefined }]);
+}
+
 export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, modules: ModuleFlags): NavGroup[] {
   const groups: NavGroup[] = [
     {
@@ -73,8 +78,9 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, mo
         { href: "/", label: copy.home },
         ...(copy.guide ? [{ href: "/guide", label: copy.guide }] : []),
         ...when(modules.requests, [
-          { href: "/applications/new", label: copy.ask },
-          { href: "/applications", label: copy.requests, badge: reviewsApplications(held) && reviewCount > 0 ? reviewCount : undefined },
+          ...when(held.has("application.create"), [{ href: "/applications/new", label: copy.ask }]),
+          { href: "/applications", label: copy.requests },
+          ...reviewItems(held, copy, reviewCount),
         ]),
         ...communityItems(held, copy, modules),
       ],
@@ -84,7 +90,6 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, mo
       label: copy.catalog,
       items: when(modules.requests, [
         { href: "/projects", label: copy.projects },
-        { href: "/qualifications", label: copy.qualifications },
         { href: "/training", label: copy.training },
       ]),
     },
@@ -94,7 +99,6 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, mo
       items: [
         ...when(modules.events, [{ href: "/events", label: copy.events }]),
         { href: "/tickets", label: copy.inquiries },
-        ...when(modules.requests, [{ href: "/contribution-notes", label: copy.notes }]),
       ],
     },
   ];
@@ -112,6 +116,7 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, mo
       .flatMap(({ menu }) => menu.filter(({ needs }) => isCapability(needs) && held.has(needs)).map(({ href, label }) => ({ href, label: label[copy.locale] }))),
   });
   const adminItems: NavItem[] = [];
+  if (modules.requests && seesAllQualifications(held)) adminItems.push({ href: "/qualifications", label: copy.qualifications });
   if (modules.amounts && held.has("amounts.read")) adminItems.push({ href: "/amounts", label: copy.amounts });
   if (opensSettings(held)) adminItems.push({ href: "/settings", label: copy.settings });
   if (adminItems.length > 0) groups.push({ id: "admin", label: copy.administration, items: adminItems });
@@ -119,28 +124,13 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, mo
 }
 
 export function mobileTabs(held: Held, copy: NavCopy, reviewCount: number, modules: ModuleFlags): NavItem[] {
-  const community = communityItems(held, copy, modules);
-  if (!modules.requests) {
-    return [
-      { href: "/", label: copy.home },
-      ...(copy.guide ? [{ href: "/guide", label: copy.guide }] : []),
-      ...community,
-      { href: "/tickets", label: copy.inquiries },
-    ];
-  }
-  if (reviewsApplications(held)) {
-    return [
-      ...community,
-      { href: "/applications?queue=review", label: copy.toReview, badge: reviewCount > 0 ? reviewCount : undefined },
-      { href: "/applications", label: copy.list },
-      { href: "/", label: copy.home },
-    ];
-  }
   return [
     { href: "/", label: copy.home },
-    ...community,
-    { href: "/applications/new", label: copy.apply },
-    { href: "/applications", label: copy.history },
+    ...(!modules.requests && copy.guide ? [{ href: "/guide", label: copy.guide }] : []),
+    ...communityItems(held, copy, modules),
+    ...(modules.requests
+      ? [...when(held.has("application.create"), [{ href: "/applications/new", label: copy.apply }]), { href: "/applications", label: copy.requests }, ...reviewItems(held, copy, reviewCount)]
+      : [{ href: "/tickets", label: copy.inquiries }]),
   ];
 }
 

@@ -13,7 +13,7 @@ You need a registered account. Depending on your organization's settings, you si
 
 Switch the display language with `JA / EN` in the top right of the screen. The portal remembers your choice the next time you open it.
 
-The menu shows projects, qualifications, training, events, inquiries, and contribution notes to everyone. Community, Blog, and Library appear when your organization has turned the feature on and you have permission to read it. Amounts and settings appear only for users who have permission. With the standard roles, the OSPO and administrators can see amounts, and administrators can see settings. Where this guide names a role, such as "the OSPO and administrators", it describes the standard roles.
+The menu shows projects, training, events, and inquiries to everyone. Community, Blog, and Library appear when your organization has turned the feature on and you have permission to read it. The list of qualifications, amounts, and settings appear only for users who have permission. With the standard roles, the OSPO and administrators can see the list of qualifications and amounts, and administrators can see settings. Where this guide names a role, such as "the OSPO and administrators", it describes the standard roles.
 
 ## Sign in
 
@@ -31,11 +31,18 @@ When the change succeeds, the screen shows that the password was changed. Accoun
 
 Open **Account** at the top of the screen. **My permissions** lists what you can do now and where each permission comes from. The origin is **Baseline** for what everyone has, the name of a role, or **Individual** for a permission given only to you. A permission with an end date shows its last day. If you need a change, ask an administrator.
 
-## Training status
+## Take training
 
-Open **Training** in the menu. Check the courses you can take, your status, deadlines, and guidance. Check your training history too.
+Open **Training** in the menu. It lists the published courses, and your status for each one: not completed, completed, or expired.
 
-General users see only their own status. The OSPO and administrators register completion records, manage the company-wide roster, and import and export CSV files. If your organization requires training, you cannot submit the requests it applies to without a completion record.
+1. Select **Take this course**. An external course opens in a new tab. For in-house material, you read the text and open the documents and videos on the same screen.
+2. When you finish, select **I completed this**. The app records it at once, and the status changes to **Completed**.
+
+For an in-person course, first select **See dates and sign up**, and choose a date. You can select **I completed this** once that date has started. The app also records your completion when the OSPO confirms your attendance.
+
+If your organization requires training for a request, you cannot submit the request until you have completed every required course. If the OSPO revokes a record, you cannot report that course again yourself. Contact the OSPO.
+
+**Training history** shows your past records. People with permission to manage training also see **Manage training** and **Everyone's training** below it. The [admin guide](admin-guide.md#manage-training) explains them.
 
 ## Request project registration
 
@@ -45,9 +52,13 @@ Requested projects are saved as candidates. Candidates you requested appear on y
 
 ## Apply for a qualification
 
-Open **Qualifications** in the menu. Check the status of your qualification. If you can apply, enter the scope and your accounts, then submit.
+A contributor qualification confirms in advance who may contribute to open source at work, and what work it covers.
 
-You can register accounts for several services. The OSPO and administrators review, return, and grant qualifications, and edit other people's qualifications. Managers can see pending consent for the applicants they supervise.
+Open **Account** at the top of the screen. Check the status of your qualification under **Contributor qualification**. If you can apply, open **Apply for a qualification**, enter the scope and your accounts, then submit.
+
+You can register accounts for several services. The OSPO and administrators review, return, and grant qualifications, and edit other people's qualifications. A qualification that waits for consent or a grant appears on the home screen of the people who decide it. The OSPO and administrators see everyone's qualifications under **Qualifications** in the menu.
+
+The name of a person with a valid qualification has a badge. Everyone sees the badge. A pending, expired, or suspended qualification has none, and posts in Community do not show it. If the record of a required course is revoked, your qualification is suspended too. Complete the course again and ask the OSPO to record it. After that, you can apply for the qualification again.
 
 ## Request event registration and attendance
 
@@ -88,9 +99,19 @@ Use **Share** to pick colleagues. Only those people, the OSPO, and administrator
 The author of a draft that is not yet submitted receives a notice 7 days, 3 days, and 1 day before the CFP deadline, and on the deadline day.
 **Create talk request from this draft** creates a talk request draft with the talk title and abstract filled in. The talk request then follows the usual approval flow.
 
-## Requests, inquiries, and contribution notes
+## Requests and inquiries
 
-Create a contribution or publication request from **New request**. Approvers can create their own requests too. Save it as a draft or submit it. Send an inquiry from **Inquiries**. Record a contribution that meets the conditions from **Contribution notes**.
+Open **New request**. Under **Type**, select a contribution, a publication, event attendance, a talk, or a sponsorship. Approvers can create their own requests too. Save the request as a draft or submit it. Send an inquiry from **Inquiries**.
+
+While you type, **Is approval needed?** shows whether the request needs approval, and why. A contribution request completes at once as a notice, without approval, when it meets all of these conditions:
+
+- The upstream repository is registered as a pre-approved or conditionally approved project.
+- The change is within the approved scope.
+- You have a valid contributor qualification.
+- You completed every required course.
+- You confirmed that you checked the CLA or DCO, and that the change contains no confidential information.
+
+If a condition is missing, you can still submit from the same form, and the request goes to the normal approval. A request that was sent back also goes to approval, even when it meets the conditions. Until the review of that request ends, your new contribution requests for the same repository go to approval too. Your organization can also require approval for every request.
 
 You can fix and resubmit a request that was returned. A prohibited project shows the reason and blocks submission.
 
@@ -126,7 +147,13 @@ To report an inappropriate post, press **Report** and enter the reason. The repo
 
 ## Decide approvals
 
-The home screen shows approvers their pending approvals first. On a phone, the tabs are the pending approvals, the list, and home. When the community is on, it has a tab too.
+Everyone uses the same screens. If you have permission to approve, these items are added:
+
+- **Waiting for your review** is at the top of the home screen.
+- **To review** is in the menu and in the tabs on a phone.
+- The request list lets you switch between **All** and **To review**.
+
+Approvers create their own requests, join events, and send inquiries from the same screens.
 
 Open a request from the pending approvals or from the request screen. Review the contents. Choose approve, return, or reject. Write a comment when you return or reject.
 

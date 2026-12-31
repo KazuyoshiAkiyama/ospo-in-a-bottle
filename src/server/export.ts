@@ -7,6 +7,7 @@ import ExcelJS from "exceljs";
 import PizZip from "pizzip";
 import { replaceableFile } from "./config-files";
 import { loadExportTemplate, type ExportColumn } from "./config";
+import { FILED } from "./applications";
 import { sql } from "./db";
 import { requireCapability } from "./authorize";
 import { AppError } from "./errors";
@@ -106,7 +107,8 @@ export async function loadExportRecords(filters: ExportFilters, withHistory = fa
     params.push(filters.id);
     where.push(`a.id = $${params.length}`);
   }
-  if (filters.status && filters.status in STATUS_LABEL) {
+  if (filters.status === "notice") where.push(FILED);
+  else if (filters.status && filters.status in STATUS_LABEL) {
     params.push(filters.status);
     where.push(`a.status = $${params.length}`);
   }

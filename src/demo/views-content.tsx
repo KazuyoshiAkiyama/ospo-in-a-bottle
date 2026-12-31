@@ -11,10 +11,11 @@ import { Icon } from "@/components/icons";
 import { messages, translateError } from "@/src/shared/messages";
 import { articlePermissions, changedSinceRequest, type ContentKind, type MailingView } from "@/modules/_articles/model";
 import { demoArticleHref, demoEditHref, useDemoContent, type ContentActionInput } from "./content-store";
-import { useDemo } from "./store";
+import { PersonName } from "@/components/person-name";
+import { demoQualified, useDemo } from "./store";
 
 export function DemoContentListView({ kind }: { kind: ContentKind }) {
-  const { locale, actor } = useDemo();
+  const { locale, actor, state } = useDemo();
   const content = useDemoContent();
   const allDrafts = content.allDrafts(kind);
   const params = useSearchParams();
@@ -37,6 +38,7 @@ export function DemoContentListView({ kind }: { kind: ContentKind }) {
       query={query}
       allDrafts={allDrafts}
       canWrite={actor.capabilities.has(`${kind}.write`)}
+      qualified={demoQualified(state)}
       linkFor={(item) => demoArticleHref(item)}
       newHref={`/${kind}/new`}
     />
@@ -146,7 +148,7 @@ function DemoMailingPanel({ mailing }: { mailing: MailingView | null }) {
 }
 
 export function DemoContentArticleView({ kind, slug }: { kind: ContentKind; slug?: string }) {
-  const { locale } = useDemo();
+  const { locale, state } = useDemo();
   const content = useDemoContent();
   const resolved = useSlug(slug);
   const m = messages(locale);
@@ -157,6 +159,7 @@ export function DemoContentArticleView({ kind, slug }: { kind: ContentKind; slug
     <ContentArticleView
       locale={locale}
       article={article}
+      qualified={demoQualified(state)}
       editHref={demoEditHref(article)}
       actions={<DemoActions id={article.id} kind={kind} />}
       mailPanel={article.canMail ? <DemoMailingPanel mailing={mailing} /> : null}
@@ -240,7 +243,7 @@ export function DemoBlogSubscription() {
 }
 
 export function DemoContentHome() {
-  const { locale } = useDemo();
+  const { locale, state } = useDemo();
   const content = useDemoContent();
   const m = messages(locale);
   const latestBlog = content.list("blog", { scope: "published" }).slice(0, 3);
@@ -257,7 +260,7 @@ export function DemoContentHome() {
             <Link key={item.id} className="notice" href={demoArticleHref(item)}>
               <strong>{item.title}</strong>
               <span>
-                {item.kind === "blog" ? m.navBlog : m.navLibrary} · {item.authorName}
+                {item.kind === "blog" ? m.navBlog : m.navLibrary} · <PersonName name={item.authorName} qualified={demoQualified(state).has(item.authorId)} locale={locale} />
               </span>
             </Link>
           ))}

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
+import { demoJudgment, demoPolicy, repositoryUrls } from "./notice";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import defaultRoles from "@/src/generated/default-roles.json";
 import { defaultCapabilities, permissionOrigins, type Capability, type HeldPermission, type RoleDefaults } from "@/src/shared/capabilities";
@@ -9,6 +10,7 @@ import type { DecisionAction, WorkflowAction } from "@/src/shared/workflow-actio
 import type { Locale } from "@/src/shared/locale";
 import {
   createInitialDemoState,
+  INITIAL_DEMO_USERS,
   SEED_APPLICATION_IDS,
   SEED_CFP_IDS,
   SEED_EVENT_IDS,
@@ -25,10 +27,12 @@ import {
   type DemoTicket,
   type DemoUser,
 } from "./seed";
+import { demoTrained } from "./training";
 
 import { createInitialCommunity, type DemoCommunityState } from "./community";
 
 const STORAGE_KEY = "ospo_static_demo_v1";
+const ACTOR_KEY = "ospo_static_demo_actor";
 const LANG_KEY = "ospo_demo_lang";
 
 export function appHref(id: string): string {
@@ -70,10 +74,68 @@ export function inboxForActor(state: DemoState, actor: DemoActor): DemoApplicati
   );
 }
 
+export function visibleTo(actor: DemoActor, state: DemoState): Pick<DemoState, "applications" | "tickets" | "notes" | "qualifications"> {
+  const held = actor.capabilities;
+  const seesApplications = held.has("application.read.all") || held.has("application.read.team");
+  const seesQualifications = held.has("qualification.review.ospo") || held.has("qualification.review.manager");
+  return {
+    applications: state.applications.filter((item) => seesApplications || item.applicantId === actor.id || canDecide(actor, item)),
+    tickets: state.tickets.filter((item) => held.has("ticket.manage") || item.requesterId === actor.id),
+    notes: state.notes.filter((item) => held.has("note.manage") || item.authorName === actor.name),
+    qualifications: state.qualifications.filter((item) => seesQualifications || item.userId === actor.id),
+  };
+}
+
+export function demoQualified(state: DemoState): ReadonlySet<string> {
+  return new Set(state.qualifications.filter((item) => item.effectiveStatus === "qualified").map((item) => item.userId));
+}
+
+function submitted(state: DemoState, actor: DemoActor, app: DemoApplication): DemoApplication {
+  const judgment = demoJudgment(state, actor, app, app.data);
+  if (judgment.allowed) return { ...app, status: "completed", policy: { ...app.policy, notice: "filed" }, conditions: judgment.conditions };
+  return { ...app, status: app.policy.managerRequired ? "manager_review" : "ospo_review" };
+}
+
+export function transitioned(state: DemoState, actor: DemoActor, item: DemoApplication, action: Parameters<DemoContextValue["transitionApplication"]>[1], comment: string | undefined, now: string): DemoApplication {
+  let status = item.status;
+  let policy = item.policy;
+  let conditions = item.conditions;
+  let sentBackUrls = item.sentBackUrls;
+  if (action === "to_legal") {
+    status = "legal_review";
+    policy = { ...policy, legalRequired: true };
+  } else if (action === "report") {
+    status = "completed";
+  } else if (action === "submit") {
+    ({ status, policy, conditions } = submitted(state, actor, item));
+  } else if (action === "send_back") {
+    status = "returned";
+    policy = { ...policy, notice: undefined };
+    conditions = undefined;
+    sentBackUrls = [...(item.sentBackUrls ?? []), ...repositoryUrls(item)];
+  } else if (action === "reject") {
+    status = "rejected";
+  } else if (action === "approve") {
+    if (item.status === "manager_review") status = "ospo_review";
+    else if (item.status === "ospo_review") status = item.policy.legalRequired ? "legal_review" : "approved";
+    else if (item.status === "legal_review") status = "approved";
+  }
+  return {
+    ...item,
+    status,
+    policy,
+    conditions,
+    sentBackUrls,
+    updatedAt: now,
+    history: [...item.history, { at: now, actorName: actor.name, action, comment: comment?.trim() || undefined }],
+  };
+}
+
 export function decisionsFor(actor: DemoActor, app: DemoApplication): DecisionAction[] {
   const event = app.type !== "contribution" && app.type !== "publication";
   if (canDecide(actor, app)) return ["approve", ...(event && app.status === "ospo_review" ? (["to_legal"] as const) : []), "send_back", "reject"];
   const reports = (app.applicantId === actor.id && actor.capabilities.has("application.report")) || actor.capabilities.has("application.transition.on_behalf");
+  if (app.policy.notice && app.status === "completed" && actor.capabilities.has("note.manage") && app.applicantId !== actor.id) return ["send_back"];
   return event && app.status === "approved" && reports ? ["report"] : [];
 }
 
@@ -97,14 +159,15 @@ type DemoContextValue = {
     fiscalYear: number;
     submit: boolean;
     data: Record<string, string | number | boolean>;
+    eventId?: string;
   }) => string;
   transitionApplication: (id: string, action: WorkflowAction, comment?: string) => void;
-  createNote: (input: { projectName: string; title: string; url: string }) => void;
+  updateNote: (id: string, status: DemoNote["status"]) => void;
   createProject: (input: { name: string; repoUrl: string; tier: DemoProject["tier"]; conditions: string }) => void;
   refreshInsight: (id: string) => void;
   applyQualification: (input: { platforms: string[]; scopes: string[] }) => void;
   decideQualification: (id: string, status: DemoQualification["effectiveStatus"]) => void;
-  recordTraining: (userId: string) => void;
+  updateTraining: (change: (state: DemoState) => DemoState) => void;
   createEvent: (input: { title: string; startsOn: string; location: string; url: string; description: string; publish: boolean }) => string;
   publishEvent: (id: string) => void;
   createTicket: (input: { title: string; category: string; body: string }) => string;
@@ -128,6 +191,12 @@ type DemoContextValue = {
 
 const DemoContext = createContext<DemoContextValue | null>(null);
 
+export function restoreDemoState(saved: string, viewer: string | null): DemoState | null {
+  const parsed = JSON.parse(saved) as DemoState | null;
+  if (!parsed || !Array.isArray(parsed.applications) || !Array.isArray(parsed.users)) return null;
+  return { ...createInitialDemoState(), ...parsed, actorId: viewer ?? INITIAL_DEMO_USERS[0].id };
+}
+
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DemoState>(() => createInitialDemoState());
   const [locale, setLocaleState] = useState<Locale>("en");
@@ -137,10 +206,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as DemoState;
-        if (parsed && Array.isArray(parsed.applications) && Array.isArray(parsed.users)) {
-          setState(parsed);
-        }
+        const restored = restoreDemoState(saved, sessionStorage.getItem(ACTOR_KEY));
+        if (restored) setState(restored);
       }
       const params = new URLSearchParams(window.location.search);
       const qLang = params.get("lang");
@@ -164,6 +231,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      sessionStorage.setItem(ACTOR_KEY, state.actorId);
     } catch {
       /* storage unavailable */
     }
@@ -209,34 +277,28 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     (input) => {
       const id = "app-" + Date.now();
       const now = new Date().toISOString();
-      const legalRequired = input.type === "publication" && state.settings.legalPublication;
-      const managerRequired = state.settings.managerApproval;
-      const initialStatus: DemoApplication["status"] = !input.submit
-        ? "draft"
-        : managerRequired
-          ? "manager_review"
-          : "ospo_review";
       const next: DemoApplication = {
         id,
         type: input.type,
-        status: initialStatus,
+        status: "draft",
         fiscalYear: input.fiscalYear,
         title: input.title,
         applicantId: actor.id,
         applicantName: actor.name,
         managerName: "Sho Suzuki",
         updatedAt: now,
-        policy: { managerRequired, legalRequired },
+        policy: demoPolicy(state, input.type),
         data: input.data,
+        eventId: input.eventId,
         history: [
           { at: now, actorName: actor.name, action: "create" },
           ...(input.submit ? [{ at: now, actorName: actor.name, action: "submit" }] : []),
         ],
       };
-      setState((prev) => ({ ...prev, applications: [next, ...prev.applications] }));
+      setState((prev) => ({ ...prev, applications: [input.submit ? submitted(prev, actor, next) : next, ...prev.applications] }));
       return id;
     },
-    [actor, state.settings.legalPublication, state.settings.managerApproval],
+    [actor, state],
   );
 
   const transitionApplication = useCallback<DemoContextValue["transitionApplication"]>(
@@ -245,53 +307,16 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setState((prev) => ({
         ...prev,
         applications: prev.applications.map((item) => {
-          if (item.id !== id) return item;
-          let status = item.status;
-          let policy = item.policy;
-          if (action === "to_legal") {
-            status = "legal_review";
-            policy = { ...policy, legalRequired: true };
-          } else if (action === "report") {
-            status = "completed";
-          } else if (action === "submit") {
-            status = item.policy.managerRequired ? "manager_review" : "ospo_review";
-          } else if (action === "send_back") {
-            status = "returned";
-          } else if (action === "reject") {
-            status = "rejected";
-          } else if (action === "approve") {
-            if (item.status === "manager_review") status = "ospo_review";
-            else if (item.status === "ospo_review") status = item.policy.legalRequired ? "legal_review" : "approved";
-            else if (item.status === "legal_review") status = "approved";
-          }
-          return {
-            ...item,
-            status,
-            policy,
-            updatedAt: now,
-            history: [...item.history, { at: now, actorName: actor.name, action, comment: comment?.trim() || undefined }],
-          };
+          return item.id === id ? transitioned(prev, actor, item, action, comment, now) : item;
         }),
       }));
     },
-    [actor.name],
+    [actor],
   );
 
-  const createNote = useCallback<DemoContextValue["createNote"]>(
-    (input) => {
-      const next: DemoNote = {
-        id: "note-" + Date.now(),
-        projectName: input.projectName,
-        title: input.title,
-        url: input.url,
-        status: "recorded",
-        authorName: actor.name,
-        createdAt: new Date().toISOString(),
-      };
-      setState((prev) => ({ ...prev, notes: [next, ...prev.notes] }));
-    },
-    [actor.name],
-  );
+  const updateNote = useCallback<DemoContextValue["updateNote"]>((id, status) => {
+    setState((prev) => ({ ...prev, notes: prev.notes.map((note) => (note.id === id ? { ...note, status } : note)) }));
+  }, []);
 
   const createProject = useCallback<DemoContextValue["createProject"]>((input) => {
     const next: DemoProject = {
@@ -299,7 +324,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       name: input.name,
       repoUrl: input.repoUrl,
       tier: input.tier,
-      effectiveStatus: input.tier === "prohibited" ? "excluded" : "approved",
+      effectiveStatus: !actor.capabilities.has("project.manage") ? "candidate" : input.tier === "prohibited" ? "excluded" : "approved",
       expiresOn: input.tier === "prohibited" ? null : "2027-03-31",
       conditions: input.conditions,
       prohibitionReason: input.tier === "prohibited" ? input.conditions : "",
@@ -311,7 +336,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       warnings: [],
     };
     setState((prev) => ({ ...prev, projects: [next, ...prev.projects] }));
-  }, []);
+  }, [actor.capabilities]);
 
   const refreshInsight = useCallback((id: string) => {
     setState((prev) => ({
@@ -327,14 +352,14 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         userId: actor.id,
         developerName: actor.name,
         effectiveStatus: "pending",
-        trainingState: "satisfied",
+        trainingState: demoTrained(state, actor.id) ? "satisfied" : "missing",
         platforms: input.platforms,
         scopes: input.scopes,
         expiresOn: null,
       };
       setState((prev) => ({ ...prev, qualifications: [next, ...prev.qualifications] }));
     },
-    [actor.id, actor.name],
+    [actor.id, actor.name, state],
   );
 
   const decideQualification = useCallback((id: string, status: DemoQualification["effectiveStatus"]) => {
@@ -346,15 +371,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const recordTraining = useCallback((userId: string) => {
-    const today = new Date().toISOString().slice(0, 10);
-    setState((prev) => ({
-      ...prev,
-      trainings: prev.trainings.map((t) =>
-        t.userId === userId ? { ...t, state: "satisfied", completedOn: today, expiresOn: "2027-03-31" } : t,
-      ),
-    }));
-  }, []);
 
   const createEvent = useCallback<DemoContextValue["createEvent"]>((input) => {
     const id = "evt-" + Date.now();
@@ -547,12 +563,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       resetDemo,
       createApplication,
       transitionApplication,
-      createNote,
+      updateNote,
       createProject,
       refreshInsight,
       applyQualification,
       decideQualification,
-      recordTraining,
+      updateTraining: setState,
       createEvent,
       publishEvent,
       createTicket,
@@ -578,12 +594,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       resetDemo,
       createApplication,
       transitionApplication,
-      createNote,
+      updateNote,
       createProject,
       refreshInsight,
       applyQualification,
       decideQualification,
-      recordTraining,
       createEvent,
       publishEvent,
       createTicket,

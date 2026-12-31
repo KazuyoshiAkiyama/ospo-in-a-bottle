@@ -10,6 +10,7 @@ export async function GET(request: Request) {
   return withActor(request, async (actor) => {
     const url = new URL(request.url);
     const csv = await exportTrainingRoster(actor, {
+      course: url.searchParams.get("course") ?? "",
       q: url.searchParams.get("q") ?? "",
       status: url.searchParams.get("status") ?? "",
       department: url.searchParams.get("department") ?? "",
