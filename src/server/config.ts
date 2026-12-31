@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
-import { replaceableFile, readMergedSettings } from "./config-files";
+import { readMergedSettings, readReplaceableText } from "./config-files";
 import { AppError } from "./errors";
 import { BUILTIN_ROLES, isCapability, type Capability, type RoleDefaults } from "../shared/capabilities";
 import { safeHttpUrl } from "../shared/safe-url";
@@ -252,7 +252,7 @@ export function loadExportTemplate(): ExportTemplate {
 }
 
 const ACTIONS = new Set<string>(WORKFLOW_ACTIONS);
-const WORKFLOW_TYPES = new Set(["contribution", "publication", "qualification", "event_attendance", "event_talk", "sponsorship"]);
+export const WORKFLOW_TYPES = new Set(["contribution", "publication", "qualification", "event_attendance", "event_talk", "sponsorship"]);
 const GUARDS = new Set([
   "always",
   "managerRequired",
@@ -318,12 +318,12 @@ export function loadWorkflow(type: AppType): WorkflowFile {
 export function loadAllWorkflows(): WorkflowFile[] {
   const dir = path.join(process.cwd(), "config", "workflows");
   const files = readdirSync(dir).filter((file) => file.endsWith(".yaml") || file.endsWith(".yml")).sort();
-  return files.map((file) => parseWorkflow(parse(readFileSync(replaceableFile(path.join("workflows", file)), "utf8"))));
+  return files.map((file) => named(path.join("workflows", file), (text) => parseWorkflow(parse(text))));
 }
 
 /** Reads a workflow file, or the copy that an application keeps from the day it was created. */
 export function parseWorkflow(raw: unknown): WorkflowFile {
-  const value = raw as Partial<Omit<WorkflowFile, "transitions">> & { transitions?: RawTransition[] };
+  const value = (raw ?? {}) as Partial<Omit<WorkflowFile, "transitions">> & { transitions?: RawTransition[] };
   const applicationType = String(value.applicationType);
   if (!WORKFLOW_TYPES.has(applicationType)) {
     throw new AppError("ワークフローの申請種別が不正です", 500, "workflow");
@@ -354,11 +354,19 @@ export function parseWorkflow(raw: unknown): WorkflowFile {
 
 export function loadForm(fileName: string): FormSnapshot {
   const safeName = path.basename(fileName);
-  const raw = JSON.parse(readFileSync(replaceableFile(path.join("forms", safeName)), "utf8")) as FormSnapshot;
-  if (!raw.schema || !raw.ui?.order || !raw.ui.fields) {
-    throw new AppError("フォーム定義が不正です", 500, "form");
+  return named(path.join("forms", safeName), (text) => {
+    const raw = JSON.parse(text) as FormSnapshot;
+    if (!raw.schema || !raw.ui?.order || !raw.ui.fields) throw new AppError("フォーム定義が不正です", 500, "form");
+    return raw;
+  });
+}
+
+function named<T>(file: string, read: (text: string) => T): T {
+  try {
+    return read(readReplaceableText(file));
+  } catch (error) {
+    throw new AppError(`${file}: ${error instanceof Error ? error.message : String(error)}`, 500, "config");
   }
-  return raw;
 }
 
 export type ImportProfile = {
@@ -372,7 +380,7 @@ export type ImportProfile = {
 const AMOUNT_FIELDS = ["fiscal_year", "category", "title", "counterparty", "amount_jpy", "occurred_on", "reference_no", "note"];
 
 export function loadImportProfile(): ImportProfile {
-  const raw = parse(readFileSync(replaceableFile("import-profiles/default.yaml"), "utf8")) as {
+  const raw = parse(readReplaceableText("import-profiles/default.yaml")) as {
     id?: string;
     version?: number;
     label?: string;
@@ -426,7 +434,8 @@ export type ProjectReviewConfig = {
 
 function positive(value: unknown, fallback: number): number {
   const number = Number(value ?? fallback);
-  return Number.isFinite(number) && number > 0 ? number : fallback;
+  if (!(number > 0)) throw new AppError(`the number must be larger than 0: ${String(value)}`, 500, "config");
+  return number;
 }
 
 export function loadProjectInsightConfig(): ProjectInsightConfig {
@@ -450,6 +459,8 @@ export function loadProjectInsightConfig(): ProjectInsightConfig {
   const failure = (raw.failure ?? {}) as Record<string, unknown>;
   const thresholds = (raw.thresholds ?? {}) as Record<string, unknown>;
   const license = (raw.license ?? {}) as { detector?: string };
+  const detector = license.detector ?? "licensee";
+  if (detector !== "licensee" && detector !== "scancode") throw new AppError(`license.detector must be licensee or scancode: ${detector}`, 500, "config");
   return {
     cacheTtlHours: positive(raw.cacheTtlHours, 24),
     scheduleHours: positive(raw.scheduleHours, 24),
@@ -467,7 +478,7 @@ export function loadProjectInsightConfig(): ProjectInsightConfig {
       criticalCvss: positive(thresholds.criticalCvss, 9),
       inactivityDays: Math.floor(positive(thresholds.inactivityDays, 365)),
     },
-    license: { detector: license.detector === "scancode" ? "scancode" : "licensee" },
+    license: { detector },
     sources,
   };
 }

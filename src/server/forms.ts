@@ -49,13 +49,15 @@ export function normalizeFormData(form: FormSnapshot, input: unknown): Record<st
   return data;
 }
 
-export function validateForSubmit(form: FormSnapshot, data: Record<string, unknown>): void {
+export function compileForm(form: FormSnapshot): ReturnType<Ajv["compile"]> {
   const key = JSON.stringify(form.schema);
-  let validate = compiled.get(key);
-  if (!validate) {
-    validate = ajv.compile(form.schema);
-    compiled.set(key, validate);
-  }
+  const validate = compiled.get(key) ?? ajv.compile(form.schema);
+  compiled.set(key, validate);
+  return validate;
+}
+
+export function validateForSubmit(form: FormSnapshot, data: Record<string, unknown>): void {
+  const validate = compileForm(form);
   if (validate(data)) return;
   const fields = fieldErrors(form, validate.errors ?? []);
   const message = Object.values(fields)[0] ?? "入力内容を確認してください";

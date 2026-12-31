@@ -11,7 +11,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV DOCKER_BUILD=1
-RUN npm run build
+RUN npm run build && mkdir /empty
 
 FROM node:22-alpine AS runner
 WORKDIR /app
@@ -29,7 +29,7 @@ LABEL org.opencontainers.image.title="OSPO in a Bottle" \
   org.opencontainers.image.source="https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle" \
   org.opencontainers.image.licenses="Apache-2.0" \
   org.opencontainers.image.version=$OSPO_VERSION
-RUN mkdir -p /data && chown node:node /data
+COPY --from=builder --chown=node:node /empty /data
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public

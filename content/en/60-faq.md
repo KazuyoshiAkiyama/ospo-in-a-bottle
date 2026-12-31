@@ -5,7 +5,7 @@
 
 ## Do I need a request to fix a typo?
 
-Yes, if you send it as part of your work. If you often contribute to the same project, a qualification reduces the steps.
+Yes, if you send it as part of your work. If you often contribute to the same project, a [qualification](/qualifications) reduces the steps.
 
 ## My plan changed while the request was open
 

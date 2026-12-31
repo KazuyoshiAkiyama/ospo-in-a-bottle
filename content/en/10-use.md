@@ -13,6 +13,7 @@ In both cases, check the license before you use the software.
 ## When to ask first
 
 - You will distribute it outside the company as part of a product or an app.
+- You will build it into a service that customers use over a network.
 - It has no license, or you cannot tell what the license requires.
 - You will change or distribute software under a license that requires you to provide source code, such as the GPL, LGPL, or AGPL.
 

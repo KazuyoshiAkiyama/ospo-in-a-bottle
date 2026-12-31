@@ -57,7 +57,7 @@ You can put only permissions that you have into a role. An individual permission
 
 If an update removes a standard role, the role loses its permissions at the next start. If a change would leave no user who can manage permissions, the app does not start, and the log gives the reason.
 
-The files in `config/workflows/` name the permissions that each approval step needs.
+The files in `config/workflows/` of the repository name the permissions that each approval step needs.
 
 ```yaml
 - from: manager_review

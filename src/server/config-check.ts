@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { getArchiveTarget, getNotifier } from "../plugins";
 import {
   loadAllWorkflows,
@@ -14,29 +16,61 @@ import {
   loadRolesFile,
   loadSettingsFile,
   loadTicketConversion,
+  WORKFLOW_TYPES,
 } from "./config";
-import { orgConfigProblems } from "./config-files";
+import { orgProblems, replaceableFile } from "./config-files";
 import { loadFeatureFlags } from "./features";
+import { compileForm } from "./forms";
 import { loadSite } from "./site";
 
 const READERS: [string, () => unknown][] = [
   ["settings.yaml", loadSettingsFile],
   ["site.yaml", loadSite],
-  ["auth.yaml", loadAuthFile],
+  ["auth.yaml", checkSignIn],
   ["plugins.yaml", () => [getNotifier(), getArchiveTarget(), loadFeatureFlags()]],
   ["roles.yaml", loadRolesFile],
   ["ticket-conversion.yaml", loadTicketConversion],
   ["qualification.yaml", loadQualificationCatalog],
   ["inquiry-categories.yaml", loadInquiryCategories],
-  ["templates/export.yaml", loadExportTemplate],
+  ["templates/export.yaml", checkTemplates],
   ["import-profiles/default.yaml", loadImportProfile],
   ["project-insight.yaml", loadProjectInsightConfig],
   ["project-review.yaml", loadProjectReviewConfig],
-  ["workflows, forms", () => loadAllWorkflows().map((workflow) => workflow.applicationType === "qualification" || loadForm(workflow.form))],
+  ["workflows", checkWorkflows],
 ];
 
+function checkSignIn(): void {
+  const { provider, oidc } = loadAuthFile();
+  if (provider !== "oidc") return;
+  if (!oidc.clientId) throw new Error("oidc.clientId is empty");
+  if (!URL.canParse(oidc.issuer)) throw new Error(`oidc.issuer must be a URL like https://idp.example.com: ${oidc.issuer}`);
+}
+
+function checkTemplates(): void {
+  const { excel, word } = loadExportTemplate();
+  const missing = [excel, word].find((name) => !existsSync(replaceableFile(path.join("templates", name))));
+  if (missing) throw new Error(`templates/${missing} does not exist`);
+}
+
+function checkWorkflows(): void {
+  const workflows = loadAllWorkflows();
+  for (const type of WORKFLOW_TYPES) {
+    const count = workflows.filter((workflow) => workflow.applicationType === type).length;
+    if (count !== 1) throw new Error(`${count} files have applicationType ${type}, and 1 is needed`);
+  }
+  for (const { applicationType, form, transitions } of workflows) {
+    if (transitions.length === 0) throw new Error(`the workflow of ${applicationType} has no transitions`);
+    if (applicationType === "qualification") continue;
+    try {
+      compileForm(loadForm(form));
+    } catch (error) {
+      throw new Error(`the form ${form} of ${applicationType}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
 export function readAllConfig(): void {
-  const { errors, warnings } = orgConfigProblems();
+  const { errors, warnings } = orgProblems();
   for (const warning of warnings) console.warn(warning);
   if (errors.length > 0) throw new Error(errors.join("\n"));
   for (const [name, read] of READERS) {

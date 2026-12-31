@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
+import { LOCALES } from "../shared/locale";
 
 const NOT_OVERRIDABLE = ["settings.yaml", "roles.yaml"];
 export const EXPORT_TEMPLATE = path.join("templates", "export.yaml");
@@ -28,10 +29,25 @@ export function replaceableFile(relative: string): string {
   return orgFile(relative) ?? defaultFile(relative);
 }
 
+/** A running portal keeps the settings that passed the check at the start, so that saving a broken file cannot stop it. */
+const kept = ((globalThis as { ospoSettings?: Map<string, unknown> }).ospoSettings ??= new Map());
+
+export function keepSettings<T>(name: string, read: () => T): T {
+  if (process.env.NODE_ENV !== "production") return read();
+  if (!kept.has(name)) kept.set(name, read());
+  return kept.get(name) as T;
+}
+
 export function readMergedSettings(relative: string): Tree {
-  const defaults = readTree(defaultFile(relative));
-  const file = orgFile(relative);
-  return file ? merge(defaults, readTree(file), "") : defaults;
+  return keepSettings(relative, () => {
+    const defaults = readTree(defaultFile(relative));
+    const file = orgFile(relative);
+    return file ? merge(defaults, readTree(file), "") : defaults;
+  });
+}
+
+export function readReplaceableText(relative: string): string {
+  return keepSettings(relative, () => readFileSync(replaceableFile(relative), "utf8"));
 }
 
 function readTree(file: string): Tree {
@@ -44,40 +60,70 @@ function isTree(value: unknown): value is Tree {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const KINDS: Record<string, string> = { tree: "keys and values", list: "a list", number: "a number", boolean: "true or false", string: "text in quotes" };
+
+function kindOf(value: unknown): string {
+  if (Array.isArray(value)) return "list";
+  return isTree(value) ? "tree" : typeof value;
+}
+
 function merge(defaults: Tree, changes: Tree, at: string): Tree {
   const merged = { ...defaults };
   for (const [key, value] of Object.entries(changes)) {
     const base = defaults[key];
-    if (isTree(base) !== isTree(value) && base !== undefined) throw new Error(`${at}${key} must ${isTree(base) ? "hold keys and values" : "be one value or a list"}`);
+    if (base !== undefined && base !== null && kindOf(base) !== kindOf(value)) throw new Error(`${at}${key} must be ${KINDS[kindOf(base)]}`);
     merged[key] = isTree(base) && isTree(value) ? merge(base, value, `${at}${key}.`) : value;
   }
   return merged;
 }
 
-export function orgConfigProblems(): { errors: string[]; warnings: string[] } {
+export const GUIDE_FILE = /^(?:\d+-)?([a-z0-9-]+)\.md$/;
+
+export function orgProblems(): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
-  const directory = orgDirectory("config");
-  if (!directory || !existsSync(directory)) return { errors, warnings };
-  const files = readdirSync(directory, { recursive: true, encoding: "utf8" }).filter((file) => /\.(ya?ml|json)$/.test(file));
-  for (const file of files) {
-    const at = `config/${file}: `;
-    if (NOT_OVERRIDABLE.includes(file)) errors.push(`${at}change these values on the settings page, and delete this file`);
-    else if (!existsSync(defaultFile(file))) errors.push(`${at}the app does not read a file with this name`);
-    else if (!file.includes(path.sep) || file === EXPORT_TEMPLATE) {
+  for (const file of orgFiles()) {
+    const [folder, ...rest] = file.split(path.sep);
+    const relative = rest.join(path.sep);
+    if (folder === "content") {
+      if (rest.length !== 2 || !LOCALES.some((locale) => locale === rest[0]) || !GUIDE_FILE.test(rest[1])) {
+        errors.push(`${file}: a guide page needs a name like content/ja/50-policy.md, with lowercase letters, digits, and hyphens`);
+      }
+    } else if (folder !== "config" || !existsSync(defaultFile(relative))) {
+      errors.push(`${file}: the app does not read a file with this name`);
+    } else if (NOT_OVERRIDABLE.includes(relative)) {
+      errors.push(`${file}: change these values on the settings page, and delete this file`);
+    } else if (rest.length === 1 || relative === EXPORT_TEMPLATE) {
       try {
-        warnings.push(...unknownKeys(readTree(defaultFile(file)), readTree(path.join(directory, file)), at));
+        warnings.push(...unknownKeys(readTree(defaultFile(relative)), readTree(orgFile(relative)!), `${file}: `));
       } catch (error) {
-        errors.push(at + (error instanceof Error ? error.message : String(error)));
+        errors.push(`${file}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
   }
   return { errors, warnings };
 }
 
+function orgFiles(): string[] {
+  const root = process.env.OSPO_ORG_DIR?.trim();
+  if (!root) return [];
+  const list = (directory: string): string[] =>
+    readdirSync(path.join(root, directory)).flatMap((name) => {
+      if (name.startsWith(".") || name === "README.md") return [];
+      const file = path.join(directory, name);
+      return statSync(path.join(root, file)).isDirectory() ? list(file) : [file];
+    });
+  try {
+    return list("");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
 function unknownKeys(defaults: Tree, changes: Tree, at: string): string[] {
   return Object.entries(changes).flatMap(([key, value]) => {
-    if (!(key in defaults)) return [`${at}${key} is not a setting of this version, and is ignored`];
+    if (!(key in defaults)) return [`${at}${key} is not in the defaults of this version. Check the spelling`];
     const base = defaults[key];
     return isTree(base) && isTree(value) ? unknownKeys(base, value, `${at}${key}.`) : [];
   });

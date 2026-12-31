@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { LOCALES, type Locale } from "../shared/locale";
-import { orgDirectory } from "./config-files";
+import { GUIDE_FILE, orgDirectory } from "./config-files";
 
 export type GuidePage = { slug: string; title: string; body: string; language: Locale };
 
@@ -15,7 +15,7 @@ function pagesIn(directory: string | null): Map<string, Source> {
     const folder = directory && path.join(directory, locale);
     if (!folder || !existsSync(folder)) continue;
     for (const name of readdirSync(folder)) {
-      const match = /^(?:\d+-)?([a-z0-9-]+)\.md$/.exec(name);
+      const match = GUIDE_FILE.exec(name);
       if (!match) continue;
       const page = pages.get(match[1]) ?? { slug: match[1], order: name, files: {} };
       page.files[locale] = path.join(folder, name);
@@ -29,7 +29,7 @@ export function guidePages(locale: Locale): GuidePage[] {
   const defaults = pagesIn(path.join(process.cwd(), "content"));
   const replacements = pagesIn(orgDirectory("content"));
   const sources = new Map([...defaults, ...replacements]);
-  return [...sources.values()].sort((a, b) => a.order.localeCompare(b.order)).flatMap((source) => read(source, locale) ?? []);
+  return [...sources.values()].sort((a, b) => a.order.localeCompare(b.order, "en", { numeric: true })).flatMap((source) => read(source, locale) ?? []);
 }
 
 function read({ slug, files }: Source, locale: Locale): GuidePage | null {

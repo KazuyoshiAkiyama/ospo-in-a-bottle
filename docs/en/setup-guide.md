@@ -35,7 +35,9 @@ The container image contains the default settings and guide pages. Put only what
 
 See `config/` and `content/` in the repository for the file names and the settings that you can use.
 
-After you change a setting, restart the app. If a file has a mistake, the app does not start, and the log gives the reason.
+After you change a setting, restart the app. The change does not apply before that. If a file has a mistake, or the app does not read a file, the app does not start, and the log gives the reason.
+
+Put text values in quotes. Without quotes, YAML reads a color that starts with `#` as a comment.
 
 ```bash
 docker compose restart app
@@ -68,7 +70,7 @@ The guide tells employees when they need a request and what the company's policy
 - `50-policy.md`: your company's open source policy
 - `70-cla.md`: the CLAs that the company has signed
 
-For example, to change the policy, create `org/content/en/50-policy.md`. The text after `# ` on the first line becomes the page title. A new file adds a page. The number at the start of the file name sets the order. An empty file hides the default page.
+For example, to change the policy, create `org/content/en/50-policy.md`. The text after `# ` on the first line becomes the page title. A new file adds a page. Use lowercase letters, digits, and hyphens in the file name, for example `35-patents.md`. The number at the start of the file name sets the order. An empty file hides the default page.
 
 If you provide a page in only one language, the app shows it in the other language too, so that the outdated default does not remain. Markdown changes appear without a restart.
 
@@ -97,7 +99,7 @@ When `provider` is `dev` and `DEV_LOGIN_PASSWORD` is set, users can sign in with
 2. Under `oidc`, set `issuer` and `clientId` to the values from your identity provider.
 3. Set the client secret in the `OIDC_CLIENT_SECRET` environment variable.
 
-The redirect URL is `/api/auth/oidc/callback`. While `provider` is `oidc`, the app never falls back to the development name-picker login, even if a value is empty.
+The redirect URL is `/api/auth/oidc/callback`. If `provider` is `oidc` and a value is empty, the app does not start. It never falls back to the development name-picker login.
 
 To register employees automatically at their first sign-in, set `allowedDomains` to your company email domains, for example `allowedDomains: [example.com]`. Users registered this way have only the baseline permissions. When the list is empty, only users whose email addresses are already registered can sign in.
 

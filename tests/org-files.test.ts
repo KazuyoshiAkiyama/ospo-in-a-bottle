@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, beforeEach, test } from "node:test";
@@ -30,11 +30,11 @@ after(() => {
 test("組織のファイルに書いた値だけが変わり、書いていない値は初期値のまま", () => {
   readAllConfig();
   const before = { auth: loadAuthFile(), flags: loadFeatureFlags(), categories: loadInquiryCategories() };
-  put("config/auth.yaml", "provider: oidc\noidc:\n  issuer: https://idp.example.com\n  allowedDomains: [example.com]\n");
+  put("config/auth.yaml", "provider: oidc\noidc:\n  issuer: https://idp.example.com\n  clientId: portal\n  allowedDomains: [example.com]\n");
   put("config/plugins.yaml", "features:\n  blog: false\n");
   put("config/inquiry-categories.yaml", "categories:\n  - { id: other, label: { ja: その他, en: Other } }\n");
   readAllConfig();
-  assert.deepEqual(loadAuthFile(), { provider: "oidc", oidc: { ...before.auth.oidc, issuer: "https://idp.example.com", allowedDomains: ["example.com"] } });
+  assert.deepEqual(loadAuthFile(), { provider: "oidc", oidc: { ...before.auth.oidc, issuer: "https://idp.example.com", clientId: "portal", allowedDomains: ["example.com"] } });
   assert.deepEqual(loadFeatureFlags(), { ...before.flags, blog: false });
   assert.equal(loadPluginsFile().notifier, "log");
   assert.deepEqual(loadInquiryCategories().map((item) => item.id), ["other"]);
@@ -44,10 +44,17 @@ test("組織のファイルに書いた値だけが変わり、書いていな�
 test("読まれないファイルと、画面で変える設定のファイルは、起動の前にエラーになる", () => {
   for (const [file, message] of [
     ["config/auth.yml", /auth\.yml: the app does not read/],
+    ["config/site.YAML", /site\.YAML: the app does not read/],
+    ["config/templates/aplication.docx", /aplication\.docx: the app does not read/],
+    ["confg/site.yaml", /confg\/site\.yaml: the app does not read/],
+    ["site.yaml", /site\.yaml: the app does not read/],
+    ["content/ja/50-Policy.md", /50-Policy\.md: a guide page needs a name/],
+    ["content/jp/50-policy.md", /jp\/50-policy\.md: a guide page needs a name/],
+    ["content/50-policy.md", /content\/50-policy\.md: a guide page needs a name/],
     ["config/roles.yaml", /roles\.yaml: change these values on the settings page/],
     ["config/settings.yaml", /settings\.yaml: change these values/],
     ["config/site.yaml", /site\.yaml: the file must hold keys/],
-    ["config/plugins.yaml", /plugins\.yaml: .*must hold keys and values/],
+    ["config/plugins.yaml", /plugins\.yaml: .*must be keys and values/],
   ] as const) {
     org = mkdtempSync(path.join(tmpdir(), "ospo-org-"));
     process.env.OSPO_ORG_DIR = org;
@@ -58,6 +65,18 @@ test("読まれないファイルと、画面で変える設定のファイル�
 
 test("設定の値の書き間違いは、起動の前にエラーになる", () => {
   for (const [file, text, message] of [
+    ["auth", "provider: oidc", /auth\.yaml: oidc\.clientId is empty/],
+    ["auth", "{ provider: oidc, oidc: { clientId: a, issuer: idp.example.com } }", /auth\.yaml: oidc\.issuer must be a URL/],
+    ["auth", "oidc: { allowedDomains: example.com }", /auth\.yaml: oidc\.allowedDomains must be a list/],
+    ["plugins", "features: { community: flase }", /plugins\.yaml: features\.community must be true or false/],
+    ["site", "accent:\n  light: #7a1fa2", /site\.yaml: accent\.light must be text in quotes/],
+    ["project-insight", "cacheTtlHours: daily", /cacheTtlHours must be a number/],
+    ["project-insight", "license: { detector: scancod }", /license\.detector must be/],
+    ["project-review", 'rereview: { inactivity: { enabled: "on" } }', /inactivity\.enabled must be true or false/],
+    ["templates/export", "excel: ours.xlsx", /templates\/ours\.xlsx does not exist/],
+    ["workflows/contribution", "applicationType: publication", /files have applicationType contribution/],
+    ["workflows/publication", "", /workflows\/publication\.yaml/],
+    ["workflows/publication", "{ applicationType: publication, form: publication.json }", /publication has no transitions/],
     ["auth", "provider: oicd", /auth\.yaml: provider must be oidc or dev/],
     ["auth", 'oidc: { allowedDomains: ["@example.com"] }', /auth\.yaml: allowedDomains/],
     ["plugins", "notifier: smtpp", /plugins\.yaml: .*smtpp/],
@@ -70,11 +89,33 @@ test("設定の値の書き間違いは、起動の前にエラーになる", ()
   }
 });
 
+test("フォームの誤りは、ファイルの名前を示して起動を止める", () => {
+  for (const [text, message] of [
+    ["{ a", /forms\/contribution\.json/],
+    ['{ "schema": { "type": "objet", "properties": {} }, "ui": { "order": [], "fields": {} } }', /contribution\.json of contribution: schema is invalid/],
+  ] as const) {
+    put("config/forms/contribution.json", text);
+    assert.throws(readAllConfig, message);
+  }
+});
+
+test("読めない組織のフォルダーは、ないものとして扱わない", { skip: process.getuid?.() === 0 }, () => {
+  put("config/auth.yaml", "provider: oidc\n");
+  chmodSync(org, 0o000);
+  try {
+    assert.throws(readAllConfig, /EACCES/);
+  } finally {
+    chmodSync(org, 0o700);
+  }
+  process.env.OSPO_ORG_DIR = path.join(org, "absent");
+  readAllConfig();
+});
+
 test("この版にないキーは警告だけにして、起動を止めない", (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   put("config/plugins.yaml", "features:\n  retired: true\n");
   readAllConfig();
-  assert.match(String(warn.mock.calls[0]?.arguments[0]), /features\.retired is not a setting/);
+  assert.match(String(warn.mock.calls[0]?.arguments[0]), /features\.retired is not in the defaults/);
 });
 
 test("名前と色を変えられ、読みにくい色は理由を示して拒む", () => {
@@ -83,8 +124,10 @@ test("名前と色を変えられ、読みにくい色は理由を示して拒�
   assert.equal(loadSite().name.ja, "例社 OSPO");
   assert.equal(loadSite().tagline.en, "Open source office");
   const css = accentCss(loadSite());
-  assert.match(css, /html:root\{--accent:#7a1fa2;.*--on-accent:#ffffff;\}/);
+  assert.match(css, /data-theme="light"\]\{--accent:#7a1fa2;[^}]*--on-accent:#ffffff;\}/);
   assert.match(css, /data-theme="dark"\]\{--accent:#ffb300;[^}]*--on-accent:#161618;/);
+  put("config/site.yaml", 'accent: { light: "#7a1fa2" }\n');
+  assert.doesNotMatch(accentCss(loadSite()), /dark|html:root\{/);
   put("config/site.yaml", 'accent: { light: "#ffe000" }\n');
   assert.throws(readAllConfig, /site\.yaml: accent\.light #ffe000 is hard to read/);
   put("config/site.yaml", 'accent: { light: "red;}body{display:none" }\n');
@@ -98,9 +141,10 @@ test("案内のページは同じ名前のファイルで置き換わり、片�
   put("content/ja/50-policy.md", "# 当社のポリシー\n\n必ず相談する。\n");
   put("content/ja/60-faq.md", "");
   put("content/ja/25-patents.md", "# 特許\n\n本文\n");
+  put("content/ja/100-last.md", "# 最後\n");
   const policy = guidePages("en").find((page) => page.slug === "policy");
   assert.deepEqual([policy?.title, policy?.body, policy?.language], ["当社のポリシー", "必ず相談する。", "ja"]);
-  assert.deepEqual(slugs(), defaults.filter((slug) => slug !== "faq").toSpliced(defaults.indexOf("contribute") + 1, 0, "patents"));
+  assert.deepEqual(slugs(), defaults.filter((slug) => slug !== "faq").toSpliced(defaults.indexOf("contribute") + 1, 0, "patents").concat("last"));
 });
 
 test("初期の案内は、日英で同じページがそろっている", () => {

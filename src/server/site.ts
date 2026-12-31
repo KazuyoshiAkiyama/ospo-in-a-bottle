@@ -56,7 +56,7 @@ export function accentCss(site: Site): string {
   };
   const [light, dark] = [rule("light"), rule("dark")];
   return [
-    light && `html:root{${light}}`,
+    light && `html:root[data-theme="light"]{${light}}@media (prefers-color-scheme:light){html:root:not([data-theme]){${light}}}`,
     dark && `html:root[data-theme="dark"]{${dark}}@media (prefers-color-scheme:dark){html:root:not([data-theme]){${dark}}}`,
   ].join("");
 }

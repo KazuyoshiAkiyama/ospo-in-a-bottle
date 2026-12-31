@@ -12,10 +12,11 @@ Do not include confidential information, customer information, or internal logs.
 ## When you need a request
 
 - You send code or documents that you wrote for work.
-- The project asks you to sign a CLA.
 - You take part regularly under the company's name or email address.
 
-If you contribute often, you can apply for a qualification. With a qualification, a notice may be enough for projects that are already reviewed.
+If the project asks you to sign a CLA, send an [inquiry](/tickets) with the URL of the CLA before you sign.
+
+If you contribute often, you can apply for a [qualification](/qualifications). With a qualification, a notice may be enough for projects that are already reviewed.
 
 ## Contributions outside working hours
 

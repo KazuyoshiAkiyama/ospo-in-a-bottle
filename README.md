@@ -58,7 +58,7 @@ For authentication, set `provider: oidc` in `org/config/auth.yaml`. Keep `OSPO_D
 
 ## Configuration
 
-Roles, feature switches, workflows, forms, settings, CSV column mapping, export templates, notifications, and authentication live in `config/`. Change these files without touching code. A request keeps the workflow and form it was created with.
+The defaults of the settings, workflows, forms, export templates, and guide pages are in `config/` and `content/`. Put only what your organization changes in `org/`, and restart the app. See [Change the settings and the guide](docs/en/setup-guide.md#change-the-settings-and-the-guide). Change roles and approval settings on the settings page. A request keeps the workflow and form that it was created with.
 
 The UI switches between Japanese and English with the `JA / EN` control. Labels in workflows and forms accept either a plain string or a `ja` and `en` map.
 
