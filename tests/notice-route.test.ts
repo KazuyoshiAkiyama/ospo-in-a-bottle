@@ -1,0 +1,227 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { createApplication, getApplication, listApplications, listInbox, previewRoute, transitionApplication } from "../src/server/applications";
+import { verifyAuditChain } from "../src/server/audit";
+import { loadForm, loadWorkflow } from "../src/server/config";
+import { sql } from "../src/server/db";
+import { AppError } from "../src/server/errors";
+import { noticeGaps } from "../src/server/notice-route";
+import { convertContributionNote, decideProjectTier, markProjectForRereview, registerProject, applyQualification, transitionQualification, type ProjectTier } from "../src/server/prereview";
+import { getSettings, updateSettings } from "../src/server/settings";
+import { tokyoToday } from "../src/server/training";
+import { DEMO_USERS } from "../src/server/users";
+import { findTransition, routeSummary } from "../src/server/workflow";
+import { coversUrl, repositoryKey } from "../src/shared/notice";
+import type { Actor, Policy } from "../src/server/types";
+import { actorOf, contribution, fiscalYearNow, resetDb } from "./helpers";
+
+const REPO = "https://example.com/queue-js";
+const tanaka = () => actorOf("tanaka");
+const ready = (overrides: Record<string, unknown> = {}) => contribution({ repositoryUrl: REPO, withinScope: true, ...overrides });
+const refuses = (code: string, status?: number) => (error: unknown) => error instanceof AppError && error.code === code && (!status || error.status === status);
+
+let projectId = "";
+
+beforeEach(async () => {
+  await resetDb();
+  projectId = await project(REPO, "preapproved");
+  const applied = await applyQualification({ actor: tanaka() });
+  const consented = await transitionQualification({ actor: actorOf("suzuki"), qualificationId: applied.id, action: "approve", lockVersion: applied.lockVersion });
+  await transitionQualification({ actor: actorOf("sato"), qualificationId: applied.id, action: "approve", lockVersion: consented.lockVersion });
+});
+
+async function project(repoUrl: string, tier: ProjectTier): Promise<string> {
+  const { id } = await registerProject({ actor: actorOf("sato"), name: repoUrl, repoUrl });
+  await decideProjectTier({ actor: actorOf("sato"), projectId: id, tier, prohibitionReason: "提出は禁止です。" });
+  return id;
+}
+
+async function submit(data: Record<string, unknown> = ready(), actor: Actor = tanaka()) {
+  const { id } = await createApplication({ actor, type: "contribution", fiscalYear: await fiscalYearNow(), submit: true, data });
+  return getApplication(actorOf("yamada"), id);
+}
+
+async function lacking(data: Record<string, unknown>, actor: Actor = tanaka()): Promise<string[]> {
+  return (await previewRoute({ actor, type: "contribution", data })).judgment.conditions.filter((item) => !item.ok).map((item) => item.key);
+}
+
+test("条件がそろうと承認なしで成立し、OSPOへ通知し、満たした条件を監査に残す", async () => {
+  const preview = await previewRoute({ actor: tanaka(), type: "contribution", data: ready() });
+  assert.equal(preview.judgment.allowed, true);
+  const before = await sql("select 1 from notifications where title in ('承認のお願い', 'OSPO審査のお願い')");
+  const done = await submit();
+  assert.deepEqual([done.status, done.route, done.steps.map((step) => step.key)], ["completed", "申請 → 完了（届け出）", ["start", "completed"]]);
+  assert.deepEqual(done.notice?.conditions, preview.judgment.conditions);
+  assert.equal((await sql("select 1 from notifications where title in ('承認のお願い', 'OSPO審査のお願い')")).length, before.length);
+  assert.equal((await sql("select 1 from notifications where title like '届け出が成立しました%' and capability = 'note.manage'")).length, 1);
+  const [event] = await sql<{ payload: { notice: { allowed: boolean; conditions: { key: string }[] } } }>("select payload from audit_events where entity_id = $1 and action = 'submit'", [done.id]);
+  assert.equal(event.payload.notice.allowed, true);
+  assert.deepEqual(event.payload.notice.conditions.map((item) => item.key), ["project", "scope", "qualification", "training", "cla", "confidential"]);
+  assert.equal((await verifyAuditChain()).ok, true);
+});
+
+const unmet: [string, string, () => Promise<Record<string, unknown>>][] = [
+  ["範囲外", "scope", async () => ready({ withinScope: false })],
+  ["CLA未確認", "cla", async () => ready({ claDcoConfirmed: false })],
+  ["社外秘未確認", "confidential", async () => ready({ confidentialClear: false })],
+  ["URLなし", "project", async () => ready({ repositoryUrl: "" })],
+  ["未登録", "project", async () => ready({ repositoryUrl: "https://example.com/unknown" })],
+  ["個別審査", "project", async () => (await project("https://example.com/one", "individual"), ready({ repositoryUrl: "https://example.com/one" }))],
+  ["再審査", "project", async () => (await markProjectForRereview({ actor: actorOf("sato"), projectId, reason: "変更" }), ready())],
+  ["審査の期限切れ", "project", async () => (await sql("update projects set expires_at = '2020-01-01T03:00:00.000Z'"), ready())],
+  ["別リポジトリのPR", "project", async () => ready({ pullRequestUrl: "https://example.com/other/pull/1" })],
+  ["資格なし", "qualification", async () => (await sql("update qualifications set status = 'suspended'").catch(() => sql("update qualifications set expires_at = '2020-01-01T03:00:00.000Z'")), ready())],
+  ["研修の期限切れ", "training", async () => (await sql("update training_records set expires_on = '2020-01-01'"), ready())],
+];
+for (const [name, key, arrange] of unmet) {
+  test(`${name}なら、不足を示して通常の承認へ進む`, async () => {
+    const data = await arrange();
+    assert.deepEqual(await lacking(data), [key]);
+    const sent = await submit(data);
+    assert.deepEqual([sent.status, sent.notice], ["manager_review", null]);
+  });
+}
+
+test("審査の期限当日は成立する", async () => {
+  await sql("update projects set expires_at = $1", [`${tokyoToday()}T03:00:00.000Z`]);
+  assert.equal((await submit()).status, "completed");
+});
+
+test("届け出の権限がない人と、代理の提出は簡略化しない", async () => {
+  const without = { ...tanaka(), capabilities: new Set([...tanaka().capabilities].filter((item) => item !== "note.create")) };
+  assert.deepEqual(await lacking(ready(), without), ["permission"]);
+  assert.equal((await submit(ready(), without)).status, "manager_review");
+  const { id } = await createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), submit: false, data: ready() });
+  await transitionApplication({ actor: actorOf("yamada"), applicationId: id, action: "submit", lockVersion: 1 });
+  assert.equal((await getApplication(tanaka(), id)).status, "manager_review");
+});
+
+test("必須の研修がなければ研修を問わず、設定を切ると判定しない", async () => {
+  await sql("update training_courses set required = 0");
+  await sql("delete from training_records");
+  assert.equal((await previewRoute({ actor: tanaka(), type: "contribution", data: ready() })).judgment.conditions.some((item) => item.key === "training"), false);
+  assert.equal((await submit()).status, "completed");
+  const settings = await getSettings();
+  await updateSettings({ ...settings, prereview: { ...settings.prereview, fastRouteEnabled: false } });
+  assert.equal((await previewRoute({ actor: tanaka(), type: "contribution", data: ready() })).judgment.offered, false);
+  assert.equal((await submit()).status, "manager_review");
+});
+
+test("差し戻された申請は、条件をそろえても承認を飛ばさない", async () => {
+  const sent = await submit(ready({ withinScope: false }));
+  await transitionApplication({ actor: actorOf("suzuki"), applicationId: sent.id, action: "send_back", comment: "範囲を確認", lockVersion: sent.lockVersion });
+  await sql("update application_versions set data = $1::jsonb where application_id = $2 and version_number = 2", [JSON.stringify(ready()), sent.id]);
+  const preview = await previewRoute({ actor: tanaka(), applicationId: sent.id, data: ready() });
+  assert.deepEqual([preview.judgment.allowed, preview.judgment.sentBack], [false, true]);
+  const back = await getApplication(tanaka(), sent.id);
+  await transitionApplication({ actor: tanaka(), applicationId: sent.id, action: "submit", lockVersion: back.lockVersion });
+  assert.equal((await getApplication(tanaka(), sent.id)).status, "manager_review");
+});
+
+test("OSPOは成立した届け出を理由付きで差し戻せ、承認後は差し戻せない", async () => {
+  const done = await submit();
+  const act = (user: Parameters<typeof actorOf>[0], action: "send_back" | "submit" | "approve", lockVersion: number, comment = "") =>
+    transitionApplication({ actor: actorOf(user), applicationId: done.id, action, comment, lockVersion });
+  await assert.rejects(act("suzuki", "send_back", done.lockVersion, "理由"), refuses("forbidden", 403));
+  await assert.rejects(act("sato", "send_back", done.lockVersion), refuses("comment_required"));
+  await act("sato", "send_back", done.lockVersion, "範囲外の変更が含まれています");
+  await act("tanaka", "submit", done.lockVersion + 1);
+  await act("suzuki", "approve", done.lockVersion + 2);
+  await act("sato", "approve", done.lockVersion + 3);
+  const approved = await getApplication(actorOf("sato"), done.id);
+  assert.deepEqual([approved.status, approved.notice, approved.actions], ["completed", null, []]);
+  assert.match(approved.route, /OSPO/);
+});
+
+test("以前の届け出を通常申請へ切り替えた下書きは、すぐには成立しない", async () => {
+  const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  await sql("insert into contribution_notifications (id, developer_id, project_id, content, status, fiscal_year) values ($1, $2, $3, '届け出', 'notified', 2026)", [id, DEMO_USERS.tanaka.id, projectId]);
+  const note = await convertContributionNote({ actor: actorOf("sato"), noteId: id, lockVersion: 1 });
+  await sql("update application_versions set data = $1::jsonb where application_id = $2", [JSON.stringify(ready()), note.fallbackApplicationId]);
+  await transitionApplication({ actor: tanaka(), applicationId: note.fallbackApplicationId!, action: "submit", lockVersion: 1 });
+  assert.equal((await getApplication(tanaka(), note.fallbackApplicationId!)).status, "manager_review");
+});
+
+test("届け出が成立するときは、上長がいなくても提出できる", async () => {
+  await sql("update users set manager_id = id where id = $1", [DEMO_USERS.tanaka.id]);
+  const alone = { ...tanaka(), managerId: tanaka().id };
+  assert.equal((await submit(ready(), alone)).status, "completed");
+  await assert.rejects(submit(ready({ withinScope: false }), alone), refuses("manager_required"));
+});
+
+test("以前の定義で作った下書きは、これまでの承認へ進む", async () => {
+  const { id } = await createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), submit: false, data: ready() });
+  const workflow = loadWorkflow("contribution");
+  const old = { ...workflow, version: 2, transitions: workflow.transitions.filter((item) => !item.guard.startsWith("notice")) };
+  await sql("update applications set workflow_snapshot = $1::jsonb where id = $2", [JSON.stringify(old), id]);
+  assert.equal((await previewRoute({ actor: tanaka(), applicationId: id, data: ready() })).judgment.offered, false);
+  await transitionApplication({ actor: tanaka(), applicationId: id, action: "submit", lockVersion: 1 });
+  assert.equal((await getApplication(tanaka(), id)).status, "manager_review");
+  assert.deepEqual(noticeGaps(old, loadForm(workflow.form)), ["a transition with guard: noticeAllowed"]);
+  assert.deepEqual(noticeGaps(workflow, loadForm(workflow.form)), []);
+});
+
+test("どの設定の組み合わせでも、提出の遷移は1つに決まる", () => {
+  const workflow = loadWorkflow("contribution");
+  for (const managerRequired of [true, false]) {
+    for (const legalRequired of [true, false]) {
+      for (const notice of [undefined, "allowed", "withheld"] as Policy["notice"][]) {
+        const policy = { managerRequired, legalRequired, notice };
+        assert.equal(findTransition(workflow, "draft", "submit", policy).to, notice === "allowed" ? "completed" : managerRequired ? "manager_review" : "ospo_review");
+        assert.notEqual(findTransition(workflow, "returned", "submit", policy).to, "completed");
+      }
+    }
+  }
+  assert.equal(routeSummary({ managerRequired: true, legalRequired: false, notice: "withheld" }), "申請 → 上長 → OSPO → 完了");
+});
+
+test("リポジトリの書き方が違っても、同じプロジェクトとして扱う", async () => {
+  for (const url of ["https://github.com/Example/Queue-JS.git", "http://www.github.com/example/queue-js/pull/12", "git@github.com:example/queue-js.git", "ssh://git@github.com/example/queue-js", "https://github.com/example/queue-js?tab=readme#top"]) {
+    assert.equal(repositoryKey(url), "github.com/example/queue-js", url);
+  }
+  assert.equal(repositoryKey("https://gitlab.com/group/sub/app/-/merge_requests/3"), "gitlab.com/group/sub/app");
+  assert.equal(coversUrl("https://github.com/example/queue", "https://github.com/example/queue-js"), false);
+  assert.equal((await submit(ready({ repositoryUrl: `${REPO}.git`, pullRequestUrl: `${REPO}/pull/3` }))).status, "completed");
+});
+
+test("禁止したプロジェクトは、入力中に理由を示し、書き方を変えても提出できない", async () => {
+  await project("https://example.com/closed", "prohibited");
+  for (const data of [ready({ repositoryUrl: "https://example.com/closed.git" }), ready({ pullRequestUrl: "https://example.com/closed/pull/1" })]) {
+    assert.equal((await previewRoute({ actor: tanaka(), type: "contribution", data })).blocked?.message, "提出は禁止です。");
+    await assert.rejects(submit(data), refuses("contribution_prohibited"));
+  }
+  await sql("insert into projects (id, name, repo_url, tier, status, requested_by) select 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name, repo_url || '.git', 'individual', 'approved', requested_by from projects where id = $1", [projectId]);
+  assert.deepEqual(await lacking(ready()), ["project"]);
+});
+
+test("必須研修で止める設定なら、入力中に理由と研修へのリンクを示す", async () => {
+  const settings = await getSettings();
+  await updateSettings({ ...settings, education: { ...settings.education, requiredPublication: true } });
+  await sql("delete from training_records");
+  await sql("delete from qualifications");
+  const { blocked } = await previewRoute({ actor: tanaka(), type: "publication", data: {} });
+  assert.match(blocked!.message, /研修/);
+  assert.match(blocked!.href, /^\/training/);
+});
+
+test("他人の下書きは判定できず、届け出の担当者は成立した届け出だけを見られる", async () => {
+  const { id } = await createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), submit: false, data: ready() });
+  await assert.rejects(previewRoute({ actor: actorOf("sato"), applicationId: id, data: {} }), refuses("not_found", 404));
+  const done = await submit();
+  const clerk = { ...actorOf("takahashi"), capabilities: new Set(["note.manage"]) } as unknown as Actor;
+  assert.deepEqual((await listApplications(clerk)).map((item) => item.id), [done.id]);
+  assert.equal((await getApplication(clerk, done.id)).id, done.id);
+  await assert.rejects(getApplication(clerk, id), refuses("forbidden", 403));
+  assert.deepEqual((await listApplications(actorOf("sato"), { status: "notice" })).map((item) => item.id), [done.id]);
+  assert.equal((await listInbox(actorOf("sato"))).some((item) => item.id === done.id), false);
+});
+
+test("抜き取り確認の割合が1なら、一覧と通知に印が付く", async () => {
+  const settings = await getSettings();
+  await updateSettings({ ...settings, prereview: { ...settings.prereview, spotCheckRate: 1 } });
+  const done = await submit();
+  assert.equal(done.notice?.spotCheck, true);
+  assert.equal((await sql("select 1 from notifications where title = '届け出が成立しました（抜き取り確認の対象）' and capability = 'note.manage'")).length, 1);
+});

@@ -258,6 +258,8 @@ const GUARDS = new Set([
   "legalSkipped",
   "qualificationManagerRequired",
   "qualificationManagerSkipped",
+  "noticeAllowed",
+  "noticeFiled",
 ]);
 const RELATIONS = new Set<unknown>(["applicant", "assigned_manager"]);
 const LEGACY_ROLES = new Set(["applicant", "manager", "ospo", "legal", "admin"]);

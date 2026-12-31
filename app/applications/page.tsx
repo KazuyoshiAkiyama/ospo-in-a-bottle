@@ -14,9 +14,10 @@ import { getSettings } from "@/src/server/settings";
 import { listActiveUsers } from "@/src/server/users";
 import { formatDateTime } from "@/src/shared/format";
 import { STATUS_LABEL, TYPE_LABEL } from "@/src/shared/labels";
+import { noticeText } from "@/src/shared/notice";
 import { messages, statusLabel, typeLabel } from "@/src/shared/messages";
 import { PersonName } from "@/components/person-name";
-import { qualifiedUserIds } from "@/src/server/prereview";
+import { listNotes, qualifiedUserIds } from "@/src/server/prereview";
 import { QueueSwitch } from "@/components/queue-switch";
 import { reviewsApplications } from "@/src/shared/navigation";
 
@@ -43,6 +44,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
     q: query.q,
     review: queue,
   });
+  const earlier = (await listNotes(actor)).length > 0;
   const qualified = await qualifiedUserIds();
   const canExport = can(actor, "export.run");
   const exportQuery = (format: string) => {
@@ -89,6 +91,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                 {statusLabel(value, locale)}
               </option>
             ))}
+            <option value="notice">{noticeText(locale).filed}</option>
           </select>
         </div>
         <div className="field">
@@ -133,6 +136,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         </button>
       </form>
       {items.length === 0 ? <p className="muted">{m.noMatches}</p> : null}
+      {earlier ? <p><Link href="/contribution-notes">{noticeText(locale).earlier}</Link></p> : null}
       {items.length > 0 ? (
         <div className="table-wrap card">
           <table>
@@ -161,6 +165,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                   <td className="nowrap" data-label={m.year}>{m.fiscalYear(item.fiscalYear)}</td>
                   <td className="nowrap" data-label={m.status}>
                     <Badge status={item.status}>{statusLabel(item.status, locale)}</Badge>
+                    {item.notice ? <p className="muted">{noticeText(locale).filed}</p> : null}
+                    {item.notice?.spotCheck ? <p className="muted">{noticeText(locale).spotCheck}</p> : null}
                   </td>
                   <td className="nowrap" data-label={m.updated}>{formatDateTime(item.updatedAt)}</td>
                 </tr>

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { seesAllQualifications } from "../shared/navigation";
 import { moduleEnabled } from "./modules";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
 import { appendAudit } from "./audit";
@@ -222,7 +222,7 @@ function qualificationPolicy(settings: StoredSettings): Policy {
   return { managerRequired: settings.prereview.qualificationManagerConsent, legalRequired: false };
 }
 
-function effectiveProjectStatus(status: string, expiresAt: unknown, today: string): string {
+export function effectiveProjectStatus(status: string, expiresAt: unknown, today: string): string {
   if (status !== "approved") return status;
   const expires = asDate(expiresAt);
   if (expires && expires < today) return "rereview";
@@ -614,7 +614,7 @@ export async function getQualification(developerId: string): Promise<Qualificati
   return views.find((item) => item.effectiveStatus === "qualified") ?? views[0] ?? null;
 }
 
-async function validQualification(tx: Queryable, developerId: string, today: string): Promise<QualificationRow | null> {
+export async function validQualification(tx: Queryable, developerId: string, today: string): Promise<QualificationRow | null> {
   const rows = await tx.query<QualificationRow>(
     `select ${QUALIFICATION_SELECT}
      from qualifications q
@@ -880,171 +880,6 @@ function noticesFor(
   return [];
 }
 
-export type FastRouteDecision = {
-  eligible: boolean;
-  outcome: "notify" | "convert" | "reject";
-  reasons: string[];
-  code: string;
-};
-
-export async function checkFastRouteEligibility(input: {
-  developerId: string;
-  projectId: string;
-  outOfScope: boolean;
-}): Promise<FastRouteDecision> {
-  const settings = await getSettings();
-  return withTransaction(async (tx) => judgeFastRoute(tx, input, settings, tokyoToday()));
-}
-
-async function judgeFastRoute(
-  tx: Queryable,
-  input: { developerId: string; projectId: string; outOfScope: boolean },
-  settings: StoredSettings,
-  today: string,
-): Promise<FastRouteDecision> {
-  if (!settings.prereview.fastRouteEnabled) {
-    return {
-      eligible: false,
-      outcome: "reject",
-      reasons: ["届け出は使えません。貢献申請を作成してください。"],
-      code: "fast_route_disabled",
-    };
-  }
-  const projects = await tx.query<ProjectRow>(`select ${PROJECT_COLUMNS} from projects where id = $1`, [input.projectId]);
-  const project = projects[0];
-  if (!project) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
-  const effective = effectiveProjectStatus(project.status, project.expires_at, today);
-  if (project.tier === "prohibited") {
-    const reason = project.prohibition_reason.trim() || "このプロジェクトへの貢献は禁止されています。";
-    return { eligible: false, outcome: "reject", reasons: [reason], code: "contribution_prohibited" };
-  }
-  const qualification = await validQualification(tx, input.developerId, today);
-  const reasons: string[] = [];
-  if (effective === "rereview") reasons.push("再審査中のため、通常の貢献申請が必要です。");
-  if (effective === "candidate" || effective === "excluded" || project.tier === "unset") reasons.push("審査が有効ではありません。");
-  if (project.tier === "individual") reasons.push("個別の申請が必要です。");
-  if ((project.tier === "preapproved" || project.tier === "conditional") && input.outOfScope) {
-    reasons.push("範囲外の変更のため、通常の貢献申請が必要です。");
-  }
-  if (!qualification) reasons.push("有効な資格がありません。");
-  const fastTier = project.tier === "preapproved" || (project.tier === "conditional" && !input.outOfScope);
-  if (reasons.length === 0 && fastTier && effective === "approved") {
-    return { eligible: true, outcome: "notify", reasons: [], code: "ok" };
-  }
-  if (effective === "candidate" || effective === "excluded" || project.tier === "unset") {
-    return { eligible: false, outcome: "reject", reasons, code: "not_eligible" };
-  }
-  return { eligible: false, outcome: "convert", reasons, code: "fallback" };
-}
-
-function spotCheckTarget(id: string, rate: number): boolean {
-  if (rate <= 0) return false;
-  if (rate >= 1) return true;
-  const value = parseInt(createHash("sha256").update(id).digest("hex").slice(0, 8), 16) / 0xffffffff;
-  return value < rate;
-}
-
-export async function submitContributionNote(input: {
-  actor: Actor;
-  projectId: string;
-  content: string;
-  outOfScope?: boolean;
-  contributedOn?: string;
-  changeUrl?: string;
-  changeCategory?: string;
-}): Promise<NoteView> {
-  requireCapability(input.actor, "note.create", "届け出を作成する権限がありません");
-  assertUuid(input.projectId);
-  const content = input.content.trim();
-  if (!content || content.length > 4000) throw new AppError("内容を入力してください", 400, "validation");
-  const settings = await getSettings();
-  const today = tokyoToday();
-  const contributedOn = input.contributedOn?.trim() || today;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(contributedOn)) throw new AppError("日付が不正です", 400, "validation");
-  const year = currentFiscalYear(new Date(), settings.fiscalYearStartMonth);
-  const noteId = randomUUID();
-  const decision = await withTransaction((tx) =>
-    judgeFastRoute(tx, { developerId: input.actor.id, projectId: input.projectId, outOfScope: input.outOfScope === true }, settings, today),
-  );
-  if (decision.outcome === "reject") {
-    throw new AppError(decision.reasons[0] ?? "届け出できません", 400, decision.code);
-  }
-  const projects = await sql<ProjectRow>(`select ${PROJECT_COLUMNS} from projects where id = $1`, [input.projectId]);
-  const project = projects[0];
-  if (!project) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
-  const qualification = await sql<{ id: string }>(
-    `select id from qualifications
-     where developer_id = $1 and status = 'qualified' and expires_at::date >= $2::date
-     order by expires_at desc limit 1`,
-    [input.actor.id, today],
-  );
-  let fallbackId: string | null = null;
-  let status = "notified";
-  const reason = decision.reasons.join("");
-  if (decision.outcome === "convert") {
-    status = "converted";
-    const created = await createApplication({
-      actor: input.actor,
-      type: "contribution",
-      fiscalYear: year,
-      submit: false,
-      data: {
-        title: content.slice(0, 120),
-        projectName: project.name,
-        repositoryUrl: project.repo_url,
-        contributionType: "other",
-        description: content,
-        purpose: "届け出の条件を満たさないため、通常の貢献申請に切り替えました。",
-        claDcoConfirmed: false,
-        confidentialClear: false,
-      },
-    });
-    fallbackId = created.id;
-  }
-  const spot = status === "notified" && spotCheckTarget(noteId, settings.prereview.spotCheckRate);
-  const view = await withTransaction(async (tx) => {
-    await tx.query(
-      `insert into contribution_notifications (
-        id, developer_id, project_id, qualification_id, content, contributed_at, status, eligibility,
-        spot_check_target, fallback_application_id, fallback_reason, fiscal_year, out_of_scope, change_url, change_category
-      ) values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15)`,
-      [
-        noteId,
-        input.actor.id,
-        project.id,
-        qualification[0]?.id ?? null,
-        content,
-        contributedOn,
-        status,
-        JSON.stringify({ eligible: decision.eligible, reasons: decision.reasons }),
-        spot,
-        fallbackId,
-        reason,
-        year,
-        input.outOfScope === true,
-        safeChangeUrl(input.changeUrl),
-        (input.changeCategory ?? "").trim().slice(0, 40),
-      ],
-    );
-    await appendAudit(tx, {
-      entityType: "contribution_note",
-      entityId: noteId,
-      actorUserId: input.actor.id,
-      action: status === "converted" ? "convert" : "submit",
-      toStatus: status,
-      payload: { projectId: project.id, reasons: decision.reasons, fallbackApplicationId: fallbackId },
-    });
-    await recordDomainEvent(
-      tx,
-      status === "converted" ? "ContributionNoteConverted" : "ContributionNoteSubmitted",
-      { noteId, projectId: project.id, applicationId: fallbackId, reasons: decision.reasons },
-    );
-    const rows = await tx.query<NoteRow>(`${NOTE_SELECT} where n.id = $1`, [noteId]);
-    return noteView(rows[0]);
-  });
-  return view;
-}
-
 const NOTE_SELECT = `select n.id, n.developer_id, du.name as developer_name, n.project_id, p.name as project_name,
   p.repo_url, n.content, n.status, n.fallback_application_id, n.fallback_reason, n.spot_check_target,
   n.out_of_scope, n.lock_version, n.contributed_at, n.change_url, n.change_category
@@ -1101,6 +936,7 @@ export async function convertContributionNote(input: { actor: Actor; noteId: str
   const created = await createApplication({
     actor: input.actor,
     applicant,
+    withoutNotice: true,
     type: "contribution",
     fiscalYear: year,
     submit: false,
@@ -1169,20 +1005,6 @@ async function applicantRef(userId: string): Promise<Pick<Actor, "id" | "manager
   return { id: row.id, managerId: row.manager_id };
 }
 
-export async function assertContributionAllowed(tx: Queryable, data: Record<string, unknown>): Promise<void> {
-  const raw = typeof data.repositoryUrl === "string" ? data.repositoryUrl : "";
-  const repoUrl = normalizeRepoUrl(raw);
-  if (!repoUrl) return;
-  const rows = await tx.query<{ tier: string; prohibition_reason: string }>(
-    `select tier, prohibition_reason from projects where repo_url = $1`,
-    [repoUrl],
-  );
-  const row = rows[0];
-  if (!row || row.tier !== "prohibited") return;
-  const reason = row.prohibition_reason.trim() || "このプロジェクトへの貢献は禁止されています。";
-  throw new AppError(reason, 400, "contribution_prohibited");
-}
-
 export async function seedDemoPrereview(): Promise<void> {
   const existing = await sql<{ n: number }>("select count(*)::int as n from projects");
   if (Number(existing[0]?.n ?? 0) > 0) return;
@@ -1218,11 +1040,22 @@ export async function seedDemoPrereview(): Promise<void> {
     lockVersion: consented.lockVersion,
     comment: "",
   });
-  await submitContributionNote({
+  await createApplication({
     actor: tanaka,
-    projectId: queue.id,
-    content: "queue-js に再試行のパッチを出しました。",
-    outOfScope: false,
+    type: "contribution",
+    fiscalYear: currentFiscalYear(new Date(), (await getSettings()).fiscalYearStartMonth),
+    submit: true,
+    data: {
+      title: "queue-js に再試行のパッチを出しました",
+      projectName: "queue-js",
+      repositoryUrl: "https://example.com/queue-js",
+      contributionType: "bugfix",
+      description: "接続断のときに短く再試行するパッチです。",
+      purpose: "夜間バッチの手戻りを減らすためです。",
+      withinScope: true,
+      claDcoConfirmed: true,
+      confidentialClear: true,
+    },
   });
   const { seedDemoInsights } = await import("./insight");
   await seedDemoInsights();

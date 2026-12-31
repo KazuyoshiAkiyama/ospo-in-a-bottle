@@ -18,7 +18,6 @@ type HomeViewProps = {
   name: string;
   modules: { requests: boolean; events: boolean; guide: boolean };
   canApply: boolean;
-  fastRoute: boolean;
   attention: Row[];
   progress: Row[];
   trainingDue: boolean;
@@ -38,7 +37,6 @@ export function HomeView({
   name,
   modules,
   canApply,
-  fastRoute,
   attention,
   progress,
   trainingDue,
@@ -110,7 +108,7 @@ export function HomeView({
                 <Icon name="publish" />
                 <strong>{m.taskPublish}</strong>
               </Link>
-              <Link className="choice" href={fastRoute ? "/contribution-notes" : "/applications/new?type=contribution"}>
+              <Link className="choice" href="/applications/new?type=contribution">
                 <Icon name="contribute" />
                 <strong>{m.taskContribute}</strong>
               </Link>

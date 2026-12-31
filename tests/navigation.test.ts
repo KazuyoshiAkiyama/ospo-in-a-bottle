@@ -50,7 +50,7 @@ test("申請者と上長と法務には金額と設定を出さず、事前確�
     assert.equal(links.includes("/training"), true, role);
     assert.equal(links.includes("/events"), true, role);
     assert.equal(links.includes("/tickets"), true, role);
-    assert.equal(links.includes("/contribution-notes"), true, role);
+    assert.equal(links.includes("/contribution-notes"), false, role);
     assert.equal(links.includes("/amounts"), false, role);
     assert.equal(links.includes("/settings"), false, role);
     assert.equal(links.includes("/"), true);

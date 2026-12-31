@@ -13,7 +13,7 @@ You need a registered account. Depending on your organization's settings, you si
 
 Switch the display language with `JA / EN` in the top right of the screen. The portal remembers your choice the next time you open it.
 
-The menu shows projects, training, events, inquiries, and contribution notes to everyone. Community, Blog, and Library appear when your organization has turned the feature on and you have permission to read it. The list of qualifications, amounts, and settings appear only for users who have permission. With the standard roles, the OSPO and administrators can see the list of qualifications and amounts, and administrators can see settings. Where this guide names a role, such as "the OSPO and administrators", it describes the standard roles.
+The menu shows projects, training, events, and inquiries to everyone. Community, Blog, and Library appear when your organization has turned the feature on and you have permission to read it. The list of qualifications, amounts, and settings appear only for users who have permission. With the standard roles, the OSPO and administrators can see the list of qualifications and amounts, and administrators can see settings. Where this guide names a role, such as "the OSPO and administrators", it describes the standard roles.
 
 ## Sign in
 
@@ -99,9 +99,19 @@ Use **Share** to pick colleagues. Only those people, the OSPO, and administrator
 The author of a draft that is not yet submitted receives a notice 7 days, 3 days, and 1 day before the CFP deadline, and on the deadline day.
 **Create talk request from this draft** creates a talk request draft with the talk title and abstract filled in. The talk request then follows the usual approval flow.
 
-## Requests, inquiries, and contribution notes
+## Requests and inquiries
 
-Create a contribution or publication request from **New request**. Approvers can create their own requests too. Save it as a draft or submit it. Send an inquiry from **Inquiries**. Record a contribution that meets the conditions from **Contribution notes**.
+Open **New request**. Under **Type**, select a contribution, a publication, event attendance, a talk, or a sponsorship. Approvers can create their own requests too. Save the request as a draft or submit it. Send an inquiry from **Inquiries**.
+
+While you type, **Is approval needed?** shows whether the request needs approval, and why. A contribution request completes at once as a notice, without approval, when it meets all of these conditions:
+
+- The upstream repository is registered as a pre-approved or conditionally approved project.
+- The change is within the approved scope.
+- You have a valid contributor qualification.
+- You completed every required course.
+- You confirmed that you checked the CLA or DCO, and that the change contains no confidential information.
+
+If a condition is missing, you can still submit from the same form, and the request goes to the normal approval. A request that was sent back also goes to approval, even when it meets the conditions. Your organization can also require approval for every request.
 
 You can fix and resubmit a request that was returned. A prohibited project shows the reason and blocks submission.
 

@@ -53,7 +53,6 @@ export default async function HomePage() {
     ]);
     const attention = inbox.filter((item) => item.status === "draft" || item.status === "returned");
     const qualification = await getQualification(actor.id);
-    const fastRoute = settings.prereview.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
     let trainingDue = false;
     if (modules.requests && trainingInUse(settings)) {
       const training = (await trainingFor([actor.id])).get(actor.id);
@@ -67,7 +66,6 @@ export default async function HomePage() {
         name={actor.name}
         modules={{ requests: modules.requests, events: modules.events, guide: true }}
         canApply={canCreate(actor)}
-        fastRoute={fastRoute}
         attention={attention}
         progress={progress}
         trainingDue={trainingDue}

@@ -129,6 +129,8 @@ const PAGES = [
   "/applications/new",
   "/applications/new?type=contribution",
   "/applications/new?type=publication",
+  "/applications/new?type=sponsorship",
+  "/applications?status=notice",
   "/projects",
   "/qualifications",
   "/contribution-notes",
@@ -447,9 +449,10 @@ test("全ロールが同じ画面を使い、権限があるときだけ要素�
   const base = `http://127.0.0.1:${port}`;
   const databasePath = await prepareDatabase("roles");
   const { child, log } = startServer(port, databasePath, true);
-  const common: Record<string, string[]> = { qualifications: [], home: ["何をしたいですか？", "今すぐ対応が必要", "お知らせ"], training: ["<h1>研修</h1>", "受講の履歴"], list: ["<h1>申請一覧</h1>"], account: ["毎回申請せずに届け出だけで済むことがあります"] };
+  const common: Record<string, string[]> = { qualifications: [], home: ["何をしたいですか？", "今すぐ対応が必要", "お知らせ"], training: ["<h1>研修</h1>", "受講の履歴"], list: ["<h1>申請一覧</h1>"], request: ["承認の要否", "参加申請", "スポンサー・展示"], account: ["申請するとすぐに成立することがあります"] };
   const added = {
     account: [],
+    request: [],
     home: ["あなたの確認・承認待ち", "未対応の相談", "プロジェクトの注意"],
     training: ["研修の管理", "全員の受講状況"],
     list: ['href="/applications?queue=review"'],
@@ -473,7 +476,7 @@ test("全ロールが同じ画面を使い、権限があるときだけ要素�
       const jar: Jar = new Map([["ospo_lang", "ja"]]);
       assert.equal((await post(jar, "/api/auth/login", { email: `${user}@example.com`, password: "demo" })).status, 200, log());
       const shown: Record<string, string[]> = {};
-      for (const [name, url] of [["home", "/"], ["training", "/training"], ["list", "/applications"], ["account", "/account"], ["qualifications", "/qualifications"]] as const) {
+      for (const [name, url] of [["home", "/"], ["training", "/training"], ["list", "/applications"], ["account", "/account"], ["request", "/applications/new"], ["qualifications", "/qualifications"]] as const) {
         const response = await hit(base, jar, url);
         const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<!-- -->/g, "");
         const main = html.slice(html.indexOf("<main")).replace(/<nav class="tabbar"[\s\S]*?<\/nav>/g, "");
@@ -492,12 +495,12 @@ test("全ロールが同じ画面を使い、権限があるときだけ要素�
       const record = await post(jar, "/api/training", { userIds: [], completedOn: "2026-04-01" });
       return { ...shown, approve: approve.status, record: record.status };
     };
-    const { account: [], home, training, list, qualifications } = added;
-    assert.deepEqual(await see("tanaka"), { account: [], home: [], training: [], list: [], qualifications: [], approve: 403, record: 403 });
-    assert.deepEqual(await see("suzuki"), { account: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });
-    assert.deepEqual(await see("takahashi"), { account: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });
-    assert.deepEqual(await see("sato", -1), { account: [], home, training, list, qualifications, approve: 409, record: 400 });
-    assert.deepEqual(await see("yamada", -1), { account: [], home, training, list, qualifications, approve: 409, record: 400 });
+    const { account: [], request: [], home, training, list, qualifications } = added;
+    assert.deepEqual(await see("tanaka"), { account: [], request: [], home: [], training: [], list: [], qualifications: [], approve: 403, record: 403 });
+    assert.deepEqual(await see("suzuki"), { account: [], request: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });
+    assert.deepEqual(await see("takahashi"), { account: [], request: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });
+    assert.deepEqual(await see("sato", -1), { account: [], request: [], home, training, list, qualifications, approve: 409, record: 400 });
+    assert.deepEqual(await see("yamada", -1), { account: [], request: [], home, training, list, qualifications, approve: 409, record: 400 });
   } finally {
     child.kill("SIGTERM");
   }

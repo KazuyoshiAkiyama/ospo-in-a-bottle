@@ -4,7 +4,18 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { NewApplicationForm } from "@/components/new-application-form";
+import { NoticeConditions } from "@/components/route-check";
+import attendanceForm from "@/config/forms/event_attendance.json";
+import contributionForm from "@/config/forms/contribution.json";
+import publicationForm from "@/config/forms/publication.json";
+import sponsorshipForm from "@/config/forms/sponsorship.json";
+import talkForm from "@/config/forms/event_talk.json";
+import type { FormSnapshot } from "@/src/server/types";
+import { localizeFormUi } from "@/src/shared/form-ui";
+import { noticeText } from "@/src/shared/notice";
+import { demoPreview } from "./notice";
 import { Badge } from "@/components/badge";
 import { ExternalLink } from "@/components/external-link";
 import { decisionLabels } from "@/components/decision-bar";
@@ -48,8 +59,6 @@ export function DemoHome() {
     ? state.tickets.filter((t) => t.status === "new" || t.status === "in_progress")
     : null;
   const alerts = actor.capabilities.has("insight.manage") ? state.projects.filter((p) => p.warnings.length > 0) : null;
-  const qualification = state.qualifications.find((q) => q.userId === actor.id);
-  const fastRoute = state.settings.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
 
   return (
     <HomeView
@@ -58,7 +67,6 @@ export function DemoHome() {
       name={actor.name}
       modules={{ requests: true, events: true, guide: false }}
       canApply={actor.capabilities.has("application.create")}
-      fastRoute={fastRoute}
       attention={attention}
       progress={progress}
       trainingDue={!demoTrained(state, actor.id)}
@@ -198,112 +206,45 @@ export function ApplicationsView() {
   );
 }
 
+const FORMS = { contribution: contributionForm, publication: publicationForm, event_attendance: attendanceForm, event_talk: talkForm, sponsorship: sponsorshipForm };
+
 export function NewApplicationView() {
-  const { locale, createApplication } = useDemo();
-  const m = messages(locale);
-  const router = useRouter();
+  const { state, actor, locale, createApplication } = useDemo();
   const search = useSearchParams();
-  const selectedType = search.get("type") as DemoApplication["type"] | null;
-  const [title, setTitle] = useState("");
-  const [projectName, setProjectName] = useState("");
-  const [repoUrl, setRepoUrl] = useState("https://github.com/example/");
-  const [license, setLicense] = useState("Apache-2.0");
-  const [description, setDescription] = useState("");
-  const [purpose, setPurpose] = useState("");
-
-  if (!selectedType) {
-    return (
-      <>
-        <h1>{m.newApplication}</h1>
-        <div className="choices" style={{ marginTop: 16 }}>
-          <Link className="choice" href="/applications/new?type=contribution">
-            <Icon name="contribute" />
-            <strong>{m.typeContribution}</strong>
-          </Link>
-          <Link className="choice" href="/applications/new?type=publication">
-            <Icon name="publish" />
-            <strong>{m.typePublication}</strong>
-          </Link>
-          <Link className="choice" href="/applications/new?type=event_attendance">
-            <Icon name="speak" />
-            <strong>{m.typeAttendance}</strong>
-          </Link>
-          <Link className="choice" href="/applications/new?type=event_talk">
-            <Icon name="speak" />
-            <strong>{m.typeTalk}</strong>
-          </Link>
-        </div>
-      </>
-    );
-  }
-
-  function handleSubmit(submit: boolean) {
-    if (!selectedType || !title.trim()) return;
-    const id = createApplication({
-      type: selectedType,
-      title: title.trim(),
-      fiscalYear: 2026,
-      submit,
-      data: {
-        projectName: projectName.trim() || "demo-project",
-        repositoryUrl: repoUrl.trim(),
-        ...(selectedType === "publication" ? { license } : {}),
-        description: description.trim(),
-        purpose: purpose.trim(),
-      },
-    });
-    router.push(appHref(id));
-  }
-
+  const m = messages(locale);
+  const types = Object.keys(FORMS) as DemoApplication["type"][];
+  const events = state.events.filter((event) => event.status === "published").map(({ id, title, url, startsOn, fiscalYear }) => ({ id, title, url, startsOn, fiscalYear }));
+  const loadPreview = useCallback(
+    async (request: string) => {
+      const { type, data } = JSON.parse(request) as { type: DemoApplication["type"]; data: Record<string, unknown> };
+      return demoPreview(state, actor, type, data);
+    },
+    [state, actor],
+  );
   return (
     <>
-      <p className="eyebrow">
-        <Link href="/applications/new">{m.chooseType}</Link>
-      </p>
-      <h1>{typeLabel(selectedType, locale)}</h1>
-      <form
-        className="card stack"
-        style={{ marginTop: 16, maxWidth: 680 }}
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          handleSubmit(true);
-        }}
-      >
-        <div className="field">
-          <label htmlFor="new-title">{m.title}</label>
-          <input id="new-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="new-project">{m.name}</label>
-          <input id="new-project" value={projectName} onChange={(e) => setProjectName(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="new-url">URL</label>
-          <input id="new-url" value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} />
-        </div>
-        {selectedType === "publication" ? (
-          <div className="field">
-            <label htmlFor="new-license">{m.license}</label>
-            <input id="new-license" value={license} onChange={(e) => setLicense(e.target.value)} />
-          </div>
-        ) : null}
-        <div className="field">
-          <label htmlFor="new-desc">{m.contents}</label>
-          <textarea id="new-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="new-purpose">{locale === "ja" ? "目的" : "Purpose"}</label>
-          <textarea id="new-purpose" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} />
-        </div>
-        <div className="form-actions">
-          <button type="button" className="btn" onClick={() => handleSubmit(false)}>
-            {m.saveDraft}
-          </button>
-          <button type="submit" className="btn primary">
-            {m.submit}
-          </button>
-        </div>
-      </form>
+      <h1>{m.newApplication}</h1>
+      <div style={{ marginTop: 16 }}>
+        <NewApplicationForm
+          key={locale}
+          kinds={types.map((type) => ({ type, label: typeLabel(type, locale), ui: localizeFormUi(FORMS[type].ui as FormSnapshot["ui"], locale), managerRequired: false }))}
+          initialType={types.find((type) => type === search.get("type")) ?? "contribution"}
+          events={events}
+          initialEventId={events.find((event) => event.id === search.get("eventId"))?.id ?? ""}
+          years={[2026]}
+          defaultYear={2026}
+          managers={[]}
+          loadPreview={loadPreview}
+          sendRequest={async ({ type, data, ...input }) => {
+            const { blocked } = demoPreview(state, actor, type, data);
+            if (blocked && input.submit) return { error: blocked.message };
+            const missing = input.submit ? FORMS[type].schema.required.filter((key) => data[key] === undefined) : [];
+            if (missing.length > 0) return { error: "入力内容を確認してください", fields: Object.fromEntries(missing.map((key) => [key, m.required])) };
+            return { id: createApplication({ type, title: String(data.title ?? data.eventName ?? m.newApplication), data: data as DemoApplication["data"], ...input }) };
+          }}
+          hrefFor={appHref}
+        />
+      </div>
     </>
   );
 }
@@ -364,6 +305,14 @@ export function ApplicationDetailView({ id }: { id?: string }) {
         <span className="muted">{m.routeLabel}</span>
         <InfoTip text={routeText(detail.policy, locale)} />
       </div>
+
+      {detail.conditions ? (
+        <section className="card" style={{ marginTop: 16 }}>
+          <h2>{noticeText(locale).filed}</h2>
+          <p className="muted">{noticeText(locale).filedBody}</p>
+          <NoticeConditions conditions={detail.conditions} locale={locale} />
+        </section>
+      ) : null}
 
       <section className="card" style={{ marginTop: 16 }}>
         <h2>{m.contents}</h2>
@@ -432,74 +381,16 @@ export function ApplicationDetailView({ id }: { id?: string }) {
 }
 
 export function ContributionNotesView() {
-  const { state, actor, locale, createNote, updateNote } = useDemo();
+  const { state, actor, locale, updateNote } = useDemo();
   const m = messages(locale);
-  const [projectName, setProjectName] = useState(state.projects[0]?.name ?? "example-cli");
-  const [title, setTitle] = useState("");
-  const [url, setUrl] = useState("https://github.com/example/example-cli/pull/");
-
-  const qualification = state.qualifications.find((q) => q.userId === actor.id);
-  const qualified = qualification?.effectiveStatus === "qualified";
-  const trained = demoTrained(state, actor.id);
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!title.trim()) return;
-    createNote({ projectName, title: title.trim(), url: url.trim() });
-    setTitle("");
-  }
-
+  const t = noticeText(locale);
   return (
     <>
-      <div className="heading-row">
-        <h1>{m.notesTitle}</h1>
-        <InfoTip text={m.tipNotice} />
-      </div>
-      <section className="card" style={{ marginTop: 16 }}>
-        <div className="heading-row">
-          <h2>{m.eligibility}</h2>
-          <InfoTip text={m.tipFastRoute} />
-        </div>
-        <p className="account-row">
-          <Icon name={trained ? "check" : "warning"} />
-          {m.trainingStatus}: {trained ? m.trainingSatisfied : m.trainingMissing}
-        </p>
-        <p className="account-row">
-          <Icon name={qualified ? "badge" : "warning"} />
-          {m.qualifications}: {qualified ? "Qualified" : "Pending"}
-        </p>
-      </section>
-
-      {state.settings.fastRouteEnabled ? (
-        <form className="card stack" style={{ marginTop: 16, maxWidth: 640 }} onSubmit={onSubmit}>
-          <div className="field">
-            <label htmlFor="note-project">{m.projects}</label>
-            <select id="note-project" value={projectName} onChange={(e) => setProjectName(e.target.value)}>
-              {state.projects
-                .filter((p) => p.tier !== "prohibited")
-                .map((p) => (
-                  <option key={p.id} value={p.name}>
-                    {p.name}
-                  </option>
-                ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="note-title">{m.title}</label>
-            <input id="note-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="note-url">PR / Issue URL</label>
-            <input id="note-url" value={url} onChange={(e) => setUrl(e.target.value)} />
-          </div>
-          <div className="form-actions">
-            <button type="submit" className="btn primary">
-              {m.submit}
-            </button>
-          </div>
-        </form>
-      ) : null}
-
+      <p className="eyebrow">
+        <Link href="/applications">{m.applications}</Link>
+      </p>
+      <h1>{t.earlierTitle}</h1>
+      <p className="muted">{t.earlierBody}</p>
       <section className="card" style={{ marginTop: 16 }}>
         <h2>{m.list}</h2>
         <div className="table-wrap">

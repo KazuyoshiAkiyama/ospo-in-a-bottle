@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
+import type { NoticeCondition } from "@/src/shared/notice";
 import { initialTraining, type DemoCourse, type DemoSignup, type DemoTrainingRecord } from "./training";
 
 export type DemoRole = "developer" | "manager" | "ospo" | "legal" | "admin";
@@ -31,7 +32,8 @@ export type DemoApplication = {
   applicantName: string;
   managerName: string;
   updatedAt: string;
-  policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean };
+  policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: "filed" };
+  conditions?: NoticeCondition[];
   data: Record<string, string | number | boolean>;
   history: DemoHistoryEntry[];
   eventId?: string;

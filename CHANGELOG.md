@@ -22,9 +22,12 @@ The first version with a published image. These steps are for installations that
 9. If `APP_BASE_URL` ends with a slash or a path, remove that part. The app does not start with it.
 10. If you wrote your own compose file, add the `files` service from `docker-compose.yml`. Without it, the documents and videos of training courses are not backed up.
 11. The training course in your settings becomes the first required course. People can now report completion themselves, and it counts at once. To check the records, open **Everyone's training**. In API calls, `education.courseId`, `education.validityMonths`, and `education.guideUrl` no longer change anything.
+12. If you have your own `workflows/contribution.yaml` or `forms/contribution.json`, add the two transitions with `guard: noticeAllowed` and `guard: noticeFiled`, and the form field `withinScope`, from the files in `config/`. Without them, every contribution request needs approval. `ospo check` and the log show a warning.
+13. Remove calls to `POST /api/contribution-notes`. Contributions now go through `POST /api/applications`. The notices that you already have stay readable.
 
 ### Added
 
+- One form takes every type of request. While a person types, it shows whether approval is needed, why, and what is missing. A contribution request that meets the conditions completes at once as a notice. The OSPO is notified and can send it back.
 - Training has several courses. A course is an external link, in-house material with text, documents, and videos, or an in-person course with dates and sign-up.
 - People report completion themselves. The OSPO can check, correct, and revoke the records, and confirm attendance.
 - Everyone uses the same screens. A role only adds items, for example the requests to review. Approvers also see their own training, and the phone tabs start with the same items for everyone.

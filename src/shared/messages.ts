@@ -94,7 +94,7 @@ const ja = {
   exportJson: "JSON",
   exportWord: "Word",
   projects: "プロジェクト",
-  projectsLede: "貢献先の審査状況です。事前承認なら、条件を満たす貢献は届け出で足ります。",
+  projectsLede: "貢献先の審査状況です。事前承認なら、条件を満たす貢献申請は承認なしで成立します。",
   list: "一覧",
   name: "名前",
   tier: "ティア",
@@ -264,7 +264,7 @@ const ja = {
   managerUnset: "上長を選んでください",
   managerNone: "上長として承認できる人が登録されていません。OSPO に連絡してください。",
   requireTrainingRenewal: "再申請にも必須研修を求める",
-  fastRoute: "条件を満たす貢献は届け出にする",
+  fastRoute: "条件を満たす貢献申請は、承認なしで届け出として成立させる",
   qualificationConsent: "資格の取得に上長の同意を求める",
   projectValidity: "プロジェクト審査の有効月数",
   qualificationValidity: "資格の有効月数",
@@ -339,7 +339,7 @@ const ja = {
   noteRecorded: "記録済み",
   noteConverted: "通常申請へ切替",
   qualificationsTitle: "貢献者資格",
-  qualificationsLede: "業務で OSS に貢献する人と、貢献してよい範囲を、前もって確認しておく制度です。資格があると、事前承認されたプロジェクトへの範囲内の貢献は、毎回申請せずに届け出だけで済むことがあります。",
+  qualificationsLede: "業務で OSS に貢献する人と、貢献してよい範囲を、前もって確認しておく制度です。資格があると、事前承認されたプロジェクトへの範囲内の貢献は、申請するとすぐに成立することがあります。",
   waitingQualifications: "同意・付与待ち",
   waitingQualificationsWhy: "あなたが同意または付与できる資格です。",
   waitingQualificationsEmpty: "待っている資格はありません。",
@@ -876,7 +876,7 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   exportJson: "JSON",
   exportWord: "Word",
   projects: "Projects",
-  projectsLede: "Review status for contribution targets. A pre-approved project can take an in-scope contribution as a notice.",
+  projectsLede: "Review status for contribution targets. A contribution to a pre-approved project needs no approval when it meets the conditions.",
   list: "List",
   name: "Name",
   tier: "Tier",
@@ -1046,7 +1046,7 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   managerUnset: "Choose a manager",
   managerNone: "Nobody can approve as a manager yet. Ask the OSPO.",
   requireTrainingRenewal: "Require training for a renewal",
-  fastRoute: "In-scope contributions can be filed as notices",
+  fastRoute: "Complete contribution requests that meet the conditions as notices, without approval",
   qualificationConsent: "Require manager consent for a qualification",
   projectValidity: "Project review validity in months",
   qualificationValidity: "Qualification validity in months",
@@ -1121,7 +1121,7 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   noteRecorded: "Recorded",
   noteConverted: "Switched to a request",
   qualificationsTitle: "Contributor qualification",
-  qualificationsLede: "A qualification confirms in advance who may contribute to open source at work, and what work it covers. With one, a contribution in that scope to a pre-approved project may need only a notice, not a request each time.",
+  qualificationsLede: "A qualification confirms in advance who may contribute to open source at work, and what work it covers. With one, a contribution in that scope to a pre-approved project may complete as soon as you submit it.",
   waitingQualifications: "Waiting for consent or grant",
   waitingQualificationsWhy: "You can consent to or grant these qualifications.",
   waitingQualificationsEmpty: "Nothing is waiting.",
@@ -1829,8 +1829,9 @@ export function translateError(message: string, locale: Locale): string {
   return message;
 }
 
-export function routeText(policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean }, locale: Locale): string {
+export function routeText(policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: string }, locale: Locale): string {
   const m = messages(locale);
+  if (policy.notice === "filed") return `${m.stepStart} → ${m.statusCompleted}`;
   const parts = [m.stepStart];
   if (policy.managerRequired) parts.push(m.roleManager);
   parts.push(m.roleOspo);
@@ -1943,6 +1944,8 @@ const NOTICE_EN: Record<string, string> = {
   "申請が承認されました": "Request approved",
   "申請が差し戻されました": "Request returned",
   "申請が完了しました": "Request completed",
+  "届け出が成立しました": "A notice was completed",
+  "届け出が成立しました（抜き取り確認の対象）": "A notice was completed (selected for a spot check)",
   "申請は却下されました": "Request rejected",
   "再審査のお願い": "Re-review requested",
   "資格の同意のお願い": "Qualification consent requested",

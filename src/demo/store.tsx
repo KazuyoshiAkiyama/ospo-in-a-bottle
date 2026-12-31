@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
+import { demoJudgment, demoPolicy } from "./notice";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import defaultRoles from "@/src/generated/default-roles.json";
 import { defaultCapabilities, permissionOrigins, type Capability, type HeldPermission, type RoleDefaults } from "@/src/shared/capabilities";
@@ -89,10 +90,17 @@ export function demoQualified(state: DemoState): ReadonlySet<string> {
   return new Set(state.qualifications.filter((item) => item.effectiveStatus === "qualified").map((item) => item.userId));
 }
 
+function submitted(state: DemoState, actor: DemoActor, app: DemoApplication): DemoApplication {
+  const judgment = demoJudgment(state, actor, app, app.data);
+  if (judgment.allowed) return { ...app, status: "completed", policy: { ...app.policy, notice: "filed" }, conditions: judgment.conditions };
+  return { ...app, status: app.policy.managerRequired ? "manager_review" : "ospo_review" };
+}
+
 export function decisionsFor(actor: DemoActor, app: DemoApplication): DecisionAction[] {
   const event = app.type !== "contribution" && app.type !== "publication";
   if (canDecide(actor, app)) return ["approve", ...(event && app.status === "ospo_review" ? (["to_legal"] as const) : []), "send_back", "reject"];
   const reports = (app.applicantId === actor.id && actor.capabilities.has("application.report")) || actor.capabilities.has("application.transition.on_behalf");
+  if (app.policy.notice && app.status === "completed" && actor.capabilities.has("note.manage") && app.applicantId !== actor.id) return ["send_back"];
   return event && app.status === "approved" && reports ? ["report"] : [];
 }
 
@@ -116,9 +124,9 @@ type DemoContextValue = {
     fiscalYear: number;
     submit: boolean;
     data: Record<string, string | number | boolean>;
+    eventId?: string;
   }) => string;
   transitionApplication: (id: string, action: WorkflowAction, comment?: string) => void;
-  createNote: (input: { projectName: string; title: string; url: string }) => void;
   updateNote: (id: string, status: DemoNote["status"]) => void;
   createProject: (input: { name: string; repoUrl: string; tier: DemoProject["tier"]; conditions: string }) => void;
   refreshInsight: (id: string) => void;
@@ -234,34 +242,28 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     (input) => {
       const id = "app-" + Date.now();
       const now = new Date().toISOString();
-      const legalRequired = input.type === "publication" && state.settings.legalPublication;
-      const managerRequired = state.settings.managerApproval;
-      const initialStatus: DemoApplication["status"] = !input.submit
-        ? "draft"
-        : managerRequired
-          ? "manager_review"
-          : "ospo_review";
       const next: DemoApplication = {
         id,
         type: input.type,
-        status: initialStatus,
+        status: "draft",
         fiscalYear: input.fiscalYear,
         title: input.title,
         applicantId: actor.id,
         applicantName: actor.name,
         managerName: "Sho Suzuki",
         updatedAt: now,
-        policy: { managerRequired, legalRequired },
+        policy: demoPolicy(state, input.type),
         data: input.data,
+        eventId: input.eventId,
         history: [
           { at: now, actorName: actor.name, action: "create" },
           ...(input.submit ? [{ at: now, actorName: actor.name, action: "submit" }] : []),
         ],
       };
-      setState((prev) => ({ ...prev, applications: [next, ...prev.applications] }));
+      setState((prev) => ({ ...prev, applications: [input.submit ? submitted(prev, actor, next) : next, ...prev.applications] }));
       return id;
     },
-    [actor, state.settings.legalPublication, state.settings.managerApproval],
+    [actor, state],
   );
 
   const transitionApplication = useCallback<DemoContextValue["transitionApplication"]>(
@@ -273,15 +275,18 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           if (item.id !== id) return item;
           let status = item.status;
           let policy = item.policy;
+          let conditions = item.conditions;
           if (action === "to_legal") {
             status = "legal_review";
             policy = { ...policy, legalRequired: true };
           } else if (action === "report") {
             status = "completed";
           } else if (action === "submit") {
-            status = item.policy.managerRequired ? "manager_review" : "ospo_review";
+            ({ status, policy, conditions } = submitted(prev, actor, item));
           } else if (action === "send_back") {
             status = "returned";
+            policy = { ...policy, notice: undefined };
+            conditions = undefined;
           } else if (action === "reject") {
             status = "rejected";
           } else if (action === "approve") {
@@ -293,29 +298,14 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             ...item,
             status,
             policy,
+            conditions,
             updatedAt: now,
             history: [...item.history, { at: now, actorName: actor.name, action, comment: comment?.trim() || undefined }],
           };
         }),
       }));
     },
-    [actor.name],
-  );
-
-  const createNote = useCallback<DemoContextValue["createNote"]>(
-    (input) => {
-      const next: DemoNote = {
-        id: "note-" + Date.now(),
-        projectName: input.projectName,
-        title: input.title,
-        url: input.url,
-        status: "notified",
-        authorName: actor.name,
-        createdAt: new Date().toISOString(),
-      };
-      setState((prev) => ({ ...prev, notes: [next, ...prev.notes] }));
-    },
-    [actor.name],
+    [actor],
   );
 
   const updateNote = useCallback<DemoContextValue["updateNote"]>((id, status) => {
@@ -568,7 +558,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       resetDemo,
       createApplication,
       transitionApplication,
-      createNote,
       updateNote,
       createProject,
       refreshInsight,
@@ -600,7 +589,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       resetDemo,
       createApplication,
       transitionApplication,
-      createNote,
       updateNote,
       createProject,
       refreshInsight,

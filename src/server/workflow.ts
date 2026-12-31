@@ -13,6 +13,8 @@ export function guardMatches(guard: TransitionDef["guard"], policy: Policy): boo
   if (guard === "legalSkipped") return !policy.legalRequired;
   if (guard === "qualificationManagerRequired") return policy.managerRequired;
   if (guard === "qualificationManagerSkipped") return !policy.managerRequired;
+  if (guard === "noticeAllowed") return policy.notice === "allowed";
+  if (guard === "noticeFiled") return policy.notice === "filed";
   return false;
 }
 
@@ -25,6 +27,8 @@ export function findTransition(
   const matches = workflow.transitions.filter(
     (item) => item.from === status && item.action === action && guardMatches(item.guard, policy),
   );
+  const notice = matches.find((item) => item.guard === "noticeAllowed");
+  if (notice) return notice;
   if (matches.length !== 1) {
     throw new AppError("この操作はいまの状態ではできません", 409, "invalid_transition");
   }
@@ -70,6 +74,7 @@ const ORDER: { key: AppStatus | "start"; label: string }[] = [
 
 export function routeSteps(status: AppStatus, policy: Policy): RouteStep[] {
   const visible = ORDER.filter((step) => {
+    if (policy.notice === "filed") return step.key === "start" || step.key === "completed";
     if (step.key === "manager_review") return policy.managerRequired;
     if (step.key === "legal_review") return policy.legalRequired;
     if (step.key === "approved") return policy.closesByReport === true;
@@ -98,6 +103,7 @@ export function routeSteps(status: AppStatus, policy: Policy): RouteStep[] {
 }
 
 export function routeSummary(policy: Policy): string {
+  if (policy.notice === "filed") return "申請 → 完了（届け出）";
   const parts = ["申請"];
   if (policy.managerRequired) parts.push("上長");
   parts.push("OSPO");

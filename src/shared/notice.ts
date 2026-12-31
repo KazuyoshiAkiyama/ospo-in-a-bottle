@@ -1,0 +1,175 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+import type { Locale } from "./locale";
+
+export type ProjectMatch = "ok" | "no_url" | "not_listed" | "rereview" | "not_reviewed" | "individual" | "other_pull_request";
+
+export type NoticeFacts = {
+  permitted: boolean;
+  project: ProjectMatch;
+  /** What the reviewed scope of the project is, as its reviewer wrote it. */
+  scope: string;
+  withinScope: boolean;
+  qualified: boolean;
+  training: { completed: boolean; href: string } | null;
+  cla: boolean;
+  confidential: boolean;
+};
+
+export type NoticeCondition = {
+  key: "permission" | "project" | "scope" | "qualification" | "training" | "cla" | "confidential";
+  ok: boolean;
+  match?: ProjectMatch;
+  scope?: string;
+  href?: string;
+};
+
+export type NoticeJudgment = { offered: boolean; allowed: boolean; sentBack: boolean; conditions: NoticeCondition[] };
+
+export const NOT_OFFERED: NoticeJudgment = { offered: false, allowed: false, sentBack: false, conditions: [] };
+
+export type RoutePreview = {
+  policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: string };
+  judgment: NoticeJudgment;
+  blocked: { message: string; href: string } | null;
+};
+
+export function judge(facts: NoticeFacts): NoticeJudgment {
+  const conditions: NoticeCondition[] = [
+    { key: "project", ok: facts.project === "ok", match: facts.project, href: "/projects" },
+    { key: "scope", ok: facts.withinScope, scope: facts.scope },
+    { key: "qualification", ok: facts.qualified, href: "/account" },
+    ...(facts.training ? [{ key: "training" as const, ok: facts.training.completed, href: facts.training.href }] : []),
+    { key: "cla", ok: facts.cla },
+    { key: "confidential", ok: facts.confidential },
+    ...(facts.permitted ? [] : [{ key: "permission" as const, ok: false }]),
+  ];
+  return { offered: true, allowed: conditions.every((item) => item.ok), sentBack: false, conditions };
+}
+
+/** One spelling for the addresses that a browser, git, or a pull request gives for the same repository. */
+export function repositoryKey(raw: string): string {
+  const path = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:ssh:\/\/)?git@([^:/]+)[:/]/, "$1/")
+    .replace(/^[a-z+]+:\/\//, "")
+    .replace(/^[^/@]*@/, "")
+    .replace(/^www\./, "")
+    .replace(/[?#].*$/, "")
+    .replace(/\/-\/.*$/, "");
+  const parts = path.split("/").filter(Boolean);
+  const whole = /^(github\.com|codeberg\.org|bitbucket\.org)$/.test(parts[0] ?? "") ? parts.slice(0, 3) : parts;
+  return whole.join("/").replace(/\.git$/, "");
+}
+
+export function coversUrl(repository: string, url: string): boolean {
+  const [base, target] = [repositoryKey(repository), repositoryKey(url)];
+  return base !== "" && (target === base || target.startsWith(`${base}/`));
+}
+
+const TEXT = {
+  ja: {
+    project: "事前承認されたプロジェクト",
+    scope: "承認された範囲内の変更",
+    qualification: "有効な貢献者資格",
+    training: "必須の研修",
+    cla: "CLA・DCO の確認",
+    confidential: "社外秘の情報を含まないことの確認",
+    permission: "申請者本人による提出と、届け出の権限",
+    match: {
+      ok: "",
+      no_url: "上流リポジトリの URL を入力すると確かめられます。",
+      not_listed: "このリポジトリは、まだ登録されていません。",
+      rereview: "このプロジェクトは再審査が必要です。",
+      not_reviewed: "このプロジェクトは審査が終わっていません。",
+      individual: "このプロジェクトは、貢献ごとに承認が必要です。",
+      other_pull_request: "PR・Issue の URL が、上流リポジトリの URL と違います。",
+    },
+    lack: {
+      scope: "範囲内なら、フォームの「承認された範囲内の変更である」にチェックしてください。",
+      qualification: "アカウントの画面から資格を申請できます。",
+      training: "受講すると満たせます。",
+      cla: "確認したら、フォームでチェックしてください。",
+      confidential: "確認したら、フォームでチェックしてください。",
+      permission: "この条件は OSPO に確認してください。",
+    },
+    open: { project: "プロジェクトを見る", qualification: "資格を申請する", training: "研修を見る" },
+    met: "満たしている",
+    unmet: "不足",
+    scopeNote: (text: string) => `範囲: ${text}`,
+    title: "承認の要否",
+    allowed: "承認は要りません。申請すると、届け出としてすぐに成立します。",
+    needed: "承認が必要です。",
+    canSimplify: "次の条件がすべてそろうと、承認なしで成立します。いまのままでも申請できます。",
+    sentBack: "差し戻された申請、または OSPO が通常の申請に切り替えた申請です。条件がそろっても承認へ進みます。",
+    blocked: "いまは申請できません。",
+    takeTraining: "研修を受ける",
+    checking: "確かめています…",
+    failed: "承認の要否を確かめられませんでした。このまま申請できます。",
+    filed: "届け出として成立",
+    filedBody: "次の条件を満たしたため、承認なしで成立しました。",
+    spotCheck: "抜き取り確認の対象",
+    event: "イベント",
+    chooseEvent: "イベントを選んでください",
+    noEvents: "申請できるイベントがありません。",
+    earlier: "以前の届け出を見る",
+    earlierTitle: "以前の届け出",
+    earlierBody: "申請とは別に記録していたころの届け出です。新しい届け出は、申請一覧にあります。",
+    sendBackNote: "この届け出を見直してもらうときは、理由を書いて差し戻します。再提出すると通常の承認へ進みます。",
+  },
+  en: {
+    project: "A pre-approved project",
+    scope: "A change within the approved scope",
+    qualification: "A valid contributor qualification",
+    training: "Required training",
+    cla: "The CLA or DCO is checked",
+    confidential: "No confidential information is confirmed",
+    permission: "Submitted by the applicant, who may file notices",
+    match: {
+      ok: "",
+      no_url: "Enter the upstream repository URL to check this.",
+      not_listed: "This repository is not registered yet.",
+      rereview: "This project needs another review.",
+      not_reviewed: "The review of this project is not finished.",
+      individual: "This project needs approval for each contribution.",
+      other_pull_request: "The PR or issue URL is not in the upstream repository.",
+    },
+    lack: {
+      scope: "If the change is within the scope, select “The change is within the approved scope” in the form.",
+      qualification: "You can apply for a qualification on the account screen.",
+      training: "Take the training to meet this condition.",
+      cla: "After you check it, select the box in the form.",
+      confidential: "After you check it, select the box in the form.",
+      permission: "Ask the OSPO about this condition.",
+    },
+    open: { project: "See projects", qualification: "Apply for a qualification", training: "See training" },
+    met: "Met",
+    unmet: "Missing",
+    scopeNote: (text: string) => `Scope: ${text}`,
+    title: "Is approval needed?",
+    allowed: "No approval is needed. When you submit, the request is complete at once as a notice.",
+    needed: "Approval is needed.",
+    canSimplify: "The request completes without approval when all of these conditions are met. You can also submit it as it is.",
+    sentBack: "This request was sent back, or the OSPO changed it to a full request. It goes to approval even when the conditions are met.",
+    blocked: "You cannot submit this request now.",
+    takeTraining: "Take the training",
+    checking: "Checking…",
+    failed: "The check did not work. You can still submit the request.",
+    filed: "Completed as a notice",
+    filedBody: "These conditions were met, so no approval was needed.",
+    spotCheck: "Selected for a spot check",
+    event: "Event",
+    chooseEvent: "Select an event",
+    noEvents: "There are no events that you can request.",
+    earlier: "See earlier notices",
+    earlierTitle: "Earlier notices",
+    earlierBody: "These notices were recorded separately from requests. New notices are in the request list.",
+    sendBackNote: "To have this notice reviewed again, write a reason and send it back. After that, it goes through the normal approval.",
+  },
+};
+TEXT satisfies Record<Locale, unknown>;
+
+export function noticeText(locale: Locale) {
+  return TEXT[locale];
+}

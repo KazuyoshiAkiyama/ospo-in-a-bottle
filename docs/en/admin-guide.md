@@ -194,6 +194,15 @@ Demo mode appears only when `OSPO_DEMO_MODE=true`. Demo users and requests are l
 
 Users who have permission to act as demo users can switch from the top of the screen. Among the standard roles, only administrators have it. While you act as a demo user, only the permissions of that user apply. You cannot switch where users sign in with OIDC. In production, set both environment variables to `false`.
 
+## Check notices
+
+A contribution request that meets the conditions completes as a notice, without approval. The app notifies the users who have permission to process notices. With the standard roles, these are the OSPO and administrators. To send every request to approval, clear **Complete contribution requests that meet the conditions as notices, without approval** in the settings.
+
+- **List.** In the request list, set **Status** to **Completed as a notice**. The app selects a share of the notices, which you set in the settings, and marks them **Selected for a spot check**.
+- **Reasons.** Open a request to see the conditions that it met. The audit log also records the conditions that a request did not meet.
+- **Send back.** If a notice needs another review, write a reason and send it back. When the applicant submits it again, it goes to the normal approval.
+- **Earlier notices.** To open the notices that were recorded separately from requests, select **See earlier notices** in the request list.
+
 ## Manage training
 
 Add and edit courses under **Manage training** on the training screen. You need permission to manage training. With the standard roles, the OSPO and administrators have it.

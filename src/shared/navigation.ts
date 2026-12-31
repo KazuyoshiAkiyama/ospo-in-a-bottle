@@ -100,7 +100,6 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, mo
       items: [
         ...when(modules.events, [{ href: "/events", label: copy.events }]),
         { href: "/tickets", label: copy.inquiries },
-        ...when(modules.requests, [{ href: "/contribution-notes", label: copy.notes }]),
       ],
     },
   ];

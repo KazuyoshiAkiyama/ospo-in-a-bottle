@@ -1,66 +1,30 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
-import { Callout } from "@/components/callout";
 import { ExternalLink } from "@/components/external-link";
-import { Icon } from "@/components/icons";
-import { InfoTip } from "@/components/info-tip";
-import { NoteForm, NoteStaffButtons } from "@/components/prereview-forms";
+import { NoteStaffButtons } from "@/components/prereview-forms";
 import { can } from "@/src/server/authorize";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
-import { getQualification, listNotes, listProjects } from "@/src/server/prereview";
-import { trainingFor } from "@/src/server/qualification-profile";
-import { getSettings } from "@/src/server/settings";
+import { listNotes } from "@/src/server/prereview";
 import { messages, noteStatusLabel } from "@/src/shared/messages";
+import { noticeText } from "@/src/shared/notice";
 
 export default async function ContributionNotesPage() {
   const locale = await getLocale();
   return guardedPage(locale, async () => {
   const actor = await requireActor();
   const m = messages(locale);
-  const settings = await getSettings();
+  const t = noticeText(locale);
   const notes = await listNotes(actor);
-  const projects = (await listProjects(actor)).filter(
-    (project) => project.tier === "preapproved" && project.effectiveStatus === "approved",
-  );
-  const qualification = await getQualification(actor.id);
-  const training = (await trainingFor([actor.id])).get(actor.id);
-  const checks = [
-    { ok: projects.length > 0, label: m.eligibleProject, icon: "check" as const },
-    { ok: qualification?.effectiveStatus === "qualified", label: m.eligibleQualification, icon: "badge" as const },
-    { ok: training?.state === "satisfied", label: m.eligibleTraining, icon: "training" as const },
-  ];
   return (
     <>
-      <div className="heading-row">
-        <h1>{m.notesTitle}</h1>
-        <InfoTip text={m.tipNotice} />
-      </div>
-      <section className="card" style={{ marginTop: 16 }}>
-        <div className="heading-row">
-          <h2>{m.eligibility}</h2>
-          <InfoTip text={m.tipFastRoute} />
-        </div>
-        {checks.map((item) => (
-          <p className="account-row" key={item.label}>
-            <Icon name={item.ok ? item.icon : "warning"} />
-            {item.label}
-          </p>
-        ))}
-      </section>
-      {training?.state !== "satisfied" ? <Callout title={`${m.trainingMissing} · ${m.criticalTraining}`}>{m.trainingUnlock}</Callout> : null}
-      {!settings.prereview.fastRouteEnabled ? (
-        <Callout title={m.notesDisabled}>
-          <Link href="/applications/new?type=contribution">{m.createContribution}</Link>
-        </Callout>
-      ) : null}
-      {settings.prereview.fastRouteEnabled && can(actor, "note.create") ? (
-        <div style={{ marginTop: 16 }}>
-          <NoteForm projects={projects.map((project) => ({ id: project.id, name: project.name, tier: project.tier }))} />
-        </div>
-      ) : null}
+      <p className="eyebrow">
+        <Link href="/applications">{m.applications}</Link>
+      </p>
+      <h1>{t.earlierTitle}</h1>
+      <p className="muted">{t.earlierBody}</p>
       <section className="card" style={{ marginTop: 16 }}>
         <h2>{m.list}</h2>
         {notes.length === 0 ? <p className="muted">{m.emptyNotes}</p> : null}
