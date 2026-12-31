@@ -21,6 +21,14 @@ export function noticeGaps(workflow: WorkflowFile, form: FormSnapshot): string[]
   return [...gaps, ...JUDGED_FIELDS.filter((key) => !form.schema.properties[key] || !form.ui.order.includes(key)).map((key) => `the form field ${key}`)];
 }
 
+function hasLongAddress(data: Record<string, unknown>): boolean {
+  return [data.repositoryUrl, data.pullRequestUrl].some((url) => String(url ?? "").length > 2000);
+}
+
+export function assertAddressLength(data: Record<string, unknown>): void {
+  if (hasLongAddress(data)) throw new AppError("URLが長すぎます", 400, "validation");
+}
+
 export async function judgeNotice(
   tx: Queryable,
   input: {
@@ -38,7 +46,7 @@ export async function judgeNotice(
   },
 ): Promise<NoticeJudgment> {
   const { workflow, form, policy, data } = input;
-  if ([data.repositoryUrl, data.pullRequestUrl].some((url) => String(url ?? "").length > 2000)) throw new AppError("URLが長すぎます", 400, "validation");
+  if (hasLongAddress(data)) return NOT_OFFERED;
   if (!input.settings.prereview.fastRouteEnabled || noticeGaps(workflow, form).length > 0) return NOT_OFFERED;
   if (policy.notice === "withheld" || input.status === "returned" || (await renewsWithheld(tx, input.renewedFrom))) return { ...NOT_OFFERED, sentBack: true };
   const transition = workflow.transitions.find((item) => item.from === input.status && item.guard === "noticeAllowed");
@@ -114,6 +122,7 @@ function matchProject(actor: Actor, all: ProjectRow[], url: string, pullRequest:
 }
 
 export async function assertContributionAllowed(tx: Queryable, data: Record<string, unknown>): Promise<void> {
+  assertAddressLength(data);
   const urls = [textAt(data, "repositoryUrl"), textAt(data, "pullRequestUrl")].filter(Boolean);
   if (urls.length === 0) return;
   const closed = (await projects(tx)).find((row) => row.tier === "prohibited" && urls.some((url) => reachesUrl(row.repo_url, url)));

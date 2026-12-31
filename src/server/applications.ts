@@ -267,7 +267,8 @@ export async function previewRoute(input: {
   const settings = await getSettings();
   const target = input.applicationId ? await ownDraft(actor, input.applicationId) : newRequest(actor, input.type, settings);
   const data = normalizeFormData(target.form, input.data);
-  const { assertContributionAllowed, judgeNotice } = await import("./notice-route");
+  const { assertAddressLength, assertContributionAllowed, judgeNotice } = await import("./notice-route");
+  assertAddressLength(data);
   const judgment = await judgeNotice(db, { ...target, applicationId: input.applicationId ?? "", actor, applicantId: actor.id, managerId: actor.managerId ?? "", data, settings });
   const stop = await (async () => {
     if (target.type === "contribution") await assertContributionAllowed(db, data);
