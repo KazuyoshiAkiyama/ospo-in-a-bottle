@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { cpSync, existsSync, mkdirSync as mkdirSyncFs } from "node:fs";
+import { cpSync, existsSync, mkdirSync as mkdirSyncFs, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -400,6 +400,40 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
   } finally {
     child.kill("SIGKILL");
   }
+});
+
+test("CFP とブログだけを切ると、イベントとアカウントの画面は、その操作だけを出さない", { timeout: 120_000 }, async (t) => {
+  if (!existsSync(".next/BUILD_ID")) {
+    assert.equal(process.env.CI, undefined, "CI ではビルドの後に実行します");
+    t.skip("先に npm run build が必要です");
+    return;
+  }
+  const texts = async (modules: string) => {
+    const org = mkdtempSync(path.join(tmpdir(), "ospo-org-"));
+    mkdirSyncFs(path.join(org, "config"));
+    writeFileSync(path.join(org, "config", "plugins.yaml"), modules);
+    const port = await freePort();
+    const base = `http://127.0.0.1:${port}`;
+    const database = await prepareDatabase("switches");
+    process.env.OSPO_ORG_DIR = org;
+    const { child, log } = startServer(port, database, true);
+    delete process.env.OSPO_ORG_DIR;
+    try {
+      await waitForServer(child, base);
+      const jar: Jar = new Map();
+      const login = await hit(base, jar, "/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "tanaka@example.com", password: "demo" }) });
+      assert.equal(login.status, 200, log());
+      const events = await (await hit(base, jar, "/events")).text();
+      const event = firstHref(events, "/events");
+      assert.ok(event, "the list links to an event");
+      const pages = [events, await (await hit(base, jar, event)).text(), await (await hit(base, jar, "/account")).text()];
+      assert.equal(pages.some((html) => html.includes("NEXT_HTTP_ERROR_FALLBACK")), false);
+      return [/自分のCFP下書き/, /class="ev-action"[^>]*>(?:(?!<\/button>).)*CFP/, /ブログの新着をメールで受け取る/].map((shown, index) => shown.test(pages[index]!));
+    } finally {
+      child.kill("SIGTERM");
+    }
+  };
+  assert.deepEqual(await Promise.all([texts("modules: {}\n"), texts("modules: { cfp: false, blog: false }\n")]), [[true, true, true], [false, false, false]]);
 });
 
 test("デモモードがオフの本番サーバーはロール切替を 403 にし、画面は 500 にしない", { timeout: 120_000 }, async (t) => {

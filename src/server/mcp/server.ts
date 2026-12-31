@@ -10,7 +10,7 @@ import { take, writeLimit } from "./rate-limit";
 import { coreTools, toToolError } from "./tools-core";
 import { featureTools } from "./tools-features";
 
-export const MCP_SERVER_INFO = { name: "ospo-in-a-bottle", version: "1.0.0" };
+export const MCP_SERVER_INFO = { name: "ospo-in-a-bottle", version: process.env.OSPO_VERSION || "dev" };
 
 export function availableTools(ctx: McpToolContext): McpToolDefinition[] {
   const enabled = loadModules();

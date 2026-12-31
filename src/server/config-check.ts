@@ -28,9 +28,9 @@ const READERS: [string, () => unknown][] = [
   ["site.yaml", loadSite],
   ["auth.yaml", checkSignIn],
   ["plugins.yaml", refuseOldKeys],
-  ["plugins.yaml", getNotifier],
-  ["plugins.yaml", getArchiveTarget],
-  ["plugins.yaml", () => checkDependencies(loadModules())],
+  ["plugins.yaml", () => oldKeys().length > 0 || getNotifier()],
+  ["plugins.yaml", () => oldKeys().length > 0 || getArchiveTarget()],
+  ["plugins.yaml", () => oldKeys().length > 0 || checkDependencies(loadModules())],
   ["roles.yaml", loadRolesFile],
   ["ticket-conversion.yaml", loadTicketConversion],
   ["qualification.yaml", loadQualificationCatalog],
@@ -44,9 +44,13 @@ const READERS: [string, () => unknown][] = [
 
 const OLD_KEYS = { features: "modules", notifier: "adapters.notifier", archive: "adapters.archive" };
 
-function refuseOldKeys(): void {
+function oldKeys(): string[] {
   const file = readMergedSettings("plugins.yaml");
-  const errors = Object.entries(OLD_KEYS).filter(([old]) => old in file).map(([old, now]) => `${old} is now ${now}. Move the values there, in org/config/plugins.yaml`);
+  return Object.entries(OLD_KEYS).filter(([old]) => old in file).map(([old, now]) => `${old} is now ${now}. Move the values there, in org/config/plugins.yaml`);
+}
+
+function refuseOldKeys(): void {
+  const errors = oldKeys();
   if (errors.length > 0) throw new Error(errors.join("\n"));
 }
 

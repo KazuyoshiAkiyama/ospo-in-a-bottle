@@ -153,8 +153,13 @@ export async function runDueJobs(limit = 5): Promise<number> {
       const owner = manifests.find(({ id }) => moduleServices[id]?.jobs?.[job.kind]);
       const step = owner && moduleServices[owner.id]?.jobs?.[job.kind];
       if (step) {
-        await (moduleEnabled(owner.id) ? step.run : step.cancel)?.(job.payload);
-        await finishJob(job.id);
+        if (moduleEnabled(owner.id)) {
+          await step.run(job.payload);
+          await finishJob(job.id);
+        } else {
+          await step.cancel?.(job.payload);
+          await sql("delete from jobs where id = $1", [job.id]);
+        }
       } else if (job.kind === "project-insight" || job.kind === "project-insight-sweep") {
         const { performInsightJob } = await import("./insight");
         const outcome = await performInsightJob(job);

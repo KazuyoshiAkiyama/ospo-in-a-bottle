@@ -46,7 +46,7 @@ This example adds a module named `books`. The folder [`modules/_template/`](modu
    | --- | --- |
    | `modules/external.ts` | `import { manifest as books } from "./books/manifest";`, and `books` in the list |
    | `modules/routes.ts` | `import { routes as books } from "./books/routes";`, and `books` in the object |
-   | `modules/services.ts` | Only for a module with jobs, MCP tools, or work at the start. Otherwise delete `services.ts` and `notices`: `import { services as books } from "./books/services";`, and `books` in the object |
+   | `modules/services.ts` | `import { services as books } from "./books/services";`, and `books` in the object. If the module has no jobs, MCP tools, or work at the start, delete `services.ts` instead, and set `notices` to `{}` |
    | `config/plugins.yaml` | `books: false` under `modules` |
    | `config/roles.yaml` | Each permission of the module under `admin`. Add it also under `baseline` when every employee needs it, or under the other roles that need it. Then run `npm run roles:generate` |
    | `.github/CODEOWNERS` | `/modules/books/ @KazuyoshiAkiyama @your-account` |

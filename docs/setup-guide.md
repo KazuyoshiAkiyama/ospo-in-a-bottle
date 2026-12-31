@@ -38,7 +38,7 @@
 | `--tls files` | Caddy が `certs/cert.pem` と `certs/key.pem` を使います |
 | `--tls proxy` | Caddy を使いません。組織のリバースプロキシから `127.0.0.1:3000` へ転送します |
 
-データベースの複製先を設定するまで、アプリは起動しません。理由は `docker compose logs data-init` で確認できます。
+データベースの複製先を設定しないと、起動した後に警告が出ます。設定方法は [Litestream の複製先](#litestream-の複製先) にあります。
 
 ファイルを変えたら、`docker compose run --rm --no-deps app check` で確かめます。起動時と同じ方法で設定を読み、誤りをファイル名とともに表示します。綴りの誤りなど、この版にない設定がある場合も失敗します。
 
@@ -254,7 +254,7 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 ```
 
-`compose.prod.yml` はデモを切り、ホストの 3000 番を閉じます。複製先の設定がなければ起動しません。外部へ公開するのは Caddy の 80 番と 443 番です。
+`compose.prod.yml` はデモを切り、ホストの 3000 番を閉じます。外部へ公開するのは Caddy の 80 番と 443 番です。
 
 ローカル確認だけなら `docker compose up --build` で足ります。デモを使う場合は `make demo` です。
 

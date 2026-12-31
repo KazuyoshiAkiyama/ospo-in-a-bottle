@@ -10,6 +10,9 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+// Not a name that a real module would take.
+const ID = "tryout";
+
 const cache = path.join(homedir(), ".cache");
 mkdirSync(cache, { recursive: true });
 const copy = mkdtempSync(path.join(cache, "ospo-try-module-"));
@@ -37,22 +40,22 @@ function copyRepository() {
 }
 
 async function register() {
-  cpSync(at("modules/_template"), at("modules/books"), { recursive: true });
-  renameSync(at("modules/books/template.test.tsx"), at("modules/books/books.test.tsx"));
-  for (const name of readdirSync(at("modules/books"))) {
-    const file = at(`modules/books/${name}`);
-    writeFileSync(file, readFileSync(file, "utf8").replaceAll("template", "books").replaceAll("Template", "Books").replaceAll("ひな型", "本"));
+  cpSync(at("modules/_template"), at(`modules/${ID}`), { recursive: true });
+  renameSync(at(`modules/${ID}/template.test.tsx`), at(`modules/${ID}/${ID}.test.tsx`));
+  for (const name of readdirSync(at(`modules/${ID}`))) {
+    const file = at(`modules/${ID}/${name}`);
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll("template", ID).replaceAll("Template", "Example").replaceAll("ひな型", "お試し"));
   }
-  edit("modules/books/permission.ts", [" as Capability", " satisfies Capability"]);
-  edit("modules/external.ts", ["import type", 'import { manifest as books } from "./books/manifest";\nimport type'], ["= []", "= [books]"]);
-  for (const name of ["routes", "services"]) {
-    edit(`modules/${name}.ts`, ["import type", `import { ${name} as books } from "./books/${name}";\nimport type`], ["library };", "library, books };"]);
+  edit(`modules/${ID}/permission.ts`, [" as Capability", " satisfies Capability"]);
+  edit("modules/external.ts", ["import type", `import { manifest as ${ID} } from "./${ID}/manifest";\nimport type`], ["external = [", `external = [${ID}, `]);
+  for (const kind of ["routes", "services"]) {
+    edit(`modules/${kind}.ts`, ["import type", `import { ${kind} as ${ID} } from "./${ID}/${kind}";\nimport type`], [">> = {", `>> = { ${ID},`]);
   }
-  edit("config/plugins.yaml", ["\nadapters:", "\n  books: false\nadapters:"]);
+  edit("config/plugins.yaml", ["\nadapters:", `\n  ${ID}: false\nadapters:`]);
   for (const role of ["ospo", "admin"]) {
-    edit("config/roles.yaml", [new RegExp(`- id: ${role}\\n[^]*?capabilities:\\n`).exec(readFileSync(at("config/roles.yaml"), "utf8"))[0], "$&      - books.read\n"]);
+    edit("config/roles.yaml", [new RegExp(`- id: ${role}\\n[^]*?capabilities:\\n`).exec(readFileSync(at("config/roles.yaml"), "utf8"))[0], `$&      - ${ID}.read\n`]);
   }
-  appendFileSync(at(".github/CODEOWNERS"), "/modules/books/ @KazuyoshiAkiyama @your-github-account\n");
+  appendFileSync(at(".github/CODEOWNERS"), `/modules/${ID}/ @KazuyoshiAkiyama @your-github-account\n`);
   await run("npm", "run", "roles:generate");
 }
 
@@ -67,7 +70,7 @@ async function freePort() {
 async function start(on) {
   const org = at(`org-${on}`);
   mkdirSync(path.join(org, "config"), { recursive: true });
-  writeFileSync(path.join(org, "config/plugins.yaml"), `modules: { books: ${on} }\n`);
+  writeFileSync(path.join(org, "config/plugins.yaml"), `modules: { ${ID}: ${on} }\n`);
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const server = spawn(process.execPath, ["server.js"], {
@@ -104,25 +107,25 @@ try {
   await run("npm", "run", "build:cli");
   await Promise.all([
     run("npx", "next", "build"),
-    run("npm", "run", "test:file", "tests/modules.test.ts", "tests/capabilities.test.ts", "modules/books/books.test.tsx"),
+    run("npm", "run", "test:file", "tests/modules.test.ts", "tests/capabilities.test.ts", `modules/${ID}/${ID}.test.tsx`),
   ]);
 
   const [on, off] = await Promise.all([start(true), start(false)]);
-  const sent = "select title from notifications where title = '本の週次のお知らせ'";
+  const sent = "select title from notifications where title = 'お試しの週次のお知らせ'";
   await until(async () => on.query(sent).length === 1, "the recurring job sent no notification");
   const home = await on.get("sato", "/");
-  assert.match(home.text, /<h2>本<\/h2>/);
-  assert.match(home.text, /本の週次のお知らせ/);
-  assert.match((await on.get("sato", "/", "en")).text, /Weekly notice of the books/);
-  assert.equal((await on.get("sato", "/books")).status, 200);
-  assert.equal((await on.get("sato", "/api/books")).status, 200);
-  assert.doesNotMatch((await on.get("tanaka", "/")).text, /<h2>本<\/h2>|本の週次のお知らせ/);
-  assert.equal((await on.get("tanaka", "/api/books")).status, 403);
+  assert.match(home.text, /<h2>お試し<\/h2>/);
+  assert.match(home.text, /お試しの週次のお知らせ/);
+  assert.match((await on.get("sato", "/", "en")).text, /Weekly notice of the tryout/);
+  assert.equal((await on.get("sato", `/${ID}`)).status, 200);
+  assert.equal((await on.get("sato", `/api/${ID}`)).status, 200);
+  assert.doesNotMatch((await on.get("tanaka", "/")).text, /<h2>お試し<\/h2>|お試しの週次のお知らせ/);
+  assert.equal((await on.get("tanaka", `/api/${ID}`)).status, 403);
 
-  assert.doesNotMatch((await off.get("sato", "/")).text, /<h2>本<\/h2>|本の週次のお知らせ/);
-  assert.equal((await off.get("sato", "/books")).status, 404);
-  assert.equal((await off.get("sato", "/api/books")).status, 404);
-  assert.deepEqual(off.query("select 1 from jobs where kind = 'books-weekly'"), []);
+  assert.doesNotMatch((await off.get("sato", "/")).text, /<h2>お試し<\/h2>|お試しの週次のお知らせ/);
+  assert.equal((await off.get("sato", `/${ID}`)).status, 404);
+  assert.equal((await off.get("sato", `/api/${ID}`)).status, 404);
+  assert.deepEqual(off.query(`select 1 from jobs where kind = '${ID}-weekly'`), []);
   assert.equal(on.query(sent).length, 1);
   console.log("The example module works: home card, notification, recurring job, page, and API. Turned off, it leaves nothing.");
 } finally {

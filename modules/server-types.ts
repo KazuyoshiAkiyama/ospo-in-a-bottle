@@ -41,8 +41,8 @@ type JobStep = (payload: Record<string, unknown>) => Promise<void>;
 export type ModuleServices = {
   mcpTools?: () => Omit<McpToolDefinition, "module">[];
   /**
-   * Keyed by job kind. When a job comes due while the module is off, cancel runs instead of run.
-   * everyHours (1 or more) adds the job at the first start, then that many hours after the last one was added, or 1 hour if that one failed.
+   * Keyed by job kind. A job that comes due while the module is off is removed, and cancel runs instead of run.
+   * everyHours (1 or more) adds the job at the first start, then that many hours after the last job of this kind was added, or 1 hour if that one failed.
    * A job that has not finished after 15 minutes, for example because the app restarted, starts again, so make run safe to repeat.
    */
   jobs?: Record<string, { run: JobStep; cancel?: JobStep; everyHours?: number }>;

@@ -19,8 +19,9 @@ import { coreTools } from "../src/server/mcp/tools-core";
 import { featureTools } from "../src/server/mcp/tools-features";
 import { listNotices } from "../src/server/notices";
 import { actorOf } from "../src/server/users";
-import { scheduleModuleJobs } from "../src/server/jobs";
+import { runDueJobs, scheduleModuleJobs } from "../src/server/jobs";
 import { moduleCards } from "../src/server/module-cards";
+import { sendModuleNotice } from "../src/server/module-notices";
 import { inDisabledModule, loadModules } from "../src/server/modules";
 import { CAPABILITIES, defaultCapabilities } from "../src/shared/capabilities";
 import { noticeTitle } from "../src/shared/messages";
@@ -292,6 +293,39 @@ test("定期ジョブは、期間に1件だけ入り、失敗すると1時間後
   } finally {
     moduleServices.library = services;
     delete process.env.OSPO_MODULES;
+  }
+});
+
+test("無効なモジュールのお知らせは送らず、期限が来たジョブは取り消して残さない", async () => {
+  await resetDb();
+  const services = moduleServices.library!;
+  const seen: string[] = [];
+  const listed = externalManifests as (typeof externalManifests)[number][];
+  listed.push(template as unknown as (typeof listed)[number]);
+  moduleServices.library = { ...services, jobs: { "library-check": { run: async () => void seen.push("run"), cancel: async () => void seen.push("cancel"), everyHours: 24 } } };
+  const send = () => sendModuleNotice("template-weekly", { userId: actorOf("tanaka").id, body: "x" });
+  const sent = async () => (await listNotices(actorOf("tanaka"))).filter(({ title }) => title === template.notices["template-weekly"].ja).length;
+  const jobs = async () => (await sql("select 1 from jobs where kind = 'library-check'")).length;
+  try {
+    process.env.OSPO_MODULES = "template=off";
+    await send();
+    assert.equal(await sent(), 0);
+    process.env.OSPO_MODULES = "template=on";
+    await send();
+    assert.equal(await sent(), 1);
+    await assert.rejects(sendModuleNotice("template-none", { userId: actorOf("tanaka").id, body: "x" }), /notices in the manifest/);
+
+    await scheduleModuleJobs();
+    process.env.OSPO_MODULES = "library=off";
+    await runDueJobs();
+    assert.deepEqual([seen, await jobs()], [["cancel"], 0]);
+    delete process.env.OSPO_MODULES;
+    await scheduleModuleJobs();
+    await runDueJobs();
+    assert.deepEqual([seen, await jobs()], [["cancel", "run"], 1]);
+  } finally {
+    listed.pop();
+    moduleServices.library = services;
   }
 });
 

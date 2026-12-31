@@ -38,7 +38,7 @@ The `init` command of the image writes a compose file, the settings that differ 
 | `--tls files` | Caddy uses `certs/cert.pem` and `certs/key.pem` |
 | `--tls proxy` | No Caddy. Your reverse proxy sends requests to `127.0.0.1:3000` |
 
-The app does not start until you set a destination for the database copy. `docker compose logs data-init` shows the reason.
+If you do not set a destination for the database copy, the app starts with a warning. To set it, see [Litestream replication target](#litestream-replication-target).
 
 To check the files after a change, run `docker compose run --rm --no-deps app check`. It reads the settings in the same way as the start, and lists the mistakes with the file names. A setting that this version does not know, such as a misspelled name, also makes the check fail.
 
@@ -254,7 +254,7 @@ If you used `init`, run `docker compose up -d`. To run production from the repos
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 ```
 
-`compose.prod.yml` turns off the demo, closes port 3000 on the host, and does not start without a replication target. Only ports 80 and 443 of Caddy are exposed.
+`compose.prod.yml` turns off the demo, and closes port 3000 on the host. Only ports 80 and 443 of Caddy are exposed.
 
 For a local check, `docker compose up --build` is enough. To use the demo, run `make demo`.
 
