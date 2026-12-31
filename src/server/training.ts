@@ -205,23 +205,25 @@ export async function insertRecord(
   input: { actor: Actor; userId: string; course: RecordCourse; completedOn: string; source: RecordSource; sessionId: string | null; note: string },
 ): Promise<string> {
   const { course, completedOn, userId } = input;
-  const same = await tx.query<{ id: string }>(
-    `select id from training_records where user_id = $1 and course_id = $2 and completed_on = $3::date and revoked_at is null
+  const same = await tx.query<{ id: string; source: RecordSource; note: string }>(
+    `select id, source, note from training_records where user_id = $1 and course_id = $2 and completed_on = $3::date and revoked_at is null
      order by created_at limit 1`,
     [userId, course.code, completedOn],
   );
   const id = same[0]?.id ?? randomUUID();
   if (same[0] && input.source === "self") return id;
   const expiresOn = addMonths(completedOn, course.validityMonths);
+  const confirmedAt = input.source === "self" ? null : new Date().toISOString();
   if (same[0]) {
-    await tx.query("update training_records set source = $2, session_id = coalesce($3, session_id), recorded_by = $4, expires_on = $5::date, note = $6 where id = $1", [
-      id, input.source, input.sessionId, input.actor.id, expiresOn, input.note,
+    const attended = same[0].source === "attendance" && input.source === "csv";
+    await tx.query("update training_records set source = $2, session_id = coalesce($3, session_id), recorded_by = $4, expires_on = $5::date, note = $6, confirmed_at = $7 where id = $1", [
+      id, attended ? "attendance" : input.source, input.sessionId, input.actor.id, expiresOn, input.note || same[0].note, confirmedAt,
     ]);
   } else {
     await tx.query(
-      `insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note, source, course_version, session_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [id, userId, course.code, completedOn, expiresOn, input.actor.id, input.note, input.source, course.version, input.sessionId],
+      `insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note, source, course_version, session_id, confirmed_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [id, userId, course.code, completedOn, expiresOn, input.actor.id, input.note, input.source, course.version, input.sessionId, confirmedAt],
     );
   }
   await appendAudit(tx, {
@@ -253,8 +255,8 @@ export async function updateTraining(input: {
     if (!rows[0]) throw new AppError("受講記録が見つかりません", 404, "not_found");
     const expiresOn = addMonths(completedOn, Number(rows[0].validity_months));
     await tx.query(
-      `update training_records set completed_on = $1, expires_on = $2, note = $3, recorded_by = $4 where id = $5`,
-      [completedOn, expiresOn, note, input.actor.id, input.id],
+      `update training_records set completed_on = $1, expires_on = $2, note = $3, recorded_by = $4, confirmed_at = $6 where id = $5`,
+      [completedOn, expiresOn, note, input.actor.id, input.id, new Date().toISOString()],
     );
     await appendAudit(tx, {
       entityType: "training_record",

@@ -89,9 +89,9 @@ function CourseCard({ course, canReport, run, href }: { course: CourseView; canR
   const { m, pending, message, act } = useRun(run);
   return (
     <section className="card">
-      <h3>
+      <h2>
         <Link href={href}>{course.title}</Link>
-      </h3>
+      </h2>
       <CourseStatus course={course} />
       {course.summary ? <p>{course.summary}</p> : null}
       <div className="form-actions">
@@ -208,6 +208,7 @@ function SessionRow({
 }) {
   const locale = useLocale();
   const m = trainingMessages(locale);
+  const [cancelling, setCancelling] = useState(false);
   const full = session.taken >= session.capacity;
   return (
     <div className="course-session">
@@ -225,8 +226,8 @@ function SessionRow({
           </button>
         ) : null}
         {attendees && open && !session.cancelled ? (
-          <button type="button" className="btn" disabled={pending} onClick={() => onAct({ action: "cancel_session", sessionId: session.id })}>
-            {m.cancelSession}
+          <button type="button" className={cancelling ? "btn danger" : "btn"} disabled={pending} onClick={() => (cancelling ? onAct({ action: "cancel_session", sessionId: session.id }) : setCancelling(true))}>
+            {cancelling ? m.cancelSessionSure : m.cancelSession}
           </button>
         ) : null}
       </div>
@@ -250,7 +251,7 @@ function SessionRow({
                     {m.attended}
                   </span>
                 ) : started && !session.cancelled ? (
-                  <button type="button" className="btn" disabled={pending} onClick={() => onAct({ action: "attend", sessionId: session.id, userId: person.userId })}>
+                  <button type="button" className="btn" aria-label={`${m.confirmAttendance}: ${person.name}`} disabled={pending} onClick={() => onAct({ action: "attend", sessionId: session.id, userId: person.userId })}>
                     {m.confirmAttendance}
                   </button>
                 ) : null}

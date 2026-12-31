@@ -19,6 +19,9 @@ const editHref = (id: string) => `/training/edit?id=${encodeURIComponent(id)}`;
 function useTraining() {
   const { state, actor, locale, updateTraining } = useDemo();
   const run: RunCourseAction = async (courseId, action) => {
+    const code = state.courses.find((course) => course.id === courseId)?.code;
+    const latest = state.trainingRecords.find((item) => item.userId === actor.id && item.courseId === code);
+    if (action.action === "complete" && latest?.revoked) return "受講記録が取り消されています。OSPO に連絡してください";
     updateTraining((current) => applyCourseAction(current, actor.id, courseId, action));
     return null;
   };

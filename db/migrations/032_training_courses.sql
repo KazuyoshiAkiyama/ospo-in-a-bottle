@@ -66,6 +66,8 @@ alter table training_records add column course_version integer;
 
 alter table training_records add column session_id text references training_sessions (id);
 
+alter table training_records add column confirmed_at text;
+
 alter table training_records add column revoked_at text;
 
 alter table training_records add column revoked_by text references users (id);

@@ -29,7 +29,7 @@ export async function ensureCourses(): Promise<void> {
     if ((await tx.query("select 1 from training_courses limit 1"))[0]) return;
     const stored = (await tx.query<{ education: Record<string, unknown> | null }>("select json_extract(extra, '$.education') as education from settings where id = 1"))[0]?.education;
     const first = initialCourse(stored);
-    const codes = (await tx.query<{ course_id: string }>("select distinct course_id from training_records")).map((row) => row.course_id);
+    const codes = (await tx.query<{ course_id: string }>("select distinct 'id:' || course_id as course_id from training_records")).map((row) => row.course_id.slice(3));
     const add = async (code: string, status: CourseStatus, url: string) => {
       const id = randomUUID();
       await tx.query("insert into training_courses (id, code, kind, required, validity_months, status) values ($1, $2, $3, $4, $5, $6)", [
@@ -216,8 +216,13 @@ export async function reportCompletion(actor: Actor, id: string): Promise<{ reco
   const now = new Date().toISOString();
   const session = course.sessions.filter((item) => item.signedUp && !item.cancelled && item.startsAt <= now).at(-1);
   return withTransaction(async (tx) => {
-    const last = await tx.query<{ revoked_at: string | null }>("select revoked_at from training_records where user_id = $1 and course_id = $2 order by created_at desc, rowid desc limit 1", [actor.id, course.code]);
-    if (last[0]?.revoked_at) throw new AppError("受講記録が取り消されています。OSPO に連絡してください", 409, "revoked");
+    const blocked = await tx.query(
+      `select 1 from training_records r where r.user_id = $1 and r.course_id = $2 and r.revoked_at is not null and not exists (
+         select 1 from training_records later
+         where later.user_id = r.user_id and later.course_id = r.course_id and later.revoked_at is null and later.confirmed_at >= r.revoked_at) limit 1`,
+      [actor.id, course.code],
+    );
+    if (blocked[0]) throw new AppError("受講記録が取り消されています。OSPO に連絡してください", 409, "revoked");
     const recordId = await insertRecord(tx, {
       actor,
       userId: actor.id,

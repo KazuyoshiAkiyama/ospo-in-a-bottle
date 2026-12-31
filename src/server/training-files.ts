@@ -52,14 +52,16 @@ export async function startUpload(actor: Actor, input: { name: string; size: num
   const disk = statfsSync(folder());
   if (disk.bavail * disk.bsize < input.size + SPARE_BYTES) throw new AppError("サーバーの空き容量が足りません", 400, "disk_full");
   const id = randomUUID();
-  await (await open(incoming(id), "wx")).close();
   await sql("insert into training_uploads (id, name, size, created_by) values ($1, $2, $3, $4)", [id, name, input.size, actor.id]);
+  await (await open(incoming(id), "wx")).close();
   return { id, chunk: CHUNK_BYTES };
 }
 
 export async function receiveChunk(actor: Actor, input: { id: string; offset: number; declared: number; bytes: Buffer }): Promise<{ file: TrainingFile | null }> {
   assertManager(actor);
   const upload = (await sql<{ name: string; size: number }>("select name, size from training_uploads where id = $1 and created_by = $2", [input.id, actor.id]))[0];
+  const done = upload ? undefined : (await sql<{ uploaded_by: string }>("select uploaded_by from training_files where id = $1", [input.id]))[0];
+  if (done?.uploaded_by === actor.id) return { file: (await filesOf([input.id]))[0] };
   if (!upload) throw new AppError("登録の途中のファイルが見つかりません。もう一度選んでください", 404, "not_found");
   const target = incoming(input.id);
   const end = input.offset + input.bytes.length;
@@ -87,12 +89,15 @@ async function finish(actor: Actor, id: string, upload: { name: string; size: nu
   const hash = createHash("sha256");
   for await (const part of createReadStream(incoming(id))) hash.update(part as Buffer);
   const sha256 = hash.digest("hex");
-  await rename(incoming(id), path.join(folder(), sha256));
+  const stored = path.join(folder(), sha256);
   const mediaType = FILE_TYPES[extension(upload.name)];
   await withTransaction(async (tx) => {
     await tx.query("insert into training_files (id, name, media_type, size, sha256, uploaded_by) values ($1, $2, $3, $4, $5, $6)", [id, upload.name, mediaType, upload.size, sha256, actor.id]);
     await tx.query("delete from training_uploads where id = $1", [id]);
     await appendAudit(tx, { entityType: "training_file", entityId: id, actorUserId: actor.id, action: "training_file_add", payload: { name: upload.name, size: upload.size, sha256 } });
+    // A second copy would change the time of the stored file, and the backup refuses files that changed.
+    if (existsSync(stored) && statSync(stored).size === upload.size) rmSync(incoming(id));
+    else await rename(incoming(id), stored);
   });
   return { id, name: upload.name, mediaType, size: upload.size, missing: false };
 }

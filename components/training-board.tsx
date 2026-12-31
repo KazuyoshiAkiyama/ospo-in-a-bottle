@@ -290,7 +290,7 @@ function RevokeForm({ disabled, onRevoke }: { disabled: boolean; onRevoke: (reas
   }
   return (
     <span className="row-editor">
-      <input aria-label={t.revokeReason} placeholder={t.revokeReason} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+      <input autoFocus aria-label={t.revokeReason} placeholder={t.revokeReason} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
       <button className="btn danger" type="button" disabled={disabled || !reason.trim()} onClick={() => onRevoke(reason)}>
         {t.revoke}
       </button>

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, test } from "node:test";
@@ -9,7 +9,7 @@ import { GET as getFile } from "../app/api/training/files/[id]/route";
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
 import { getSettings, updateSettings } from "../src/server/settings";
-import { importTrainingCsv, listTraining, listTrainingRoster, recordTraining, tokyoToday } from "../src/server/training";
+import { importTrainingCsv, listTraining, listTrainingRoster, recordTraining, tokyoToday, updateTraining } from "../src/server/training";
 import { attendeesOf, confirmAttendance, ensureCourses, getCourse, listCourses, reportCompletion, requiredStanding, revokeRecord, saveCourse, saveSession, signUp, trainingOfYear } from "../src/server/training-courses";
 import { parseRange, receiveChunk, serveFile, startUpload } from "../src/server/training-files";
 import { DEMO_USERS } from "../src/server/users";
@@ -89,6 +89,17 @@ test("取り消した記録は数えず、管理者が記録し直すまで申�
   await reportCompletion(actorOf("tanaka"), course.id);
 });
 
+test("取り消しの後、管理者が前の記録を直しても申告できる", async () => {
+  const id = await create();
+  await recordTraining({ actor: actorOf("sato"), userIds: [DEMO_USERS.tanaka.id], courseId: "OSS-2", completedOn: "2025-01-10" });
+  const { recordId } = await reportCompletion(actorOf("tanaka"), id);
+  await revokeRecord(actorOf("sato"), recordId, "受講していない");
+  await assert.rejects(reportCompletion(actorOf("tanaka"), id), refuses("revoked"));
+  const old = (await listTraining(actorOf("tanaka"), true)).find((record) => record.completedOn === "2025-01-10")!;
+  await updateTraining({ actor: actorOf("sato"), id: old.id, completedOn: tokyoToday() });
+  await reportCompletion(actorOf("tanaka"), id);
+});
+
 test("必須の研修が複数あるときは、すべての受講が要る", async () => {
   const before = await standing();
   await assert.rejects(saveCourse(actorOf("sato"), input({ required: true }), null, false), refuses("confirm", 409));
@@ -137,6 +148,9 @@ test("対面研修は、定員まで申し込め、開始後に申告でき、�
   const results = await Promise.allSettled([signUp(actorOf("tanaka"), session, true), signUp(actorOf("suzuki"), session, true)]);
   assert.deepEqual(results.map((item) => item.status), ["fulfilled", "rejected"]);
   await signUp(actorOf("tanaka"), session, false);
+  await sql("update training_courses set status = 'archived' where id = $1", [id]);
+  await assert.rejects(signUp(actorOf("tanaka"), session, true), refuses("validation"));
+  await sql("update training_courses set status = 'published' where id = $1", [id]);
   await signUp(actorOf("tanaka"), session, true);
   await assert.rejects(confirmAttendance(actorOf("sato"), session, DEMO_USERS.tanaka.id), refuses("validation"));
 
@@ -173,10 +187,27 @@ test("ファイルは分けて受け取り、公開中の研修のものだけ�
   assert.deepEqual([part.status, part.headers.get("content-range"), await part.text()], [206, `bytes 5-8/${bytes.length}`, "1.7\n"]);
   assert.equal((await getFile(new Request("http://localhost/x"), { params: Promise.resolve({ id: file.id }) })).status, 401);
 
-  await saveCourse(actorOf("sato"), input({ files: [] }), { id, version: 1 }, true);
+  for (const [version, status] of [[1, "draft"], [2, "archived"]] as const) {
+    await saveCourse(actorOf("sato"), input({ files: [file.id], status }), { id, version }, true);
+    await assert.rejects(serveFile(actorOf("tanaka"), file.id, null), refuses("not_found", 404), status);
+  }
+
+  await saveCourse(actorOf("sato"), input({ files: [] }), { id, version: 3 }, true);
   await assert.rejects(serveFile(actorOf("tanaka"), file.id, null), refuses("not_found", 404));
   for (const name of readdirSync(folder)) if (name !== ".incoming") rmSync(path.join(folder, name));
   await assert.rejects(serveFile(actorOf("sato"), file.id, null), refuses("file_missing", 404));
+});
+
+test("同じ中身を登録しても元のファイルを変えず、最後の分割は送り直せる", async () => {
+  const bytes = Buffer.from("%PDF-1.7 同じ中身");
+  await upload("a.pdf", bytes);
+  const [stored] = readdirSync(folder).filter((name) => /^[0-9a-f]{64}$/.test(name) && statSync(path.join(folder, name)).size === bytes.length);
+  utimesSync(path.join(folder, stored), 1000, 1000);
+  const { id } = await startUpload(actorOf("sato"), { name: "b.pdf", size: bytes.length });
+  const last = { id, offset: 0, declared: bytes.length, bytes };
+  const first = await receiveChunk(actorOf("sato"), last);
+  assert.deepEqual(await receiveChunk(actorOf("sato"), last), first);
+  assert.equal(statSync(path.join(folder, stored)).mtimeMs, 1_000_000);
 });
 
 test("壊れた分割、合わない中身、許可していない種類は断る", async () => {

@@ -9,7 +9,7 @@ export type DemoTrainingRecord = { id: string; userId: string; courseId: string;
 export type DemoSignup = { sessionId: string; userId: string; attended: boolean };
 type TrainingPart = Pick<DemoState, "courses" | "trainingRecords" | "trainingSignups">;
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 function standing(state: TrainingPart, userId: string, code: string): { state: CourseState; expiresOn: string | null } {
   const expiresOn = state.trainingRecords.filter((item) => item.userId === userId && item.courseId === code && !item.revoked).map((item) => item.expiresOn).sort().at(-1) ?? null;

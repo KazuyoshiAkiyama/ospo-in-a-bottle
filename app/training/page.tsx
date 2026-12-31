@@ -23,9 +23,9 @@ export default async function TrainingPage({
     const m = trainingMessages(locale);
     const params = await searchParams;
     const courses = await listCourses(actor);
-    const manages = canRecordTraining(actor);
-    const query = { course: params.course ?? "", q: params.q ?? "", status: params.status ?? "", department: params.department ?? "" };
     const rostered = courses.filter((course) => course.status !== "draft");
+    const manages = canRecordTraining(actor);
+    const query = { course: rostered.find((course) => course.code === params.course)?.code ?? rostered[0]?.code ?? "", q: params.q ?? "", status: params.status ?? "", department: params.department ?? "" };
     const roster = manages && rostered.length > 0 ? await listTrainingRoster(actor, { ...query, page: Number(params.page ?? "1") || 1 }) : null;
     return (
       <>
