@@ -25,6 +25,6 @@ The `Release` workflow builds the image and publishes it to the GitHub container
 
 After the release, add a heading for the next version to `CHANGELOG.md`, for example `## 0.1.1 (not released)`.
 
-To fix an older version, create a branch from its tag, add the fix and the changelog entry there, and push the new tag from that branch.
+To fix an older version, create a branch from its tag, for example `feat/fix-0.1`. Add the fix and the changelog entry there. When CI succeeds on the branch, push the new tag from it. Then make the same fix and changelog entry on `main`.
 
 Never move a published tag. If a release is wrong, publish a new version. If a step fails after the image was pushed, publish a new version too.
