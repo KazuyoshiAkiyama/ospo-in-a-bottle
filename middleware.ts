@@ -3,7 +3,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { inDisabledModule } from "@/src/server/modules";
 
-export const config = { runtime: "nodejs", matcher: ["/((?!_next/|api/training/upload$).*)"] };
+export const config = { runtime: "nodejs", matcher: ["/((?!_next/).*)"] };
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

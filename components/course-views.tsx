@@ -19,7 +19,6 @@ export type CourseAction =
   | { action: "cancel_session" | "sign_up" | "leave"; sessionId: string }
   | { action: "attend"; sessionId: string; userId: string };
 
-/** Returns an error, or null. */
 export type RunCourseAction = (courseId: string, action: CourseAction) => Promise<string | null>;
 
 export type CourseAttendee = { sessionId: string; userId: string; name: string; department: string; attended: boolean; reported: boolean };

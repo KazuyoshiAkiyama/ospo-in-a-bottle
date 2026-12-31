@@ -96,7 +96,6 @@ async function sessionsOf(courseId: string, userId: string): Promise<CourseSessi
 
 export type TrainingStanding = { state: CourseState; expiresOn: string | null; lacking: { id: string; title: string }[] };
 
-/** Null for everyone when no published course is required. */
 export async function requiredStanding(tx: Queryable, userIds: string[], today = tokyoToday()): Promise<Map<string, TrainingStanding> | null> {
   const courses = await tx.query<CourseRow>(`${COURSES} where c.status = 'published' and c.required = 1 order by c.created_at`);
   if (courses.length === 0) return null;

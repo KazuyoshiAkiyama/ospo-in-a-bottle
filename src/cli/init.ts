@@ -164,7 +164,7 @@ ${caddy ? "" : '    ports:\n      - "127.0.0.1:3000:3000"\n'}    volumes:
         condition: service_started
     restart: unless-stopped
 
-  # Copies the training files next to the database copy. Litestream copies only the database.
+  # Litestream copies only the database.
   files:
     image: rclone/rclone:1.71
     entrypoint: ["/bin/sh", "/etc/litestream/files.sh"]

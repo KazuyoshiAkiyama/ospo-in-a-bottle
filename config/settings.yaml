@@ -10,7 +10,7 @@ requireLegalForPublication: true
 contributionSimpleRoute: true
 # 既定は false。「デモモード」表示は OSPO_DEMO_MODE=true のときだけ出します。ロール切替は、そのとき管理者だけが使えます。
 demoMode: false
-# true にした手続きで、必須研修の受講を確かめます。courseId、validityMonths、guideUrl は、最初の起動で作る研修の値です。その後は研修の画面で変えます。
+# courseId、validityMonths、guideUrl は最初の研修を作るときだけ使います。以降は研修の画面で変えます。
 education:
   requiredContributionFirst: false
   requiredPublication: false

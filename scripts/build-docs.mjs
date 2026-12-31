@@ -127,7 +127,7 @@ function renderMarkdown(source, locale) {
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     if (heading) {
       const level = heading[1].length;
-      html.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      html.push(`<h${level} id="${heading[2].toLowerCase().replace(/[^\p{L}\p{N} -]/gu, "").replace(/ /g, "-")}">${inline(heading[2])}</h${level}>`);
       i += 1;
       continue;
     }
