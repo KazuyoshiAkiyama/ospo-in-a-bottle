@@ -5,6 +5,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # OSPO in a Bottle 引き継ぎ資料
 
+> この文書は、2026年12月29日時点の調査と統合作業の記録です。現在の構成と手順は、[README.md](README.md)、[セットアップガイド](docs/setup-guide.md)、[CONTRIBUTING.md](CONTRIBUTING.md)、[CHANGELOG.md](CHANGELOG.md)を参照してください。この文書にあるファイルの一部は、その後の変更で移動または削除されています。
+
 - 対象リポジトリ：`KazuyoshiAkiyama/ospo-in-a-bottle`
 - 調査日：2026年12月29日（JST）
 - 基準：`origin/main` = `8002d18`（`/workspace/ospo-in-a-bottle`）。4つの作業ブランチ（`feat/content`、`feat/events`、`feat/community`、`feat/mcp`）は2026年12月29日にGitHubへプッシュ済みです。

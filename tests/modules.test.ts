@@ -131,6 +131,10 @@ test("init で初期値と同じ組み合わせを選んでも、check を通る
   writeFileSync(path.join(target, "org/config/auth.yaml"), "provider: dev\n");
   const { status, stderr } = ospo(["check"], { OSPO_ORG_DIR: path.join(target, "org") });
   assert.equal(status, 0, String(stderr));
+  writeFileSync(path.join(target, "org/config/plugins.yaml"), "modules: { articles: false }\n");
+  const { stdout } = ospo(["init", "--image", "example.com/ospo:1.2.3", "--preset", "intake"], { OSPO_ORG_DIR: path.join(target, "org") });
+  const again = spawnSync("tar", ["-xO", "org/config/plugins.yaml"], { input: stdout });
+  assert.equal(parse(String(again.stdout)).modules.articles, false);
 });
 
 test("check は、すべての誤りを一度に示す", () => {

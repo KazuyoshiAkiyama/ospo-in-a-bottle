@@ -19,7 +19,7 @@ Data lives in `./data` on the host. `ospo.sqlite`, its WAL and SHM files, fiscal
 
 1. Install Docker and Compose on the VM.
 2. Put the repository on the VM and copy `.env.example` to `.env`.
-3. Set `OSPO_SITE` to the public host name, for example `ospo.example.com`. Point the DNS A record at this VM and open ports 80 and 443.
+3. Set `OSPO_SITE` to the public host name, for example `ospo.example.com`. Set `APP_BASE_URL` to the public address, for example `https://ospo.example.com`. Point the DNS A record at this VM and open ports 80 and 443.
 4. Set the replication target: `OSPO_BACKUP_DIR` for a folder on another disk, or `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`. For storage other than S3, set `LITESTREAM_ENDPOINT` and, if needed, `LITESTREAM_FORCE_PATH_STYLE=true`.
 5. Start the stack.
 
@@ -27,7 +27,7 @@ Data lives in `./data` on the host. `ospo.sqlite`, its WAL and SHM files, fiscal
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 ```
 
-`compose.prod.yml` turns off the demo and closes port 3000 on the host. Check the deployment at `https://<OSPO_SITE>/api/health`.
+`compose.prod.yml` turns off the demo, closes port 3000 on the host, and does not start without a replication target. Check the deployment at `https://<OSPO_SITE>/api/health`.
 
 For a local check, `docker compose up --build` is enough. When `LITESTREAM_BUCKET` and `OSPO_BACKUP_DIR` are empty, Litestream replicates to `./data/litestream`, on the same disk as the database.
 
@@ -48,7 +48,7 @@ For a local check, `docker compose up --build` is enough. When `LITESTREAM_BUCKE
 | `LITESTREAM_FORCE_PATH_STYLE` | `true` when the storage needs path-style access, such as MinIO |
 | `OSPO_DEMO_MODE` | `false` in production |
 | `OSPO_SEED_DEMO` | `false` in production |
-| `APP_BASE_URL` | Public URL, used for links in email bodies |
+| `APP_BASE_URL` | Public URL, used for the sign-in redirect and for links in emails. Without a slash or a path at the end |
 | `SMTP_HOST` | SMTP host, used when `notifier: smtp` |
 | `SMTP_PORT` | SMTP port |
 | `SMTP_SECURE` | `true` to connect over TLS |

@@ -32,6 +32,10 @@ To open the app with sample data, run `OSPO_DEMO_MODE=true OSPO_SEED_DEMO=true D
 
 A module adds pages, an API, permissions, scheduled work, or MCP tools. It becomes part of the official image after a review, and it is off until an organization turns it on. The app does not load modules from other places.
 
+A module cannot add a type of request, a card on the home page, a type of notification, or a page of the static demo. To propose one of these, open an issue.
+
+If a module is useful only inside your company, add it to a fork, build your own image, and write the name of that image in the `compose.yaml` of your organization.
+
 This example adds a module named `books`. The folder [`modules/_template/`](modules/_template/) is a small module that works.
 
 1. Copy the folder with `cp -r modules/_template modules/books`, and rename `template.test.tsx` to `books.test.tsx`.

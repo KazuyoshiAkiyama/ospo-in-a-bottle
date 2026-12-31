@@ -218,7 +218,7 @@ Authentication uses personal access tokens that each user creates. The user choo
 
 ## Litestream replication target
 
-Set one of these in `.env`. The files from `init` require it. If you run the app from the repository without a setting, Litestream replicates to `./data/litestream`. This folder is on the same disk as the database, so a disk failure loses both.
+Set one of these in `.env`. Production does not start without it. Only a local check from the repository starts without a setting, and then replicates to `./data/litestream`. This folder is on the same disk as the database, so a disk failure loses both.
 
 - Object storage: set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`. For storage other than S3, also set `LITESTREAM_ENDPOINT`. For storage that needs path-style access, set `LITESTREAM_FORCE_PATH_STYLE=true`.
 - A folder on another disk: set `OSPO_BACKUP_DIR` to a folder where another disk or a NAS is mounted.
@@ -252,7 +252,7 @@ If you used `init`, run `docker compose up -d`. To run production from the repos
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 ```
 
-`compose.prod.yml` turns off the demo and closes port 3000 on the host. Only ports 80 and 443 of Caddy are exposed.
+`compose.prod.yml` turns off the demo, closes port 3000 on the host, and does not start without a replication target. Only ports 80 and 443 of Caddy are exposed.
 
 For a local check, `docker compose up --build` is enough. To use the demo, run `make demo`.
 

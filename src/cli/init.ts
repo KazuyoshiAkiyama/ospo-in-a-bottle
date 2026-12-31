@@ -5,8 +5,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { manifests, type ModuleId } from "../../modules/manifests";
-import { checkDependencies, loadModules } from "../server/modules";
+import { manifests, type ModuleFlags, type ModuleId } from "../../modules/manifests";
+import { readDefaultSettings } from "../server/config-files";
+import { checkDependencies } from "../server/modules";
 
 const PRESETS: Record<string, readonly ModuleId[]> = {
   intake: ["community"],
@@ -82,6 +83,7 @@ export function organizationFiles(args: string[], version: string | undefined): 
     ".env.example": environment(),
     ".gitignore": ".env\n/data/\n/certs/\n",
     ".github/dependabot.yml": DEPENDABOT,
+    ".github/workflows/check.yml": CHECK_WORKFLOW,
     "README.md": readme(image, tls),
     "org/config/plugins.yaml": modulesFile(on),
     "org/config/auth.yaml": AUTH,
@@ -90,7 +92,7 @@ export function organizationFiles(args: string[], version: string | undefined): 
 }
 
 function modulesFile(on: ReadonlySet<string>): string {
-  const defaults = loadModules();
+  const { modules: defaults } = readDefaultSettings("plugins.yaml") as { modules: ModuleFlags };
   const lines = manifests.map(({ id, label, dependsOn }) => {
     const needs = dependsOn.length > 0 ? `. Needs ${dependsOn.join(" and ")}.` : "";
     const value = on.has(id) === defaults[id] ? `# ${id}: ${defaults[id]} is the default` : `${id}: ${on.has(id)}`;
@@ -244,9 +246,29 @@ updates:
       interval: weekly
 `;
 
+const CHECK_WORKFLOW = `name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the settings with the image in compose.yaml
+        run: |
+          cp .env.example .env
+          docker compose run --rm --no-deps app check
+        env:
+          APP_BASE_URL: https://ospo.example.com
+`;
+
 function readme(image: string, tls: Tls): string {
   const steps = [
-    "Copy `.env.example` to `.env`, and fill in the values.",
+    "Copy `.env.example` to `.env`, and fill in the values. Keep a copy of `.env` in the secret store of your company, because Git does not hold it.",
     "Write `issuer`, `clientId`, and `allowedDomains` in `org/config/auth.yaml`. Register the redirect URL `<APP_BASE_URL>/api/auth/oidc/callback` with your identity provider.",
     ...(tls === "files" ? ["Put your certificate in `certs/cert.pem` and its key in `certs/key.pem`."] : []),
     ...(tls === "proxy" ? ["Send requests from your reverse proxy to `127.0.0.1:3000`, and keep the `Host` header."] : []),
@@ -277,6 +299,8 @@ After a change in \`.env\` or \`compose.yaml\`, run \`docker compose up -d\` ins
 
 ## Update
 
+Dependabot opens a pull request for each new version of the images, and the workflow in \`.github/workflows/check.yml\` checks your settings with the new version.
+
 1. Read "Before you update" in the changelog of the new version.
 2. Change the version of the image in \`compose.yaml\`. It is there twice.
 3. Run \`docker compose run --rm --no-deps app check\`.
@@ -290,7 +314,7 @@ Litestream copies every change of the database to the destination in \`.env\`. T
 
 \`\`\`bash
 docker compose down
-mkdir -p data/damaged && mv data/ospo.sqlite* data/damaged/
+sudo mkdir -p data/damaged && sudo mv data/ospo.sqlite* data/damaged/
 docker compose run --rm --no-deps litestream restore
 docker compose up -d
 \`\`\`

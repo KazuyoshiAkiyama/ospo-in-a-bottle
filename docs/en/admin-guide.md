@@ -93,6 +93,8 @@ Open **Edit** for the user. Change the name, department, manager, roles, and act
 
 A user can have several roles. To change roles, you need permission to assign roles in addition to permission to manage accounts. You cannot assign a role that includes a permission you do not have. You cannot change a user who has a permission you do not have. You cannot change accounts, roles, or individual permissions while you are acting as a demo user. A disabled user cannot sign in, and their existing sessions end.
 
+When a person leaves, disable them on this screen too, and not only at the identity provider. Until then, their open session and their MCP tokens work until they expire.
+
 A user who signs in with OIDC is linked to an account at the identity provider. If that account was recreated and the user can no longer sign in, select **Unlink the company account** and save. The next person who signs in with that email address becomes this user. Do not unlink the account if the address of a former employee now belongs to someone else.
 
 ### Individual permissions and permissions in force
@@ -215,8 +217,8 @@ Use this procedure when you have lost the database, for example after a disk fai
 2. If a damaged database remains, move it aside.
 
    ```bash
-   mkdir -p ./data/broken
-   mv ./data/ospo.sqlite* ./data/broken/
+   sudo mkdir -p ./data/broken
+   sudo mv ./data/ospo.sqlite* ./data/broken/
    ```
 
 3. Create the database from the replica.

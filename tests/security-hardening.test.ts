@@ -54,7 +54,7 @@ test("状態変更の要求は取得元が一致しないと拒否する", () =>
   const browser = assertSameOrigin(
     new Request(base, {
       method: "POST",
-      headers: { "sec-fetch-site": "same-origin", origin: "https://ospo-portal.apps.grok.bot" },
+      headers: { "sec-fetch-site": "same-origin", origin: "https://ospo.example.com" },
     }),
   );
   assert.equal(browser, null);

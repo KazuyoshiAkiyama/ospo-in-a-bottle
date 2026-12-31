@@ -38,9 +38,13 @@ export function keepSettings<T>(name: string, read: () => T): T {
   return kept.get(name) as T;
 }
 
+export function readDefaultSettings(relative: string): Tree {
+  return readTree(defaultFile(relative));
+}
+
 export function readMergedSettings(relative: string): Tree {
   return keepSettings(relative, () => {
-    const defaults = readTree(defaultFile(relative));
+    const defaults = readDefaultSettings(relative);
     const file = orgFile(relative);
     return file ? merge(defaults, readTree(file)) : defaults;
   });

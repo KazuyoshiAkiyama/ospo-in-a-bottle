@@ -25,7 +25,6 @@ export type FolderManifest = ModuleManifest & {
 export type ExternalManifest = FolderManifest & {
   /** GitHub account of the person who maintains the module. */
   owner: string;
-  /** English for the Japanese error messages of the module. */
   errors: Readonly<Record<string, string>>;
   menu: readonly { href: string; label: Label; needs: string }[];
 };

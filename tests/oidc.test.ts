@@ -70,7 +70,7 @@ beforeEach(async () => {
 async function signIn(next: Record<string, unknown>) {
   claims = next;
   const { state } = await startOidc("https://portal.example.co.jp");
-  return finishOidc({ state, code: "code", baseUrl: "https://portal.example.co.jp" });
+  return finishOidc({ state, startedState: state, code: "code", baseUrl: "https://portal.example.co.jp" });
 }
 
 const hana = { sub: "hana", email: "Hana@example.co.jp", email_verified: true, name: "Hana" };
@@ -137,4 +137,12 @@ test("Google では組織のドメインの印がなければ登録しない", a
   await assert.rejects(userIdFor(identity, ["example.co.jp"]), refused("forbidden"));
   await assert.rejects(userIdFor({ ...identity, email: "yamada@example.com" }, ["example.com"]), refused("forbidden"));
   assert.ok(await userIdFor({ ...identity, domain: "example.co.jp" }, ["example.co.jp"]));
+});
+
+test("ログインを始めたブラウザー以外では、同じ state を使っても完了できない", async () => {
+  claims = { sub: "other-browser", email: "other@example.co.jp", email_verified: true };
+  const { state } = await startOidc("https://portal.example.co.jp");
+  for (const startedState of [undefined, "another"]) {
+    await assert.rejects(finishOidc({ state, startedState, code: "code", baseUrl: "https://portal.example.co.jp" }), { code: "oidc_state" });
+  }
 });

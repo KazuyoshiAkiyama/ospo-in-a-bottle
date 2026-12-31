@@ -3,15 +3,11 @@
 node_modules
 .next
 data
-.pglite
 .git
 tests
 *.log
 .env
 .env.*
-.terraform
-*.tfstate
-*.tfstate.*
 docs
 docs-site
 .github

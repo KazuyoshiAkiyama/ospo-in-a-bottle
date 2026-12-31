@@ -11,6 +11,7 @@ import { AppError } from "../src/server/errors";
 import {
   backoffSeconds,
   collectProjectInsight,
+  ensureInsightSweep,
   listInsightAlerts,
   requestInsightRefresh,
   seedDemoInsights,
@@ -319,4 +320,13 @@ test("期限切れの指標は SKIP LOCKED の列から取り直す", async () =
   assert.equal(await enqueueDueInsights(), 1);
   const queued = await sql<{ kind: string }>("select kind from jobs where status = 'queued'");
   assert.equal(queued.some((row) => row.kind === "project-insight"), true);
+});
+
+test("定期の収集は、再起動しても間隔ごとに1回だけ予約される", async () => {
+  const count = async () => Number((await sql<{ n: number }>("select count(*) as n from jobs where kind = 'project-insight-sweep'"))[0]?.n);
+  await ensureInsightSweep();
+  await ensureInsightSweep();
+  assert.equal(await count(), 1);
+  await ensureInsightSweep(new Date(Date.now() + (loadProjectInsightConfig().scheduleHours + 1) * 3_600_000));
+  assert.equal(await count(), 2);
 });

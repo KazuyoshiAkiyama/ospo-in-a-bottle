@@ -4,16 +4,11 @@ node_modules
 var/
 dist/
 .next
-.pglite
 data/
 *.log
 .env
 .env.*
 !.env.example
-!.env.prod.example
-.terraform/
-*.tfstate
-*.tfstate.*
 tsconfig.tsbuildinfo
 coverage
 *.tsbuildinfo

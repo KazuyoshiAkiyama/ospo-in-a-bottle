@@ -218,7 +218,7 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 
 ## Litestream の複製先
 
-次のどちらかを `.env` に設定します。`init` が出力したファイルでは必須です。リポジトリから動かす場合、設定がなければ `./data/litestream` に複製します。データベースと同じディスクなので、ディスクが壊れると両方を失います。
+次のどちらかを `.env` に設定します。本番では、設定がないと起動しません。リポジトリからローカル確認をする場合だけは設定なしで起動し、`./data/litestream` に複製します。データベースと同じディスクなので、ディスクが壊れると両方を失います。
 
 - オブジェクトストレージ: `LITESTREAM_BUCKET`、`LITESTREAM_ACCESS_KEY_ID`、`LITESTREAM_SECRET_ACCESS_KEY` を設定します。S3 以外では `LITESTREAM_ENDPOINT` も設定します。path-style が必要な保管先では `LITESTREAM_FORCE_PATH_STYLE=true` にします。
 - 別のディスクのフォルダー: `OSPO_BACKUP_DIR` に、別のディスクか NAS をマウントしたフォルダーを設定します。
@@ -252,7 +252,7 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 ```
 
-`compose.prod.yml` はデモを切り、ホストの 3000 番を閉じます。外部へ公開するのは Caddy の 80 番と 443 番です。
+`compose.prod.yml` はデモを切り、ホストの 3000 番を閉じます。複製先の設定がなければ起動しません。外部へ公開するのは Caddy の 80 番と 443 番です。
 
 ローカル確認だけなら `docker compose up --build` で足ります。デモを使う場合は `make demo` です。
 

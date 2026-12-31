@@ -11,7 +11,7 @@ Each version lists what you must do before you update, and then what changed. Th
 
 1. If you changed `config/roles.yaml`, make the same changes on the settings page of the version that you run now, before you update. The update keeps a role that was changed there, and resets the others to the defaults. A change to `baseline` is not kept.
 2. If you changed other files in `config/`, move only the values that you changed to `org/config/`. See [Change the settings and the guide](docs/en/setup-guide.md#change-the-settings-and-the-guide). Do not move `settings.yaml` or `roles.yaml`. Settings that you changed on the settings page stay in the database.
-3. If the database is on a disk without a second copy, set `LITESTREAM_BUCKET`, or set `OSPO_BACKUP_DIR` to a folder on another disk.
+3. Set `LITESTREAM_BUCKET`, or set `OSPO_BACKUP_DIR` to a folder on another disk. With `compose.prod.yml`, the app does not start without one of them.
 4. If you use Microsoft Entra ID, add the optional claims `email` and `xms_edov` to the ID token. The app now refuses an email address that the provider did not verify.
 5. If you use Google, make sure that everyone signs in with a Google Workspace account. The app now refuses personal Google accounts.
 6. If you use another OIDC provider, make sure that it sends `email_verified` as `true` in the ID token or from userinfo. Otherwise nobody can sign in, administrators included.

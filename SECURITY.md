@@ -17,4 +17,4 @@ The maintainers answer in the report, and publish an advisory with the fixed ver
 
 ## Supported versions
 
-Only the latest release receives security fixes.
+The latest release and the minor version before it receive security fixes.

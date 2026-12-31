@@ -79,7 +79,6 @@ function baseUrlProblem(): string[] {
   return [`APP_BASE_URL must be an address like https://ospo.example.com, without a slash or a path at the end: ${value}`];
 }
 
-/** Returns the warnings, and throws when the app cannot start. */
 export function readAllConfig(): string[] {
   const { errors, warnings } = orgProblems();
   errors.push(...baseUrlProblem());

@@ -3,7 +3,12 @@
 
 # <img src="public/icon.svg" alt="" width="48" height="48" align="top"> OSPO in a Bottle
 
-A self-hosted request portal for an open source program office (OSPO). Applicants file contribution and publication requests, and their manager, the OSPO, and legal review them in turn. The same app also handles project pre-review, contributor qualifications, training records, inquiries, events, CFP drafts, a blog with email delivery, an article library, a community timeline, sponsor amounts, fiscal-year archives, and project health metrics. It does not manage budgets. When enabled, an optional MCP server at `/api/mcp` lets each user connect an MCP client with a personal access token that has only the permissions they choose for it.
+OSPO in a Bottle holds what a company needs to start an open source program office (OSPO), in one container on one server. Employees read the guide of the company, ask questions, and request approval to contribute or to publish code. At first, only the OSPO reviews a request. An organization can also turn on approval by the manager and required training. Requests with a high risk go to legal review.
+
+Every part is a module that you can turn off: requests with projects and qualifications, events with CFP drafts, a blog and article library, a community timeline, sponsor amounts, and an MCP server. The app does not manage budgets.
+
+- An organization keeps only its own settings, texts, and compose file. `ospo init` writes them, and `ospo check` checks them. See [Create the files of your organization](docs/en/setup-guide.md#create-the-files-of-your-organization).
+- [CHANGELOG.md](CHANGELOG.md) tells you what to do before an update.
 
 - [Live static demo](https://kazuyoshiakiyama.github.io/ospo-in-a-bottle/demo/)
 - [Documentation (English)](https://kazuyoshiakiyama.github.io/ospo-in-a-bottle/)
@@ -47,10 +52,10 @@ Sessions, audit logs, amounts, and jobs all live in SQLite. There is no Redis, m
 
 ## Production on a single VM
 
-OSPO in a Bottle is cloud-agnostic. The same steps work on any Linux VM: on-premises, an internal server, or any cloud or VPS provider, such as AWS Lightsail, Azure VM, or GCP Compute Engine. See [deploy/single-vm/README.md](deploy/single-vm/README.md) for the full procedure, environment variables, and restore steps.
+OSPO in a Bottle is cloud-agnostic. These steps run the app from the repository, and work on any Linux VM: on-premises, an internal server, or any cloud or VPS provider, such as AWS Lightsail, Azure VM, or GCP Compute Engine. See [deploy/single-vm/README.md](deploy/single-vm/README.md) for the full procedure, environment variables, and restore steps.
 
 1. Install Docker and Compose, and put the repository on the VM.
-2. Copy `.env.example` to `.env`, set `OSPO_SITE` to the public host name, and add the Litestream bucket and keys.
+2. Copy `.env.example` to `.env`. Set `OSPO_SITE` to the public host name, and `APP_BASE_URL` to the public address, for example `https://ospo.example.com`. Add the Litestream bucket and keys, or set `OSPO_BACKUP_DIR` to a folder on another disk.
 3. Run `docker compose -f docker-compose.yml -f compose.prod.yml up -d --build`. Only ports 80 and 443 of Caddy are exposed.
 4. Keep `./data` when you replace containers. It holds the database.
 

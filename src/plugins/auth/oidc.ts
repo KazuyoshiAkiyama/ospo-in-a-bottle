@@ -45,7 +45,8 @@ export async function startOidc(baseUrl: string): Promise<{ url: string; state: 
   return { url: url.toString(), state };
 }
 
-export async function finishOidc(input: { state: string; code: string; baseUrl: string }): Promise<Actor> {
+export async function finishOidc(input: { state: string; startedState: string | undefined; code: string; baseUrl: string }): Promise<Actor> {
+  if (input.state !== input.startedState) throw new AppError("ログインの状態が無効です。もう一度お試しください", 400, "oidc_state");
   const file = configured();
   const issuer = file.oidc.issuer.replace(/\/$/, "");
   assertIssuer(issuer);

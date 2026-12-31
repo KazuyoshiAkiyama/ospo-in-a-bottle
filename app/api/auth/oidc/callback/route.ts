@@ -20,10 +20,10 @@ export async function GET(request: Request) {
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
     const jar = await cookies();
-    const started = jar.get(OIDC_STATE_COOKIE)?.value;
+    const startedState = jar.get(OIDC_STATE_COOKIE)?.value;
     jar.delete({ name: OIDC_STATE_COOKIE, path: OIDC_COOKIE_PATH });
-    if (!code || !state || state !== started) return NextResponse.redirect(login);
-    const actor = await finishOidc({ code, state, baseUrl: base });
+    if (!code || !state) return NextResponse.redirect(login);
+    const actor = await finishOidc({ code, state, startedState, baseUrl: base });
     const id = await createSession(actor.id);
     const cookie = sessionCookie(id);
     jar.set(cookie.name, cookie.value, cookie.options);
