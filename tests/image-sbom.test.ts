@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { kindOf, overridesFor, whyHeld, withDigest } from "../scripts/dependency-update.mjs";
+import { kindOf, overridesFor, viewerIn, viewerPart, whyHeld, withDigest, withViewer } from "../scripts/dependency-update.mjs";
 import { addScan, blockers, findingsOf, summaryOf } from "../scripts/image-scan.mjs";
 import { licensesOf, sourcePart } from "../scripts/image-sbom.mjs";
 import { answerOf, draftsOf, reportOf, requestOf } from "../scripts/vulnerability-triage.mjs";
@@ -74,6 +74,15 @@ test("基になるイメージはすべてダイジェストで固定し、ま�
   const digest = `sha256:${"0".repeat(64)}`;
   const images = [...dockerfile.matchAll(/^FROM (?:--\S+ )?(\S+)/gm)].length;
   assert.equal(withDigest(dockerfile, digest).split(`@${digest}`).length - 1, images);
+});
+
+test("ビューアーの新しい版は、パッチなら固定を書き換え、範囲外なら知らせる", () => {
+  const tools = readFileSync(".github/actions/sbom-tools/action.yml", "utf8");
+  const updated = withViewer(tools, "9.8.7");
+  assert.equal(viewerIn(updated), "9.8.7");
+  assert.equal(updated.replace("9.8.7", viewerIn(tools)), tools);
+  const where = (to: string, isOldEnough = true) => Object.keys(viewerPart("0.17.0", to, isOldEnough));
+  assert.deepEqual([where("0.17.0"), where("0.17.1"), where("0.17.1", false), where("0.18.0", false)], [[], ["updates"], ["held"], ["outside"]]);
 });
 
 test("Haiku の答えは下書きにとどまり、検出にないものと理由のないものは捨てる", () => {

@@ -9,6 +9,8 @@ import { findingsOf } from "./image-scan.mjs";
 
 const LOCK = "package-lock.json";
 const MANIFEST = "package.json";
+const TOOLS = ".github/actions/sbom-tools/action.yml";
+const VIEWER = "spdx3tohtml";
 const DAYS_BEFORE_USE = 3;
 
 export function kindOf(from, to) {
@@ -44,6 +46,18 @@ export function baseImageOf(dockerfile) {
 
 export const withDigest = (dockerfile, digest) => dockerfile.replace(/(node:[\w.-]+)@sha256:[0-9a-f]{64}/g, `$1@${digest}`);
 
+const PINNED_VIEWER = /(?<=spdx3tohtml@)\S+/;
+export const viewerIn = (tools) => PINNED_VIEWER.exec(tools)[0];
+export const withViewer = (tools, version) => tools.replace(PINNED_VIEWER, version);
+
+/** The part of the plan that a newer viewer goes to. */
+export function viewerPart(from, to, isOldEnough) {
+  if (from === to) return {};
+  if (kindOf(from, to) === "major") return { outside: [{ name: VIEWER, from, to }] };
+  const reason = whyHeld({ from, to }, { isFix: false, isOldEnough });
+  return reason ? { held: [{ name: VIEWER, reasons: [`${from} to ${to} ${reason}`] }] } : { updates: [{ name: VIEWER, from, to }] };
+}
+
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
 
 function scan() {
@@ -61,6 +75,8 @@ function releasedAt(name, version) {
   if (!released.has(name)) released.set(name, JSON.parse(run("npm", ["view", name, "time", "--json"])));
   return released.get(name)[version];
 }
+
+const latestOf = (name) => run("npm", ["view", name, "version"]).trim();
 
 function npmUpdate(name, limit) {
   run("npm", ["update", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", ...(limit ? [`--before=${limit}`] : []), ...(name ? [name] : [])]);
@@ -138,7 +154,7 @@ function outsideRange(limit) {
   const locked = JSON.parse(readFileSync(LOCK, "utf8")).packages;
   return Object.entries({ ...dependencies, ...devDependencies }).flatMap(([name, range]) => {
     const from = locked[`node_modules/${name}`].version;
-    const to = run("npm", ["view", name, "version"]).trim();
+    const to = latestOf(name);
     return kindOf(from, to) === "major" && releasedAt(name, to) <= limit ? [{ name, range, from, to }] : [];
   });
 }
@@ -161,6 +177,13 @@ async function main(output) {
     writeFileSync("Dockerfile", withDigest(dockerfile, digest));
     plan.updates.push({ name: `the image ${tag}`, from, to: digest });
   }
+  const tools = readFileSync(TOOLS, "utf8");
+  const viewer = latestOf(VIEWER);
+  const { updates = [], held = [], outside = [] } = viewerPart(viewerIn(tools), viewer, releasedAt(VIEWER, viewer) <= limit);
+  if (updates.length > 0) writeFileSync(TOOLS, withViewer(tools, viewer));
+  plan.updates.push(...updates);
+  plan.held.push(...held);
+  plan.outside.push(...outside);
   writeFileSync(output, `${JSON.stringify(plan, null, 1)}\n`);
   console.log(`${plan.updates.length} updates, ${plan.held.length} held, ${plan.outside.length} outside the range, ${plan.findings.length} vulnerabilities left in ${LOCK}`);
 }

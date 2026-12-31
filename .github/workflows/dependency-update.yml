@@ -49,7 +49,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --create "$branch"
-          git add package.json package-lock.json Dockerfile THIRD_PARTY_NOTICES.md src/generated/third-party-notices.json
+          git add package.json package-lock.json Dockerfile .github/actions/sbom-tools/action.yml THIRD_PARTY_NOTICES.md src/generated/third-party-notices.json
           git diff --quiet || { echo "An update must not change other files" >&2; git diff --stat >&2; exit 1; }
           git commit --quiet --message "Update the dependencies"
           git push --quiet origin "$branch"
