@@ -102,9 +102,13 @@ export function pragmaValue(name: string): string {
   return String(value ?? "");
 }
 
-function enqueue<T>(fn: () => T | Promise<T>): Promise<T> {
-  // It would wait for the transaction that waits for it, and stop every later query.
+export function assertOutsideTransaction(): void {
+  // A query would wait for the transaction that waits for it, and stop every later query.
   if (transaction.getStore()?.open) throw new Error("inside withTransaction, use its tx for every query, and send notifications after it");
+}
+
+function enqueue<T>(fn: () => T | Promise<T>): Promise<T> {
+  assertOutsideTransaction();
   const run = (cache.dbQueue ?? Promise.resolve()).then(fn, fn);
   cache.dbQueue = run.then(
     () => undefined,

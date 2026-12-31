@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { safeNotify } from "../src/plugins";
 import { closeDatabase, pragmaValue, readyDatabase, sql, withTransaction } from "../src/server/db";
 
 test("SQLite は WAL と外部キーと busy timeout を開いた直後に設定する", async () => {
@@ -32,9 +33,9 @@ test("SQLite は WAL と外部キーと busy timeout を開いた直後に設定
   }
 });
 
-test("トランザクションの中で外側の sql や別のトランザクションを待つと、止まらずに失敗し、変更は取り消される", async () => {
+test("トランザクションの中で外側の sql や別のトランザクションを待つと、止まらずに失敗し、変更は取り消される", { timeout: 5000 }, async () => {
   await sql("create table if not exists nested_probe (id text)");
-  for (const inner of [() => sql("select 1"), () => withTransaction(async () => {})]) {
+  for (const inner of [() => sql("select 1"), () => withTransaction(async () => {}), () => safeNotify({ title: "x", body: "x" })]) {
     await assert.rejects(
       withTransaction(async (tx) => {
         await tx.query("insert into nested_probe values ('x')");
