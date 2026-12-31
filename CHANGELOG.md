@@ -20,9 +20,13 @@ The first version with a published image. These steps are for installations that
 7. Move the values under `features` in `config/plugins.yaml` to `modules` in `org/config/plugins.yaml`, and move `notifier` and `archive` to `adapters` there. The names `blog`, `library`, `cfp`, `community`, and `mcp` stay the same, so a module that you turned off stays off. Write each value as `true` or `false`, because other forms such as `off` or `no` are no longer accepted. The app does not start while the old keys are there.
 8. Remove `OSPO_ADMIN_EMAILS`, `OSPO_ADMIN_SUBS`, and `CURSOR_APP_ID`. The app no longer reads them. To make someone an administrator, use the settings page.
 9. If `APP_BASE_URL` ends with a slash or a path, remove that part. The app does not start with it.
+10. If you wrote your own compose file, add the `files` service from `docker-compose.yml`. Without it, the documents and videos of training courses are not backed up.
+11. The training course in your settings becomes the first required course. People can now report completion themselves, and it counts at once. To check the records, open **Everyone's training**. In API calls, `education.courseId`, `education.validityMonths`, and `education.guideUrl` no longer change anything.
 
 ### Added
 
+- Training has several courses. A course is an external link, in-house material with text, documents, and videos, or an in-person course with dates and sign-up.
+- People report completion themselves. The OSPO can check, correct, and revoke the records, and confirm attendance.
 - Everyone uses the same screens. A role only adds items, for example the requests to review. Approvers also see their own training, and the phone tabs start with the same items for everyone.
 - People apply for a contributor qualification on their account page. The home screen shows the ones that wait for you, and a badge next to a name shows a valid one.
 - The first sign-in registers an employee whose email domain is in `allowedDomains`, with the basic permissions only.

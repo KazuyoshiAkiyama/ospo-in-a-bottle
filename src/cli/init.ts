@@ -329,13 +329,14 @@ The app copies the database before an update changes it. \`docker compose run --
 
 ## Restore
 
-Litestream copies every change of the database to the destination in \`.env\`. To put the last state back, stop the services, keep the damaged files, and restore. On a new server, first put this repository and \`.env\` there, and leave out the first two lines. Do not start the app before the restore, because it would create an empty database.
+Litestream copies every change of the database to the destination in \`.env\`, and the \`files\` service copies the training files there every 10 minutes. To put the last state back, stop the services, keep the damaged files, and restore. On a new server, first put this repository and \`.env\` there, and leave out the first two lines. Do not start the app before the restore, because it would create an empty database.
 
 \`\`\`bash
 docker compose down
 sudo mkdir -p data/damaged && sudo mv data/ospo.sqlite* data/damaged/
 docker compose run --rm data-init
 docker compose run --rm --no-deps litestream restore
+docker compose run --rm --no-deps files restore
 docker compose up -d
 \`\`\`
 `;

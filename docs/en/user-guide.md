@@ -31,11 +31,18 @@ When the change succeeds, the screen shows that the password was changed. Accoun
 
 Open **Account** at the top of the screen. **My permissions** lists what you can do now and where each permission comes from. The origin is **Baseline** for what everyone has, the name of a role, or **Individual** for a permission given only to you. A permission with an end date shows its last day. If you need a change, ask an administrator.
 
-## Training status
+## Take training
 
-Open **Training** in the menu. Check the courses you can take, your status, deadlines, and guidance. Check your training history too.
+Open **Training** in the menu. It lists the published courses, and your status for each one: not completed, completed, or expired.
 
-Everyone sees their own status. Below it, the OSPO and administrators also see **Everyone's training**. There they register completion records, and import and export CSV files. If your organization requires training, you cannot submit the requests it applies to without a completion record.
+1. Select **Take this course**. An external course opens in a new tab. For in-house material, you read the text and open the documents and videos on the same screen.
+2. When you finish, select **I completed this**. The app records it at once, and the status changes to **Completed**.
+
+For an in-person course, first select **See dates and sign up**, and choose a date. You can select **I completed this** once that date has started. The app also records your completion when the OSPO confirms your attendance.
+
+If your organization requires training for a request, you cannot submit the request until you have completed every required course. If the OSPO revokes a record, you cannot report that course again yourself. Contact the OSPO.
+
+**Training history** shows your past records. People with permission to manage training also see **Manage training** and **Everyone's training** below it. The [admin guide](admin-guide.md#manage-training) explains them.
 
 ## Request project registration
 

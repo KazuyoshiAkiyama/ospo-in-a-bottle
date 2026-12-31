@@ -140,7 +140,7 @@ export function CourseForm({
           <p id="course-code-help" className="muted">{m.codeHelp}</p>
         </div>
       )}
-      <fieldset className="field">
+      <fieldset className="checks">
         <legend>{m.kindLabel}</legend>
         {COURSE_KINDS.map((value) => (
           <label key={value} className="check">

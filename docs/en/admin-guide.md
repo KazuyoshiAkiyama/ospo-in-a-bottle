@@ -194,9 +194,26 @@ Demo mode appears only when `OSPO_DEMO_MODE=true`. Demo users and requests are l
 
 Users who have permission to act as demo users can switch from the top of the screen. Among the standard roles, only administrators have it. While you act as a demo user, only the permissions of that user apply. You cannot switch where users sign in with OIDC. In production, set both environment variables to `false`.
 
+## Manage training
+
+Add and edit courses under **Manage training** on the training screen. You need permission to manage training. With the standard roles, the OSPO and administrators have it.
+
+| Type | What you add |
+|---|---|
+| External course | A link |
+| In-house material | At least one of these: text in Markdown, documents, videos, or a link |
+| In person | The time, place, and number of places of each date. You can add documents too |
+
+- **Publication.** Users see a course when you set it to **Published**. Each time you save, the app creates a new version, and users see the latest one. Earlier training records stay valid.
+- **Required courses.** For the requests that need training in the settings, only people who completed every published required course can submit. Before you add a required course, the app shows how many people it blocks.
+- **Files.** You can add pptx, docx, xlsx, pdf, mp4, webm, png, and jpg files. The limit is 1 GB for each file. To change it, set `OSPO_TRAINING_MAX_FILE_MB` in `.env`. Use mp4 videos in H.264 format. Put larger videos on a video site, and add the link.
+- **Attendance.** On the screen of an in-person course, select **Confirm attendance** after the start. The app records the completion. If the person already reported it, the confirmation is added to the same record.
+- **Roster.** Under **Everyone's training**, choose a course to see the status of everyone. You can also enter completion dates, and import and export CSV files. An imported CSV file is recorded for the course that you chose.
+- **Revoking.** Select **Revoke** in the roster and enter a reason. The person cannot report the course again until you record it for them. A contributor qualification that was already granted is not stopped automatically.
+
 ## Backup and restore
 
-Litestream replicates the database for as long as it runs. **Backup** on the settings screen shows the target. This command lists the replica's snapshots.
+Litestream replicates the database for as long as it runs. Every 10 minutes, the `files` container copies the training files to `training` in the same destination. **Backup** on the settings screen shows the target. This command lists the replica's snapshots.
 
 ```bash
 docker compose exec litestream sh /etc/litestream/run.sh snapshots
@@ -208,10 +225,10 @@ In production, replace `docker compose` in the following commands with `docker c
 
 Use this procedure when you have lost the database, for example after a disk failure. On a new server, first put your files and `.env` there, and begin at step 3. Do not start the app before the restore, because it would create an empty database.
 
-1. Stop the app and Litestream.
+1. Stop the app, Litestream, and `files`.
 
    ```bash
-   docker compose stop app litestream
+   docker compose stop app litestream files
    ```
 
 2. If a damaged database remains, move it aside.
@@ -226,7 +243,10 @@ Use this procedure when you have lost the database, for example after a disk fai
    ```bash
    docker compose run --rm data-init
    docker compose run --rm --no-deps litestream restore
+   docker compose run --rm --no-deps files restore
    ```
+
+   The copy may not contain a training file that was added just before the failure. The app lists missing files in its log when it starts, and marks them on the edit screen of the course.
 
 4. Start the stack. Check that `/api/health` returns 200.
 
