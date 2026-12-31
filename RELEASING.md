@@ -3,7 +3,7 @@
 
 # Release a version
 
-The `Release` workflow builds the image and publishes it to the GitHub container registry when you push a version tag.
+When you push a version tag, the `Release` workflow builds the image, writes its SBOM, and scans it. It stops on a high or critical vulnerability that has a fix. After your approval, it scans the image again and publishes it to the GitHub container registry.
 
 ## Before the first release
 
@@ -20,7 +20,7 @@ The `Release` workflow builds the image and publishes it to the GitHub container
    4. Start the previous image again.
 3. Merge the change to `main`, and wait until CI succeeds.
 4. Push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
-5. Approve the `release` environment in the workflow run.
+5. When the jobs `checks` and `image` have succeeded, read the scan in the summary of the workflow run, and approve the `release` environment.
 6. After the first release, open the package on GitHub and make it public.
 
 After the release, add a heading for the next version to `CHANGELOG.md`, for example `## 0.1.1 (not released)`.
@@ -28,3 +28,27 @@ After the release, add a heading for the next version to `CHANGELOG.md`, for exa
 To fix an older version, create a branch from its tag, for example `feat/fix-0.1`. Add the fix and the changelog entry there. When CI succeeds on the branch, push the new tag from it. Then make the same fix and changelog entry on `main`.
 
 Never move a published tag. If a release is wrong, publish a new version. If a step fails after the image was pushed, publish a new version too.
+
+## Between releases
+
+Two workflows run every day. GitHub stops scheduled workflows after 60 days without activity in the repository. Turn them on again under **Actions**.
+
+- `Deploy documentation` scans the latest published image again, and updates the SBOM pages.
+- `Dependency update` updates the npm packages within the ranges of `package.json`, and the base image. It uses versions that are at least 3 days old, unless a younger one fixes a vulnerability. It opens a pull request, and merges it when CI and the image scan pass. Without an update, it scans `main`.
+
+Claude Haiku writes a draft for each vulnerability and for each new major version. The drafts are in the pull request and in the summary of the run.
+
+These parts need you:
+
+| Task | Where |
+| --- | --- |
+| An update whose CI or scan failed | The open pull request |
+| A new major version of a package or of Node.js | Change `package.json` or the `Dockerfile` |
+| The judgment that a vulnerability does not affect the app | The draft pull request from `triage/not-affected`. Your merge is the approval. The judgment changes the SBOM. It does not let a release pass the scan |
+| Publishing a fix that is on `main` | A new version, as in [Each release](#each-release) |
+| Newer versions of Trivy, bomsmith, and spdx3tohtml | `.github/actions/sbom-tools/action.yml` |
+
+The `Dependency update` workflow needs two settings:
+
+1. In **Settings** > **Actions** > **General**, turn on **Allow GitHub Actions to create and approve pull requests**. Without it, the workflow leaves the update on a branch and fails.
+2. Create the environment `triage`, limit it to the `main` branch, and add the secret `ANTHROPIC_API_KEY`. Without it, updates still run, and there are no drafts.

@@ -20,11 +20,12 @@ Turn off demo mode in production. Set `OSPO_DEMO_MODE` and `OSPO_SEED_DEMO` to `
 The `init` command of the image writes a compose file, the settings that differ from the defaults, and a README. Keep these files in a repository of your organization. You do not need a copy of the source code.
 
 1. Install Docker and Compose on the VM. Compose must be version 2.24 or later.
-2. Until the first version is published, build the image from this repository with `docker build -t ospo:local .`.
+2. Choose a version from the [releases](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/releases). Until the first version is published, build the image from this repository with `docker build -t ospo:local .`, and use `ospo:local` in the next step.
 3. Create the files in an empty folder.
 
    ```bash
-   docker run --rm ospo:local init --preset intake --image ospo:local | tar -x
+   image=ghcr.io/kazuyoshiakiyama/ospo-in-a-bottle:0.1.0
+   docker run --rm "$image" init --preset intake --image "$image" | tar -x
    ```
 
 4. Follow the steps in the `README.md` that the command wrote.
@@ -41,6 +42,23 @@ The `init` command of the image writes a compose file, the settings that differ 
 If you do not set a destination for the database copy, the app starts with a warning. To set it, see [Litestream replication target](#litestream-replication-target).
 
 To check the files after a change, run `docker compose run --rm --no-deps app check`. It reads the settings in the same way as the start, and lists the mistakes with the file names. A setting that this version does not know, such as a misspelled name, also makes the check fail.
+
+## Check the image
+
+Each published image has a signed statement of where it was built, and one SBOM for each processor type. An SBOM lists the operating system packages and npm packages of the image, and the known vulnerabilities in them. To check an image, use the GitHub CLI.
+
+```bash
+image=oci://ghcr.io/kazuyoshiakiyama/ospo-in-a-bottle:0.1.0
+gh attestation verify "$image" --repo KazuyoshiAkiyama/ospo-in-a-bottle
+gh attestation verify "$image" --repo KazuyoshiAkiyama/ospo-in-a-bottle --predicate-type https://spdx.dev/Document/v3.0.1
+```
+
+The SBOM files are in SPDX 3 format, and are also attached to the release. A version is published only when it has no high or critical vulnerability with a fix. New vulnerabilities become known later, so the latest version is scanned again every day. After the first release, these pages show the result:
+
+- [SBOM for amd64](https://kazuyoshiakiyama.github.io/ospo-in-a-bottle/sbom/linux-amd64.en.html)
+- [SBOM for arm64](https://kazuyoshiakiyama.github.io/ospo-in-a-bottle/sbom/linux-arm64.en.html)
+
+The scan does not cover the code of the app itself or the Node.js runtime.
 
 ## Run from the repository
 
@@ -127,7 +145,7 @@ When `provider` is `dev` and `DEV_LOGIN_PASSWORD` is set, users can sign in with
 2. Under `oidc`, set `issuer` and `clientId` to the values from your identity provider.
 3. Set the client secret in the `OIDC_CLIENT_SECRET` environment variable.
 
-The redirect URL is `/api/auth/oidc/callback`. If `provider` is `oidc` and a value is empty, the app does not start. It never falls back to the development name-picker login.
+The redirect URL is `/api/auth/oidc/callback`. The app does not start when a value is empty, when the client secret is missing, or when the identity provider does not answer three times in a row. The log gives the reason. The app never falls back to the development login. In `org/config/auth.yaml`, always write `provider`.
 
 To register employees automatically at their first sign-in, set `allowedDomains` to your company email domains, for example `allowedDomains: [example.com]`. Users registered this way have only the baseline permissions. When the list is empty, only users whose email addresses are already registered can sign in.
 

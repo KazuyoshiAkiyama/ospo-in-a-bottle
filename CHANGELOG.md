@@ -25,6 +25,14 @@ The first version with a published image. If you run an older state of the `main
 12. If you have your own `workflows/contribution.yaml` or `forms/contribution.json`, add the two transitions with `guard: noticeAllowed` and `guard: noticeFiled`, and the form field `withinScope`, from the files in `config/`. Without them, every contribution request needs approval. `ospo check` and the log show a warning.
 13. Remove calls to `POST /api/contribution-notes`. Contributions now go through `POST /api/applications`. The notices that you already have stay readable. The new requests have no separate contribution date, and the app no longer emits the `ContributionNoteSubmitted` event.
 
+14. In `org/config/auth.yaml`, always write `provider`. The app does not start when it is missing, when the client secret is missing, when the issuer does not start with `https`, or when the identity provider does not answer. After a restart, the app also needs the identity provider once.
+
+### Not verified
+
+Nobody has signed in with a real Google or Microsoft Entra ID account in this version. The tests use a stand-in for the identity provider. They cover a verified and an unverified email address, the claims `hd` and `xms_edov`, allowed and other domains, and the automatic registration. Try the sign-in with a test user before you open the app to your organization.
+
+These parts were also tried only with a replacement: the database copy to Amazon S3, with another S3-compatible server, and the delivery of email, with a local mail server.
+
 ### Added
 
 - One form takes every type of request. While a person types, it shows whether approval is needed, why, and what is missing. A contribution request that meets the conditions completes at once as a notice. The OSPO is notified and can send it back. While a request that was sent back is open, new requests from the same person for the same repository go to approval.
@@ -41,11 +49,13 @@ The first version with a published image. If you run an older state of the `main
 - Requests, events, and amounts also have a switch. A module that is off also returns 404 for its pages.
 - Other people can contribute modules, with cards on the home page, notifications, and scheduled jobs. `CONTRIBUTING.md` and `modules/_template/` show how. A contributed module is off until you turn it on.
 - `ospo init` writes the files for an organization, and `ospo check` checks them.
+- Each image has a signed statement of its origin and an SBOM in SPDX 3 format for each processor type, with the known vulnerabilities. See [Check the image](docs/en/setup-guide.md#check-the-image).
 
 ### Changed
 
 - In a new installation, manager approval and required training are off. Existing installations keep their settings.
 - The container runs `ospo start`. A wrong value in a settings file stops the start, and the log names the file.
+- The image no longer contains npm. The app starts with Node.js alone.
 - Yearly archives and audit digests in local storage are also stored in the database, so the Litestream copy includes them.
 
 ### Removed
