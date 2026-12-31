@@ -23,6 +23,7 @@ const nextConfig: NextConfig = staticDemo
       outputFileTracingIncludes: {
         "*": [
           "./config/**/*",
+          "./content/**/*",
           "./db/migrations/**/*",
           "./samples/**/*",
           "./node_modules/generator-function/**/*",

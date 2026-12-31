@@ -54,7 +54,7 @@ OSPO in a Bottle is cloud-agnostic. The same steps work on any Linux VM: on-prem
 3. Run `docker compose -f docker-compose.yml -f compose.prod.yml up -d --build`. Only ports 80 and 443 of Caddy are exposed.
 4. Keep `./data` when you replace containers. It holds the database.
 
-For authentication, set `provider: oidc` in `config/auth.yaml`. Keep `OSPO_DEMO_MODE` and `OSPO_SEED_DEMO` at `false`.
+For authentication, set `provider: oidc` in `org/config/auth.yaml`. Keep `OSPO_DEMO_MODE` and `OSPO_SEED_DEMO` at `false`.
 
 ## Configuration
 

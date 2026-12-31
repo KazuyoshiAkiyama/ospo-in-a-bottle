@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+# ポータルの名前と色です。
+name:
+  ja: OSPO in a Bottle
+  en: OSPO in a Bottle
+tagline:
+  ja: オープンソース窓口
+  en: Open source office
+# リンクとボタンの色です。空のときは標準の色です。背景と見分けにくい色はエラーになります。
+accent:
+  light: ""
+  dark: ""

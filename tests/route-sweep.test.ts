@@ -127,6 +127,8 @@ const PAGES = [
   "/qualifications",
   "/contribution-notes",
   "/tickets",
+  "/guide",
+  "/guide/policy",
   "/events",
   "/blog",
   "/blog/new",

@@ -12,6 +12,7 @@ import { communityUnreadCount } from "@/src/server/community";
 import { featureEnabled } from "@/src/server/features";
 import { getLocale } from "@/src/server/locale";
 import { getSettings } from "@/src/server/settings";
+import { loadSite } from "@/src/server/site";
 import { messages, roleLabel } from "@/src/shared/messages";
 import { loadFeatureFlags } from "@/src/server/features";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
@@ -23,6 +24,7 @@ const ROLE_ORDER = ["developer", "manager", "ospo", "legal", "admin"];
 function copyFrom(m: ReturnType<typeof messages>): NavCopy {
   return {
     home: m.navHome,
+    guide: m.navGuide,
     ask: m.navAsk,
     requests: m.navRequests,
     catalog: m.navCatalog,
@@ -68,6 +70,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
     console.error(error instanceof Error ? error.message : "shell failed");
     return <p>{m.errorTitle}</p>;
   }
+  const site = loadSite();
   const windowInfo = fiscalWindow(settings);
   const pending = reviewCount(inbox);
   const copy = copyFrom(m);
@@ -82,6 +85,8 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   return (
     <Suspense>
       <AppChrome
+        name={site.name[locale]}
+        tagline={site.tagline[locale]}
         groups={groups}
         tabs={tabs}
         banner={actor.stage === "preview" ? <p className="banner preview">{m.preview}</p> : undefined}

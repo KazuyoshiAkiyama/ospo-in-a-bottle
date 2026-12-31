@@ -5,6 +5,7 @@ import path from "node:path";
 import Docxtemplater from "docxtemplater";
 import ExcelJS from "exceljs";
 import PizZip from "pizzip";
+import { replaceableFile } from "./config-files";
 import { loadExportTemplate, type ExportColumn } from "./config";
 import { sql } from "./db";
 import { requireCapability } from "./authorize";
@@ -84,7 +85,7 @@ function parseJson<T>(value: unknown): T {
 }
 
 function templatePath(name: string): string {
-  return path.join(process.cwd(), "config", "templates", path.basename(name));
+  return replaceableFile(path.join("templates", path.basename(name)));
 }
 
 function summaryOf(form: FormSnapshot | null, data: Record<string, unknown>): string {

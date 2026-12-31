@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
+import { replaceableFile, readMergedSettings } from "./config-files";
 import { AppError } from "./errors";
 import { BUILTIN_ROLES, isCapability, type Capability, type RoleDefaults } from "../shared/capabilities";
 import { safeHttpUrl } from "../shared/safe-url";
@@ -51,12 +52,8 @@ export type WorkflowFile = {
   transitions: TransitionDef[];
 };
 
-function readConfig(relativePath: string): string {
-  return readFileSync(path.join(process.cwd(), "config", relativePath), "utf8");
-}
-
 export function loadSettingsFile(): SettingsFile {
-  const raw = parse(readConfig("settings.yaml")) as Partial<SettingsFile>;
+  const raw = readMergedSettings("settings.yaml") as Partial<SettingsFile>;
   const settings = {
     retentionYears: Number(raw.retentionYears ?? 5),
     fiscalYearStartMonth: Number(raw.fiscalYearStartMonth ?? 4),
@@ -136,8 +133,12 @@ export function validateSettings(input: SettingsFile): void {
 }
 
 export function loadAuthFile(): AuthFile {
-  const raw = parse(readConfig("auth.yaml")) as Partial<AuthFile> & { oidc?: Partial<AuthFile["oidc"]> };
-  const provider = raw.provider === "oidc" ? "oidc" : "dev";
+  const raw = readMergedSettings("auth.yaml") as Partial<AuthFile> & { oidc?: Partial<AuthFile["oidc"]> };
+  const provider = raw.provider ?? "dev";
+  if (provider !== "oidc" && provider !== "dev") throw new AppError(`provider must be oidc or dev: ${String(provider)}`, 500, "config");
+  const allowedDomains = (raw.oidc?.allowedDomains ?? []).map((domain) => String(domain).trim().toLowerCase());
+  const wrong = allowedDomains.find((domain) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain));
+  if (wrong !== undefined) throw new AppError(`allowedDomains must hold names like example.com: ${wrong}`, 500, "config");
   return {
     provider,
     oidc: {
@@ -145,7 +146,7 @@ export function loadAuthFile(): AuthFile {
       clientId: String(raw.oidc?.clientId ?? "").trim(),
       clientSecretEnv: String(raw.oidc?.clientSecretEnv ?? "OIDC_CLIENT_SECRET").trim(),
       scopes: String(raw.oidc?.scopes ?? "openid profile email").trim(),
-      allowedDomains: (raw.oidc?.allowedDomains ?? []).map((domain) => String(domain).trim().toLowerCase()),
+      allowedDomains,
     },
   };
 }
@@ -156,7 +157,7 @@ export type TicketConversionFile = {
 };
 
 export function loadTicketConversion(): TicketConversionFile {
-  const raw = parse(readConfig("ticket-conversion.yaml")) as Partial<TicketConversionFile>;
+  const raw = readMergedSettings("ticket-conversion.yaml") as Partial<TicketConversionFile>;
   const targets = raw.targets ?? {};
   return { contractVersion: String(raw.contractVersion ?? ""), targets };
 }
@@ -181,17 +182,17 @@ function catalogItems(raw: unknown, withProfile: boolean): CatalogItem[] {
 }
 
 export function loadQualificationCatalog(): { platforms: CatalogItem[]; scopes: CatalogItem[] } {
-  const raw = parse(readConfig("qualification.yaml")) as { platforms?: unknown; scopes?: unknown };
+  const raw = readMergedSettings("qualification.yaml") as { platforms?: unknown; scopes?: unknown };
   return { platforms: catalogItems(raw.platforms, true), scopes: catalogItems(raw.scopes, false) };
 }
 
 export function loadInquiryCategories(): CatalogItem[] {
-  const raw = parse(readConfig("inquiry-categories.yaml")) as { categories?: unknown };
+  const raw = readMergedSettings("inquiry-categories.yaml") as { categories?: unknown };
   return catalogItems(raw.categories, false);
 }
 
 export function loadPluginsFile(): { notifier: string; archive: string } {
-  const raw = parse(readConfig("plugins.yaml")) as { notifier?: string; archive?: string };
+  const raw = readMergedSettings("plugins.yaml") as { notifier?: string; archive?: string };
   return { notifier: String(raw.notifier ?? "log"), archive: String(raw.archive ?? "local-dir") };
 }
 
@@ -224,7 +225,7 @@ export function parseRoles(raw: unknown): RoleDefaults {
 }
 
 export function loadRolesFile(): RoleDefaults {
-  return parseRoles(parse(readConfig("roles.yaml")));
+  return parseRoles(readMergedSettings("roles.yaml"));
 }
 
 export type ExportColumn = { key: string; header: string };
@@ -232,7 +233,7 @@ export type ExportColumn = { key: string; header: string };
 export type ExportTemplate = { sheet: string; excel: string; word: string; columns: ExportColumn[] };
 
 export function loadExportTemplate(): ExportTemplate {
-  const raw = parse(readConfig("templates/export.yaml")) as Partial<ExportTemplate>;
+  const raw = readMergedSettings("templates/export.yaml") as Partial<ExportTemplate>;
   const columns = (raw.columns ?? []).map((column) => ({
     key: String(column.key ?? "").trim(),
     header: String(column.header ?? "").trim(),
@@ -317,7 +318,7 @@ export function loadWorkflow(type: AppType): WorkflowFile {
 export function loadAllWorkflows(): WorkflowFile[] {
   const dir = path.join(process.cwd(), "config", "workflows");
   const files = readdirSync(dir).filter((file) => file.endsWith(".yaml") || file.endsWith(".yml")).sort();
-  return files.map((file) => parseWorkflow(parse(readFileSync(path.join(dir, file), "utf8"))));
+  return files.map((file) => parseWorkflow(parse(readFileSync(replaceableFile(path.join("workflows", file)), "utf8"))));
 }
 
 /** Reads a workflow file, or the copy that an application keeps from the day it was created. */
@@ -353,7 +354,7 @@ export function parseWorkflow(raw: unknown): WorkflowFile {
 
 export function loadForm(fileName: string): FormSnapshot {
   const safeName = path.basename(fileName);
-  const raw = JSON.parse(readFileSync(path.join(process.cwd(), "config", "forms", safeName), "utf8")) as FormSnapshot;
+  const raw = JSON.parse(readFileSync(replaceableFile(path.join("forms", safeName)), "utf8")) as FormSnapshot;
   if (!raw.schema || !raw.ui?.order || !raw.ui.fields) {
     throw new AppError("フォーム定義が不正です", 500, "form");
   }
@@ -371,7 +372,7 @@ export type ImportProfile = {
 const AMOUNT_FIELDS = ["fiscal_year", "category", "title", "counterparty", "amount_jpy", "occurred_on", "reference_no", "note"];
 
 export function loadImportProfile(): ImportProfile {
-  const raw = parse(readFileSync(path.join(process.cwd(), "config", "import-profiles", "default.yaml"), "utf8")) as {
+  const raw = parse(readFileSync(replaceableFile("import-profiles/default.yaml"), "utf8")) as {
     id?: string;
     version?: number;
     label?: string;
@@ -429,7 +430,7 @@ function positive(value: unknown, fallback: number): number {
 }
 
 export function loadProjectInsightConfig(): ProjectInsightConfig {
-  const raw = parse(readConfig("project-insight.yaml")) as Record<string, unknown>;
+  const raw = readMergedSettings("project-insight.yaml") as Record<string, unknown>;
   const text = JSON.stringify(raw);
   if (text.includes("rereview_trigger") || text.includes("project_insight.diff")) {
     throw new AppError("指標の収集設定に再審査の判断は書きません", 500, "insight_config");
@@ -472,7 +473,7 @@ export function loadProjectInsightConfig(): ProjectInsightConfig {
 }
 
 export function loadProjectReviewConfig(): ProjectReviewConfig {
-  const raw = parse(readConfig("project-review.yaml")) as {
+  const raw = readMergedSettings("project-review.yaml") as {
     rereview?: {
       scorecardDrop?: { enabled?: boolean };
       criticalVulnerability?: { enabled?: boolean };

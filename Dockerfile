@@ -22,11 +22,13 @@ ENV HOSTNAME=0.0.0.0
 ENV OSPO_IN_CONTAINER=1
 ENV OSPO_DB_PATH=/data/ospo.sqlite
 ENV OSPO_ARCHIVE_DIR=/data/archives
+ENV OSPO_ORG_DIR=/org
 RUN mkdir -p /data && chown node:node /data
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/config ./config
+COPY --from=builder --chown=node:node /app/content ./content
 COPY --from=builder --chown=node:node /app/db ./db
 COPY --from=builder --chown=node:node /app/samples ./samples
 COPY --from=builder --chown=node:node /app/dist ./dist

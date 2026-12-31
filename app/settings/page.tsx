@@ -60,16 +60,19 @@ export default async function SettingsPage() {
             <h2>{m.definitionFiles}</h2>
             <p>{m.definitionHelp}</p>
             <ul>
-              <li>config/settings.yaml</li>
-              <li>config/roles.yaml</li>
-              <li>config/workflows/</li>
-              <li>config/forms/</li>
-              <li>config/import-profiles/default.yaml</li>
-              <li>config/templates/</li>
+              <li>config/site.yaml</li>
+              <li>config/auth.yaml</li>
               <li>config/plugins.yaml</li>
+              <li>config/qualification.yaml</li>
+              <li>config/inquiry-categories.yaml</li>
+              <li>config/ticket-conversion.yaml</li>
               <li>config/project-insight.yaml</li>
               <li>config/project-review.yaml</li>
-              <li>config/auth.yaml</li>
+              <li>config/workflows/</li>
+              <li>config/forms/</li>
+              <li>config/templates/</li>
+              <li>config/import-profiles/default.yaml</li>
+              <li>content/ja/, content/en/</li>
             </ul>
             <p>{chain.ok ? m.auditOk(chain.count) : m.auditBroken}</p>
           </section>

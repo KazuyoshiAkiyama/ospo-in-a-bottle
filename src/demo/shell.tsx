@@ -58,6 +58,8 @@ export function DemoShell({ children }: { children: ReactNode }) {
     <LocaleProvider locale={locale}>
       <Suspense>
         <AppChrome
+          name="OSPO in a Bottle"
+          tagline={m.tagline}
           groups={groups}
           tabs={tabs}
           top={

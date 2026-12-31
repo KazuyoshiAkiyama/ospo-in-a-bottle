@@ -73,15 +73,12 @@ export default async function HomePage() {
     const reviews = inbox.filter((item) => (REVIEW_STATUSES as readonly string[]).includes(item.status));
     const attention = inbox.filter((item) => item.status === "draft" || item.status === "returned");
     const openTickets = tickets.filter((ticket) => ticket.status === "new" || ticket.status === "in_progress");
-    let fastRoute = false;
+    const qualification = await getQualification(actor.id);
+    const fastRoute = settings.prereview.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
     let trainingDue = false;
-    if (!approver) {
-      const qualification = await getQualification(actor.id);
-      fastRoute = settings.prereview.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
-      if (trainingInUse(settings)) {
-        const training = (await trainingFor([actor.id])).get(actor.id);
-        trainingDue = training?.state !== "satisfied";
-      }
+    if (!approver && trainingInUse(settings)) {
+      const training = (await trainingFor([actor.id])).get(actor.id);
+      trainingDue = training?.state !== "satisfied";
     }
 
     return (
@@ -94,14 +91,19 @@ export default async function HomePage() {
               {m.honorific}
             </h1>
           </div>
-          {canCreate(actor) && approver ? (
-            <Link className="btn primary" href="/applications/new">
-              {m.navAsk}
-            </Link>
-          ) : null}
         </div>
 
-        {!approver ? (
+        {approver ? (
+          <section className="stack" style={{ marginTop: 20 }} aria-label={m.reviewPrompt}>
+            <h2>
+              {m.reviewPrompt}
+              {reviews.length > 0 ? <span className="count">{reviews.length}</span> : null}
+            </h2>
+            {reviews.length === 0 ? <p className="muted">{m.reviewEmpty}</p> : <Queue items={reviews} locale={locale} />}
+          </section>
+        ) : null}
+
+        {canCreate(actor) ? (
           <section className="launcher" aria-label={m.taskPrompt}>
             <h2>{m.taskPrompt}</h2>
             <div className="choices">
@@ -121,17 +123,11 @@ export default async function HomePage() {
                 <Icon name="inbox" />
                 <strong>{m.taskAsk}</strong>
               </Link>
+              <Link className="choice" href="/guide">
+                <Icon name="info" />
+                <strong>{m.taskGuide}</strong>
+              </Link>
             </div>
-          </section>
-        ) : null}
-
-        {approver ? (
-          <section className="stack" style={{ marginTop: 20 }} aria-label={m.reviewPrompt}>
-            <h2>
-              {m.reviewPrompt}
-              {reviews.length > 0 ? <span className="count">{reviews.length}</span> : null}
-            </h2>
-            {reviews.length === 0 ? <p className="muted">{m.reviewEmpty}</p> : <Queue items={reviews} locale={locale} />}
           </section>
         ) : null}
 

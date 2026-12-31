@@ -23,12 +23,16 @@ function BadgeCount({ count }: { count?: number }) {
 }
 
 export function AppChrome({
+  name,
+  tagline,
   groups,
   tabs,
   top,
   banner,
   children,
 }: {
+  name: string;
+  tagline: string;
   groups: NavGroup[];
   tabs: NavItem[];
   top: ReactNode;
@@ -68,8 +72,8 @@ export function AppChrome({
         <Link className="brand" href="/">
           <img className="mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icon.svg`} alt="" width={32} height={32} />
           <span>
-            <strong>OSPO in a Bottle</strong>
-            <small>{m.tagline}</small>
+            <strong>{name}</strong>
+            <small>{tagline}</small>
           </span>
         </Link>
         <nav className="side-nav" aria-label={m.navMain}>
@@ -103,7 +107,7 @@ export function AppChrome({
         </button>
         <Link className="brand mobile-brand" href="/">
           <img className="mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icon.svg`} alt="" width={32} height={32} />
-          <strong>OSPO</strong>
+          <strong>{name}</strong>
         </Link>
         <div className="top-side">{top}</div>
       </header>

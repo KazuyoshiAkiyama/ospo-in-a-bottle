@@ -4,6 +4,7 @@ import { requireCapability } from "@/src/server/authorize";
 import { loadPluginsFile } from "@/src/server/config";
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
+import { loadSite } from "@/src/server/site";
 import { sendSmtpMail, smtpStatus } from "@/src/plugins/notifier/smtp";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +24,12 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as { to?: string } | null;
     const to = (body?.to ?? "").trim();
     if (!to.includes("@")) throw new AppError("送信先を入力してください", 400, "validation");
+    const name = loadSite().name.en;
     try {
       await sendSmtpMail({
         to,
-        subject: "OSPO in a Bottle test",
-        text: "This is a test message from OSPO in a Bottle.",
+        subject: `${name} test`,
+        text: `This is a test message from ${name}.`,
       });
       return json({ ok: true });
     } catch (error) {

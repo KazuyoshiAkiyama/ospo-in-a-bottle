@@ -7,6 +7,7 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { LoginPanel } from "@/components/login-panel";
 import { sql } from "@/src/server/db";
 import { getLocale } from "@/src/server/locale";
+import { loadSite } from "@/src/server/site";
 import { getOptionalActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { listRoleNames } from "@/src/server/roles";
@@ -30,7 +31,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <LanguageSwitch />
             <ThemeSwitch />
           </div>
-          <h1>{m.loginTitle}</h1>
+          <h1>{loadSite().name[locale]}</h1>
           <p>{m.loginMissing}</p>
           <p><Link href="/licenses">{m.loginLicenses}</Link></p>
         </section>
@@ -45,7 +46,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <LanguageSwitch />
             <ThemeSwitch />
           </div>
-          <h1>{m.loginTitle}</h1>
+          <h1>{loadSite().name[locale]}</h1>
           <p>{m.loginOidc}</p>
           {query.error ? <p className="error">{query.error === "denied" ? m.loginDenied : m.loginFailed}</p> : null}
           <a className="btn primary" href="/api/auth/oidc/start">
@@ -74,7 +75,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <LanguageSwitch />
           <ThemeSwitch />
         </div>
-        <h1>{m.loginTitle}</h1>
+        <h1>{loadSite().name[locale]}</h1>
         <p className="lede">{m.demoLede}</p>
         <LoginPanel people={people} failed={query.error === "1"} />
         <p><Link href="/licenses">{m.loginLicenses}</Link></p>

@@ -45,6 +45,7 @@ services:
       HOSTNAME: "0.0.0.0"
     volumes:
       - ./data:/data
+      - ./org:/org:ro
     depends_on:
       data-init:
         condition: service_completed_successfully

@@ -19,6 +19,7 @@ export type NavGroup = {
 
 export type NavCopy = {
   home: string;
+  guide?: string;
   ask: string;
   requests: string;
   catalog: string;
@@ -63,6 +64,7 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, fe
       label: copy.home,
       items: [
         { href: "/", label: copy.home },
+        ...(copy.guide ? [{ href: "/guide", label: copy.guide }] : []),
         { href: "/applications/new", label: copy.ask },
         { href: "/applications", label: copy.requests, badge: reviewsApplications(held) && reviewCount > 0 ? reviewCount : undefined },
         ...communityItems(held, copy, features),

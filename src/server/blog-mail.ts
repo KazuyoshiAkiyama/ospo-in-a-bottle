@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { loadSite } from "./site";
 import { randomBytes, randomUUID } from "node:crypto";
 import { assertWritable } from "./applications";
 import { appendAudit } from "./audit";
@@ -146,6 +147,7 @@ export async function mailingForArticle(articleId: string): Promise<MailingResul
 function mailText(article: { title: string; summary: string; body_md: string; slug: string; language: string }, token: string): string {
   const ja = article.language !== "en";
   const base = baseUrl();
+  const site = loadSite();
   const link = base ? `${base}/blog/${article.slug}` : `/blog/${article.slug}`;
   const unsubscribe = base ? `${base}/blog/unsubscribe?token=${token}` : `/blog/unsubscribe?token=${token}`;
   const body = markdownToText(article.body_md);
@@ -159,8 +161,8 @@ function mailText(article: { title: string; summary: string; body_md: string; sl
     "",
     "--",
     ja
-      ? `このメールは、OSPO in a Bottle のブログ配信を希望された方にお送りしています。\n配信を停止する: ${unsubscribe}`
-      : `You receive this email because you opted in to OSPO in a Bottle blog updates.\nUnsubscribe: ${unsubscribe}`,
+      ? `このメールは、${site.name.ja} のブログ配信を希望された方にお送りしています。\n配信を停止する: ${unsubscribe}`
+      : `You receive this email because you opted in to blog updates from ${site.name.en}.\nUnsubscribe: ${unsubscribe}`,
   ].join("\n");
 }
 

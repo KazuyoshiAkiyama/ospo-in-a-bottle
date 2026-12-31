@@ -79,11 +79,11 @@ async function auditActions(): Promise<{ action: string; payload: Record<string,
 }
 
 test("feature flags: mcp is off by default, other features are on when missing", () => {
-  assert.equal(readFeatureFlags("notifier: log\n").mcp, false);
-  assert.equal(readFeatureFlags("notifier: log\n").blog, true);
-  assert.equal(readFeatureFlags("features:\n  mcp: true\n").mcp, true);
-  assert.equal(readFeatureFlags("features:\n  blog: false\n").blog, false);
-  assert.equal(readFeatureFlags("features:\n  mcp: true\n").blog, true);
+  assert.equal(readFeatureFlags({}).mcp, false);
+  assert.equal(readFeatureFlags({}).blog, true);
+  assert.equal(readFeatureFlags({ features: { mcp: true } }).mcp, true);
+  assert.equal(readFeatureFlags({ features: { blog: false } }).blog, false);
+  assert.equal(readFeatureFlags({ features: { mcp: true } }).blog, true);
 });
 
 test("tokens: only a hash is stored, the value is returned once, creation is audited", async () => {

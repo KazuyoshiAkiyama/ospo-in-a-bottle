@@ -23,6 +23,55 @@ Turn off demo mode in production. Set `OSPO_DEMO_MODE` and `OSPO_SEED_DEMO` to `
 
 Put only secret values in `.env`. Do not commit `.env` to the repository.
 
+## Change the settings and the guide
+
+The container image contains the default settings and guide pages. Put only what your organization changes in `org/`. You do not need to rebuild the image.
+
+| Place | Content | How it combines with the defaults |
+| --- | --- | --- |
+| `org/config/*.yaml` | Settings | Only the values that you write change. A list is replaced as a whole |
+| `org/config/forms/`, `workflows/`, `templates/`, `import-profiles/` | Request forms, approval routes, and export and import formats | A file with the same name replaces the whole default file. In `templates/export.yaml`, only the values that you write change |
+| `org/content/ja/`, `org/content/en/` | Guide pages in Markdown | A page with the same name replaces the whole default page |
+
+See `config/` and `content/` in the repository for the file names and the settings that you can use.
+
+After you change a setting, restart the app. If a file has a mistake, the app does not start, and the log gives the reason.
+
+```bash
+docker compose restart app
+docker compose logs app
+```
+
+Change the approval settings (`settings.yaml`) and the roles (`roles.yaml`) on the settings screen. If you put these files in `org/config/`, the app does not start.
+
+### Name and color
+
+Write them in `org/config/site.yaml`.
+
+```yaml
+name:
+  ja: 例社 OSPO
+  en: Example OSPO
+accent:
+  light: "#7a1fa2"
+  dark: "#ffb300"
+```
+
+`accent` is the color of links and buttons. The app rejects a color that is too close to the background to read.
+
+### Guide pages
+
+The guide tells employees when they need a request and what the company's policy is. The default text is general. Before you open the portal to employees, replace at least these parts.
+
+- `00-index.md`: who works in the OSPO and when they are available
+- `10-use.md` to `40-events.md`: when a request is needed and how many days it usually takes
+- `50-policy.md`: your company's open source policy
+- `70-cla.md`: the CLAs that the company has signed
+
+For example, to change the policy, create `org/content/en/50-policy.md`. The text after `# ` on the first line becomes the page title. A new file adds a page. The number at the start of the file name sets the order. An empty file hides the default page.
+
+If you provide a page in only one language, the app shows it in the other language too, so that the outdated default does not remain. Markdown changes appear without a restart.
+
 ## Set the public name
 
 1. Set `OSPO_SITE` in `.env` to the public host name.
@@ -33,19 +82,19 @@ When `APP_BASE_URL` starts with `https://`, the session cookie gets the Secure a
 
 ## Configure authentication
 
-Choose authentication with `provider` in `config/auth.yaml`. Use `dev` for local checks and `oidc` for production.
+Choose authentication with `provider` in `auth.yaml`. Use `dev` for local checks and `oidc` for production.
 
 ### Local authentication
 
-1. Leave `provider` in `config/auth.yaml` set to `dev`.
+1. Leave `provider` as `dev`, the default.
 2. To use password login, set `DEV_LOGIN_PASSWORD`.
 
 When `provider` is `dev` and `DEV_LOGIN_PASSWORD` is set, users can sign in with a registered email address and password. When the value is empty, password login for demo users is unavailable. The name-picker login appears only when demo mode is on. OIDC does not use password login.
 
 ### OIDC
 
-1. Set `provider` in `config/auth.yaml` to `oidc`.
-2. Set `issuer` and `clientId` to the values from your identity provider.
+1. Create `org/config/auth.yaml` and set `provider` to `oidc`.
+2. Under `oidc`, set `issuer` and `clientId` to the values from your identity provider.
 3. Set the client secret in the `OIDC_CLIENT_SECRET` environment variable.
 
 The redirect URL is `/api/auth/oidc/callback`. While `provider` is `oidc`, the app never falls back to the development name-picker login, even if a value is empty.
@@ -77,7 +126,7 @@ If you use OIDC, set `OSPO_BOOTSTRAP_ADMIN_EMAIL` to the email address that the 
 
 ## Turn features on and off
 
-Under `features` in `config/plugins.yaml`, set each feature to `true` or `false`.
+Under `features` in `org/config/plugins.yaml`, set each feature to `true` or `false`.
 
 | Name | Feature | When the key is missing |
 | --- | --- | --- |
@@ -87,15 +136,15 @@ Under `features` in `config/plugins.yaml`, set each feature to `true` or `false`
 | `community` | Community | On |
 | `mcp` | MCP server | Off |
 
-A feature that is off disappears from the menu and the screens, and its API returns 404. Its stored data remains. The container image includes `config/`, so rebuild the image with the command under **Start** to apply a change.
+A feature that is off disappears from the menu and the screens, and its API returns 404. Its stored data remains. Restart the app to apply a change.
 
 The `OSPO_FEATURES` environment variable overrides the file only in tests and development, for example `OSPO_FEATURES="mcp=on,blog=off"`. Production builds ignore it.
 
 ## SMTP email notifications
 
-Choose the notification implementation with `notifier` in `config/plugins.yaml`. `log` only stores in-app notices. `smtp` stores the notices and also sends email.
+Choose the notification implementation with `notifier` in `org/config/plugins.yaml`. `log` only stores in-app notices. `smtp` stores the notices and also sends email.
 
-1. Set `notifier` in `config/plugins.yaml` to `smtp`.
+1. Set `notifier` in `org/config/plugins.yaml` to `smtp`.
 2. Set the SMTP values in `.env`.
 3. Set `APP_BASE_URL`.
 
@@ -117,9 +166,9 @@ Blog email needs these settings too. The app sends it only when `notifier` is `s
 
 The MCP server runs inside the Next.js app at `/api/mcp`. It needs no separate service. It speaks MCP Streamable HTTP and answers both the 2026-07-28 revision and clients that use the 2025-era `initialize` handshake.
 
-1. Set `features.mcp` to `true` in `config/plugins.yaml`.
+1. Set `features.mcp` to `true` in `org/config/plugins.yaml`.
 2. Set `APP_BASE_URL` to the portal's public URL. The client setup on the account page and the Origin check use it.
-3. Rebuild the image and start the app.
+3. Restart the app.
 
 While MCP is off, the account page shows no token section, and `/api/mcp` and the token API return 404.
 

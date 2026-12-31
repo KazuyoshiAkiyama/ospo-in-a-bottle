@@ -23,6 +23,55 @@
 
 `.env` には秘密の値だけを書きます。リポジトリにはコミットしません。
 
+## 設定と案内の変更
+
+設定と案内ページの初期値は、コンテナのイメージに入っています。組織で変える部分だけを `org/` に置きます。イメージを作り直す必要はありません。
+
+| 場所 | 内容 | 初期値との関係 |
+| --- | --- | --- |
+| `org/config/*.yaml` | 設定 | 書いた値だけが変わります。一覧は全体が置き換わります |
+| `org/config/forms/`、`workflows/`、`templates/`、`import-profiles/` | 申請のフォームと承認の経路、書き出しと取り込みの様式 | 同じ名前のファイルの全体が置き換わります。`templates/export.yaml` は、書いた値だけが変わります |
+| `org/content/ja/`、`org/content/en/` | 案内ページの Markdown | 同じ名前のページの全体が置き換わります |
+
+使えるファイル名と設定の名前は、リポジトリの `config/` と `content/` で確認できます。
+
+設定を変えたら、アプリを再起動します。誤りがある場合、アプリは起動せず、理由がログに出ます。
+
+```bash
+docker compose restart app
+docker compose logs app
+```
+
+承認の要否などの値（`settings.yaml`）とロール（`roles.yaml`）は、管理画面で変更します。`org/config/` に置くと、アプリは起動しません。
+
+### 名前と色
+
+`org/config/site.yaml` に書きます。
+
+```yaml
+name:
+  ja: 例社 OSPO
+  en: Example OSPO
+accent:
+  light: "#7a1fa2"
+  dark: "#ffb300"
+```
+
+`accent` はリンクとボタンの色です。背景との差が小さく文字を読みにくい色は、エラーになります。
+
+### 案内ページ
+
+案内ページは、申請が必要な条件や会社のポリシーを社員に伝えるページです。初期値は一般的な内容なので、公開する前に、少なくとも次の項目を自社の内容に書き換えます。
+
+- `00-index.md`: OSPO の担当者と、連絡できる時間
+- `10-use.md` から `40-events.md`: 申請が必要な条件と、処理にかかる日数の目安
+- `50-policy.md`: 会社のオープンソースポリシー
+- `70-cla.md`: 締結した CLA の一覧
+
+例えばポリシーを変えるときは、`org/content/ja/50-policy.md` を作ります。最初の行の `# ` に続く文字が、ページの題名になります。ファイルを追加すると、ページが増えます。並び順は、先頭の数字で決まります。空のファイルを置くと、その初期ページは表示されません。
+
+片方の言語だけを置いた場合は、もう片方の言語でも同じページを表示します。初期値の古い内容が残らないようにするためです。Markdown の変更は、再起動しなくても反映されます。
+
 ## 公開名の設定
 
 1. `.env` の `OSPO_SITE` に公開ホスト名を書きます。
@@ -33,19 +82,19 @@
 
 ## 認証の設定
 
-認証は `config/auth.yaml` の `provider` で選択します。ローカル確認は `dev`、本番は `oidc` です。
+認証は `auth.yaml` の `provider` で選択します。ローカル確認は `dev`、本番は `oidc` です。
 
 ### ローカル認証
 
-1. `config/auth.yaml` の `provider` を `dev` のままにします。
+1. `provider` を、初期値の `dev` のままにします。
 2. パスワードログインを使う場合は、`DEV_LOGIN_PASSWORD` を設定します。
 
 `provider` が `dev` で、`DEV_LOGIN_PASSWORD` があるとき、登録済みのメールアドレスとパスワードでログインできます。値が空なら、デモ利用者のパスワードログインは使えません。デモモードがオンのときだけ、名前を選ぶログインも表示されます。OIDC ではパスワードログインを使いません。
 
 ### OIDC
 
-1. `config/auth.yaml` の `provider` を `oidc` にします。
-2. `issuer` と `clientId` に IdP の値を書きます。
+1. `org/config/auth.yaml` を作り、`provider` を `oidc` にします。
+2. `oidc` の下の `issuer` と `clientId` に IdP の値を書きます。
 3. クライアントシークレットを環境変数 `OIDC_CLIENT_SECRET` に設定します。
 
 リダイレクト URL は `/api/auth/oidc/callback` です。`provider` が `oidc` のあいだは、値が空でも開発用の名前ログインには戻りません。
@@ -77,7 +126,7 @@ OIDC を使う場合は、`OSPO_BOOTSTRAP_ADMIN_EMAIL` に、IdP で使うメー
 
 ## 機能の切り替え
 
-`config/plugins.yaml` の `features` で、機能ごとに `true` か `false` を書きます。
+`org/config/plugins.yaml` の `features` で、機能ごとに `true` か `false` を書きます。
 
 | 名前 | 機能 | 書かない場合 |
 | --- | --- | --- |
@@ -87,15 +136,15 @@ OIDC を使う場合は、`OSPO_BOOTSTRAP_ADMIN_EMAIL` に、IdP で使うメー
 | `community` | コミュニティ | 有効 |
 | `mcp` | MCP サーバー | 無効 |
 
-無効にした機能は、メニューと画面から消え、API も 404 を返します。保存済みのデータは残ります。`config/` はコンテナのイメージに含まれるため、変更は「起動」のコマンドでイメージを作り直すと反映されます。
+無効にした機能は、メニューと画面から消え、API も 404 を返します。保存済みのデータは残ります。変更は、アプリを再起動すると反映されます。
 
 環境変数 `OSPO_FEATURES` は、テストと開発でだけファイルの値を上書きします。例えば `OSPO_FEATURES="mcp=on,blog=off"` と書きます。本番のビルドでは無視されます。
 
 ## SMTP メール通知
 
-通知の実装は `config/plugins.yaml` の `notifier` です。`log` は画面のお知らせだけを保存します。`smtp` はお知らせを保存したうえで、メールも送ります。
+通知の実装は `org/config/plugins.yaml` の `notifier` です。`log` は画面のお知らせだけを保存します。`smtp` はお知らせを保存したうえで、メールも送ります。
 
-1. `config/plugins.yaml` の `notifier` を `smtp` にします。
+1. `org/config/plugins.yaml` の `notifier` を `smtp` にします。
 2. `.env` に SMTP の値を設定します。
 3. `APP_BASE_URL` を設定します。
 
@@ -117,9 +166,9 @@ OIDC を使う場合は、`OSPO_BOOTSTRAP_ADMIN_EMAIL` に、IdP で使うメー
 
 MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサービスは要りません。プロトコルは MCP の Streamable HTTP で、2026-07-28 版と、`initialize` を使う 2025 年版のクライアントの両方に応答します。
 
-1. `config/plugins.yaml` の `features.mcp` を `true` にします。
+1. `org/config/plugins.yaml` の `features.mcp` を `true` にします。
 2. `APP_BASE_URL` にポータルの公開 URL を設定します。アカウント画面の設定例と、Origin の確認に使います。
-3. イメージを作り直して、アプリを起動します。
+3. アプリを再起動します。
 
 無効のときは、アカウント画面にトークンの欄が出ず、`/api/mcp` とトークンの API は 404 を返します。
 
