@@ -9,6 +9,8 @@ await build({
   platform: "node",
   format: "esm",
   target: "node22",
+  // unzipper asks for it only to read from S3, which the app does not do.
+  external: ["@aws-sdk/client-s3"],
   // yaml is CommonJS and calls require() for Node.js modules.
   banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
 });

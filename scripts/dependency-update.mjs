@@ -1,0 +1,140 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { findingsOf } from "./image-scan.mjs";
+
+const LOCK = "package-lock.json";
+const DAYS_BEFORE_USE = 3;
+
+export function kindOf(from, to) {
+  const [old, next] = [from, to].map((version) => /^(\d+)\.(\d+)\.(\d+)$/.exec(version)?.slice(1).map(Number));
+  if (!old || !next) return "major";
+  const at = old.findIndex((part, index) => part !== next[index]);
+  if (at < 0) return "same";
+  if (next[at] < old[at]) return "older";
+  // Below 1.0.0, the second number says that something breaks.
+  return at === 0 || (at === 1 && old[0] === 0) ? "major" : at === 1 ? "minor" : "patch";
+}
+
+export function changesOf(before, after) {
+  const versions = (text) => new Map(Object.entries(JSON.parse(text).packages).filter(([place]) => place !== "").map(([place, { version }]) => [place, { name: place.split("node_modules/").at(-1), version }]));
+  const [old, next] = [versions(before), versions(after)];
+  return [...new Set([...old.keys(), ...next.keys()])]
+    .map((place) => ({ name: (next.get(place) ?? old.get(place)).name, from: old.get(place)?.version, to: next.get(place)?.version }))
+    .filter(({ from, to }) => from !== to);
+}
+
+/** Why a change to the lock file must not go to main by itself. */
+export function whyHeld({ from, to }, { isFix, isOldEnough }) {
+  if (to === undefined) return undefined;
+  if (from !== undefined && kindOf(from, to) === "older") return "goes back to an older version";
+  if (from !== undefined && kindOf(from, to) === "major") return "is a major update";
+  return isFix || isOldEnough ? undefined : `is younger than ${DAYS_BEFORE_USE} days`;
+}
+
+export const withDigest = (dockerfile, digest) => dockerfile.replace(/(node:[\w.-]+)@sha256:[0-9a-f]{64}/g, `$1@${digest}`);
+
+const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
+
+function scan() {
+  const dir = mkdtempSync(path.join(tmpdir(), "ospo-lock-"));
+  try {
+    writeFileSync(path.join(dir, LOCK), readFileSync(LOCK));
+    return findingsOf([JSON.parse(run("trivy", ["fs", "--quiet", "--scanners", "vuln", "--include-dev-deps", "--format", "json", dir]))]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const released = new Map();
+function releasedAt(name, version) {
+  if (!released.has(name)) released.set(name, JSON.parse(run("npm", ["view", name, "time", "--json"])));
+  return released.get(name)[version];
+}
+
+function npmUpdate(name, limit) {
+  run("npm", ["update", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", ...(limit ? [`--before=${limit}`] : []), ...(name ? [name] : [])]);
+}
+
+/** Updates one package, and puts the lock file back when a change must wait. */
+function attempt(name, limit, before, known) {
+  const first = readFileSync(LOCK, "utf8");
+  npmUpdate(name, before);
+  const changes = changesOf(first, readFileSync(LOCK, "utf8"));
+  if (changes.length === 0) return { changes, left: known, reasons: [] };
+  const left = scan();
+  const isIn = (list, { id, name: other }) => list.some((finding) => finding.id === id && finding.name === other);
+  const fixed = new Set(known.filter((finding) => !isIn(left, finding)).map((finding) => finding.name));
+  const reasons = changes.flatMap((change) => {
+    const reason = whyHeld(change, { isFix: fixed.has(change.name), isOldEnough: change.to !== undefined && releasedAt(change.name, change.to) <= limit });
+    return reason ? [`${change.name} ${change.from ?? "(new)"} to ${change.to} ${reason}`] : [];
+  });
+  for (const finding of left) if (!isIn(known, finding)) reasons.push(`it brings ${finding.id} in ${finding.name}`);
+  if (reasons.length > 0) writeFileSync(LOCK, first);
+  return { changes, left, reasons };
+}
+
+function updateLock(limit) {
+  const first = readFileSync(LOCK, "utf8");
+  let known = scan();
+  npmUpdate(undefined, limit);
+  const names = new Set([...known.map(({ name }) => name), ...changesOf(first, readFileSync(LOCK, "utf8")).filter(({ from, to }) => from && to).map(({ name }) => name)]);
+  writeFileSync(LOCK, first);
+  const held = [];
+  for (const name of names) {
+    let result = attempt(name, limit, limit, known);
+    if (result.reasons.length === 0) known = result.left;
+    // A young version is worth it only for a vulnerability that no older version fixes.
+    if (known.some((finding) => finding.name === name)) {
+      result = attempt(name, limit, undefined, known);
+      if (result.reasons.length === 0) known = result.left;
+    }
+    if (result.reasons.length > 0) held.push({ name, reasons: result.reasons });
+  }
+  return { updates: changesOf(first, readFileSync(LOCK, "utf8")), held, findings: known };
+}
+
+/** The new versions that package.json does not allow. */
+function outsideRange(limit) {
+  const { dependencies, devDependencies } = JSON.parse(readFileSync("package.json", "utf8"));
+  const locked = JSON.parse(readFileSync(LOCK, "utf8")).packages;
+  return Object.entries({ ...dependencies, ...devDependencies }).flatMap(([name, range]) => {
+    const from = locked[`node_modules/${name}`].version;
+    const to = run("npm", ["view", name, "version"]).trim();
+    return kindOf(from, to) === "major" && releasedAt(name, to) <= limit ? [{ name, range, from, to }] : [];
+  });
+}
+
+async function baseDigest(tag) {
+  const { token } = await (await fetch("https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/node:pull")).json();
+  const response = await fetch(`https://registry-1.docker.io/v2/library/node/manifests/${tag}`, { method: "HEAD", headers: { authorization: `Bearer ${token}`, accept: "application/vnd.oci.image.index.v1+json" } });
+  const digest = response.headers.get("docker-content-digest");
+  if (!response.ok || !digest) throw new Error(`Docker Hub answered ${response.status} for node:${tag}`);
+  return digest;
+}
+
+async function main(output) {
+  const limit = new Date(Date.now() - DAYS_BEFORE_USE * 24 * 60 * 60 * 1000).toISOString();
+  const plan = { ...updateLock(limit), outside: outsideRange(limit) };
+  const dockerfile = readFileSync("Dockerfile", "utf8");
+  const [, tag, from] = /node:([\w.-]+)@(sha256:[0-9a-f]{64})/.exec(dockerfile);
+  const digest = await baseDigest(tag);
+  if (digest !== from) {
+    writeFileSync("Dockerfile", withDigest(dockerfile, digest));
+    plan.updates.push({ name: `the image node:${tag}`, from, to: digest });
+  }
+  writeFileSync(output, `${JSON.stringify(plan, null, 1)}\n`);
+  console.log(`${plan.updates.length} updates, ${plan.held.length} held, ${plan.outside.length} outside the range, ${plan.findings.length} vulnerabilities left in ${LOCK}`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv.length !== 3) {
+    console.error("usage: node scripts/dependency-update.mjs PLAN.json");
+    process.exit(2);
+  }
+  void main(process.argv[2]);
+}

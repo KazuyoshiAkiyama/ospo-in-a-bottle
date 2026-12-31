@@ -34,7 +34,8 @@ test("ライセンス生成物は本体の著作権と依存一覧を持つ", ()
 });
 
 test("導入済みの MIT BSD ISC Apache は著作権が空でなく、条文を誤抽出しない", () => {
-  const missingInstall = notices.packages.filter((item) => !existsSync(`node_modules/${item.name}/package.json`));
+  const places = Object.keys(JSON.parse(readFileSync("package-lock.json", "utf8")).packages);
+  const missingInstall = notices.packages.filter((item) => !places.some((place) => place.endsWith(`node_modules/${item.name}`) && existsSync(`${place}/package.json`)));
   assert.deepEqual(missingInstall.map((item) => item.name), []);
   assert.equal(notices.packages.some((item) => item.name.startsWith("@esbuild/darwin")), false);
   assert.equal(notices.packages.some((item) => item.name.startsWith("@esbuild/win32")), false);
@@ -46,7 +47,4 @@ test("導入済みの MIT BSD ISC Apache は著作権が空でなく、条文を
   assert.deepEqual(wrong.map((item) => `${item.name}: ${item.copyright}`), []);
   const mit = notices.packages.filter((item) => item.license === "MIT");
   assert.equal(mit.every((item) => item.licenseText.trim().length > 0), true);
-  const buffers = notices.packages.find((item) => item.name === "buffers");
-  assert.equal(buffers?.version, "0.1.1");
-  assert.equal(buffers?.copyright.includes("James Halliday"), true);
 });

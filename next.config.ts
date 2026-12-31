@@ -27,8 +27,6 @@ const nextConfig: NextConfig = staticDemo
           "./content/**/*",
           "./db/migrations/**/*",
           "./samples/**/*",
-          "./node_modules/generator-function/**/*",
-          "./node_modules/async-function/**/*",
         ],
       },
       images: { unoptimized: true },

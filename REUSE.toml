@@ -14,6 +14,7 @@ path = [
   "tsconfig.test.json",
   "next-env.d.ts",
   "config/forms/*.json",
+  "security/*.json",
   "src/generated/**",
   "samples/*.csv",
   "config/templates/*.docx",
