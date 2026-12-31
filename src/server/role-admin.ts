@@ -101,7 +101,6 @@ async function changeRole(
     entityType: "role",
     entityId: id,
     actorUserId: actor.id,
-    viewerSub: actor.viewerSub,
     action,
     payload: { before: before?.label ?? null, after: after?.label ?? null, added, removed },
   });
@@ -189,7 +188,6 @@ export async function setUserGrants(actor: Actor, userId: string, grants: Grant[
       entityType: "user",
       entityId: userId,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: "capabilities",
       payload: { added, removed },
     });

@@ -16,7 +16,6 @@ import { formatDateTime, fiscalYearLabel } from "../shared/format";
 import { ACTION_LABEL, ROLE_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
 import type { Actor, FormSnapshot, Policy } from "./types";
 import { chosenManager } from "./managers";
-import { sanitizeDisplayName } from "./users";
 import { routeSummary } from "./workflow";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -161,10 +160,10 @@ export async function loadExportRecords(filters: ExportFilters, withHistory = fa
       typeLabel: TYPE_LABEL[row.type] ?? row.type,
       title: row.title,
       statusLabel: STATUS_LABEL[row.status] ?? row.status,
-      applicantName: sanitizeDisplayName(row.applicant_name),
+      applicantName: row.applicant_name,
       applicantDepartment: row.applicant_department,
       applicantRole: roleLabel(row.applicant_role),
-      managerName: manager ? sanitizeDisplayName(row.manager_name) : "",
+      managerName: manager ? row.manager_name : "",
       managerDepartment: manager ? row.manager_department : "",
       managerRole: manager ? roleLabel(row.manager_role) : "",
       updatedAt: formatDateTime(row.updated_at instanceof Date ? row.updated_at : String(row.updated_at ?? "")),
@@ -188,7 +187,7 @@ async function historyByApplication(ids: string[]): Promise<Map<string, string>>
   );
   for (const row of rows) {
     const when = formatDateTime(row.created_at instanceof Date ? row.created_at : String(row.created_at ?? ""));
-    const line = `${when} ${row.actor_name ? sanitizeDisplayName(row.actor_name) : "—"} ${ACTION_LABEL[row.action] ?? row.action}${row.comment ? ` ${row.comment}` : ""}`;
+    const line = `${when} ${row.actor_name || "—"} ${ACTION_LABEL[row.action] ?? row.action}${row.comment ? ` ${row.comment}` : ""}`;
     const current = grouped.get(row.application_id);
     grouped.set(row.application_id, current ? `${current}\n${line}` : line);
   }

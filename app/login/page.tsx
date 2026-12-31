@@ -23,21 +23,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const m = messages(locale);
   const mode = resolveAuthMode();
   const query = await searchParams;
-  if (mode === "cursor") {
-    return (
-      <div className="login-wrap">
-        <section className="login-card">
-          <div className="login-tools">
-            <LanguageSwitch />
-            <ThemeSwitch />
-          </div>
-          <h1>{loadSite().name[locale]}</h1>
-          <p>{m.loginMissing}</p>
-          <p><Link href="/licenses">{m.loginLicenses}</Link></p>
-        </section>
-      </div>
-    );
-  }
   if (mode === "oidc") {
     return (
       <div className="login-wrap">

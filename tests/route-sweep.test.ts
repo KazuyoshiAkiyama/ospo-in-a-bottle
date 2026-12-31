@@ -65,7 +65,6 @@ function startServer(port: number, databasePath: string, demoMode: boolean): { c
     OSPO_DEMO_MODE: demoMode ? "true" : "false",
     OSPO_SEED_DEMO: "true",
     OSPO_DB_PATH: databasePath,
-    CURSOR_APP_ID: "",
   };
   delete env.OSPO_DB;
   delete env.DATABASE_URL;

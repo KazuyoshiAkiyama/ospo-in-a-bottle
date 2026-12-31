@@ -9,7 +9,7 @@ import { currentFiscalYear } from "./fiscal";
 import { tokyoToday } from "./training";
 import { getSettings } from "./settings";
 import type { Actor, AppType } from "./types";
-import { actorOf, sanitizeDisplayName } from "./users";
+import { actorOf } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
 import { can, requireCapability } from "./authorize";
 import { safeNotify } from "../plugins";
@@ -80,7 +80,7 @@ function view(row: EventRow): EventView {
     status: row.status,
     statusLabel: STATUS_LABEL[row.status] ?? row.status,
     recommendedBy: row.recommended_by,
-    recommendedByName: row.recommended_by_name ? sanitizeDisplayName(row.recommended_by_name) : "",
+    recommendedByName: row.recommended_by_name || "",
     fiscalYear: Number(row.fiscal_year),
     createdAt: asIso(row.created_at),
   };
@@ -169,7 +169,6 @@ export async function recommendEvent(input: {
       entityType: "event",
       entityId: id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: published ? "publish" : "recommend",
       toStatus: published ? "published" : "candidate",
     });
@@ -200,7 +199,6 @@ async function changeEvent(
     entityType: "event",
     entityId: input.id,
     actorUserId: input.actor.id,
-    viewerSub: input.actor.viewerSub,
     action: input.action,
     fromStatus: input.from[0],
     toStatus: input.to,

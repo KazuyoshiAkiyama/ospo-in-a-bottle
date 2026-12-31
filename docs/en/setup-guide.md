@@ -113,14 +113,12 @@ The first sign-in links the provider account to the user. After that, the app id
 
 ## First administrator
 
-Create the first administrator in an empty database with one of these methods.
+For an empty database, set these values in `.env` before the first start. The app creates this administrator only when the database has no users.
 
-| Method | Values | Result |
-| --- | --- | --- |
-| Create at startup | `OSPO_BOOTSTRAP_ADMIN_EMAIL` and optionally `OSPO_BOOTSTRAP_ADMIN_NAME` | Creates an administrator with that email only when the database has no users |
-| Hosted sign-in | `OSPO_ADMIN_EMAILS` or `OSPO_ADMIN_SUBS` | Grants the admin role to matching users |
-
-`OSPO_ADMIN_EMAILS` and `OSPO_ADMIN_SUBS` are comma-separated. When both are empty, only users who already have the admin role stay administrators.
+| Variable | Content |
+| --- | --- |
+| `OSPO_BOOTSTRAP_ADMIN_EMAIL` | Email address of the first administrator |
+| `OSPO_BOOTSTRAP_ADMIN_NAME` | Display name. Optional |
 
 If you use OIDC, set `OSPO_BOOTSTRAP_ADMIN_EMAIL` to the email address that the administrator uses at the identity provider.
 
@@ -206,6 +204,12 @@ Set these values in `.env` only if you use the service.
 | `AZURE_STORAGE_ACCOUNT` | Storage account, when `archive` is `azure-blob` |
 | `AZURE_CLIENT_ID` | Client ID to use when the VM has several managed identities |
 | `SHAREPOINT_SITE_ID`, `SHAREPOINT_DRIVE_ID` | Target, when `archive` is `sharepoint` |
+
+If you use `azure-blob`, prepare Azure first. The app does not create the containers.
+
+1. Give the managed identity of the VM that runs the app the **Storage Blob Data Contributor** role on the storage account.
+2. Create one container for each fiscal year, with a name such as `archive-fy2026`.
+3. To prevent changes and deletion, set a time-based retention policy on each container.
 
 ## Start
 

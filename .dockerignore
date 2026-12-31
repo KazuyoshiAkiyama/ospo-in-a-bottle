@@ -12,7 +12,6 @@ tests
 .terraform
 *.tfstate
 *.tfstate.*
-deploy/azure-vm/terraform/.terraform
 docs
 docs-site
 .github

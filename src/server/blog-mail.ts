@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { loadSite } from "./site";
 import { randomBytes, randomUUID } from "node:crypto";
-import { assertWritable } from "./applications";
 import { appendAudit } from "./audit";
 import { requireCapability } from "./authorize";
 import { sql, withTransaction, type Queryable } from "./db";
@@ -67,7 +66,6 @@ export async function getBlogSubscription(actor: Actor): Promise<{ optedIn: bool
 
 export async function setBlogSubscription(actor: Actor, optedIn: boolean): Promise<{ optedIn: boolean }> {
   requireFeature("blog");
-  assertWritable(actor);
   requireCapability(actor, "blog.subscribe", "ブログのメール配信を設定する権限がありません");
   await withTransaction(async (tx) => {
     await tx.query(
@@ -79,7 +77,6 @@ export async function setBlogSubscription(actor: Actor, optedIn: boolean): Promi
       entityType: "blog_subscription",
       entityId: actor.id,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: optedIn ? "opt_in" : "opt_out",
     });
   });

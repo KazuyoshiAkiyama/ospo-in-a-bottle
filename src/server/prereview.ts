@@ -16,7 +16,7 @@ import { assertManagerAvailable, chosenManager, managerToStore } from "./manager
 import { getSettings } from "./settings";
 import { addMonths, assertCourseRecord, tokyoToday } from "./training";
 import type { Actor, Policy, StoredSettings, WorkflowAction } from "./types";
-import { actorOf, findUserById, isPortalOperator, sanitizeDisplayName } from "./users";
+import { actorOf, findUserById } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
 import { actorAllows, availableTransitions, findTransition, selfApproval, SELF_APPROVAL_WARNING } from "./workflow";
 
@@ -273,9 +273,9 @@ function qualificationView(row: QualificationRow, today: string): QualificationV
   return {
     id: row.id,
     developerId: row.developer_id,
-    developerName: sanitizeDisplayName(row.developer_name),
+    developerName: row.developer_name,
     managerId: row.manager_id,
-    managerName: chosenManager(row.developer_id, row.manager_id) ? sanitizeDisplayName(row.manager_name) : "",
+    managerName: chosenManager(row.developer_id, row.manager_id) ? row.manager_name : "",
     status: row.status,
     effectiveStatus: effective,
     statusLabel: QUALIFICATION_STATUS_LABEL[effective] ?? effective,
@@ -289,7 +289,7 @@ function qualificationView(row: QualificationRow, today: string): QualificationV
     renewedFrom: row.renewed_from,
     scopes: [],
     reviewNotes: row.review_notes ?? "",
-    approverName: row.approver_name ? sanitizeDisplayName(row.approver_name) : "",
+    approverName: row.approver_name || "",
     accounts: [],
     trainingState: "missing",
     trainingExpiresOn: null,
@@ -320,7 +320,7 @@ function noteView(row: NoteRow): NoteView {
   return {
     id: row.id,
     developerId: row.developer_id,
-    developerName: sanitizeDisplayName(row.developer_name),
+    developerName: row.developer_name,
     projectId: row.project_id,
     projectName: row.project_name,
     repoUrl: row.repo_url,
@@ -371,7 +371,6 @@ export async function registerProject(input: {
         entityType: "project",
         entityId: id,
         actorUserId: input.actor.id,
-        viewerSub: input.actor.viewerSub,
         action: "create",
         toStatus: "candidate",
         payload: { name, repoUrl },
@@ -424,7 +423,6 @@ export async function decideProjectTier(input: {
       entityType: "project",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "decide",
       toStatus: "approved",
       payload: { tier: input.tier, expiresOn },
@@ -453,7 +451,6 @@ export async function markProjectForRereview(input: { actor: Actor; projectId: s
       entityType: "project",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "rereview",
       fromStatus: "approved",
       toStatus: "rereview",
@@ -482,7 +479,6 @@ export async function excludeProject(input: { actor: Actor; projectId: string })
       entityType: "project",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "exclude",
       toStatus: "excluded",
     });
@@ -556,7 +552,7 @@ export async function listQualifications(actor: Actor): Promise<QualificationVie
     params,
   );
   const views = await withProfiles(rows.map((row) => qualificationView(row, today)));
-  return views.filter((item) => item.developerId === actor.id || !isPortalOperator(item.developerName));
+  return views;
 }
 
 export async function getQualificationRecord(actor: Actor, id: string): Promise<QualificationView> {
@@ -744,7 +740,6 @@ export async function renewQualification(input: {
       entityType: "qualification",
       entityId: id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "renew",
       toStatus: next,
       payload: { renewedFrom: current.id, trainingExpiresOn: training.expiresOn },
@@ -839,7 +834,6 @@ async function transitionQualificationInTx(
     entityType: "qualification",
     entityId: row.id,
     actorUserId: input.actor.id,
-    viewerSub: input.actor.viewerSub,
     action: input.action,
     fromStatus: row.status,
     toStatus: transition.to,
@@ -863,16 +857,16 @@ function noticesFor(
 ): NotifyEvent[] {
   const href = `/qualifications/${row.id}`;
   if (status === "manager_consent") {
-    return [{ userId: row.manager_id, title: "資格の同意のお願い", body: sanitizeDisplayName(row.developer_name), href }];
+    return [{ userId: row.manager_id, title: "資格の同意のお願い", body: row.developer_name, href }];
   }
   if (status === "ospo_review") {
-    return [{ capability: "qualification.review.ospo", title: "資格確認のお願い", body: sanitizeDisplayName(row.developer_name), href }];
+    return [{ capability: "qualification.review.ospo", title: "資格確認のお願い", body: row.developer_name, href }];
   }
   if (status === "qualified") {
-    return [{ userId: row.developer_id, title: "資格が付与されました", body: sanitizeDisplayName(row.developer_name), href }];
+    return [{ userId: row.developer_id, title: "資格が付与されました", body: row.developer_name, href }];
   }
   if (status === "returned" || action === "send_back") {
-    return [{ userId: row.developer_id, title: "資格が差し戻されました", body: sanitizeDisplayName(row.developer_name), href }];
+    return [{ userId: row.developer_id, title: "資格が差し戻されました", body: row.developer_name, href }];
   }
   return [];
 }
@@ -1027,7 +1021,6 @@ export async function submitContributionNote(input: {
       entityType: "contribution_note",
       entityId: noteId,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: status === "converted" ? "convert" : "submit",
       toStatus: status,
       payload: { projectId: project.id, reasons: decision.reasons, fallbackApplicationId: fallbackId },
@@ -1126,7 +1119,6 @@ export async function convertContributionNote(input: { actor: Actor; noteId: str
       entityType: "contribution_note",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "convert",
       fromStatus: row.status,
       toStatus: "converted",
@@ -1153,7 +1145,6 @@ async function changeNote(input: { actor: Actor; noteId: string; lockVersion: nu
       entityType: "contribution_note",
       entityId: input.noteId,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "record",
       fromStatus: "notified",
       toStatus: status,

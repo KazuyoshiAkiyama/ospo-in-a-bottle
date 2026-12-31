@@ -25,7 +25,7 @@ export type Guard =
   | "qualificationManagerSkipped";
 export type Relation = "applicant" | "assigned_manager";
 export type Requirement = { capability: Capability; relation?: Relation };
-export type AuthMode = "dev" | "oidc" | "cursor";
+export type AuthMode = "dev" | "oidc";
 
 export type Actor = {
   id: string;
@@ -38,8 +38,6 @@ export type Actor = {
   capabilities: ReadonlySet<Capability>;
   department: string;
   managerId: string | null;
-  viewerSub: string | null;
-  stage: "production" | "preview";
   authMode: AuthMode;
   realUserId: string;
   canSwitchDemo: boolean;

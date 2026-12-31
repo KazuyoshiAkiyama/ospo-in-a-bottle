@@ -149,7 +149,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | ワークフロー定義 | `config/workflows/` の6ファイル（`contribution`、`event_attendance`、`event_talk`、`publication`、`qualification`、`sponsorship`）。各遷移に `roles:` があります。`src/server/config.ts` の `parseWorkflow` が検証します。申請には作成時の定義が `applications.workflow_snapshot` として保存されます。資格申請は `src/server/prereview.ts` も `actorAllows` を使います。 |
 | 申請作成 | `src/server/applications.ts` の `canCreate` は現在、`developer` または `admin` のみです。プロジェクト登録（`src/server/prereview.ts`）にも同様の制限があります。 |
 | 承認以外の権限 | `src/server/accounts.ts`、`users.ts`、`training.ts`、`amounts.ts`、`events.ts`、`tickets.ts`、`archive.ts`、`export.ts`、`insight.ts`、`app/api/settings/` などがロール名を直接判定しています。通知先も `src/plugins/notifier/smtp.ts` がロールで検索します。 |
-| 管理 | ロール変更は `src/server/users.ts` の `setUserRoles` と `src/server/accounts.ts`。画面は `app/settings/page.tsx` と `components/account-board.tsx`（ほかに `components/role-assign.tsx`）。自分の管理者ロールは外せません。`OSPO_ADMIN_EMAILS`・`OSPO_ADMIN_SUBS` により管理者を付与します。 |
+| 管理 | ロール変更は `src/server/users.ts` の `setUserRoles` と `src/server/accounts.ts`。画面は `app/settings/page.tsx` と `components/account-board.tsx`（ほかに `components/role-assign.tsx`）。自分の管理者ロールは外せません。 |
 | ナビゲーション | `src/shared/navigation.ts` の `isApprover`、`isApplicant`、`isStaff`、`navigationFor`、`mobileTabs`。 |
 | 代理操作 | `src/server/session.ts` の `actAs`、`app/api/auth/act-as/route.ts`、`components/role-switch.tsx`。デモモードで、元の利用者が管理者の場合に限り、デモユーザーへ切り替えられます。OIDC では `actAs` を拒否します。元の利用者は `sessions.real_user_id`（`db/migrations/015_demo_impersonation.sql`）と `Actor.realUserId` に保持します。 |
 | 静的デモ | `src/demo/shell.tsx` でデモユーザーを切り替えます。`src/demo/store.tsx` の `inboxForActor` と `canDecide`、各 `src/demo/views-*` がロール名で判定しています。 |
@@ -274,7 +274,7 @@ create table user_capabilities (
 
 移行手順：
 
-1. 移行前に SQLite のバックアップを取得します（`scripts/backup.sh`）。
+1. 移行前に SQLite のバックアップを取得します（`before-*.sqlite` のコピー）。
 2. 025 を適用し、移行前後で各利用者のロール集合が一致することを確認します。
 3. `src/server/users.ts` の `actorFromRow` で、リクエストごとに有効な Capability を読み込み、`Actor.capabilities` に入れます。テスト用の `actorOf` やデモデータも対応させます。権限の取り消しが次のリクエストから反映されるように、セッションには権限を固定保存しません。
 4. 書き込み経路をすべて新テーブルへ変更します。対象は `src/server/users.ts`、`src/server/accounts.ts`、`src/server/demo-seed.ts`、`src/server/session.ts`、各種シードです。通知先の検索は `src/plugins/notifier/smtp.ts` を Capability による検索に変えます。
@@ -354,7 +354,7 @@ MCP で使える権限は、**利用者の現在の Capability ∩ トークン�
 - **ナビゲーション**：`src/shared/navigation.ts`、`components/shell.tsx`、`src/demo/shell.tsx` を Capability の集合を受け取る形にします。表示を隠すだけでなく、各サーバー処理でも判定します。
 - **代理操作**：`src/server/session.ts` で、元の利用者（`realUserId`）が `demo.impersonate` を持ち、デモモードであり、OIDC でないことを確認します。切り替え中は切り替え先の Capability のみを使い、元の管理者の権限を混ぜません。代理操作中の権限付与やトークン作成は禁止することを推奨します。監査ログには実行者と元の利用者を残します。
 - **静的デモ**：`src/demo/shell.tsx` の利用者切り替えは残し、`src/shared/capabilities.ts` の同じカタログと既定ロールを使います。`src/demo/store.tsx`、`src/demo/seed.ts`、各デモ画面を更新し、古い保存データでも正しく動くようにします。
-- **権限昇格の防止**：付与できるのは自分自身が持つ権限の範囲に限るか、付与専用の責任を明確にします。`users.roles.assign` と `roles.manage` の変更は監査ログに残します。最後の有効な権限管理者や、自分自身の管理権限を失わせる変更は拒否します。`OSPO_ADMIN_EMAILS` による初回管理者の付与は、`admin` ロールの割り当てとして維持します。
+- **権限昇格の防止**：付与できるのは自分自身が持つ権限の範囲に限るか、付与専用の責任を明確にします。`users.roles.assign` と `roles.manage` の変更は監査ログに残します。最後の有効な権限管理者や、自分自身の管理権限を失わせる変更は拒否します。`OSPO_BOOTSTRAP_ADMIN_EMAIL` による初回管理者の付与は、`admin` ロールの割り当てとして維持します。
 
 ### 3.9 テスト計画
 

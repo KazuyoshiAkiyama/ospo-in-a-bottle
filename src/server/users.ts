@@ -12,24 +12,6 @@ import { devLoginPassword, hashPassword, passwordCost } from "./passwords";
 import { assertAdministrationRemains, assignRoles, effectiveCapabilities, loadRoles, writeUserRoles } from "./roles";
 import type { Actor, AuthMode } from "./types";
 
-export const PORTAL_ADMIN_NAME = "Portal Admin";
-const OWNER_HANDLE = "マフマフ";
-
-export function sanitizeDisplayName(name: string): string {
-  return name.includes(OWNER_HANDLE) ? PORTAL_ADMIN_NAME : name;
-}
-
-export function isPortalOperator(name: string): boolean {
-  const display = sanitizeDisplayName(name);
-  return display === PORTAL_ADMIN_NAME || name.includes(OWNER_HANDLE);
-}
-
-async function presentUser(row: UserRow): Promise<UserRow> {
-  if (!row.name.includes(OWNER_HANDLE)) return row;
-  await sql("update users set name = $1 where id = $2 and position($3 in name) > 0", [PORTAL_ADMIN_NAME, row.id, OWNER_HANDLE]);
-  return { ...row, name: PORTAL_ADMIN_NAME };
-}
-
 export const DEMO_USERS = {
   tanaka: {
     id: "11111111-1111-4111-8111-111111111111",
@@ -127,8 +109,6 @@ export function actorOf(key: DemoUserKey, extra: Partial<Actor> = {}): Actor {
     capabilities: extra.capabilities ?? defaultCapabilities(loadRolesFile(), roles),
     department: extra.department ?? user.department,
     managerId: extra.managerId === undefined ? (user.manager ? DEMO_USERS[user.manager].id : null) : extra.managerId,
-    viewerSub: extra.viewerSub ?? null,
-    stage: extra.stage ?? "production",
     authMode: extra.authMode ?? "dev",
     realUserId: extra.realUserId ?? extra.id ?? user.id,
     canSwitchDemo: extra.canSwitchDemo ?? false,
@@ -138,8 +118,6 @@ export function actorOf(key: DemoUserKey, extra: Partial<Actor> = {}): Actor {
 export async function actorFromRow(
   row: UserRow,
   extra: {
-    viewerSub?: string | null;
-    stage?: Actor["stage"];
     authMode: AuthMode;
     realUserId?: string;
     canSwitchDemo?: boolean;
@@ -154,8 +132,6 @@ export async function actorFromRow(
     capabilities: await effectiveCapabilities({ query: sql }, row.id),
     department: row.department,
     managerId: row.manager_id,
-    viewerSub: extra.viewerSub ?? null,
-    stage: extra.stage ?? "production",
     authMode: extra.authMode,
     realUserId: extra.realUserId ?? row.id,
     canSwitchDemo: extra.canSwitchDemo === true,
@@ -173,22 +149,11 @@ export async function setUserRoles(actor: Actor, userId: string, roles: string[]
       entityType: "user",
       entityId: userId,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: "roles",
       payload: { roles: saved },
     });
     return saved;
   });
-}
-
-export async function ensureAdminRole(userId: string): Promise<UserRow> {
-  await withTransaction(async (tx) => {
-    const roles = await loadRoles(tx, userId);
-    if (!roles.includes("admin")) await writeUserRoles(tx, { userId, roles: [...roles, "admin"], assignedBy: null });
-  });
-  const row = await findUserById(userId);
-  if (!row) throw new AppError("ユーザーが見つかりません", 404, "not_found");
-  return row;
 }
 
 export async function insertApplicant(tx: Queryable, email: string, name: string): Promise<string> {
@@ -201,26 +166,14 @@ export async function insertApplicant(tx: Queryable, email: string, name: string
   return id;
 }
 
-export async function findOrCreateAccount(email: string, name: string): Promise<UserRow> {
-  const anyRows = await sql<UserRow>("select * from users where lower(email) = lower($1)", [email.trim()]);
-  if (anyRows[0] && !anyRows[0].active) throw new AppError("このアカウントは無効です", 403, "inactive");
-  const existingRows = await sql<UserRow>("select * from users where lower(email) = lower($1) and active = true", [email.trim()]);
-  const existing = existingRows[0];
-  if (existing) return presentUser(existing);
-  const id = await withTransaction((tx) => insertApplicant(tx, email.trim(), sanitizeDisplayName(name.trim() || email)));
-  const created = await findUserById(id);
-  if (!created) throw new AppError("ユーザーを作成できませんでした", 500, "user");
-  return created;
-}
-
 export async function findUserById(id: string): Promise<UserRow | null> {
   const rows = await sql<UserRow>("select * from users where id = $1 and active = true", [id]);
-  return rows[0] ? presentUser(rows[0]) : null;
+  return rows[0] ?? null;
 }
 
 export async function findUserRecord(id: string): Promise<UserRow | null> {
   const rows = await sql<UserRow>("select * from users where id = $1", [id]);
-  return rows[0] ? presentUser(rows[0]) : null;
+  return rows[0] ?? null;
 }
 
 const DEMO_NAME_UPDATES: { email: string; previous: string; name: string }[] = [
@@ -241,16 +194,11 @@ export async function renameDemoUsers(): Promise<void> {
   }
 }
 
-export async function sanitizeOwnerDisplayNames(): Promise<void> {
-  await sql("update users set name = $1 where position($2 in name) > 0", [PORTAL_ADMIN_NAME, OWNER_HANDLE]);
-}
-
 export async function findUserByEmail(email: string): Promise<UserRow | null> {
   const rows = await sql<UserRow>("select * from users where lower(email) = lower($1) and active = true", [email.trim()]);
-  return rows[0] ? presentUser(rows[0]) : null;
+  return rows[0] ?? null;
 }
 
 export async function listActiveUsers(): Promise<UserRow[]> {
-  const rows = await sql<UserRow>("select * from users where active = true order by name");
-  return Promise.all(rows.map(presentUser));
+  return sql<UserRow>("select * from users where active = true order by name");
 }

@@ -7,18 +7,15 @@ import { loadSettingsFile, resolveDemoMode } from "../src/server/config";
 import { demoSeedEnabledFor, seedDemoIfEmpty } from "../src/server/demo-seed";
 import { sql } from "../src/server/db";
 import { getSettings } from "../src/server/settings";
-import { actorForViewer, authModeFrom, cookieSecureFromEnv } from "../src/server/session";
+import { cookieSecureFromEnv } from "../src/server/session";
 import { renameDemoUsers } from "../src/server/users";
 import { resetDb } from "./helpers";
 
-test("https の公開 URL では Cookie が Secure になり、OIDC は開発ログインに戻らない", () => {
+test("https の公開 URL では Cookie が Secure になり、OIDC ではデモデータを入れない", () => {
   assert.equal(cookieSecureFromEnv({}), false);
   assert.equal(cookieSecureFromEnv({ COOKIE_SECURE: "true" }), true);
   assert.equal(cookieSecureFromEnv({ APP_BASE_URL: "https://ospo.example.com", COOKIE_SECURE: "false" }), true);
   assert.equal(cookieSecureFromEnv({ APP_BASE_URL: "http://127.0.0.1:3000" }), false);
-  assert.equal(authModeFrom({ provider: "oidc" }), "oidc");
-  assert.equal(authModeFrom({ provider: "dev" }), "dev");
-  assert.equal(authModeFrom({ cursorAppId: "app", provider: "oidc" }), "cursor");
   assert.equal(demoSeedEnabledFor(undefined, "dev"), false);
   assert.equal(demoSeedEnabledFor("false", "dev"), false);
   assert.equal(demoSeedEnabledFor("true", "dev"), true);
@@ -138,108 +135,6 @@ test("デモの投入は OSPO_SEED_DEMO=true のときだけ行い、既存の�
     else process.env.OSPO_SEED_DEMO = previous.seed;
     if (previous.email === undefined) delete process.env.OSPO_BOOTSTRAP_ADMIN_EMAIL;
     else process.env.OSPO_BOOTSTRAP_ADMIN_EMAIL = previous.email;
-    await resetDb();
-  }
-});
-
-test("公開サインインは許可された管理者だけを管理者にし、最初の閲覧者は申請者のまま", async () => {
-  const previousDemo = process.env.OSPO_DEMO_MODE;
-  const previousEmails = process.env.OSPO_ADMIN_EMAILS;
-  const previousSubs = process.env.OSPO_ADMIN_SUBS;
-  process.env.OSPO_DEMO_MODE = "false";
-  delete process.env.OSPO_ADMIN_EMAILS;
-  delete process.env.OSPO_ADMIN_SUBS;
-  try {
-    await resetDb();
-    const preview = await actorForViewer({
-      sub: "preview-viewer",
-      stage: "preview",
-      email: "preview@example.com",
-      name: "プレビュー",
-    });
-    assert.equal(preview.roles.includes("admin"), false);
-    assert.equal(preview.role, "developer");
-    const first = await actorForViewer({
-      sub: "owner",
-      stage: "production",
-      email: "owner@example.com",
-      name: "所有者",
-    });
-    assert.equal(first.roles.includes("admin"), false);
-    assert.equal(first.role, "developer");
-    const member = await actorForViewer({
-      sub: "member",
-      stage: "production",
-      email: "member@example.com",
-      name: "メンバー",
-    });
-    assert.equal(member.roles.includes("admin"), false);
-    assert.equal(member.role, "developer");
-    process.env.OSPO_ADMIN_EMAILS = "allowed@example.com";
-    const allowed = await actorForViewer({
-      sub: "allowed",
-      stage: "production",
-      email: "allowed@example.com",
-      name: "許可された管理者",
-    });
-    assert.equal(allowed.roles.includes("admin"), true);
-    process.env.OSPO_ADMIN_SUBS = "subject-admin";
-    const bySub = await actorForViewer({
-      sub: "subject-admin",
-      stage: "production",
-      email: "subject@example.com",
-      name: "サブジェクト管理者",
-    });
-    assert.equal(bySub.roles.includes("admin"), true);
-    const existing = await actorForViewer({
-      sub: "yamada-viewer",
-      stage: "production",
-      email: "yamada@example.com",
-      name: "Ichiro Yamada",
-    });
-    assert.equal(existing.roles.includes("admin"), true);
-    await sql("insert into app_owner (id, viewer_sub) values (1, 'recorded-owner')");
-    const recorded = await actorForViewer({
-      sub: "recorded-owner",
-      stage: "production",
-      email: "recorded@example.com",
-      name: "記録済みの所有者",
-    });
-    assert.equal(recorded.roles.includes("admin"), false);
-    assert.equal(recorded.role, "developer");
-    const http = readFileSync("src/server/http.ts", "utf8");
-    const page = readFileSync("src/server/page-actor.ts", "utf8");
-    assert.equal(http.includes('appVisibility === "private"'), false);
-    assert.equal(page.includes('appVisibility === "private"'), false);
-    assert.equal(http.includes('teamRole === "admin"'), false);
-    assert.equal(page.includes('teamRole === "admin"'), false);
-    const demo = await sql<{ n: number }>("select count(*)::int as n from users where email = 'tanaka@example.com'");
-    assert.equal(Number(demo[0]?.n), 1);
-  } finally {
-    if (previousDemo === undefined) delete process.env.OSPO_DEMO_MODE;
-    else process.env.OSPO_DEMO_MODE = previousDemo;
-    if (previousEmails === undefined) delete process.env.OSPO_ADMIN_EMAILS;
-    else process.env.OSPO_ADMIN_EMAILS = previousEmails;
-    if (previousSubs === undefined) delete process.env.OSPO_ADMIN_SUBS;
-    else process.env.OSPO_ADMIN_SUBS = previousSubs;
-    await resetDb();
-  }
-});
-
-test("メールのない公開サインインは 500 にせず、同じ閲覧者の口座を使う", async () => {
-  const previous = process.env.OSPO_DEMO_MODE;
-  process.env.OSPO_DEMO_MODE = "false";
-  try {
-    await resetDb();
-    const first = await actorForViewer({ sub: "user:no-email", stage: "production", email: "", name: "No Email" });
-    const second = await actorForViewer({ sub: "user:no-email", stage: "production", name: "No Email" });
-    assert.equal(first.id, second.id);
-    assert.equal(first.email.endsWith("@users.invalid"), true);
-    assert.equal(first.roles.includes("admin"), false);
-    assert.equal(first.role, "developer");
-  } finally {
-    if (previous === undefined) delete process.env.OSPO_DEMO_MODE;
-    else process.env.OSPO_DEMO_MODE = previous;
     await resetDb();
   }
 });

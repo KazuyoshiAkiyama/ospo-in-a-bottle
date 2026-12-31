@@ -17,7 +17,6 @@ import { assertManagerAvailable, chosenManager, listManagers, managerToStore, ty
 import { getSettings, policyFor } from "./settings";
 import type { Actor, AppStatus, AppType, FormSnapshot, Policy, StoredSettings, WorkflowAction } from "./types";
 import { assertTrainingAllowsSubmit, describeTraining } from "./training";
-import { sanitizeDisplayName } from "./users";
 import {
   actorAllows,
   availableTransitions,
@@ -33,12 +32,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export function canCreate(actor: Actor): boolean {
   return can(actor, "application.create");
-}
-
-export function assertWritable(actor: Actor): void {
-  if (actor.stage === "preview") {
-    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
-  }
 }
 
 type AppRow = {
@@ -135,7 +128,6 @@ export async function planApplicationDraft(input: {
   sourceTicketId?: string | null;
   eventId?: string | null;
 }): Promise<{ id: string; settings: StoredSettings; write: (tx: Queryable) => Promise<void> }> {
-  assertWritable(input.actor);
   if (
     input.type !== "contribution" &&
     input.type !== "publication" &&
@@ -207,7 +199,6 @@ export async function planApplicationDraft(input: {
         entityType: "application",
         entityId: id,
         actorUserId: input.actor.id,
-        viewerSub: input.actor.viewerSub,
         action: "create",
         toStatus: "draft",
         payload: { type: input.type, fiscalYear: input.fiscalYear, renewedFrom: input.renewedFrom ?? null, sourceTicketId: input.sourceTicketId ?? null },
@@ -264,7 +255,6 @@ export async function saveApplication(input: {
   lockVersion: number;
   managerId?: string | null;
 }): Promise<{ lockVersion: number }> {
-  assertWritable(input.actor);
   if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");
   const settings = await getSettings();
   const saved = await withTransaction(async (tx) => {
@@ -300,7 +290,6 @@ export async function saveApplication(input: {
       entityType: "application",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "save",
       fromStatus: row.status,
       toStatus: row.status,
@@ -318,7 +307,6 @@ export async function transitionApplication(input: {
   comment?: string;
   lockVersion: number;
 }): Promise<{ status: AppStatus; warning: string | null }> {
-  assertWritable(input.actor);
   const settings = await getSettings();
   const outcome = await withTransaction(async (tx) =>
     transitionInTx(tx, { ...input, settings }),
@@ -442,9 +430,9 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     lockVersion: Number(row.lock_version),
     currentVersion: Number(row.current_version),
     viewingVersion: viewing,
-    applicant: { id: row.applicant_id, name: sanitizeDisplayName(row.applicant_name) },
+    applicant: { id: row.applicant_id, name: row.applicant_name },
     manager: chosenManager(row.applicant_id, row.manager_id)
-      ? { id: row.manager_id, name: sanitizeDisplayName(row.manager_name) }
+      ? { id: row.manager_id, name: row.manager_name }
       : null,
     managers: canEdit && policy.managerRequired ? await listManagers({ query: sql }, row.applicant_id, "application.approve.manager") : [],
     policy,
@@ -472,7 +460,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
       action: item.action,
       label: ACTION_LABEL[item.action] ?? item.action,
       comment: item.comment,
-      actorName: item.actor_name ? sanitizeDisplayName(item.actor_name) : "—",
+      actorName: item.actor_name || "—",
       createdAt: asIso(item.created_at),
     })),
     createdAt: asIso(row.created_at),
@@ -494,7 +482,6 @@ export async function getApplication(actor: Actor, id: string, version?: number)
 }
 
 export async function renewApplication(input: { actor: Actor; applicationId: string }): Promise<{ id: string }> {
-  assertWritable(input.actor);
   const source = await getApplication(input.actor, input.applicationId);
   if (source.applicant.id !== input.actor.id) throw new AppError("再申請できるのは申請者本人です", 403, "forbidden");
   if (source.status !== "completed") throw new AppError("完了した申請だけ再申請できます", 409, "invalid_transition");
@@ -578,7 +565,6 @@ async function transitionInTx(
     entityType: "application",
     entityId: row.id,
     actorUserId: input.actor.id,
-    viewerSub: input.actor.viewerSub,
     action: input.action,
     fromStatus: row.status,
     toStatus: transition.to,
@@ -692,7 +678,7 @@ async function queryList(where: string, params: unknown[]): Promise<ApplicationL
     status: row.status,
     statusLabel: STATUS_LABEL[row.status] ?? row.status,
     fiscalYear: Number(row.fiscal_year),
-    applicantName: sanitizeDisplayName(row.applicant_name),
+    applicantName: row.applicant_name,
     updatedAt: asIso(row.updated_at),
   }));
 }

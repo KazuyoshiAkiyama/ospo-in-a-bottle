@@ -299,13 +299,6 @@ test("共有されていない人は、CFP の下書きを読めず、何もで�
   assert.deepEqual(await cfpWrites(stranger, draftId), [403, 403, 403, 403]);
 });
 
-test("プレビューでは CFP の下書きを読めるが、書けない", async () => {
-  const { draftId } = await sharedDraft();
-  const preview = actorOf("tanaka", { stage: "preview" });
-  assert.equal((await getCfpDraft(preview, draftId)).title, "Talk title");
-  assert.deepEqual(await cfpWrites(preview, draftId), [403, 403, 403, 403]);
-});
-
 test("主催者ビューの CFP の下書きは、CFP を確認する権限の人にだけ出る", async () => {
   const { eventId, draftId } = await sharedDraft();
   await createAttendanceDraft({ actor: actorOf("tanaka"), eventId });

@@ -37,7 +37,7 @@ The standard roles add these permissions.
 | `legal` | View all requests and decide at the legal stage |
 | `admin` | Every permission, including the manager stage of any request, settings, accounts, and archives |
 
-`config/roles.yaml` defines the defaults of the standard roles. Restart the app to apply a change to the file. The change does not apply to a role that someone changed on the settings screen. The app reports an error at startup if the file has an unknown permission or lacks a standard role. The permission IDs are in `src/shared/capabilities.ts`. After you change `config/roles.yaml`, run `npm run roles:generate` to update the defaults of the static demo.
+The image contains the defaults of the standard roles. If an update changes the defaults, they apply at the next start. They do not apply to a role that someone changed on the settings screen. You cannot change the basic permissions that everyone has.
 
 ### Create and edit roles
 
@@ -49,13 +49,13 @@ Open **Roles and permissions** on the settings screen. You need permission to ed
 
 The change applies to the users of the role from their next action.
 
-A standard role that you changed shows **Changed**. Press **Return to default** to go back to `config/roles.yaml`. You cannot delete a standard role. You can delete a role that you created when no user has it.
+A standard role that you changed shows **Changed**. Press **Return to default** to go back to the defaults of the image. You cannot delete a standard role. You can delete a role that you created when no user has it.
 
 You can put only permissions that you have into a role. An individual permission that you hold with an end date does not count. You cannot change a role that has a permission you do not have. The audit log records the permissions that each change adds and removes.
 
 ### Approval steps and notifications
 
-A role that you remove from `config/roles.yaml` loses its permissions at the next startup. If you put the role back in the file, its permissions return. If a change would leave no user who can manage permissions, the app reports an error at startup and does not apply the change.
+If an update removes a standard role, the role loses its permissions at the next start. If a change would leave no user who can manage permissions, the app does not start, and the log gives the reason.
 
 The files in `config/workflows/` name the permissions that each approval step needs.
 

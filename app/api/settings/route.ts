@@ -83,7 +83,6 @@ export async function PATCH(request: Request) {
         entityType: "settings",
         entityId: null,
         actorUserId: actor.id,
-        viewerSub: actor.viewerSub,
         action: "settings",
         payload: { before, after: saved },
       }),

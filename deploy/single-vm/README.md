@@ -55,8 +55,6 @@ For a local check, `docker compose up --build` is enough. When `LITESTREAM_BUCKE
 | `SMTP_USER` | SMTP user name |
 | `SMTP_PASS` | SMTP password. Never written to logs |
 | `SMTP_FROM` | Sender address |
-| `OSPO_ADMIN_EMAILS` | Emails that become administrators through hosted sign-in |
-| `OSPO_ADMIN_SUBS` | Subjects that become administrators through hosted sign-in |
 | `OSPO_BOOTSTRAP_ADMIN_EMAIL` | Email of the first administrator created in an empty database |
 
 Put keys only in `.env`. Do not write them in the compose files.

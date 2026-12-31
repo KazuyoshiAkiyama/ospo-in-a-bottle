@@ -11,8 +11,7 @@ export type AzureBlobDeps = {
   token?: () => Promise<string>;
 };
 
-// 不変期間はコンテナー側のポリシーが付ける。定義は deploy/azure-vm/terraform/retention.tf。
-// ここはマネージド ID で Blob を置くだけにする。
+// 不変期間はコンテナー側のポリシーが付ける。ポリシーは Azure の側で設定する。
 export function azureBlobTarget(deps: AzureBlobDeps = {}): ArchiveTarget {
   const account = (deps.account ?? process.env.AZURE_STORAGE_ACCOUNT ?? "").trim();
   const clientId = (deps.clientId ?? process.env.AZURE_CLIENT_ID ?? "").trim();

@@ -10,6 +10,7 @@ const USAGE = `usage: ospo <command>
 
   start             update the database and run the server
   migrate           update the database and stop
+  version           print the version
   restore           list the copies of the database
   restore <copy>    put a copy in place of the database; stop the app and litestream first
 `;
@@ -25,6 +26,9 @@ async function run([command, ...args]: string[]): Promise<number> {
       return 0;
     case "migrate":
       await migrate();
+      return 0;
+    case "version":
+      console.log(process.env.OSPO_VERSION || "dev");
       return 0;
     case "restore":
       return restore(args[0]);

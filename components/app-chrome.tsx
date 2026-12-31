@@ -28,7 +28,6 @@ export function AppChrome({
   groups,
   tabs,
   top,
-  banner,
   children,
 }: {
   name: string;
@@ -36,7 +35,6 @@ export function AppChrome({
   groups: NavGroup[];
   tabs: NavItem[];
   top: ReactNode;
-  banner?: ReactNode;
   children: ReactNode;
 }) {
   const path = usePathname();
@@ -134,7 +132,6 @@ export function AppChrome({
         </>
       ) : null}
       <main id="main" className="main">
-        {banner}
         {children}
       </main>
       <nav className="tabbar" aria-label={m.navMain}>

@@ -357,9 +357,6 @@ export function backoffSeconds(consecutive: number, config = loadProjectInsightC
 }
 
 export async function requestInsightRefresh(input: { actor: Actor; projectId: string }): Promise<CollectResult> {
-  if (input.actor.stage === "preview") {
-    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
-  }
   requireCapability(input.actor, "insight.manage", "指標を更新する権限がありません");
   if (!UUID_RE.test(input.projectId)) throw new AppError("プロジェクトが見つかりません", 404, "not_found");
   const job = await enqueueJob("project-insight", { projectId: input.projectId, manual: true });

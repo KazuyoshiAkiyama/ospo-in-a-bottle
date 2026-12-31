@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import { safeNotify } from "../plugins";
 import { mentionHandles } from "../shared/community-markdown";
 import { communityAccess } from "../shared/community-access";
-import { assertWritable } from "./applications";
 import { appendAudit } from "./audit";
 import { can, requireCapability } from "./authorize";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
@@ -12,7 +11,6 @@ import { AppError } from "./errors";
 import { requireFeature } from "./features";
 import { effectiveCapabilities } from "./roles";
 import type { Actor } from "./types";
-import { sanitizeDisplayName } from "./users";
 
 export const COMMUNITY_TAGS = ["question", "introduction", "event", "release", "help"] as const;
 export type CommunityTag = (typeof COMMUNITY_TAGS)[number];
@@ -113,7 +111,7 @@ export function handleOf(email: string): string {
 }
 
 function person(id: string, name: string, email: string): CommunityPerson {
-  return { id, name: sanitizeDisplayName(name), handle: handleOf(email) };
+  return { id, name, handle: handleOf(email) };
 }
 
 function requirePoster(actor: Actor): void {
@@ -240,7 +238,7 @@ function view(actor: Actor, row: PostRow, reactions: CommunityPostView["reaction
     canDelete: ((mine && access.post) || access.moderate) && !deleted,
     replyTo:
       row.reply_to_id && row.reply_to_name && row.reply_to_id !== row.thread_id
-        ? { id: row.reply_to_id, name: sanitizeDisplayName(row.reply_to_name) }
+        ? { id: row.reply_to_id, name: row.reply_to_name }
         : null,
     reactions: redact ? [] : reactions,
     reportCount: reports,
@@ -386,7 +384,7 @@ export async function getCommunityThread(actor: Actor, threadId: string, options
   if (root.deleted_at && replyRows.every((row) => row.deleted_at) && !moderator) throw notFound();
   const ids = [root.id, ...replyRows.map((row) => row.id)];
   const [reactions, reports, states] = await Promise.all([reactionsFor(actor, ids), reportCounts(actor, ids), threadStates(actor, [root.id])]);
-  if (options.markRead !== false && actor.stage !== "preview") await markCommunityThreadRead(actor, root.id);
+  if (options.markRead !== false) await markCommunityThreadRead(actor, root.id);
   const state = states.get(root.id);
   const base = view(actor, root, reactions.get(root.id) ?? [], reports.get(root.id) ?? 0);
   const replies = replyRows.map((row) => view(actor, row, reactions.get(row.id) ?? [], reports.get(row.id) ?? 0));
@@ -444,7 +442,7 @@ async function notifyThread(input: {
   const mutedIds = new Set(muted.map((row) => row.user_id));
   const href = `/community/${input.threadId}`;
   const since = new Date(Date.now() - 30 * 60_000).toISOString();
-  const body = sanitizeDisplayName(input.actor.name);
+  const body = input.actor.name;
   for (const [userId, kind] of seen) {
     if (mutedIds.has(userId)) continue;
     if (!(await effectiveCapabilities({ query: sql }, userId)).has("community.read")) continue;
@@ -463,7 +461,6 @@ async function notifyThread(input: {
 
 export async function createCommunityPost(actor: Actor, input: { body: unknown; tags?: unknown }): Promise<{ id: string; threadId: string }> {
   requireCommunity(actor);
-  assertWritable(actor);
   requirePoster(actor);
   const body = cleanBody(input.body, COMMUNITY_LIMITS.postMaxLength);
   const tags = cleanTags(input.tags);
@@ -492,7 +489,6 @@ export async function replyCommunityPost(
   input: { threadId: string; body: unknown; replyToId?: string | null },
 ): Promise<{ id: string; threadId: string }> {
   requireCommunity(actor);
-  assertWritable(actor);
   requirePoster(actor);
   const body = cleanBody(input.body, COMMUNITY_LIMITS.replyMaxLength);
   const target = await loadPost(input.threadId);
@@ -530,7 +526,6 @@ export async function replyCommunityPost(
 
 export async function editCommunityPost(actor: Actor, postId: string, input: { body: unknown; tags?: unknown }): Promise<{ threadId: string }> {
   requireCommunity(actor);
-  assertWritable(actor);
   requirePoster(actor);
   const row = await loadPost(postId);
   if (row.author_id !== actor.id) throw new AppError("編集できるのは自分の投稿だけです", 403, "forbidden");
@@ -546,7 +541,6 @@ export async function editCommunityPost(actor: Actor, postId: string, input: { b
       entityType: "community_post",
       entityId: row.id,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: "edit",
       payload: { threadId: row.thread_id },
     });
@@ -559,7 +553,6 @@ export async function editCommunityPost(actor: Actor, postId: string, input: { b
 
 export async function deleteCommunityPost(actor: Actor, postId: string): Promise<{ threadId: string; rootDeleted: boolean }> {
   requireCommunity(actor);
-  assertWritable(actor);
   const row = await loadPost(postId);
   const moderator = can(actor, "community.moderate");
   if (row.author_id === actor.id && !moderator) requirePoster(actor);
@@ -572,7 +565,6 @@ export async function deleteCommunityPost(actor: Actor, postId: string): Promise
       entityType: "community_post",
       entityId: row.id,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: row.author_id === actor.id ? "delete" : "moderator_delete",
       payload: { threadId: row.thread_id, authorId: row.author_id },
     });
@@ -582,7 +574,6 @@ export async function deleteCommunityPost(actor: Actor, postId: string): Promise
 
 export async function reactCommunityPost(actor: Actor, postId: string, kind: unknown): Promise<{ kind: CommunityReaction; on: boolean }> {
   requireCommunity(actor);
-  assertWritable(actor);
   requireCapability(actor, "community.react", "リアクションを付ける権限がありません");
   const reaction = String(kind ?? "") as CommunityReaction;
   if (!COMMUNITY_REACTIONS.includes(reaction)) throw new AppError("リアクションの種類が不正です", 400, "validation");
@@ -602,7 +593,6 @@ export async function reactCommunityPost(actor: Actor, postId: string, kind: unk
 
 export async function setCommunityThreadMuted(actor: Actor, threadId: string, muted: boolean): Promise<{ muted: boolean }> {
   requireCommunity(actor);
-  assertWritable(actor);
   const root = await loadPost(threadId);
   if (root.parent_id !== null || !visibleTo(actor, root)) throw notFound();
   await sql(
@@ -617,7 +607,6 @@ export type ModerationAction = "pin" | "unpin" | "hide" | "restore" | "lock" | "
 
 export async function moderateCommunityPost(actor: Actor, postId: string, action: unknown, reason?: unknown): Promise<{ threadId: string }> {
   requireCommunity(actor);
-  assertWritable(actor);
   requireCapability(actor, "community.moderate", "コミュニティの投稿を管理する権限がありません");
   const act = String(action ?? "") as ModerationAction;
   if (!["pin", "unpin", "hide", "restore", "lock", "unlock"].includes(act)) throw new AppError("操作が不正です", 400, "validation");
@@ -638,7 +627,6 @@ export async function moderateCommunityPost(actor: Actor, postId: string, action
       entityType: "community_post",
       entityId: row.id,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: `moderate_${act}`,
       comment: note,
       payload: { threadId: row.thread_id, authorId: row.author_id },
@@ -649,7 +637,6 @@ export async function moderateCommunityPost(actor: Actor, postId: string, action
 
 export async function reportCommunityPost(actor: Actor, postId: string, reason: unknown): Promise<{ ticketId: string }> {
   requireCommunity(actor);
-  assertWritable(actor);
   requireCapability(actor, "community.report", "コミュニティの投稿を報告する権限がありません");
   const row = await loadPostInVisibleThread(actor, postId);
   if (row.author_id === actor.id) throw new AppError("自分の投稿は報告できません", 400, "validation");
@@ -673,7 +660,7 @@ export async function reportCommunityPost(actor: Actor, postId: string, reason: 
       [
         ticketId,
         "コミュニティ投稿の報告",
-        `報告された投稿: ${link}\n投稿者: ${sanitizeDisplayName(row.author_name)}\n\n投稿の本文:\n${row.body}\n\n報告の理由:\n${text}`,
+        `報告された投稿: ${link}\n投稿者: ${row.author_name}\n\n投稿の本文:\n${row.body}\n\n報告の理由:\n${text}`,
         actor.id,
       ],
     );
@@ -689,7 +676,6 @@ export async function reportCommunityPost(actor: Actor, postId: string, reason: 
       entityType: "community_post",
       entityId: row.id,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: "report",
       comment: text,
       payload: { threadId: row.thread_id, ticketId },

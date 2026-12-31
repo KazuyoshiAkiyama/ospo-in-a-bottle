@@ -8,7 +8,7 @@ import { asIso, sql, withTransaction } from "./db";
 import { AppError } from "./errors";
 import { featureEnabled } from "./features";
 import type { Actor } from "./types";
-import { actorOf, sanitizeDisplayName } from "./users";
+import { actorOf } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
 import { can, requireCapability } from "./authorize";
 
@@ -94,10 +94,10 @@ function view(row: TicketRow): TicketView {
     body: row.body,
     category: row.category,
     requesterId: row.requester_id,
-    requesterName: sanitizeDisplayName(row.requester_name),
+    requesterName: row.requester_name,
     relatedRepoUrl: row.related_repo_url,
     assigneeId: row.assignee_id,
-    assigneeName: row.assignee_name ? sanitizeDisplayName(row.assignee_name) : "",
+    assigneeName: row.assignee_name || "",
     status: row.status,
     statusLabel: STATUS_LABEL[row.status] ?? row.status,
     answer: row.answer,
@@ -201,7 +201,6 @@ export async function createTicket(input: {
       entityType: "ticket",
       entityId: id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "create",
       toStatus: "new",
       payload: { title },
@@ -259,7 +258,6 @@ async function changeTicket(
       entityType: "ticket",
       entityId: ticketId,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: status,
       toStatus: status,
       comment: extra.answer ?? "",
@@ -310,7 +308,6 @@ export async function convertTicket(input: {
       entityType: "ticket",
       entityId: ticket.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "convert",
       fromStatus: ticket.status,
       toStatus: "converted",

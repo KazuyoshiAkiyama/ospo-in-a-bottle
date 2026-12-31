@@ -12,7 +12,6 @@ import {
   recordTraining,
   tokyoToday,
 } from "../src/server/training";
-import { DEMO_USERS, PORTAL_ADMIN_NAME } from "../src/server/users";
 import { actorOf, resetDb } from "./helpers";
 
 beforeEach(async () => {
@@ -22,8 +21,8 @@ beforeEach(async () => {
 test("研修一覧は検索、状態、部署、ページ送り、登録、CSV入出力に対応する", async () => {
   const operatorId = randomUUID();
   await sql(
-    `insert into users (id, email, name, role, department) values ($1, 'operator@example.com', $2, 'admin', '')`,
-    [operatorId, PORTAL_ADMIN_NAME],
+    `insert into users (id, email, name, role, department) values ($1, 'operator@example.com', 'Portal Admin', 'admin', '')`,
+    [operatorId],
   );
   await sql("insert into user_role_assignments (user_id, role_id) values ($1, 'admin')", [operatorId]);
 
@@ -47,7 +46,7 @@ test("研修一覧は検索、状態、部署、ページ送り、登録、CSV�
   assert.equal(first.pageSize, 25);
   assert.equal(first.rows.length, 25);
   assert.equal(first.summary.targeted >= 35, true);
-  assert.equal(first.rows.some((row) => row.name === PORTAL_ADMIN_NAME || row.name.includes("マフマフ")), false);
+  assert.equal((await listTrainingRoster(actorOf("sato"), { q: "operator@example.com" })).rows.length, 1);
   assert.equal(first.summary.completed + first.summary.incomplete + first.summary.expired, first.summary.targeted);
 
   const second = await listTrainingRoster(actorOf("sato"), { page: 2 });
@@ -88,7 +87,7 @@ test("研修一覧は検索、状態、部署、ページ送り、登録、CSV�
   const exported = await exportTrainingRoster(actorOf("sato"), { status: "missing" });
   assert.equal(exported.includes("person00@example.com"), false);
   assert.equal(exported.split("\n").length > 2, true);
-  assert.equal(exported.includes(PORTAL_ADMIN_NAME), false);
+  assert.equal(exported.includes("operator@example.com"), true);
 
   await assert.rejects(
     () => listTrainingRoster(actorOf("tanaka")),

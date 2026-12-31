@@ -40,10 +40,6 @@ export function databasePath(): string {
   }
 }
 
-export function usingPostgres(): boolean {
-  return false;
-}
-
 export async function sql<T = Row>(text: string, params: unknown[] = []): Promise<T[]> {
   if (!building()) await readyDatabase();
   return enqueue(() => queryNow<T>(text, params));

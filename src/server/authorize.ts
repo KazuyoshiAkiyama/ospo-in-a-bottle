@@ -9,10 +9,7 @@ export function can(actor: Pick<Actor, "capabilities">, capability: Capability):
 }
 
 /** For changes of accounts, roles, and permissions. */
-export function requireDirectChange(actor: Pick<Actor, "id" | "realUserId" | "stage">): void {
-  if (actor.stage === "preview") {
-    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
-  }
+export function requireDirectChange(actor: Pick<Actor, "id" | "realUserId">): void {
   if (actor.realUserId !== actor.id) {
     throw new AppError("利用者を切り替えている間は、アカウントと権限を変えられません", 403, "forbidden");
   }

@@ -135,7 +135,6 @@ export async function createOwnToken(
       entityType: "mcp_token",
       entityId: id,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: "mcp_token_create",
       payload: { name, scope, capabilities, expiresAt, hint },
     });
@@ -158,7 +157,6 @@ export async function revokeOwnToken(actor: Actor, id: string): Promise<McpToken
       entityType: "mcp_token",
       entityId: id,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: "mcp_token_revoke",
       payload: { name: row.name, hint: row.token_hint },
     });
@@ -189,7 +187,7 @@ export async function principalFromToken(token: string | null): Promise<{ ok: tr
   const user = await findUserById(row.user_id);
   if (!user) return { ok: false, reason: "disabled" };
   const mode = resolveAuthMode();
-  const actor = await actorFromRow(user, { authMode: mode === "cursor" ? "dev" : mode, realUserId: user.id });
+  const actor = await actorFromRow(user, { authMode: mode, realUserId: user.id });
   if (!can(actor, "mcp.token.create")) return { ok: false, reason: "disabled" };
   const granted = (await capabilitiesOf([row.id])).get(row.id) ?? [];
   const narrowed: Actor = { ...actor, capabilities: new Set(granted.filter((id) => can(actor, id))) };

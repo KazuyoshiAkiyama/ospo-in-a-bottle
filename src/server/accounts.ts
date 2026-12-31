@@ -9,7 +9,7 @@ import { AppError } from "./errors";
 import { hashPassword, passwordCost, verifyPassword } from "./passwords";
 import { assertAdministrationRemains, assertWithinActor, assignRoles, loadRoles } from "./roles";
 import type { Actor } from "./types";
-import { findUserRecord, sanitizeDisplayName } from "./users";
+import { findUserRecord } from "./users";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -47,7 +47,7 @@ function asActive(value: boolean | number): boolean {
 }
 
 function cleanName(name: string): string {
-  const display = sanitizeDisplayName(name.trim());
+  const display = name.trim();
   if (!display || display.length > 120) throw new AppError("名前を入力してください", 400, "validation");
   return display;
 }
@@ -85,12 +85,12 @@ async function present(row: UserRecord): Promise<ManagedUser> {
   let managerName = "";
   if (row.manager_id) {
     const manager = await findUserRecord(row.manager_id);
-    managerName = manager ? sanitizeDisplayName(manager.name) : "";
+    managerName = manager ? manager.name : "";
   }
   return {
     id: row.id,
     email: row.email,
-    name: sanitizeDisplayName(row.name),
+    name: row.name,
     department: row.department,
     managerId: row.manager_id,
     managerName,
@@ -129,7 +129,6 @@ export async function createManagedUser(
       entityType: "user",
       entityId: id,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: "create",
       payload: { email, roles, department: (input.department ?? "").trim() },
     });
@@ -184,7 +183,6 @@ export async function updateManagedUser(
       entityType: "user",
       entityId: userId,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: password ? "password_reset" : active ? "update" : "deactivate",
       payload: { roles, active, department, passwordReset: Boolean(password), signInUnlinked: input.unlinkSignIn === true },
     });
@@ -219,7 +217,6 @@ export async function changeOwnPassword(
       entityType: "user",
       entityId: actor.id,
       actorUserId: actor.id,
-      viewerSub: actor.viewerSub,
       action: "password_change",
       payload: { changed: true },
     });

@@ -303,27 +303,6 @@ test("配信を受け取る権限が無い人は、設定できない", async ()
   assert.equal((await getBlogSubscription(actorOf("suzuki"))).optedIn, false);
 });
 
-test("プレビューでは読めるが、書けない", async () => {
-  const { id, version } = await draft();
-  const live = await createArticleDraft({ actor: actorOf("tanaka"), article: { kind: "blog", title: "Live", bodyMd: "x" } });
-  await publishNow({ actor: actorOf("sato"), id: live.id });
-  const writer = actorOf("tanaka", { stage: "preview" });
-  const publisher = actorOf("sato", { stage: "preview" });
-  assert.equal((await getArticle(writer, id)).id, id);
-  const writes: (() => Promise<unknown>)[] = [
-    () => draft("library", writer),
-    () => updateArticle({ actor: writer, id, version, article: { title: "x" } }),
-    () => requestNow({ actor: writer, id }),
-    () => deleteArticleDraft({ actor: writer, id }),
-    () => returnArticle({ actor: publisher, id }),
-    () => publishNow({ actor: publisher, id }),
-    () => unpublishArticle({ actor: publisher, id: live.id }),
-    () => queueBlogMailing({ actor: publisher, id: live.id }),
-    () => setBlogSubscription(writer, true),
-  ];
-  for (const write of writes) await assert.rejects(write(), { code: "preview_readonly" });
-});
-
 test("切った機能の操作は 404 になり、もう一方は使える", async () => {
   for (const [off, on] of [["blog", "library"], ["library", "blog"]] as const) {
     delete process.env.OSPO_FEATURES;

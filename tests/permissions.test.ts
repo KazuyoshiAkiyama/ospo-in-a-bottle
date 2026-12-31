@@ -9,7 +9,7 @@ import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
 import { loginWithPassword } from "../src/server/session";
 import { hashPassword } from "../src/server/passwords";
-import { actorOf, contribution, fiscalYearNow, publication, resetDb } from "./helpers";
+import { actorOf, fiscalYearNow, publication, resetDb } from "./helpers";
 
 beforeEach(async () => {
   await resetDb();
@@ -142,29 +142,6 @@ test("金額一覧は OSPO と管理者だけが読める", async () => {
   assert.equal(admin.items.some((item) => item.title === "権限確認の協賛"), true);
   assert.equal((await listImports(actorOf("sato"))).length >= 0, true);
   assert.equal((await listImports(actorOf("yamada"))).length >= 0, true);
-});
-
-test("プレビューでは変更できない", async () => {
-  const year = await fiscalYearNow();
-  const { id } = await createApplication({
-    actor: actorOf("tanaka"),
-    type: "contribution",
-    fiscalYear: year,
-    data: contribution(),
-    submit: true,
-  });
-  const detail = await getApplication(actorOf("suzuki"), id);
-  await assert.rejects(
-    () =>
-      transitionApplication({
-        actor: { ...actorOf("suzuki"), stage: "preview" },
-        applicationId: id,
-        action: "approve",
-        lockVersion: detail.lockVersion,
-      }),
-    (error: unknown) => error instanceof AppError && error.code === "preview_readonly",
-  );
-  assert.equal((await getApplication(actorOf("suzuki"), id)).status, "manager_review");
 });
 
 test("デモ利用者はパスワードで入れる", async () => {

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
-import { assertWritable } from "./applications";
 import { appendAudit } from "./audit";
 import { can, requireCapability } from "./authorize";
 import { queueMailing } from "./blog-mail";
@@ -10,7 +9,6 @@ import { AppError } from "./errors";
 import { loadFeatureFlags, requireFeature } from "./features";
 import { renderMarkdown } from "./markdown";
 import type { Actor } from "./types";
-import { sanitizeDisplayName } from "./users";
 import { safeNotify } from "../plugins";
 import { CONTENT_KINDS, articlePermissions, canSeeArticle, changedSinceRequest, seesAllDrafts, type ContentPermissions } from "../shared/content-model";
 
@@ -121,7 +119,7 @@ function summaryOf(row: ArticleRow): ArticleSummary {
     summary: row.summary,
     tags: parseTags(row.tags),
     authorId: row.author_id,
-    authorName: row.author_name ? sanitizeDisplayName(row.author_name) : "",
+    authorName: row.author_name || "",
     status: row.status,
     reviewState: row.review_state,
     reviewNote: row.review_note,
@@ -310,7 +308,6 @@ export async function listPublicationRequests(actor: Actor): Promise<ArticleSumm
 }
 
 export async function createArticleDraft(input: { actor: Actor; article: ArticleInput & { example?: boolean } }): Promise<ArticleDetail> {
-  assertWritable(input.actor);
   const kind = cleanKind(input.article.kind);
   requireFeature(kind);
   requireCapability(input.actor, `${kind}.write`, "記事を書く権限がありません");
@@ -334,7 +331,6 @@ export async function createArticleDraft(input: { actor: Actor; article: Article
       entityType: "article",
       entityId: id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "create_draft",
       toStatus: "draft",
       payload: { kind, slug },
@@ -349,7 +345,6 @@ export async function updateArticle(input: {
   version: number;
   article: ArticleInput;
 }): Promise<ArticleDetail> {
-  assertWritable(input.actor);
   await withTransaction(async (tx) => {
     const row = await rowById(input.id, tx);
     if (!permissionsOf(input.actor, row).canEdit) throw new AppError("この記事を編集する権限がありません", 403, "forbidden");
@@ -378,7 +373,6 @@ export async function updateArticle(input: {
       entityType: "article",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "update",
       fromStatus: row.status,
       toStatus: row.status,
@@ -395,7 +389,6 @@ function requireSeenVersion(row: ArticleRow, seenVersion: number): void {
 }
 
 export async function requestPublication(input: { actor: Actor; id: string; seenVersion: number }): Promise<ArticleDetail> {
-  assertWritable(input.actor);
   let title = "";
   let kind: ArticleKind = "blog";
   let slug = "";
@@ -415,7 +408,6 @@ export async function requestPublication(input: { actor: Actor; id: string; seen
       entityType: "article",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "request_publication",
       fromStatus: "draft",
       toStatus: "draft",
@@ -431,7 +423,6 @@ export async function requestPublication(input: { actor: Actor; id: string; seen
 }
 
 export async function returnArticle(input: { actor: Actor; id: string; note?: string }): Promise<ArticleDetail> {
-  assertWritable(input.actor);
   let row: ArticleRow | null = null;
   await withTransaction(async (tx) => {
     row = await rowById(input.id, tx);
@@ -443,7 +434,6 @@ export async function returnArticle(input: { actor: Actor; id: string; note?: st
       entityType: "article",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "return",
       comment: note,
     });
@@ -467,7 +457,6 @@ export async function publishArticle(input: {
   confirmChanged?: boolean;
   sendEmail?: boolean;
 }): Promise<{ article: ArticleDetail; mailing: { id: string; status: string } | null }> {
-  assertWritable(input.actor);
   let mailingId: string | null = null;
   await withTransaction(async (tx) => {
     const row = await rowById(input.id, tx);
@@ -489,7 +478,6 @@ export async function publishArticle(input: {
       entityType: "article",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "publish",
       fromStatus: "draft",
       toStatus: "published",
@@ -507,7 +495,6 @@ function requireMailer(actor: Actor): void {
 }
 
 export async function queueBlogMailing(input: { actor: Actor; id: string }): Promise<{ id: string; status: string }> {
-  assertWritable(input.actor);
   requireMailer(input.actor);
   const row = await rowById(input.id);
   if (row.kind !== "blog" || row.status !== "published") throw new AppError("この状態では操作できません", 409, "invalid_transition");
@@ -518,7 +505,6 @@ export async function queueBlogMailing(input: { actor: Actor; id: string }): Pro
       entityType: "article",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "email",
     });
     return mailingId;
@@ -527,7 +513,6 @@ export async function queueBlogMailing(input: { actor: Actor; id: string }): Pro
 }
 
 export async function unpublishArticle(input: { actor: Actor; id: string }): Promise<ArticleDetail> {
-  assertWritable(input.actor);
   await withTransaction(async (tx) => {
     const row = await rowById(input.id, tx);
     requirePublisher(input.actor, row.kind);
@@ -537,7 +522,6 @@ export async function unpublishArticle(input: { actor: Actor; id: string }): Pro
       entityType: "article",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "unpublish",
       fromStatus: "published",
       toStatus: "draft",
@@ -547,7 +531,6 @@ export async function unpublishArticle(input: { actor: Actor; id: string }): Pro
 }
 
 export async function deleteArticleDraft(input: { actor: Actor; id: string }): Promise<void> {
-  assertWritable(input.actor);
   await withTransaction(async (tx) => {
     const row = await rowById(input.id, tx);
     if (row.status !== "draft") throw new AppError("公開中の記事は削除できません", 409, "invalid_transition");
@@ -561,7 +544,6 @@ export async function deleteArticleDraft(input: { actor: Actor; id: string }): P
       entityType: "article",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "delete_draft",
       fromStatus: "draft",
       payload: { slug: row.slug, kind: row.kind },

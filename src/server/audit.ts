@@ -7,7 +7,6 @@ export type AuditInput = {
   entityType: string;
   entityId: string | null;
   actorUserId: string | null;
-  viewerSub?: string | null;
   action: string;
   fromStatus?: string | null;
   toStatus?: string | null;
@@ -45,7 +44,7 @@ export async function appendAudit(tx: Queryable, input: AuditInput): Promise<voi
     entityType: input.entityType,
     entityId: input.entityId,
     actorUserId: input.actorUserId,
-    viewerSub: input.viewerSub ?? null,
+    viewerSub: null,
     action: input.action,
     fromStatus: input.fromStatus ?? null,
     toStatus: input.toStatus ?? null,

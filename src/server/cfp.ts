@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
-import { assertWritable, getApplication, saveApplication } from "./applications";
+import { getApplication, saveApplication } from "./applications";
 import { appendAudit } from "./audit";
 import { can, requireCapability } from "./authorize";
 import { sql, withTransaction } from "./db";
@@ -11,7 +11,6 @@ import { featureEnabled, requireFeature } from "./features";
 import { enqueueJob } from "./jobs";
 import { tokyoToday } from "./training";
 import type { Actor } from "./types";
-import { sanitizeDisplayName } from "./users";
 import { safeNotify } from "../plugins";
 import { CFP_CHECKS, CFP_RESULTS, daysBetween, type CfpLimits, type CfpResult } from "../shared/event-catalog";
 
@@ -81,7 +80,6 @@ type DraftRow = {
 };
 
 function requireWriter(actor: Actor): void {
-  assertWritable(actor);
   requireCapability(actor, "cfp.write.own", "CFPの下書きを書く権限がありません");
 }
 
@@ -155,7 +153,7 @@ async function view(actor: Actor, row: DraftRow, access: "owner" | "shared" | "s
     cfpDaysLeft: deadline ? daysBetween(tokyoToday(), deadline) : null,
     limits: event.cfpLimits,
     ownerId: row.user_id,
-    ownerName: sanitizeDisplayName(row.owner_name),
+    ownerName: row.owner_name,
     title: row.title,
     abstract: row.abstract,
     audience: row.audience,
@@ -167,11 +165,11 @@ async function view(actor: Actor, row: DraftRow, access: "owner" | "shared" | "s
     checklist: parseChecklist(row.checklist),
     result: (CFP_RESULTS as string[]).includes(row.result) ? (row.result as CfpResult) : "preparing",
     applicationId: row.application_id,
-    shares: shares.map((share) => ({ userId: share.user_id, name: sanitizeDisplayName(share.name) })),
+    shares: shares.map((share) => ({ userId: share.user_id, name: share.name })),
     comments: comments.map((comment) => ({
       id: comment.id,
       authorId: comment.author_id,
-      authorName: sanitizeDisplayName(comment.name),
+      authorName: comment.name,
       body: comment.body,
       createdAt: String(comment.created_at ?? ""),
     })),
@@ -291,7 +289,7 @@ export async function shareCfpDraft(input: { actor: Actor; draftId: string; user
     await safeNotify({
       userId: input.userId,
       title: "CFP下書きの共有",
-      body: `${sanitizeDisplayName(input.actor.name)} さんが ${event[0]?.title ?? ""} のCFP下書きを共有しました。`,
+      body: `${input.actor.name} さんが ${event[0]?.title ?? ""} のCFP下書きを共有しました。`,
       href: `/cfp/${row.id}`,
     });
   }
@@ -300,7 +298,6 @@ export async function shareCfpDraft(input: { actor: Actor; draftId: string; user
 
 export async function commentOnCfpDraft(input: { actor: Actor; draftId: string; body: string }): Promise<CfpDraftView> {
   requireFeature("cfp");
-  assertWritable(input.actor);
   const row = await loadRow(input.draftId);
   const access = await accessOf(input.actor, row);
   if (!access) throw new AppError("このCFPの下書きを見る権限がありません", 403, "forbidden");
@@ -311,7 +308,7 @@ export async function commentOnCfpDraft(input: { actor: Actor; draftId: string; 
     await safeNotify({
       userId: row.user_id,
       title: "CFP下書きへのコメント",
-      body: `${sanitizeDisplayName(input.actor.name)} さんがCFP下書きにコメントしました。`,
+      body: `${input.actor.name} さんがCFP下書きにコメントしました。`,
       href: `/cfp/${row.id}`,
     });
   }
@@ -355,7 +352,6 @@ export async function createTalkApplicationFromCfp(input: { actor: Actor; draftI
       entityType: "cfp_draft",
       entityId: row.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "to_talk_application",
       payload: { applicationId: result.id },
     });
@@ -389,7 +385,7 @@ export async function listMyCfpDrafts(actor: Actor): Promise<CfpDraftSummary[]> 
     cfpDeadline: row.cfp_deadline ? String(row.cfp_deadline).slice(0, 10) : "",
     title: row.title,
     result: (CFP_RESULTS as string[]).includes(row.result) ? (row.result as CfpResult) : "preparing",
-    ownerName: sanitizeDisplayName(row.owner_name),
+    ownerName: row.owner_name,
     relation: row.user_id === actor.id ? "mine" : "shared",
     updatedAt: String(row.updated_at ?? ""),
   }));
@@ -398,7 +394,7 @@ export async function listMyCfpDrafts(actor: Actor): Promise<CfpDraftSummary[]> 
 export async function listShareCandidates(actor: Actor): Promise<{ id: string; name: string }[]> {
   requireCapability(actor, "cfp.write.own", "CFPの下書きを書く権限がありません");
   const rows = await sql<{ id: string; name: string }>("select id, name from users where active = 1 and id <> $1 order by name limit 500", [actor.id]);
-  return rows.map((row) => ({ id: row.id, name: sanitizeDisplayName(row.name) }));
+  return rows.map((row) => ({ id: row.id, name: row.name }));
 }
 
 const REMIND_DAYS = [7, 3, 1, 0];

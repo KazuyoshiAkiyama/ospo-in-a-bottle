@@ -113,14 +113,12 @@ accent:
 
 ## 初期管理者
 
-空のデータベースで最初の管理者を作る方法は、次のいずれかです。
+空のデータベースでは、起動の前に `.env` で次の値を設定します。利用者がいないときだけ、そのメールアドレスの管理者を作ります。
 
-| 方法 | 使う値 | 結果 |
-| --- | --- | --- |
-| 起動時の作成 | `OSPO_BOOTSTRAP_ADMIN_EMAIL` と任意の `OSPO_BOOTSTRAP_ADMIN_NAME` | 利用者がいないときだけ、そのメールの管理者を作ります |
-| 公開先のサインイン | `OSPO_ADMIN_EMAILS` または `OSPO_ADMIN_SUBS` | 一致した人に管理者ロールを付けます |
-
-`OSPO_ADMIN_EMAILS` と `OSPO_ADMIN_SUBS` はカンマ区切りです。どちらも空なら、既に管理者ロールを持つ人だけが管理者のままです。
+| 変数 | 内容 |
+| --- | --- |
+| `OSPO_BOOTSTRAP_ADMIN_EMAIL` | 最初の管理者のメールアドレス |
+| `OSPO_BOOTSTRAP_ADMIN_NAME` | 表示名。省略できます |
 
 OIDC を使う場合は、`OSPO_BOOTSTRAP_ADMIN_EMAIL` に、IdP で使うメールアドレスを設定します。
 
@@ -206,6 +204,12 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 | `AZURE_STORAGE_ACCOUNT` | `archive` が `azure-blob` のときのストレージアカウント |
 | `AZURE_CLIENT_ID` | Azure のマネージド ID が複数あるときに使う ID |
 | `SHAREPOINT_SITE_ID`、`SHAREPOINT_DRIVE_ID` | `archive` が `sharepoint` のときの保管先 |
+
+`azure-blob` を使う場合は、Azure で次の準備をします。アプリはコンテナーを作りません。
+
+1. アプリを動かす VM のマネージド ID に、ストレージアカウントの「ストレージ BLOB データ共同作成者」ロールを割り当てます。
+2. 年度ごとに、`archive-fy2026` のような名前のコンテナーを作ります。
+3. 保管物の変更と削除を防ぐ場合は、コンテナーに時間ベースの保持ポリシーを設定します。
 
 ## 起動
 

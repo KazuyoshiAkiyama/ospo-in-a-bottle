@@ -22,7 +22,6 @@ beforeEach(async () => {
 });
 
 const status = (expected: number) => (error: unknown) => error instanceof AppError && error.status === expected;
-const preview = (error: unknown) => error instanceof AppError && error.code === "preview_readonly";
 const LABEL = { ja: "監査", en: "Auditor" };
 const ADMINISTRATION: Capability[] = ["users.manage", "users.roles.assign", "roles.manage"];
 
@@ -224,7 +223,7 @@ test("ロールの編集と付与には、それぞれの権限が要る", async
   assert.equal(opensSettings((await stored("tanaka")).capabilities), false);
 });
 
-test("切り替え中とプレビューでは、アカウント・ロール・個別の権限を変えられない", async () => {
+test("切り替え中は、アカウント・ロール・個別の権限を変えられない", async () => {
   const id = await role();
   const target = actorOf("tanaka").id;
   const attempts = (actor: Actor) => [
@@ -240,9 +239,6 @@ test("切り替え中とプレビューでは、アカウント・ロール・�
   ];
   for (const attempt of attempts(actorOf("yamada", { realUserId: actorOf("sato").id }))) {
     await assert.rejects(attempt, status(403), String(attempt));
-  }
-  for (const attempt of attempts(actorOf("yamada", { stage: "preview" }))) {
-    await assert.rejects(attempt, preview, String(attempt));
   }
 });
 

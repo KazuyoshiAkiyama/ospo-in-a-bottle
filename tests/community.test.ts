@@ -140,13 +140,6 @@ test("コミュニティを読めない人には、自分が送った報告も�
   assert.equal((await getTicket(actorOf("sato"), ticketId)).id, ticketId);
 });
 
-test("プレビューでは読めるが、投稿できない", async () => {
-  const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
-  const preview = actorOf("tanaka", { stage: "preview" });
-  assert.equal((await getCommunityThread(preview, id)).root.id, id);
-  await assert.rejects(createCommunityPost(preview, { body: "x" }), { code: "preview_readonly" });
-});
-
 test("機能を切ると、すべての操作が 404 になる", async () => {
   const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
   process.env.OSPO_FEATURES = "community=off";

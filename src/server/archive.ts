@@ -16,7 +16,6 @@ import type { JobView } from "./jobs";
 import { enqueueJob, getJob, doneOrTriedWithinAnHour, runDueJobs } from "./jobs";
 import { getSettings } from "./settings";
 import type { Actor } from "./types";
-import { sanitizeDisplayName } from "./users";
 import { requireCapability } from "./authorize";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -133,7 +132,7 @@ export async function buildAuditDigest(date: string): Promise<Buffer> {
       action: event.action,
       entityType: event.entity_type,
       entityId: event.entity_id,
-      actorName: event.actor_name ? sanitizeDisplayName(event.actor_name) : "",
+      actorName: event.actor_name || "",
       actorDepartment: event.actor_department ?? "",
       actorRole: event.actor_role ?? "",
       fromStatus: event.from_status,
@@ -213,9 +212,6 @@ export async function performJob(job: JobView): Promise<void> {
 }
 
 export async function requestYearlyArchive(input: { actor: Actor; fiscalYear: number }): Promise<ArchiveListItem> {
-  if (input.actor.stage === "preview") {
-    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
-  }
   requireCapability(input.actor, "archive.manage", "年度の写しを作成する権限がありません");
   assertYear(input.fiscalYear);
   const job = await enqueueJob("yearly-archive", { fiscalYear: input.fiscalYear, requestedBy: input.actor.id });
@@ -304,9 +300,6 @@ async function localArchiveBytes(id: string, key: string): Promise<Buffer> {
 }
 
 export async function openArchiveDownload(actor: Actor, id: string): Promise<{ filename: string; bytes: Buffer; contentType: string }> {
-  if (actor.stage === "preview") {
-    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
-  }
   requireCapability(actor, "archive.manage", "年度の写しを開く権限がありません");
   if (!UUID_RE.test(id)) throw new AppError("写しが見つかりません", 404, "not_found");
   const rows = await sql<{ target: string; object_key: string }>("select target, object_key from archive_objects where id = $1", [id]);

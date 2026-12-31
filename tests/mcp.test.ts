@@ -256,13 +256,12 @@ test("tokens: only permissions that the owner holds and MCP exposes can be chose
   assert.deepEqual(created.record.capabilities.filter((id) => /create|write|apply/.test(id)), []);
 });
 
-test("tokens: creating needs the permission, and nobody creates one for another user or in the preview", async () => {
+test("tokens: creating needs the permission, and nobody creates one for another user", async () => {
   const tanaka = actorOf("tanaka");
   const refused = { status: 403 };
   const without = new Set([...tanaka.capabilities].filter((id) => !id.startsWith("mcp.")));
   await assert.rejects(createOwnToken({ ...tanaka, capabilities: without }, { name: "x" }), refused);
   await assert.rejects(createOwnToken({ ...tanaka, realUserId: actorOf("sato").id }, { name: "x" }), refused);
-  await assert.rejects(createOwnToken({ ...tanaka, stage: "preview" }, { name: "x" }), refused);
   const mine = await createOwnToken(tanaka, { name: "keep" });
   await assert.rejects(revokeOwnToken({ ...tanaka, capabilities: without }, mine.record.id), refused);
 });

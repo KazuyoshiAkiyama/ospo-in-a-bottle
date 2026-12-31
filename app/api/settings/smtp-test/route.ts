@@ -20,7 +20,6 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   return withActor(request, async (actor) => {
     requireCapability(actor, "settings.manage", "テストメールを送る権限がありません");
-    if (actor.stage === "preview") throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
     const body = (await request.json().catch(() => null)) as { to?: string } | null;
     const to = (body?.to ?? "").trim();
     if (!to.includes("@")) throw new AppError("送信先を入力してください", 400, "validation");

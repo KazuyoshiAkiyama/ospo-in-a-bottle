@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { errorResponse } from "./errors";
-import { actorForViewer, actorFromSession, readCookie, resolveAuthMode } from "./session";
+import { actorFromSession, readCookie } from "./session";
 import { ensureBootstrapped } from "./bootstrap";
 import type { Actor } from "./types";
 
@@ -60,27 +60,6 @@ export function assertSameOrigin(request: Request): Response | null {
 
 export async function actorFromRequest(request: Request): Promise<Actor | Response> {
   await ensureBootstrapped();
-  if (resolveAuthMode() === "cursor") {
-    const { getIdentity } = (await import("../../cursor/identity.js")) as {
-      getIdentity: (input: unknown) => Promise<{
-        verified?: boolean;
-        kind?: string;
-        sub?: string;
-        stage?: string;
-        email?: string;
-        name?: string;
-      }>;
-    };
-    const identity = await getIdentity(request);
-    if (!identity?.verified) return json({ error: "サインインが必要です", code: "unauthorized" }, 401);
-    if (identity.kind === "key") return json({ error: "人の操作で開いてください", code: "forbidden" }, 403);
-    return actorForViewer({
-      sub: String(identity.sub),
-      stage: identity.stage === "preview" ? "preview" : "production",
-      email: identity.email,
-      name: identity.name,
-    });
-  }
   const sessionId = readCookie(request, "ospo_session");
   if (!sessionId) return json({ error: "ログインが必要です", code: "unauthorized" }, 401);
   const actor = await actorFromSession(sessionId);

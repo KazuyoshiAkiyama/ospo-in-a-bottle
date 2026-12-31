@@ -34,7 +34,6 @@ async function auditWrite(ctx: McpToolContext, tool: string, outcome: "ok" | "er
       entityType: "mcp_token",
       entityId: ctx.tokenId,
       actorUserId: ctx.actor.id,
-      viewerSub: ctx.actor.viewerSub,
       action: "mcp_write",
       payload: { tool, outcome, ...(detail ? { detail } : {}) },
     }),

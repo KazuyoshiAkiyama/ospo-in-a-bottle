@@ -6,7 +6,7 @@ import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { safeHttpUrl } from "../shared/safe-url";
 import type { Actor, AppType, StoredSettings } from "./types";
-import { DEMO_USERS, PORTAL_ADMIN_NAME, sanitizeDisplayName } from "./users";
+import { DEMO_USERS } from "./users";
 import { can } from "./authorize";
 
 export type TrainingState = "satisfied" | "missing" | "expired" | "exempt" | "not_required";
@@ -146,12 +146,12 @@ export async function listTraining(actor: Actor): Promise<TrainingRecord[]> {
   return rows.map((row) => ({
     id: String(row.id),
     userId: String(row.user_id),
-    userName: sanitizeDisplayName(String(row.user_name)),
+    userName: String(row.user_name),
     courseId: String(row.course_id),
     completedOn: String(row.completed_on),
     expiresOn: String(row.expires_on),
     note: String(row.note ?? ""),
-    recordedByName: sanitizeDisplayName(String(row.recorded_by_name)),
+    recordedByName: String(row.recorded_by_name),
     createdAt: asIso(row.created_at),
   }));
 }
@@ -193,7 +193,6 @@ export async function recordTraining(input: {
         entityType: "training_record",
         entityId: id,
         actorUserId: input.actor.id,
-        viewerSub: input.actor.viewerSub,
         action: "training_record",
         payload: { userId, courseId, completedOn, expiresOn },
       });
@@ -228,7 +227,6 @@ export async function updateTraining(input: {
       entityType: "training_record",
       entityId: input.id,
       actorUserId: input.actor.id,
-      viewerSub: input.actor.viewerSub,
       action: "training_record_update",
       payload: { completedOn, expiresOn },
     });
@@ -348,7 +346,6 @@ export async function importTrainingCsv(input: { actor: Actor; bytes: Uint8Array
         entityType: "training_record",
         entityId: id,
         actorUserId: input.actor.id,
-        viewerSub: input.actor.viewerSub,
         action: "training_record",
         payload: { userId: entry.userId, courseId: settings.education.courseId, completedOn: entry.completedOn, expiresOn: entry.expiresOn },
       });
@@ -377,17 +374,15 @@ async function rosterPeople(courseId: string, today: string): Promise<TrainingRo
        limit 1
      )
      where u.active = true
-       and u.name <> $2
-       and position('マフマフ' in u.name) = 0
      order by u.name`,
-    [courseId, PORTAL_ADMIN_NAME],
+    [courseId],
   );
   return rows.map((row) => {
     const expiresOn = row.expires_on ? String(row.expires_on).slice(0, 10) : null;
     const status: TrainingRosterStatus = !expiresOn ? "missing" : expiresOn < today ? "expired" : "satisfied";
     return {
       id: row.id,
-      name: sanitizeDisplayName(row.name),
+      name: row.name,
       email: row.email,
       department: row.department,
       status,
@@ -484,9 +479,6 @@ export async function seedDemoTraining(): Promise<void> {
 }
 
 function assertRecorder(actor: Actor): void {
-  if (actor.stage === "preview") {
-    throw new AppError("プレビューでは変更できません。公開された画面で操作してください。", 403, "preview_readonly");
-  }
   if (!canRecordTraining(actor)) throw new AppError("受講記録を登録する権限がありません", 403, "forbidden");
 }
 

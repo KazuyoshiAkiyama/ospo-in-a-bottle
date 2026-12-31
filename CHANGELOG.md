@@ -1,0 +1,40 @@
+<!-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+
+# Changelog
+
+Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). A change that needs action from you raises the first number.
+
+## Unreleased
+
+### Before you update
+
+1. If you changed files in `config/`, move only the values that you changed to `org/config/`. See [Change the settings and the guide](docs/en/setup-guide.md#change-the-settings-and-the-guide). Settings that you changed on the settings page stay in the database.
+2. If the database is on a disk without a second copy, set `LITESTREAM_BUCKET`, or set `OSPO_BACKUP_DIR` to a folder on another disk.
+3. If you use Microsoft Entra ID, add the optional claims `email` and `xms_edov` to the ID token. The app now refuses an email address that the provider did not verify.
+4. If you use Google, make sure that everyone signs in with a Google Workspace account. The app now refuses personal Google accounts.
+5. Remove `OSPO_ADMIN_EMAILS`, `OSPO_ADMIN_SUBS`, and `CURSOR_APP_ID`. The app no longer reads them. To make someone an administrator, use the settings page.
+
+### Added
+
+- The first sign-in registers an employee whose email domain is in `allowedDomains`, with the basic permissions only.
+- The applicant chooses the manager when manager approval is on.
+- The app copies the database before an update changes it. `ospo restore` puts a copy back.
+- The settings page shows where the database is copied, and warns when the copy is on the same disk.
+- An organization can change settings, the name, the colors, and the guide pages without a rebuild.
+- A guide tells employees when they need a request.
+
+### Changed
+
+- In a new installation, manager approval and required training are off. Existing installations keep their settings.
+- The container runs `ospo start`. A wrong value in a settings file stops the start, and the log names the file.
+- Yearly archives and audit digests in local storage are also stored in the database, so the Litestream copy includes them.
+
+### Removed
+
+- Sign-in through Cursor app hosting, and its preview mode.
+- The backup scripts for PostgreSQL and the Azure VM setup in `deploy/azure-vm/`. The Azure Blob archive target stays.
+
+### Fixed
+
+- The audit digest covers whole days, and the app makes the digest of a missed day later.

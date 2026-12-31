@@ -46,7 +46,6 @@
   --badge-review: #0040dd;
   --badge-legal: #3634a3;
   --banner-ink: #6b4e00;
-  --banner-preview: #0040dd;
   color-scheme: light;
 }
 
@@ -85,7 +84,6 @@ html[data-theme="dark"] {
   --badge-review: #64b5ff;
   --badge-legal: #bf9bff;
   --banner-ink: #ffd60a;
-  --banner-preview: #64b5ff;
   color-scheme: dark;
 }
 
@@ -112,7 +110,6 @@ html[data-theme="dark"] {
     --badge-review: #64b5ff;
     --badge-legal: #bf9bff;
     --banner-ink: #ffd60a;
-    --banner-preview: #64b5ff;
     color-scheme: dark;
   }
 }
@@ -528,7 +525,6 @@ a:has(> .callout) { color: inherit; text-decoration: none; }
 }
 .banner { background: rgba(255, 204, 0, 0.18); color: var(--banner-ink); }
 .banner.locked { background: var(--fill); color: var(--label); }
-.banner.preview { background: rgba(0, 122, 255, 0.1); color: var(--banner-preview); }
 .error { color: var(--danger); background: rgba(255, 59, 48, 0.1); }
 
 .filters, .form, .inline { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }

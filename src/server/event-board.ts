@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { assertWritable, createApplication } from "./applications";
+import { createApplication } from "./applications";
 import { can, requireCapability } from "./authorize";
 import { sql } from "./db";
 import { AppError } from "./errors";
@@ -8,7 +8,6 @@ import { getEvent, type EventView } from "./events";
 import { featureEnabled } from "./features";
 import { tokyoToday } from "./training";
 import type { Actor } from "./types";
-import { sanitizeDisplayName } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
 import {
   cfpIsOpen,
@@ -188,7 +187,7 @@ export async function getEventOrganizerView(actor: Actor, eventId: string): Prom
     return {
       applicationId: row.id,
       applicantId: row.applicant_id,
-      applicantName: sanitizeDisplayName(row.name),
+      applicantName: row.name,
       department: row.department,
       type: row.type,
       status: row.status,
@@ -208,7 +207,7 @@ export async function getEventOrganizerView(actor: Actor, eventId: string): Prom
     attendance: rows.filter((row) => row.type === "event_attendance").map(toRow),
     talks: rows.filter((row) => row.type === "event_talk").map(toRow),
     sponsors: rows.filter((row) => row.type === "sponsorship").map(toRow),
-    cfpDrafts: drafts.map((row) => ({ draftId: row.id, userId: row.user_id, name: sanitizeDisplayName(row.name), title: row.title, result: row.result })),
+    cfpDrafts: drafts.map((row) => ({ draftId: row.id, userId: row.user_id, name: row.name, title: row.title, result: row.result })),
   };
 }
 
@@ -283,7 +282,6 @@ export async function updateEventCatalog(input: {
   endsOn?: string;
   limits?: Partial<Record<keyof CfpLimits, unknown>>;
 }): Promise<void> {
-  assertWritable(input.actor);
   requireCapability(input.actor, "events.manage", "イベントを編集する権限がありません");
   if (!UUID_RE.test(input.eventId)) throw new AppError("イベントが見つかりません", 404, "not_found");
   const current = await getEventCatalogEntry(input.actor, input.eventId);

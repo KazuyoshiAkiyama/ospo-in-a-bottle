@@ -89,7 +89,6 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
         tagline={site.tagline[locale]}
         groups={groups}
         tabs={tabs}
-        banner={actor.stage === "preview" ? <p className="banner preview">{m.preview}</p> : undefined}
         top={
           <>
             <span className="year-chip">{m.fiscalYear(windowInfo.current)}</span>
@@ -100,7 +99,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
             <div className="who">
               <b>{actor.name}</b>
               <a href="/account">{m.navAccount}</a>
-              {actor.authMode !== "cursor" ? <LogoutButton /> : null}
+              <LogoutButton />
             </div>
           </>
         }

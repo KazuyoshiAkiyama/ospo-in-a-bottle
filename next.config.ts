@@ -30,6 +30,8 @@ const nextConfig: NextConfig = staticDemo
           "./node_modules/async-function/**/*",
         ],
       },
+      images: { unoptimized: true },
+      outputFileTracingExcludes: { "*": ["./node_modules/sharp/**/*", "./node_modules/@img/**/*"] },
       poweredByHeader: false,
     };
 

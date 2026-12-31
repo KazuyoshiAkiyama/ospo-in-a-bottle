@@ -3,10 +3,9 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { createApplication, getApplication, transitionApplication } from "../src/server/applications";
-import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
 import { getSettings, updateSettings } from "../src/server/settings";
-import { actAs, actorForViewer, actorFromSession, createSession } from "../src/server/session";
+import { actAs, actorFromSession, createSession } from "../src/server/session";
 import { actorFromRow, findUserById, setUserRoles, DEMO_USERS } from "../src/server/users";
 import { SELF_APPROVAL_WARNING } from "../src/server/workflow";
 import { actorOf, fiscalYearNow, publication, resetDb } from "./helpers";
@@ -159,26 +158,6 @@ test("管理者以外はデモの利用者へ切り替えられず、管理者�
   const back = await actorFromSession(adminSession);
   assert.equal(back?.id, DEMO_USERS.yamada.id);
   assert.equal(back?.roles.includes("admin"), true);
-
-  const previous = process.env.OSPO_DEMO_MODE;
-  process.env.OSPO_DEMO_MODE = "true";
-  try {
-    const viewer = await actorForViewer({
-      sub: "plain-viewer",
-      stage: "production",
-      email: "plain@example.com",
-      name: "Plain Viewer",
-    });
-    assert.equal(viewer.canSwitchDemo, false);
-    assert.equal(viewer.roles.includes("admin"), false);
-    await assert.rejects(
-      () => actAs(viewer, DEMO_USERS.yamada.id, null),
-      (error: unknown) => error instanceof AppError && error.status === 403,
-    );
-  } finally {
-    if (previous === undefined) delete process.env.OSPO_DEMO_MODE;
-    else process.env.OSPO_DEMO_MODE = previous;
-  }
 });
 
 test("デモモードでは自分の申請を判断でき、警告だけ返す", async () => {

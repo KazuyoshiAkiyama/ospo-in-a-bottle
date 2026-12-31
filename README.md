@@ -89,5 +89,3 @@ The code is licensed under the Apache License 2.0. The documentation in `docs/` 
 Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 
 Third-party packages are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and on the app's `/licenses` page. The full license texts are in [`LICENSE`](LICENSE) and [`docs/LICENSE`](docs/LICENSE).
-
-`deploy/azure-vm/` is an earlier profile that used PostgreSQL. New production deployments use the single-VM setup above.
