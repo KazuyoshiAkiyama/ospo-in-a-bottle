@@ -108,7 +108,7 @@ export async function loginWithPassword(email: string, password: string): Promis
 }
 
 export async function loginDemo(userId: string): Promise<Actor> {
-  if (resolveAuthMode() !== "dev") throw new AppError("デモログインは無効です", 404, "not_found");
+  if (resolveAuthMode() !== "dev" || !(await getSettings()).demoMode) throw new AppError("デモログインは無効です", 404, "not_found");
   const user = await findUserById(userId);
   if (!user) throw new AppError("ユーザーが見つかりません", 404, "not_found");
   return actorFromRow(user, { authMode: "dev" });

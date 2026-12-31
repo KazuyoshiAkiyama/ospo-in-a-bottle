@@ -67,6 +67,9 @@ test("設定の値の書き間違いは、起動の前にエラーになる", ()
   for (const [file, text, message] of [
     ["auth", "provider: oidc", /auth\.yaml: oidc\.clientId is empty/],
     ["auth", "{ provider: oidc, oidc: { clientId: a, issuer: idp.example.com } }", /auth\.yaml: oidc\.issuer must be a URL/],
+    ["auth", "{ provider: oidc, oidc: { clientId: a, issuer: http://idp.example.com } }", /auth\.yaml: oidc\.issuer must start with https/],
+    ["auth", "oidc: { clientId: a, issuer: https://idp.example.com }", /auth\.yaml: provider is missing/],
+    ["auth", "{ provider: dev, oidc: { issuer: https://idp.example.com } }", /auth\.yaml: provider is dev, but the oidc values are set/],
     ["auth", "oidc: { allowedDomains: example.com }", /auth\.yaml: oidc\.allowedDomains must be a list/],
     ["plugins", "modules: { community: flase }", /plugins\.yaml: modules\.community must be true or false/],
     ["site", "accent:\n  light: #7a1fa2", /site\.yaml: accent\.light must be text in quotes/],
@@ -89,6 +92,27 @@ test("設定の値の書き間違いは、起動の前にエラーになる", ()
     process.env.OSPO_ORG_DIR = org;
     put(`config/${file}.yaml`, text);
     assert.throws(readAllConfig, message);
+  }
+});
+
+test("コンテナーで auth.yaml がない、またはシークレットだけがあるときは、開発用のログインで起動しない", () => {
+  org = mkdtempSync(path.join(tmpdir(), "ospo-org-"));
+  process.env.OSPO_ORG_DIR = org;
+  const keep = { ...process.env };
+  const set = (values: Record<string, string>) => {
+    for (const name of ["OSPO_IN_CONTAINER", "DEV_LOGIN_PASSWORD", "OSPO_DEMO_MODE", "OIDC_CLIENT_SECRET"]) delete process.env[name];
+    Object.assign(process.env, values);
+  };
+  try {
+    set({ OSPO_IN_CONTAINER: "1" });
+    assert.throws(readAllConfig, /org\/config\/auth\.yaml is missing/);
+    set({ OSPO_IN_CONTAINER: "1", OSPO_DEMO_MODE: "true" });
+    assert.doesNotThrow(readAllConfig);
+    set({ OSPO_IN_CONTAINER: "1", DEV_LOGIN_PASSWORD: "x", OIDC_CLIENT_SECRET: "s" });
+    assert.throws(readAllConfig, /OIDC_CLIENT_SECRET is set, but provider is dev/);
+  } finally {
+    set({});
+    Object.assign(process.env, keep);
   }
 });
 

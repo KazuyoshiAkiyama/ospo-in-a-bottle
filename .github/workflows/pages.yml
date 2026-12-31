@@ -5,6 +5,9 @@ name: Deploy documentation
 on:
   push:
     branches: [main]
+  # New vulnerabilities become known without a change here.
+  schedule:
+    - cron: "41 20 * * *"
   workflow_dispatch:
 
 permissions:
@@ -19,6 +22,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,6 +36,25 @@ jobs:
         run: npm ci
       - name: Build documentation site and static demo
         run: node scripts/build-docs.mjs
+      - name: Find the published version
+        id: release
+        run: echo "tag=$(gh release list --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: ./.github/actions/sbom-tools
+        if: steps.release.outputs.tag != ''
+      - name: Scan the published image, and write the pages of its SBOM
+        if: steps.release.outputs.tag != ''
+        run: |
+          skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          skopeo copy --all --preserve-digests "docker://ghcr.io/${GITHUB_REPOSITORY,,}:${TAG#v}" oci:image
+          git fetch --quiet --depth 1 origin tag "$TAG"
+          git show "$TAG:package-lock.json" > "$RUNNER_TEMP/package-lock.json"
+          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "${TAG#v}" "$RUNNER_TEMP/package-lock.json" docs-site/sbom
+          cat docs-site/sbom/scan.md >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs-site

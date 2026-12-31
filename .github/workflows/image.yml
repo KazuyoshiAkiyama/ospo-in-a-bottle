@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+name: Image
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths: [Dockerfile, package-lock.json, "scripts/image-*", "security/**", ".github/actions/**", .github/workflows/image.yml]
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      digest:
+        value: ${{ jobs.image.outputs.digest }}
+    inputs:
+      ref:
+        type: string
+      version:
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      digest: ${{ steps.scan.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: docker/setup-qemu-action@v3
+        with:
+          cache-image: false
+      - uses: docker/setup-buildx-action@v3
+      # The image stays on this machine, so nothing is public before the scan.
+      - name: Build the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          provenance: false
+          build-args: OSPO_VERSION=${{ inputs.version || 'dev' }}
+          outputs: type=oci,dest=image,tar=false
+      - uses: ./.github/actions/sbom-tools
+      - name: Write the SBOM and scan the image
+        id: scan
+        run: |
+          echo "digest=$(jq -r '.manifests[0].digest' image/index.json)" >> "$GITHUB_OUTPUT"
+          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "$VERSION" package-lock.json sbom
+          cat sbom/scan.md >> "$GITHUB_STEP_SUMMARY"
+        env:
+          VERSION: ${{ inputs.version || 'dev' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom
+      - name: Stop on a high or critical vulnerability that has a fix
+        run: jq -e '.blockers == []' sbom/scan.json > /dev/null || { cat sbom/scan.md >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: inputs.version != ''
+        with:
+          name: image
+          path: image
+          retention-days: 30

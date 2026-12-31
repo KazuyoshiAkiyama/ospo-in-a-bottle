@@ -45,9 +45,14 @@ export function readDefaultSettings(relative: string): Tree {
 export function readMergedSettings(relative: string): Tree {
   return keepSettings(relative, () => {
     const defaults = readDefaultSettings(relative);
-    const file = orgFile(relative);
-    return file ? merge(defaults, readTree(file)) : defaults;
+    const changes = readOrgSettings(relative);
+    return changes ? merge(defaults, changes) : defaults;
   });
+}
+
+export function readOrgSettings(relative: string): Tree | null {
+  const file = orgFile(relative);
+  return file ? readTree(file) : null;
 }
 
 export function readReplaceableText(relative: string): string {

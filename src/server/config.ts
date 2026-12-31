@@ -139,9 +139,9 @@ export function loadAuthFile(): AuthFile {
   return {
     provider,
     oidc: {
-      issuer: String(raw.oidc?.issuer ?? "").trim(),
+      issuer: String(raw.oidc?.issuer ?? "").trim().replace(/\/$/, ""),
       clientId: String(raw.oidc?.clientId ?? "").trim(),
-      clientSecretEnv: String(raw.oidc?.clientSecretEnv ?? "OIDC_CLIENT_SECRET").trim(),
+      clientSecretEnv: String(raw.oidc?.clientSecretEnv || "OIDC_CLIENT_SECRET").trim(),
       scopes: String(raw.oidc?.scopes ?? "openid profile email").trim(),
       allowedDomains,
     },

@@ -9,6 +9,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { moduleRoutes } from "../modules/routes";
+import { hashPassword } from "../src/server/passwords";
 import { test } from "node:test";
 import { mkdtempSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -574,10 +575,16 @@ test("デモモードがオフの本番サーバーはロール切替を 403 に
     const login = await hit(base, jar, "/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ userId: "55555555-5555-4555-8555-555555555555" }),
+      body: JSON.stringify({ email: "yamada@example.com", password: "demo" }),
     });
     await assertNoServerError(login, "demo off login");
     assert.equal(login.status, 200);
+    const byId = await hit(base, new Map(), "/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ userId: "55555555-5555-4555-8555-555555555555" }),
+    });
+    assert.equal(byId.status, 404);
     const direct = await hit(base, jar, "/api/auth/act-as", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -614,7 +621,7 @@ test("押すと拒まれる操作は、権限が1つだけの利用者の画面�
     const login = await hit(base, jar, "/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ userId: "44444444-4444-4444-8444-444444444444" }),
+      body: JSON.stringify({ email: "takahashi@example.com", password: "demo" }),
     });
     assert.equal(login.status, 200);
     db = new DatabaseSync(databasePath);
@@ -715,6 +722,7 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
     insert into amounts (id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on, reference_no, note, source_kind, source_label, imported_at, created_by)
     values ('cccccccc-cccc-4ccc-8ccc-ccccccccccc1', 2026, 'sponsor', '漏れてはいけない協賛', 'Example', 88000, '2026-05-01', 'R-1', '', 'manual', '手入力', '2026-05-01T00:00:00.000Z', '33333333-3333-4333-8333-333333333333');
   `);
+  admin.prepare("update users set password_hash = ?").run(hashPassword("demo"));
   admin.close();
 
   const { child, log } = startServer(port, databasePath, false);
@@ -725,18 +733,18 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
     assert.equal(health.status, 200);
 
     const roles = [
-      ["developer", "11111111-1111-4111-8111-111111111111", false],
-      ["manager", "22222222-2222-4222-8222-222222222222", false],
-      ["legal", "44444444-4444-4444-8444-444444444444", false],
-      ["ospo", "33333333-3333-4333-8333-333333333333", true],
-      ["admin", "55555555-5555-4555-8555-555555555555", true],
+      ["developer", "tanaka@example.com", false],
+      ["manager", "suzuki@example.com", false],
+      ["legal", "takahashi@example.com", false],
+      ["ospo", "sato@example.com", true],
+      ["admin", "yamada@example.com", true],
     ] as const;
-    for (const [role, userId, allowed] of roles) {
+    for (const [role, email, allowed] of roles) {
       const jar: Jar = new Map();
       const login = await hit(base, jar, "/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ email, password: "demo" }),
       });
       await assertNoServerError(login, `${role} upgrade login`);
       assert.equal(login.status, 200);

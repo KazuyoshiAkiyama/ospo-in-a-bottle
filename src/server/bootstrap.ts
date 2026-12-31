@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { checkIdentityProvider } from "../plugins/auth/oidc";
 import { readAllConfig } from "./config-check";
 import { readyDatabase } from "./db";
 import { manifests } from "../../modules/manifests";
@@ -28,6 +29,7 @@ export function ensureBootstrapped(): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   readAllConfig();
+  await checkIdentityProvider();
   await readyDatabase();
   await syncRoles();
   await ensureDefaultSettings();

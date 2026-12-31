@@ -24,7 +24,7 @@ export function oidcBaseUrl(request: Request): string {
 
 export async function startOidc(baseUrl: string): Promise<{ url: string; state: string }> {
   const file = configured();
-  const issuer = file.oidc.issuer.replace(/\/$/, "");
+  const issuer = file.oidc.issuer;
   assertIssuer(issuer);
   await sql("delete from oidc_states where expires_at < now()");
   const discovery = await discover(issuer);
@@ -45,10 +45,34 @@ export async function startOidc(baseUrl: string): Promise<{ url: string; state: 
   return { url: url.toString(), state };
 }
 
+/** Runs at the start, so that a wrong setting does not wait for the first sign-in to show. */
+export async function checkIdentityProvider(pauseMs = 3000): Promise<void> {
+  const { provider, oidc } = loadAuthFile();
+  if (provider !== "oidc") return;
+  clientSecret(oidc.clientSecretEnv);
+  const issuer = oidc.issuer;
+  for (let left = 3; ; left--) {
+    try {
+      const discovery = await discover(issuer);
+      for (const key of ["authorization_endpoint", "token_endpoint"]) requiredEndpoint(discovery, key);
+      return;
+    } catch (error) {
+      if (left === 1) throw new Error(`the identity provider ${issuer} does not answer as expected: ${error instanceof Error ? error.message : String(error)}`);
+      await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    }
+  }
+}
+
+function clientSecret(name: string): string {
+  const secret = process.env[name]?.trim();
+  if (!secret) throw new AppError(`OIDC のクライアントシークレットが未設定です: ${name}`, 500, "oidc_config");
+  return secret;
+}
+
 export async function finishOidc(input: { state: string; startedState: string | undefined; code: string; baseUrl: string }): Promise<Actor> {
   if (input.state !== input.startedState) throw new AppError("ログインの状態が無効です。もう一度お試しください", 400, "oidc_state");
   const file = configured();
-  const issuer = file.oidc.issuer.replace(/\/$/, "");
+  const issuer = file.oidc.issuer;
   assertIssuer(issuer);
   const rows = await sql<{ verifier: string; expires_at: unknown }>(
     "delete from oidc_states where state = $1 returning verifier, expires_at",
@@ -59,15 +83,12 @@ export async function finishOidc(input: { state: string; startedState: string | 
     throw new AppError("ログインの状態が無効です。もう一度お試しください", 400, "oidc_state");
   }
   const discovery = await discover(issuer);
-  const secretName = file.oidc.clientSecretEnv || "OIDC_CLIENT_SECRET";
-  const secret = process.env[secretName]?.trim() ?? "";
-  if (!secret) throw new AppError("OIDC のクライアントシークレットが未設定です", 500, "oidc_config");
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     code: input.code,
     redirect_uri: `${input.baseUrl}/api/auth/oidc/callback`,
     client_id: file.oidc.clientId,
-    client_secret: secret,
+    client_secret: clientSecret(file.oidc.clientSecretEnv),
     code_verifier: saved.verifier,
   });
   const token = await fetchJson(requiredEndpoint(discovery, "token_endpoint"), {
@@ -147,7 +168,7 @@ function configured() {
   return file;
 }
 
-function secureUrl(url: URL): boolean {
+export function secureUrl(url: URL): boolean {
   return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
 }
 

@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { kindOf, overridesFor, whyHeld, withDigest } from "../scripts/dependency-update.mjs";
+import { addScan, blockers, findingsOf, summaryOf } from "../scripts/image-scan.mjs";
+import { answerOf, draftsOf, reportOf, requestOf } from "../scripts/vulnerability-triage.mjs";
+
+const row = (VulnerabilityID: string, PkgName: string, Severity: string, FixedVersion?: string) => ({
+  VulnerabilityID, PkgName, Severity, FixedVersion, InstalledVersion: "1.0.0", PkgIdentifier: { PURL: `pkg:npm/${PkgName}@1.0.0` }, Title: "title",
+});
+const reports = [
+  { Results: [{ Vulnerabilities: [row("CVE-1", "a", "HIGH", "1.0.1"), row("CVE-2", "b", "CRITICAL")] }, {}] },
+  { Results: [{ Vulnerabilities: [row("CVE-1", "a", "HIGH", "1.0.1"), row("CVE-3", "a", "MEDIUM", "2.0.0"), row("CVE-4", "b", "CRITICAL", "2.0.0")] }] },
+];
+const scan = (findings: ReturnType<typeof findingsOf>) => ({ image: "sha256:abc", version: "0.1.0", scanned: "2026-12-31T00:00:00Z", trivy: "0.77.0", database: "2026-12-30T00:00:00.5Z", findings });
+const sbom = () => ({
+  "@graph": [
+    { type: "SpdxDocument", spdxId: "doc", element: [], profileConformance: ["core"] },
+    { type: "Tool", spdxId: "tool", name: "trivy-0.77.0" },
+    { type: "SoftwareAgent", spdxId: "agent", name: "image-sbom.mjs" },
+    { type: "software_Package", spdxId: "product", software_packageUrl: "pkg:oci/ospo-in-a-bottle@sha256%3Aabc" },
+    ...["a", "b"].map((name) => ({ type: "software_Package", spdxId: name, software_packageUrl: `pkg:npm/${name}@1.0.0` })),
+  ] as Record<string, unknown>[],
+});
+
+test("公開を止めるのは、修正版のある High と Critical だけ", () => {
+  const findings = findingsOf(reports);
+  assert.equal(findings.length, 4);
+  assert.deepEqual(blockers(findings).map((finding: { id: string }) => finding.id), ["CVE-1", "CVE-4"]);
+  assert.match(summaryOf(scan(findings)), /4 findings\. 2 of them/);
+});
+
+test("検出が0件でも、日時、データベース、対象のダイジェストを SBOM に残す", () => {
+  const document = sbom();
+  addScan(document, scan([]), [], "https://example.com/");
+  const [note] = document["@graph"].filter(({ type }) => type === "Annotation");
+  assert.equal(note.subject, "product");
+  assert.match(String(note.statement), /2026-12-31T00:00:00Z: Trivy 0\.77\.0, with its database of 2026-12-30T00:00:00Z.*sha256:abc.*found 0/);
+});
+
+test("影響なしと書くのは、同じ版について承認された判断だけ", () => {
+  const judgment = { id: "CVE-1", name: "a", version: "1.0.0", justification: "vulnerableCodeNotInExecutePath", explanation: "why", approved: true };
+  const statuses = (approved: object[]) => {
+    const document = sbom();
+    addScan(document, scan(findingsOf(reports)), approved, "https://example.com/");
+    return document["@graph"].filter(({ relationshipType }) => relationshipType === "doesNotAffect").map(({ to }) => to);
+  };
+  assert.deepEqual(statuses([]), []);
+  assert.deepEqual(statuses([{ ...judgment, version: "0.9.0" }]), []);
+  assert.deepEqual(statuses([{ ...judgment, approved: false }]), []);
+  assert.deepEqual(statuses([judgment]), [["a"]]);
+});
+
+test("自動で入れる更新に、メジャー更新、古い版への後戻り、新しすぎる版は入らない", () => {
+  assert.deepEqual([["1.2.3", "1.2.4"], ["1.2.3", "1.3.0"], ["1.2.3", "2.0.0"], ["0.2.3", "0.3.0"], ["0.2.3", "0.2.4"], ["1.2.3", "1.2.2"], ["1.2.3", "1.2.4-beta"]].map(([from, to]) => kindOf(from, to)), ["patch", "minor", "major", "major", "patch", "older", "major"]);
+  const old = { isFix: false, isOldEnough: true };
+  assert.equal(whyHeld({ from: "1.0.0", to: "1.1.0" }, old), undefined);
+  assert.match(whyHeld({ from: "1.0.0", to: "2.0.0" }, { ...old, isFix: true })!, /major/);
+  assert.match(whyHeld({ from: "1.0.1", to: "1.0.0" }, old)!, /older version/);
+  assert.match(whyHeld({ from: "1.0.0", to: "1.0.1" }, { isFix: false, isOldEnough: false })!, /younger/);
+  assert.equal(whyHeld({ from: "1.0.0", to: "1.0.1" }, { isFix: true, isOldEnough: false }), undefined);
+});
+
+test("ほかのパッケージが古い版に固定しているときは、同じメジャーの修正版へ上書きする", () => {
+  const finding = (version: string, fixed: string) => ({ name: "a", version, fixed });
+  assert.deepEqual(overridesFor("a", [finding("4.3.2", "3.15.3, 4.3.3"), finding("3.0.0", "4.3.3"), { ...finding("1.0.0", "1.0.1"), name: "b" }]), { "a@4.3.2": "^4.3.3" });
+});
+
+test("基になるイメージはすべてダイジェストで固定し、まとめて差し替えられる", () => {
+  const dockerfile = readFileSync("Dockerfile", "utf8");
+  const digest = `sha256:${"0".repeat(64)}`;
+  const images = [...dockerfile.matchAll(/^FROM (?:--\S+ )?(\S+)/gm)].length;
+  assert.equal(withDigest(dockerfile, digest).split(`@${digest}`).length - 1, images);
+});
+
+test("Haiku の答えは下書きにとどまり、検出にないものと理由のないものは捨てる", () => {
+  const findings = findingsOf(reports);
+  const draft = { id: "CVE-1", name: "a", version: "1.0.0", reach: "not_reached", justification: "componentNotPresent", explanation: "why | <b>" };
+  const answer = { findings: [draft, { ...draft, id: "CVE-9" }, { ...draft, id: "CVE-3", justification: null }, { ...draft, id: "CVE-4", reach: "unknown" }], outside: [] };
+  assert.deepEqual(draftsOf(answer, findings, []).map((entry: { id: string }) => entry.id), ["CVE-1"]);
+  assert.deepEqual(draftsOf(answer, findings, [draft]), []);
+  assert.equal(draftsOf(answer, findings, [])[0].approved, false);
+  const plan = { updates: [], held: [], outside: [{ name: "next", from: "15.0.0", to: "16.0.0" }] };
+  assert.match(reportOf(plan, "scan", answer), /draft "not_reached"\. why +b/);
+  assert.equal(requestOf(findings, plan.outside, () => []).model, "claude-haiku-5-5");
+});
+
+test("Haiku が答えないときは、理由を残して下書きを作らない", () => {
+  const text = (value: string) => ({ stop_reason: "end_turn", content: [{ type: "text", text: value }] });
+  for (const [status, body, why] of [
+    [401, { error: { type: "authentication_error" } }, /401 authentication_error/],
+    [200, { stop_reason: "refusal", content: [] }, /refusal/],
+    [200, text("no"), /not JSON/],
+    [200, text("{}"), /schema/],
+  ] as const) {
+    const answer = answerOf(status, body);
+    assert.match(answer.unavailable!, why);
+    assert.deepEqual(answer.findings, []);
+  }
+  assert.equal(answerOf(200, text('{"findings":[],"outside":[]}')).unavailable, undefined);
+});

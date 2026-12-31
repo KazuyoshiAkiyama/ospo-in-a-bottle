@@ -1,0 +1,144 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+name: Dependency update
+
+on:
+  schedule:
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Test the updates, and open or merge no pull request
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-update
+  cancel-in-progress: false
+
+jobs:
+  # No code of a new package may run here, because this job can write to the repository.
+  plan:
+    if: github.repository == 'KazuyoshiAkiyama/ospo-in-a-bottle' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      branch: ${{ steps.plan.outputs.branch }}
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: ./.github/actions/sbom-tools
+      - id: plan
+        run: |
+          mkdir "$RUNNER_TEMP/plan"
+          node scripts/dependency-update.mjs "$RUNNER_TEMP/plan/plan.json"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if git diff --quiet; then echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"; exit 0; fi
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run licenses:generate
+          branch="update/dependencies-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$branch"
+          git add package.json package-lock.json Dockerfile THIRD_PARTY_NOTICES.md src/generated/third-party-notices.json
+          git diff --quiet || { echo "An update must not change other files" >&2; git diff --stat >&2; exit 1; }
+          git commit --quiet --message "Update the dependencies"
+          git push --quiet origin "$branch"
+          { echo "branch=$branch"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+
+  # New packages run here for the first time, so these two jobs get no secret and no write permission.
+  checks:
+    needs: plan
+    if: needs.plan.outputs.branch != ''
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.plan.outputs.commit }}
+
+  # Without an update, this scans main with the vulnerabilities that became known since yesterday.
+  image:
+    needs: plan
+    uses: ./.github/workflows/image.yml
+    with:
+      ref: ${{ needs.plan.outputs.commit }}
+
+  # This job has the API key and reads text from strangers, so it can write nothing to the repository.
+  triage:
+    needs: [plan, image]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: triage
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{plan,sbom}"
+          merge-multiple: true
+          path: results
+      - run: node scripts/vulnerability-triage.mjs ask results
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: answer
+          path: results/answer.json
+
+  propose:
+    needs: [plan, checks, image, triage]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: ${{ needs.plan.outputs.base }}
+      BRANCH: ${{ needs.plan.outputs.branch }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      DRY_RUN: ${{ inputs.dry-run || false }}
+      PASSED: ${{ needs.checks.result == 'success' && needs.image.result == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{plan,sbom,answer}"
+          merge-multiple: true
+          path: ${{ runner.temp }}/results
+      - name: Write the report
+        run: |
+          node scripts/vulnerability-triage.mjs report "$RUNNER_TEMP/results" > "$RUNNER_TEMP/report.md"
+          echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Open the pull request, and merge it when CI and the scan passed
+        if: env.BRANCH != ''
+        run: scripts/merge-update.sh "$RUNNER_TEMP/report.md"
+      - name: Propose the drafts of "not affected" to the owner
+        if: always() && env.DRY_RUN != 'true'
+        run: scripts/propose-drafts.sh "$RUNNER_TEMP/results"

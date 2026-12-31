@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+name: Install the SBOM tools
+description: Installs Trivy, bomsmith and spdx3tohtml, and fetches the SPDX context to the path in SPDX_CONTEXT
+runs:
+  using: composite
+  steps:
+    # No cache: a job that runs new packages could put another program there, for a job that can publish.
+    - shell: bash
+      run: |
+        cd "$RUNNER_TEMP"
+        curl --fail --silent --show-error --location --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+        curl --fail --silent --show-error --retry 3 -O https://raw.githubusercontent.com/KazuyoshiAkiyama/bomsmith/v0.2.0/spec-sources/spdx-context.jsonld
+        sha256sum --check <<'SUMS'
+        c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz
+        c72b0928f094c83e5c127784edb1ebca2af74a104fcacc007c332b23cbc788bd  spdx-context.jsonld
+        SUMS
+        mkdir -p ~/.cargo/bin
+        tar -xzf trivy.tar.gz -C ~/.cargo/bin trivy
+        cargo install --quiet --locked bomsmith@0.2.0
+        npm install --global --ignore-scripts --no-audit --no-fund spdx3tohtml@0.17.0
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        echo "SPDX_CONTEXT=$RUNNER_TEMP/spdx-context.jsonld" >> "$GITHUB_ENV"

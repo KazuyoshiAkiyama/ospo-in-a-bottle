@@ -5,14 +5,14 @@
 
 Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a change that needs action from you raises the second number, for example from 0.1.0 to 0.2.0. Every other change raises the third number.
 
-## 0.1.0 (not released)
+## 0.1.0 (2026-12-31)
 
 The first version with a published image. If you run an older state of the `main` branch, do these steps before you update.
 
 ### Before you update
 
 1. If you changed `config/roles.yaml`, make the same changes on the settings page of the version that you run now, before you update. The update keeps a role that was changed there, and resets the others to the defaults. A change to `baseline` is not kept.
-2. If you changed other files in `config/`, move only the values that you changed to `org/config/`. See [Change the settings and the guide](docs/en/setup-guide.md#change-the-settings-and-the-guide). Do not move `settings.yaml` or `roles.yaml`. Settings that you changed on the settings page stay in the database.
+2. If you changed other files in `config/`, move only the values that you changed to `org/config/`. See [Change the settings and the guide](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/blob/v0.1.0/docs/en/setup-guide.md#change-the-settings-and-the-guide). Do not move `settings.yaml` or `roles.yaml`. Settings that you changed on the settings page stay in the database.
 3. Check where Litestream copies the database. If neither `LITESTREAM_BUCKET` nor `OSPO_BACKUP_DIR` is set, the copy is on the same disk as the database, and a disk failure loses both. The app still starts. The log of the `litestream` container and the settings page show a warning until you set one of them.
 4. If you use Microsoft Entra ID, add the optional claims `email` and `xms_edov` to the ID token. The app now refuses an email address that the provider did not verify.
 5. If you use Google, make sure that everyone signs in with a Google Workspace account. The app now refuses personal Google accounts.
@@ -24,6 +24,14 @@ The first version with a published image. If you run an older state of the `main
 11. The training course in your settings becomes the first required course. People can now report completion themselves, and it counts at once. To check the records, open **Everyone's training**. In API calls, `education.courseId`, `education.validityMonths`, and `education.guideUrl` no longer change anything.
 12. If you have your own `workflows/contribution.yaml` or `forms/contribution.json`, add the two transitions with `guard: noticeAllowed` and `guard: noticeFiled`, and the form field `withinScope`, from the files in `config/`. Without them, every contribution request needs approval. `ospo check` and the log show a warning.
 13. Remove calls to `POST /api/contribution-notes`. Contributions now go through `POST /api/applications`. The notices that you already have stay readable. The new requests have no separate contribution date, and the app no longer emits the `ContributionNoteSubmitted` event.
+
+14. Always write `org/config/auth.yaml` with `provider`. The app does not start when it is missing, when the client secret is missing, when the issuer does not start with `https`, or when the identity provider does not answer. After a restart, the app also needs the identity provider once.
+
+### Not verified
+
+Nobody has signed in with a real Google or Microsoft Entra ID account in this version. The tests use a stand-in for the identity provider. They cover a verified and an unverified email address, the claims `hd` and `xms_edov`, allowed and other domains, and the automatic registration. Try the sign-in with a test user before you open the app to your organization.
+
+These parts were also tried only with a replacement: the database copy to Amazon S3, with another S3-compatible server, and the delivery of email, with a local mail server.
 
 ### Added
 
@@ -41,11 +49,13 @@ The first version with a published image. If you run an older state of the `main
 - Requests, events, and amounts also have a switch. A module that is off also returns 404 for its pages.
 - Other people can contribute modules, with cards on the home page, notifications, and scheduled jobs. `CONTRIBUTING.md` and `modules/_template/` show how. A contributed module is off until you turn it on.
 - `ospo init` writes the files for an organization, and `ospo check` checks them.
+- Each image has a signed statement of its origin and an SBOM in SPDX 3 format for each processor type, with the known vulnerabilities. See [Check the image](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/blob/v0.1.0/docs/en/setup-guide.md#check-the-image).
 
 ### Changed
 
 - In a new installation, manager approval and required training are off. Existing installations keep their settings.
 - The container runs `ospo start`. A wrong value in a settings file stops the start, and the log names the file.
+- The image no longer contains npm. The app starts with Node.js alone.
 - Yearly archives and audit digests in local storage are also stored in the database, so the Litestream copy includes them.
 
 ### Removed
@@ -55,4 +65,5 @@ The first version with a published image. If you run an older state of the `main
 
 ### Fixed
 
+- With the development sign-in and without demo mode, a request with a user ID could open a session without a password. The app now refuses it.
 - The audit digest covers whole days, and the app makes the digest of a missed day later.

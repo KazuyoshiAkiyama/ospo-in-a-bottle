@@ -22,7 +22,7 @@ make demo
 
 `make demo` starts the stack with demo mode and demo data in `./data/ospo.sqlite`. Open <http://localhost:3000>, or <http://localhost> through Caddy.
 
-To run without demo data, copy `.env.example` to `.env` and run `docker compose up --build`. Run `docker compose down` to stop. Data in `./data` is kept.
+To run without demo data, copy `.env.example` to `.env`, set `DEV_LOGIN_PASSWORD`, and run `docker compose up --build`. Run `docker compose down` to stop. Data in `./data` is kept.
 
 ### Demo users
 

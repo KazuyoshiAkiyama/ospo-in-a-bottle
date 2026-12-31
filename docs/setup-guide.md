@@ -20,11 +20,12 @@
 イメージの `init` コマンドが、compose ファイル、初期値と違う設定、README を出力します。このファイルを組織のリポジトリで管理します。ソースコードの写しは必要ありません。
 
 1. VM に Docker と Compose を入れます。Compose は 2.24 以上が必要です。
-2. 最初の版が公開されるまでは、このリポジトリで `docker build -t ospo:local .` を実行して、イメージを作ります。
+2. [リリースの一覧](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/releases)から版を選びます。最初の版が公開されるまでは、このリポジトリで `docker build -t ospo:local .` を実行してイメージを作り、次の手順で `ospo:local` を使います。
 3. 空のフォルダーで、ファイルを作ります。
 
    ```bash
-   docker run --rm ospo:local init --preset intake --image ospo:local | tar -x
+   image=ghcr.io/kazuyoshiakiyama/ospo-in-a-bottle:0.1.0
+   docker run --rm "$image" init --preset intake --image "$image" | tar -x
    ```
 
 4. 出力された `README.md` の手順に従います。
@@ -41,6 +42,23 @@
 データベースの複製先を設定しないと、起動した後に警告が出ます。設定方法は [Litestream の複製先](#litestream-の複製先) にあります。
 
 ファイルを変えたら、`docker compose run --rm --no-deps app check` で確かめます。起動時と同じ方法で設定を読み、誤りをファイル名とともに表示します。綴りの誤りなど、この版にない設定がある場合も失敗します。
+
+## イメージの確認
+
+公開したイメージには、どこで作ったかを示す署名付きの証明と、CPU の種類ごとの SBOM が付いています。SBOM には、イメージに入っている OS パッケージと npm パッケージ、その既知の脆弱性を記載しています。ロックファイルにある npm パッケージも記載しているため、ほかの環境向けで、イメージに入っていないものも含みます。確認には GitHub CLI を使います。
+
+```bash
+image=oci://ghcr.io/kazuyoshiakiyama/ospo-in-a-bottle:0.1.0
+gh attestation verify "$image" --repo KazuyoshiAkiyama/ospo-in-a-bottle
+gh attestation verify "$image" --repo KazuyoshiAkiyama/ospo-in-a-bottle --predicate-type https://spdx.dev/Document/v3.0.1
+```
+
+SBOM は SPDX 3 形式で、リリースにも添付しています。深刻度が High か Critical で、修正版がある脆弱性が残っているときは、その版を公開しません。公開した後に見つかる脆弱性もあるため、最新の版は毎日検査し直します。最初のリリースの後は、次のページで結果を確認できます。
+
+- [amd64 の SBOM](https://kazuyoshiakiyama.github.io/ospo-in-a-bottle/sbom/linux-amd64.ja.html)
+- [arm64 の SBOM](https://kazuyoshiakiyama.github.io/ospo-in-a-bottle/sbom/linux-arm64.ja.html)
+
+アプリ自身のコードと Node.js 本体は、この検査の対象外です。
 
 ## リポジトリから動かす
 
@@ -127,7 +145,7 @@ accent:
 2. `oidc` の下の `issuer` と `clientId` に IdP の値を書きます。
 3. クライアントシークレットを環境変数 `OIDC_CLIENT_SECRET` に設定します。
 
-リダイレクト URL は `/api/auth/oidc/callback` です。`provider` が `oidc` で値が空のとき、アプリは起動しません。開発用の名前ログインには戻りません。
+リダイレクト URL は `/api/auth/oidc/callback` です。値が空のとき、シークレットがないとき、IdP が続けて3回応答しないとき、アプリは起動しません。理由はログに出ます。開発用のログインには戻りません。`org/config/auth.yaml` を必ず作り、`provider` を書きます。このファイルがないと、デモモードか `DEV_LOGIN_PASSWORD` を使う場合を除いて、コンテナは起動しません。
 
 社員を最初のログインで自動登録する場合は、`allowedDomains` に会社のメールドメインを書きます。例えば `allowedDomains: [example.com]` と書きます。自動登録した利用者が持つのは、基本の権限だけです。一覧が空のときは、登録済みのメールアドレスの利用者だけがログインできます。
 
