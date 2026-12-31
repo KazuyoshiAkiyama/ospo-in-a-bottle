@@ -27,6 +27,7 @@ Each version lists what you must do before you update, and then what changed. Th
 - An organization can change settings, the name, the colors, and the guide pages without a rebuild.
 - A guide tells employees when they need approval.
 - Every module has a switch. A module that is off also returns 404 for its pages.
+- Other people can contribute modules. `CONTRIBUTING.md` and `modules/_template/` show how. A contributed module is off until you turn it on.
 - `ospo init` writes the files for an organization, and `ospo check` checks them.
 
 ### Changed

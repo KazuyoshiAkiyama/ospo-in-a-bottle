@@ -6,7 +6,6 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 test("一覧のカードはそれ自体がリンクなので、本文のリンクは文字だけを出す", async () => {
-  Object.assign(globalThis, { React }); // tsx compiles the components to React.createElement
   const { CommunityMarkdown } = await import("../components/community-markdown");
   const html = (linked?: boolean) => renderToStaticMarkup(React.createElement(CommunityMarkdown, { source: "[手順](https://example.com/a) を見る", linked }));
   assert.match(html(), /<a href="https:\/\/example.com\/a"/);

@@ -51,7 +51,6 @@ async function press(user: DemoUserKey, id: string, action: string, comment = ""
 }
 
 async function buttons(user: DemoUserKey, id: string, locale: "ja" | "en"): Promise<string[]> {
-  Object.assign(globalThis, { React }); // tsx compiles the components to React.createElement
   const { DecisionBar } = await import("../components/decision-bar");
   const { LocaleProvider } = await import("../components/locale");
   const { actions, lockVersion } = await getApplication(actorOf(user), id);

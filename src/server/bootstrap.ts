@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readAllConfig } from "./config-check";
 import { readyDatabase } from "./db";
+import { manifests } from "../../modules/manifests";
+import { moduleEnabled } from "./modules";
 import { seedDemoIfEmpty } from "./demo-seed";
 import { syncRoles } from "./roles";
 import { renameDemoUsers } from "./users";
@@ -40,8 +42,8 @@ async function bootstrap(): Promise<void> {
     const { seedDemoInsights } = await import("./insight");
     await seedDemoInsights();
   }
-  const { ensureStarterArticles } = await import("./article-seed");
-  await ensureStarterArticles();
+  const { moduleServices } = await import("../../modules/services");
+  for (const { id } of manifests) if (moduleEnabled(id)) await moduleServices[id]?.start?.();
   startJobLoop();
   void runDueJobs().catch((error: unknown) => console.error(error instanceof Error ? error.message : "job failed"));
 }

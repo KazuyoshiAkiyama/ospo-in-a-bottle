@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { manifest as articles } from "./articles/manifest";
 import type { ModuleManifest } from "./types";
 
 export const builtin = [
@@ -18,12 +19,7 @@ export const builtin = [
     dependsOn: ["requests"],
     paths: ["/events", "/cfp", "/api/events", "/api/cfp"],
   },
-  {
-    id: "articles",
-    label: { ja: "ブログとライブラリ", en: "Blog and library" },
-    dependsOn: [],
-    paths: ["/blog", "/library", "/api/articles", "/api/blog"],
-  },
+  articles,
   {
     id: "community",
     label: { ja: "コミュニティ", en: "Community" },

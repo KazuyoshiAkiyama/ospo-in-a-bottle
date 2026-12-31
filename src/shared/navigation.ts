@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { CAPABILITIES, type Capability } from "./capabilities";
-import type { ModuleFlags } from "../../modules/manifests";
+import { CAPABILITIES, isCapability, type Capability } from "./capabilities";
+import { externalManifests, type ModuleFlags } from "../../modules/manifests";
+import type { Locale } from "./locale";
 
 export const REVIEW_STATUSES = ["manager_review", "ospo_review", "legal_review"] as const;
 
@@ -12,7 +13,7 @@ export type NavItem = {
 };
 
 export type NavGroup = {
-  id: "core" | "catalog" | "events" | "content" | "admin";
+  id: "core" | "catalog" | "events" | "content" | "more" | "admin";
   label: string;
   items: NavItem[];
 };
@@ -41,6 +42,8 @@ export type NavCopy = {
   blog: string;
   library: string;
   community: string;
+  more: string;
+  locale: Locale;
 };
 
 type Held = ReadonlySet<Capability>;
@@ -101,6 +104,13 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, mo
   if (contentItems.length > 0) {
     groups.push({ id: "content", label: copy.contentGroup, items: contentItems });
   }
+  groups.push({
+    id: "more",
+    label: copy.more,
+    items: externalManifests
+      .filter(({ id }) => modules[id])
+      .flatMap(({ menu }) => menu.filter(({ needs }) => isCapability(needs) && held.has(needs)).map(({ href, label }) => ({ href, label: label[copy.locale] }))),
+  });
   const adminItems: NavItem[] = [];
   if (modules.amounts && held.has("amounts.read")) adminItems.push({ href: "/amounts", label: copy.amounts });
   if (opensSettings(held)) adminItems.push({ href: "/settings", label: copy.settings });

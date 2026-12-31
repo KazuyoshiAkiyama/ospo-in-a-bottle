@@ -73,6 +73,8 @@ npm run docs:build
 
 The tests need Node.js 22 and use an in-memory database. `npm run docs:build` builds the bilingual documentation site and the static demo into `docs-site/`.
 
+To fix a problem or to add a module, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Documentation
 
 | Guide | English | 日本語 |

@@ -42,17 +42,17 @@ SPDX-License-Identifier: CC-BY-4.0
 
 完了済み：
 
-- [x] ブログ（`blog`）と読み物（`library`）を共通の記事データとして実装。読み物の分類はコントリビューション事例（`case-study`）、OSS ライセンス（`licenses`）、ガイド（`guides`）。記事は日本語または英語。下書き、公開依頼、差し戻し、公開、公開取り消し、下書き削除、バージョンによる同時更新チェックがあります。`db/migrations/018_articles.sql`、`src/server/articles.ts`、`app/api/articles/`、`app/blog/`、`app/library/`、`src/shared/article-starters.ts`。
-- [x] 見たまま編集できる Markdown エディター（`@mdxeditor/editor` 4.6.5）。`components/markdown-editor.tsx`、`components/markdown-editor-impl.tsx`、`components/content-editor.tsx`。表示時は `src/server/markdown.ts` で `marked` により変換し、`sanitize-html` で無害化します。
-- [x] 希望者のみへのメール配信。初期状態は未購読で、送信直前にも購読状態を再確認し、記事・受信者ごとに重複を防ぎます。配信停止リンクと日英本文があります。`db/migrations/019_blog_mail.sql`、`src/server/blog-mail.ts`、`app/api/blog/subscription/route.ts`、`app/blog/unsubscribe/page.tsx`、`src/server/jobs.ts`。
-- [x] プラグイン切り替え：`config/plugins.yaml` の `features.blog` と `features.library`。現在は両方 `true` で、未記載も有効です。
+- [x] ブログ（`blog`）と読み物（`library`）を共通の記事データとして実装。読み物の分類はコントリビューション事例（`case-study`）、OSS ライセンス（`licenses`）、ガイド（`guides`）。記事は日本語または英語。下書き、公開依頼、差し戻し、公開、公開取り消し、下書き削除、バージョンによる同時更新チェックがあります。`db/migrations/018_articles.sql`、`modules/articles/articles.ts`、`modules/articles/`、`modules/articles/starters.ts`。
+- [x] 見たまま編集できる Markdown エディター（`@mdxeditor/editor` 4.6.5）。`components/markdown-editor.tsx`、`components/markdown-editor-impl.tsx`、`modules/articles/components/content-editor.tsx`。表示時は `src/server/markdown.ts` で `marked` により変換し、`sanitize-html` で無害化します。
+- [x] 希望者のみへのメール配信。初期状態は未購読で、送信直前にも購読状態を再確認し、記事・受信者ごとに重複を防ぎます。配信停止リンクと日英本文があります。`db/migrations/019_blog_mail.sql`、`modules/articles/blog-mail.ts`、`app/api/blog/subscription/route.ts`、`app/blog/unsubscribe/page.tsx`、`src/server/jobs.ts`。
+- [x] プラグイン切り替え：`config/plugins.yaml` の `modules.articles`。
 - [x] サーバー側の権限：ログインした利用者は下書きを作成できます。他人の下書きは作成者と編集者のみ閲覧できます。公開、差し戻し、公開取り消し、メール配信は `isArticleEditor`（`ospo` または `admin`）に限定されています。ただし、**ブログと読み物で権限が分かれていません**。
 - [x] 静的デモ：`src/demo/app/blog/`、`src/demo/app/library/`、`src/demo/content-store.ts`、`src/demo/views-content.tsx`。別キー `ospo_static_demo_content_v1` に保存し、初期化時に削除します。メールは送信しません。
 
 残作業：
 
-- [ ] `src/server/articles.ts` の `isArticleEditor` を、ブログと読み物それぞれの Capability に置き換えます。監査や初期記事の `src/server/article-seed.ts` にあるロール判定も確認します。
-- [ ] `src/server/articles.ts` と `src/server/blog-mail.ts` には、イベント・コミュニティにあるようなプレビュー時の書き込み禁止（`assertWritable`）が見当たりません。Capability の共通判定で統一し、確認してください。
+- [ ] `modules/articles/articles.ts` の `isArticleEditor` を、ブログと読み物それぞれの Capability に置き換えます。監査や初期記事の `modules/articles/seed.ts` にあるロール判定も確認します。
+- [ ] `modules/articles/articles.ts` と `modules/articles/blog-mail.ts` には、イベント・コミュニティにあるようなプレビュー時の書き込み禁止（`assertWritable`）が見当たりません。Capability の共通判定で統一し、確認してください。
 - [ ] 専用テストがありません。たとえば `tests/content.test.ts` を追加し、`package.json` の `test` に登録します。対象は、下書きの閲覧制限、ブログと読み物の権限分離、公開フロー、機能オフ時の 404、Markdown の無害化、メールの受信者限定・重複防止・配信停止です。メールは `setBlogMailTransport` の疑似送信で検証します。
 - [ ] 日本語 `docs/user-guide.md`・`docs/admin-guide.md` と、英語 `docs/en/user-guide.md`・`docs/en/admin-guide.md` に文書を追加します。このブランチは `docs/` を変更していません。SMTP と `APP_BASE_URL` の設定も記載します。
 - [ ] `THIRD_PARTY_NOTICES.md` と `src/generated/third-party-notices.json` が更新されていません。`@mdxeditor/editor`、`marked`、`sanitize-html` は通知データにパッケージとして登録されていません。`npm run licenses:generate` で再生成し、依存先も含めて差分を確認します。
@@ -68,7 +68,7 @@ SPDX-License-Identifier: CC-BY-4.0
 - [x] CFP：下書き、文字数上限、提出前チェック、コピー、自己紹介の再利用、同僚との共有とコメント、結果記録、登壇申請への変換、7日前・3日前・前日・当日の通知。`src/server/cfp.ts`、`app/api/cfp/`、`app/cfp/[id]/page.tsx`、`components/cfp-workspace.tsx`、`db/migrations/021_cfp_drafts.sql`、`src/server/jobs.ts`。
 - [x] 主催者ビューとイベント情報・CFP 設定：`src/server/event-board.ts`、`app/api/events/catalog/route.ts`。
 - [x] サーバー側の権限：主催者ビューとイベント編集は `ospo`・`admin`。CFP は作成者、共有相手、`ospo`・`admin` のみ閲覧でき、編集・共有・登壇申請への変換は作成者のみです。
-- [x] プラグイン切り替え：`features.cfp`（既定で有効）。イベント一覧と参加・登壇申請は常に有効です。
+- [x] プラグイン切り替え：`modules.events`（既定で有効）。
 - [x] 専用テスト11件：`tests/event-board.test.ts`。`package.json` に登録済みです。
 - [x] 日英文書：`docs/user-guide.md`、`docs/admin-guide.md`、`docs/en/` の対応ファイル、`README.md`。
 - [x] 静的デモの画面：`src/demo/event-views.tsx`、`src/demo/app/cfp/`、`src/demo/app/events/`、`src/demo/seed.ts`、`src/demo/store.tsx`。
@@ -93,7 +93,7 @@ SPDX-License-Identifier: CC-BY-4.0
 - [x] 通報と管理操作（固定、非表示、復元、ロック）。通報ごとに問い合わせチケットを作成します。`db/migrations/023_community_reports.sql`。
 - [x] 投稿頻度の制限：投稿は10分に5件、返信は10分に20件、通報は1時間に10件です。
 - [x] サーバー側の権限：編集は作成者のみ。削除は作成者または管理者権限を持つ人。管理操作は `isCommunityModerator`（`ospo` または `admin`）。プレビュー中は書き込みできません。
-- [x] プラグイン切り替え：`features.community`（既定で有効）。画面とサーバー処理で確認しています。
+- [x] プラグイン切り替え：`modules.community`（既定で有効）。画面とサーバー処理で確認しています。
 - [x] 静的デモ：`src/demo/community.ts`、`src/demo/community-view.tsx`、`src/demo/app/community/`。通常のデモ保存データに含めています。
 - [x] 新しい依存パッケージはありません。
 
@@ -109,7 +109,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 完了済み：
 
-- [x] `/api/mcp` の Streamable HTTP。`app/api/mcp/route.ts`、`src/server/mcp/http.ts`、`src/server/mcp/server.ts`。既定は **オフ**（`features.mcp: false`、未記載も無効）です。
+- [x] `/api/mcp` の Streamable HTTP。`app/api/mcp/route.ts`、`src/server/mcp/http.ts`、`src/server/mcp/server.ts`。既定は **オフ**（`modules.mcp: false`）です。
 - [x] 個人アクセストークン：SHA-256 ハッシュのみ保存、作成時に一度だけ表示、既定90日・最長365日、有効トークンは1人10個まで、取り消し可能。`db/migrations/024_mcp_tokens.sql`、`src/server/mcp/tokens.ts`、`app/api/account/mcp-tokens/`、`components/mcp-tokens-panel.tsx`。
 - [x] スコープは `read` と `write`（読み取りと下書き作成）。毎回、所有者の現在のロールを読み込みます。
 - [x] コアツール12個：`whoami`、`search_my_applications`、`get_application`、`list_projects`、`get_project`、`list_events`、`get_event`、`get_my_training`、`list_tickets`、`get_ticket`、`create_application_draft`、`create_ticket`。`src/server/mcp/tools-core.ts`。

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { Suspense } from "react";
-import { STARTER_ARTICLES } from "@/src/shared/article-starters";
+import { STARTER_ARTICLES } from "@/modules/articles/starters";
 import { DemoContentArticleView } from "@/src/demo/views-content";
 
 export function generateStaticParams() {

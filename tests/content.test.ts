@@ -19,7 +19,7 @@ import {
   unpublishArticle,
   updateArticle,
   type ArticleKind,
-} from "../src/server/articles";
+} from "../modules/articles/articles";
 import {
   getBlogSubscription,
   mailingForArticle,
@@ -28,12 +28,13 @@ import {
   subscriptionByToken,
   unsubscribeByToken,
   type BlogMailMessage,
-} from "../src/server/blog-mail";
+} from "../modules/articles/blog-mail";
 import { sql } from "../src/server/db";
 import { runDueJobs } from "../src/server/jobs";
 import { listNotices } from "../src/server/notices";
 import { DEMO_USERS } from "../src/server/users";
-import { POST as unsubscribeRoute } from "../app/api/blog/unsubscribe/route";
+import { unsubscribe as unsubscribeRoute } from "../modules/articles/api/unsubscribe";
+import { unsubscribePage } from "../modules/articles/pages/unsubscribe";
 import type { Actor } from "../src/server/types";
 import type { Capability } from "../src/shared/capabilities";
 import { actorOf, resetDb } from "./helpers";
@@ -382,8 +383,7 @@ test("配信停止のリンクを開くだけでは止まらず、確認して�
   await subscribe("suzuki");
   const token = (await sql<{ token: string }>("select token from blog_subscriptions"))[0]!.token;
   const optedIn = async () => (await getBlogSubscription(actorOf("suzuki"))).optedIn;
-  const { default: UnsubscribePage } = await import("../app/blog/unsubscribe/page");
-  await UnsubscribePage({ searchParams: Promise.resolve({ token }) }).catch(() => null);
+  await unsubscribePage({ locale: "ja", params: {}, searchParams: { token } });
   assert.equal(await subscriptionByToken(token), "subscribed");
   assert.equal(await optedIn(), true);
 

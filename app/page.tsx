@@ -7,7 +7,7 @@ import { communityUnreadCount } from "@/src/server/community";
 import { Callout } from "@/components/callout";
 import { Icon } from "@/components/icons";
 import { can } from "@/src/server/authorize";
-import { listArticles, listPublicationRequests } from "@/src/server/articles";
+import { listArticles, listPublicationRequests } from "@/modules/articles/articles";
 import { canCreate, listInbox, listInProgress, type ApplicationListItem } from "@/src/server/applications";
 import { sql } from "@/src/server/db";
 import { loadModules } from "@/src/server/modules";

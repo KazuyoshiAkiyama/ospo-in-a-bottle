@@ -12,6 +12,7 @@ import { communityUnreadCount } from "@/src/server/community";
 import { getLocale } from "@/src/server/locale";
 import { getSettings } from "@/src/server/settings";
 import { loadSite } from "@/src/server/site";
+import type { Locale } from "@/src/shared/locale";
 import { messages, roleLabel } from "@/src/shared/messages";
 import { loadModules } from "@/src/server/modules";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
@@ -20,7 +21,7 @@ import { DEMO_USERS, listActiveUsers } from "@/src/server/users";
 
 const ROLE_ORDER = ["developer", "manager", "ospo", "legal", "admin"];
 
-function copyFrom(m: ReturnType<typeof messages>): NavCopy {
+function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
   return {
     home: m.navHome,
     guide: m.navGuide,
@@ -45,6 +46,8 @@ function copyFrom(m: ReturnType<typeof messages>): NavCopy {
     blog: m.navBlog,
     library: m.navLibrary,
     community: m.navCommunity,
+    more: m.navMore,
+    locale,
   };
 }
 
@@ -72,7 +75,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   const site = loadSite();
   const windowInfo = fiscalWindow(settings);
   const pending = reviewCount(inbox);
-  const copy = copyFrom(m);
+  const copy = copyFrom(m, locale);
   const modules = loadModules();
   const groups = navigationFor(actor.capabilities, copy, pending, modules);
   const tabs = mobileTabs(actor.capabilities, copy, pending, modules);

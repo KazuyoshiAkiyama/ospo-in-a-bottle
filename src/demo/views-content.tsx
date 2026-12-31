@@ -5,11 +5,11 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ContentEditor, type EditorTransport } from "@/components/content-editor";
-import { ContentArticleView, ContentListView, type ContentScope } from "@/components/content-views";
+import { ContentEditor, type EditorTransport } from "@/modules/articles/components/content-editor";
+import { ContentArticleView, ContentListView, type ContentScope } from "@/modules/articles/components/content-views";
 import { Icon } from "@/components/icons";
 import { messages, translateError } from "@/src/shared/messages";
-import { articlePermissions, changedSinceRequest, type ContentKind, type MailingView } from "@/src/shared/content-model";
+import { articlePermissions, changedSinceRequest, type ContentKind, type MailingView } from "@/modules/articles/model";
 import { demoArticleHref, demoEditHref, useDemoContent, type ContentActionInput } from "./content-store";
 import { useDemo } from "./store";
 

@@ -3,8 +3,8 @@
 import { InfoTip } from "@/components/info-tip";
 import { PasswordForm } from "@/components/password-form";
 import { PermissionList } from "@/components/permission-list";
-import { BlogSubscriptionToggle } from "@/components/content-actions";
-import { getBlogSubscription } from "@/src/server/blog-mail";
+import { BlogSubscriptionToggle } from "@/modules/articles/components/content-actions";
+import { getBlogSubscription } from "@/modules/articles/blog-mail";
 import { moduleEnabled, loadModules } from "@/src/server/modules";
 import { can } from "@/src/server/authorize";
 import { McpAccountSection } from "@/components/mcp-account-section";

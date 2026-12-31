@@ -11,6 +11,7 @@ path = [
   "package.json",
   "package-lock.json",
   "tsconfig.json",
+  "tsconfig.test.json",
   "next-env.d.ts",
   "config/forms/*.json",
   "src/generated/**",

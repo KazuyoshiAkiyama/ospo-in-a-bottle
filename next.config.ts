@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import type { NextConfig } from "next";
+import { moduleRewrites } from "./modules/manifests";
 
 const staticDemo = process.env.STATIC_DEMO === "1";
 const basePath = staticDemo ? "/ospo-in-a-bottle/demo" : undefined;
@@ -33,6 +34,7 @@ const nextConfig: NextConfig = staticDemo
       images: { unoptimized: true },
       outputFileTracingExcludes: { "*": ["./node_modules/sharp/**/*", "./node_modules/@img/**/*"] },
       poweredByHeader: false,
+      rewrites: async () => moduleRewrites(),
     };
 
 export default nextConfig;

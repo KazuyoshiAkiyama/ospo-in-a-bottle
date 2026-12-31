@@ -2,10 +2,28 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Locale } from "@/src/shared/locale";
 
+type Label = Record<Locale, string>;
+
+export type ModuleCapability = { id: string; area: string; label: Label };
+
 export type ModuleManifest = {
   id: string;
-  label: Record<Locale, string>;
+  label: Label;
   dependsOn: readonly string[];
-  /** Pages and APIs below these paths answer 404 while the module is off. */
+  /** These paths, and everything below them, answer 404 while the module is off. */
   paths: readonly string[];
+};
+
+export type FolderManifest = ModuleManifest & {
+  /** Patterns such as "/blog/:slug". One name stands for one part of the path. */
+  pages: readonly string[];
+  api: readonly string[];
+  areas: readonly { id: string; label: Label }[];
+  capabilities: readonly ModuleCapability[];
+};
+
+export type ExternalManifest = FolderManifest & {
+  /** GitHub account of the person who maintains the module. */
+  owner: string;
+  menu: readonly { href: string; label: Label; needs: string }[];
 };

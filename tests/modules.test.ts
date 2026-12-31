@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, test } from "node:test";
 import { parse } from "yaml";
-import { ALL_MODULES, manifests } from "../modules/manifests";
+import { manifest as template } from "../modules/_template/manifest";
+import { moduleRoutes } from "../modules/routes";
+import { ALL_MODULES, externalManifests, folderManifests, manifests, moduleRewrites, routeOf } from "../modules/manifests";
 import { loadRolesFile } from "../src/server/config";
 import { sql } from "../src/server/db";
 import { seedDemoIfEmpty } from "../src/server/demo-seed";
@@ -52,8 +54,48 @@ test("すべてのページと API は、モジュールか本体のどちらか
   const core = ["/account", "/guide", "/licenses", "/login", "/settings", "/tickets", "/api/account", "/api/archives", "/api/auth", "/api/health", "/api/roles", "/api/settings", "/api/tickets", "/api/users"];
   const folders = (at: string) => readdirSync(path.join("app", at), { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== "api").map(({ name }) => `${at}/${name}`);
   const owned = manifests.flatMap(({ paths }) => [...paths]);
-  assert.deepEqual([...folders(""), ...folders("/api")].filter((route) => !owned.includes(route)).sort(), core.sort());
-  for (const route of owned) assert.ok(existsSync(path.join("app", route)), route);
+  assert.deepEqual([...folders(""), ...folders("/api")].filter((route) => !owned.includes(route)).sort(), [...core, "/m", "/api/m"].sort());
+  const inFolders = folderManifests.flatMap(({ paths }) => [...paths]);
+  for (const route of owned) assert.equal(existsSync(path.join("app", route)), !inFolders.includes(route), route);
+});
+
+test("フォルダーのモジュールは、マニフェストに書いた経路をすべて処理し、自分の経路だけを使う", () => {
+  for (const { id, paths, pages, api } of folderManifests) {
+    const routes = moduleRoutes[id];
+    assert.ok(routes, `add ${id} to modules/routes.ts`);
+    assert.deepEqual(Object.keys({ ...routes.pages, ...routes.publicPages }).sort(), [...pages].sort(), id);
+    assert.deepEqual(Object.keys({ ...routes.api, ...routes.publicApi }).sort(), [...api].sort(), id);
+    for (const route of [...pages, ...api]) assert.ok(paths.some((at) => route === at || route.startsWith(`${at}/`)), route);
+  }
+});
+
+test("外部のモジュールは、初期状態が無効で、名前の付け方と登録がそろっている", () => {
+  const folders = readdirSync("modules", { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== "_template").map(({ name }) => name);
+  assert.deepEqual(folders.sort(), folderManifests.map(({ id }) => id as string).sort(), "add the folder to modules/external.ts");
+  const { modules } = parse(readFileSync("config/plugins.yaml", "utf8")) as { modules: Record<string, boolean> };
+  assert.deepEqual(Object.keys(modules).sort(), manifests.map(({ id }) => id as string).sort(), "list every module in config/plugins.yaml");
+  const owners = readFileSync(".github/CODEOWNERS", "utf8").split("\n");
+  for (const manifest of [...externalManifests, template]) {
+    const { id, owner, paths, areas, capabilities, menu } = manifest;
+    assert.match(id, /^[a-z][a-z0-9-]*$/);
+    assert.deepEqual([...paths], [`/${id}`, `/api/${id}`], id);
+    assert.deepEqual(areas.map((area) => area.id), [id]);
+    for (const capability of capabilities) assert.ok(capability.id.startsWith(`${id}.`) && capability.area === id, capability.id);
+    for (const { href, needs } of menu) {
+      assert.ok(href === `/${id}` || href.startsWith(`/${id}/`), href);
+      assert.ok(capabilities.some((capability) => capability.id === needs), `${id}: the menu needs ${needs}, which the manifest does not list`);
+    }
+    if (manifest === template) continue;
+    assert.equal(modules[id], false, `set ${id} to false in config/plugins.yaml`);
+    assert.ok(owners.some((line) => line.startsWith(`/modules/${id}/ `) && line.endsWith(` @${owner}`)), `add ${id} to .github/CODEOWNERS`);
+  }
+});
+
+test("固定の経路は、名前を受け取る経路より先に選ばれる", () => {
+  const order = moduleRewrites().map(({ source }) => source);
+  assert.ok(order.indexOf("/blog/new") < order.indexOf("/blog/:slug"));
+  assert.deepEqual(routeOf("pages", ["articles", String(folderManifests[0]!.pages.indexOf("/blog/:slug")), "a b"]), { id: "articles", route: "/blog/:slug", params: { slug: "a b" } });
+  for (const path of [["none", "0"], ["articles", "99"], ["articles", "x"], ["articles"]]) assert.equal(routeOf("pages", path), null);
 });
 
 test("無効なモジュールのページは、メニューに出ない", () => {

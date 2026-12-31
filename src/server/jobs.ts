@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
+import { manifests } from "../../modules/manifests";
 import { sql, withTransaction, type Queryable } from "./db";
+import { moduleEnabled } from "./modules";
 
 export type JobView = {
   id: string;
@@ -147,9 +149,11 @@ export async function runDueJobs(limit = 5): Promise<number> {
     const job = await claimNextJob();
     if (!job) break;
     try {
-      if (job.kind === "blog-mail") {
-        const { performBlogMailJob } = await import("./blog-mail");
-        await performBlogMailJob(String(job.payload.mailingId ?? ""));
+      const { moduleServices } = await import("../../modules/services");
+      const owner = manifests.find(({ id }) => moduleServices[id]?.jobs?.[job.kind]);
+      const step = owner && moduleServices[owner.id]?.jobs?.[job.kind];
+      if (step) {
+        await (moduleEnabled(owner.id) ? step.run : step.cancel)?.(job.payload);
         await finishJob(job.id);
       } else if (job.kind === "project-insight" || job.kind === "project-insight-sweep") {
         const { performInsightJob } = await import("./insight");

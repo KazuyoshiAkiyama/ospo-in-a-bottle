@@ -1,5 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { external } from "../../modules/external";
+import { manifest as articles } from "../../modules/articles/manifest";
+import type { FolderManifest } from "../../modules/types";
+
+function listed<const M extends readonly FolderManifest[], K extends "areas" | "capabilities">(modules: M, key: K): M[number][K][number][] {
+  return modules.flatMap((module): readonly M[number][K][number][] => module[key]);
+}
+
 export const CAPABILITIES = [
   { id: "application.read.own", area: "application", label: { ja: "自分の申請を見る", en: "View own requests" } },
   { id: "application.create", area: "application", label: { ja: "申請を作成する", en: "Create requests" } },
@@ -42,16 +50,7 @@ export const CAPABILITIES = [
   { id: "community.report", area: "community", label: { ja: "コミュニティの投稿を報告する", en: "Report community posts" } },
   { id: "community.moderate", area: "community", label: { ja: "コミュニティの投稿を固定・非表示・ロック・削除する", en: "Pin, hide, lock, and delete community posts" } },
   { id: "community.reports.read", area: "community", label: { ja: "コミュニティの報告を見る", en: "View community reports" } },
-  { id: "blog.read", area: "blog", label: { ja: "公開されたブログの記事を読む", en: "Read published blog posts" } },
-  { id: "blog.write", area: "blog", label: { ja: "自分のブログの記事を書き、公開を依頼する", en: "Write own blog posts and ask for publication" } },
-  { id: "blog.edit.any", area: "blog", label: { ja: "他の利用者のブログの記事も編集する", en: "Edit blog posts by others" } },
-  { id: "blog.publish", area: "blog", label: { ja: "ブログの記事の公開・差し戻し・公開の取り消しをする", en: "Publish, return, and unpublish blog posts" } },
-  { id: "blog.mail.send", area: "blog", label: { ja: "ブログの記事をメールで配信する", en: "Send blog posts by email" } },
-  { id: "blog.subscribe", area: "blog", label: { ja: "ブログのメール配信を受け取る", en: "Subscribe to blog email" } },
-  { id: "library.read", area: "library", label: { ja: "公開された読み物を読む", en: "Read published library articles" } },
-  { id: "library.write", area: "library", label: { ja: "自分の読み物を書き、公開を依頼する", en: "Write own library articles and ask for publication" } },
-  { id: "library.edit.any", area: "library", label: { ja: "他の利用者の読み物も編集する", en: "Edit library articles by others" } },
-  { id: "library.publish", area: "library", label: { ja: "読み物の公開・差し戻し・公開の取り消しをする", en: "Publish, return, and unpublish library articles" } },
+  ...articles.capabilities,
   { id: "mcp.token.create", area: "mcp", label: { ja: "MCP のトークンを作成して使う", en: "Create and use MCP tokens" } },
   { id: "mcp.token.revoke.own", area: "mcp", label: { ja: "自分の MCP のトークンを取り消す", en: "Revoke own MCP tokens" } },
   { id: "amounts.read", area: "amounts", label: { ja: "金額を見る", en: "View amounts" } },
@@ -64,6 +63,7 @@ export const CAPABILITIES = [
   { id: "roles.manage", area: "administration", label: { ja: "ロールの内容を編集する", en: "Edit role definitions" } },
   { id: "archive.manage", area: "administration", label: { ja: "年度の写しを作成し開く", en: "Create and open fiscal-year archives" } },
   { id: "demo.impersonate", area: "demo", label: { ja: "デモの利用者に切り替える", en: "Switch to demo users" } },
+  ...listed(external, "capabilities"),
 ] as const;
 
 export type Area = (typeof CAPABILITIES)[number]["area"];
@@ -78,14 +78,14 @@ export const AREAS: { id: Area; label: { ja: string; en: string } }[] = [
   { id: "events", label: { ja: "イベント", en: "Events" } },
   { id: "cfp", label: { ja: "CFP", en: "CFP" } },
   { id: "community", label: { ja: "コミュニティ", en: "Community" } },
-  { id: "blog", label: { ja: "ブログ", en: "Blog" } },
-  { id: "library", label: { ja: "読み物", en: "Library" } },
+  ...articles.areas,
   { id: "mcp", label: { ja: "MCP", en: "MCP" } },
   { id: "amounts", label: { ja: "金額", en: "Amounts" } },
   { id: "insight", label: { ja: "指標", en: "Metrics" } },
   { id: "export", label: { ja: "書き出し", en: "Export" } },
   { id: "administration", label: { ja: "管理", en: "Administration" } },
   { id: "demo", label: { ja: "デモ", en: "Demo" } },
+  ...listed(external, "areas"),
 ];
 
 export type Capability = (typeof CAPABILITIES)[number]["id"];

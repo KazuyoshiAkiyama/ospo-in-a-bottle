@@ -7,7 +7,8 @@ export const config = { runtime: "nodejs", matcher: ["/((?!_next/).*)"] };
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (!inDisabledModule(pathname)) return NextResponse.next();
-  if (pathname.toLowerCase().startsWith("/api/")) return NextResponse.json({ error: "見つかりません", code: "not_found" }, { status: 404 });
+  const path = pathname.toLowerCase();
+  if (!inDisabledModule(path) && !/^(\/api)?\/m(\/|$)/.test(path)) return NextResponse.next();
+  if (path.startsWith("/api/")) return NextResponse.json({ error: "見つかりません", code: "not_found" }, { status: 404 });
   return NextResponse.rewrite(new URL("/__none", request.url));
 }

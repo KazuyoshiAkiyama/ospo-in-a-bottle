@@ -7,13 +7,14 @@ import { Suspense, type ReactNode } from "react";
 import { AppChrome } from "@/components/app-chrome";
 import { LocaleProvider } from "@/components/locale";
 import { ThemeSwitch } from "@/components/theme-switch";
+import type { Locale } from "@/src/shared/locale";
 import { messages, roleLabel } from "@/src/shared/messages";
 import { ALL_MODULES } from "@/modules/manifests";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
 import { inboxForActor, useDemo } from "./store";
 import { demoCommunityUnread } from "./community";
 
-function copyFrom(m: ReturnType<typeof messages>): NavCopy {
+function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
   return {
     home: m.navHome,
     ask: m.navAsk,
@@ -37,6 +38,8 @@ function copyFrom(m: ReturnType<typeof messages>): NavCopy {
     blog: m.navBlog,
     library: m.navLibrary,
     community: m.navCommunity,
+    more: m.navMore,
+    locale,
   };
 }
 
@@ -45,7 +48,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
   const m = messages(locale);
   const inbox = inboxForActor(state, actor);
   const pending = reviewCount(inbox);
-  const copy = copyFrom(m);
+  const copy = copyFrom(m, locale);
   const groups = navigationFor(actor.capabilities, copy, pending, ALL_MODULES);
   const tabs = mobileTabs(actor.capabilities, copy, pending, ALL_MODULES);
   const unread = demoCommunityUnread(community, actor);

@@ -544,7 +544,7 @@ test("どのロールでも、自分の申請・候補・資格・届け出・�
 
 test("カタログのすべての権限は、どこかで判定に使われる", () => {
   const used = [...sources(), ...readdirSync("config/workflows").map((file) => path.join("config/workflows", file))]
-    .filter((file) => file !== "src/shared/capabilities.ts" && !file.startsWith("src/demo/"))
+    .filter((file) => file !== "src/shared/capabilities.ts" && !file.endsWith("/manifest.ts") && !file.startsWith("src/demo/"))
     .map((file) => readFileSync(file, "utf8"))
     .join("\n")
     .replace(/`\$\{[\w.]*kind\}(\.[\w.]+)`/gi, '"blog$1" "library$1"');
@@ -553,7 +553,7 @@ test("カタログのすべての権限は、どこかで判定に使われる",
 });
 
 function sources(): string[] {
-  return ["app", "components", "src"].flatMap((dir) =>
+  return ["app", "components", "modules", "src"].flatMap((dir) =>
     readdirSync(dir, { recursive: true, encoding: "utf8" })
       .filter((file) => /\.tsx?$/.test(file))
       .map((file) => path.join(dir, file)),

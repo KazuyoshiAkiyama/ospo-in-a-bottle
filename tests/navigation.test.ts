@@ -32,6 +32,8 @@ const copy: NavCopy = {
   blog: "Blog",
   library: "Library",
   community: "Community",
+  more: "More",
+  locale: "en",
 };
 
 function holding(...roles: string[]) {
