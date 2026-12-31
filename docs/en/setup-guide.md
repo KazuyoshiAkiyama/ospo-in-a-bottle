@@ -145,7 +145,7 @@ When `provider` is `dev` and `DEV_LOGIN_PASSWORD` is set, users can sign in with
 2. Under `oidc`, set `issuer` and `clientId` to the values from your identity provider.
 3. Set the client secret in the `OIDC_CLIENT_SECRET` environment variable.
 
-The redirect URL is `/api/auth/oidc/callback`. The app does not start when a value is empty, when the client secret is missing, or when the identity provider does not answer three times in a row. The log gives the reason. The app never falls back to the development login. In `org/config/auth.yaml`, always write `provider`.
+The redirect URL is `/api/auth/oidc/callback`. The app does not start when a value is empty, when the client secret is missing, or when the identity provider does not answer three times in a row. The log gives the reason. The app never falls back to the development login. Always write `org/config/auth.yaml` with `provider`. The container does not start without it, unless demo mode or `DEV_LOGIN_PASSWORD` is on.
 
 To register employees automatically at their first sign-in, set `allowedDomains` to your company email domains, for example `allowedDomains: [example.com]`. Users registered this way have only the baseline permissions. When the list is empty, only users whose email addresses are already registered can sign in.
 

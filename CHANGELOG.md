@@ -25,7 +25,7 @@ The first version with a published image. If you run an older state of the `main
 12. If you have your own `workflows/contribution.yaml` or `forms/contribution.json`, add the two transitions with `guard: noticeAllowed` and `guard: noticeFiled`, and the form field `withinScope`, from the files in `config/`. Without them, every contribution request needs approval. `ospo check` and the log show a warning.
 13. Remove calls to `POST /api/contribution-notes`. Contributions now go through `POST /api/applications`. The notices that you already have stay readable. The new requests have no separate contribution date, and the app no longer emits the `ContributionNoteSubmitted` event.
 
-14. In `org/config/auth.yaml`, always write `provider`. The app does not start when it is missing, when the client secret is missing, when the issuer does not start with `https`, or when the identity provider does not answer. After a restart, the app also needs the identity provider once.
+14. Always write `org/config/auth.yaml` with `provider`. The app does not start when it is missing, when the client secret is missing, when the issuer does not start with `https`, or when the identity provider does not answer. After a restart, the app also needs the identity provider once.
 
 ### Not verified
 
@@ -65,4 +65,5 @@ These parts were also tried only with a replacement: the database copy to Amazon
 
 ### Fixed
 
+- With the development sign-in and without demo mode, a request with a user ID could open a session without a password. The app now refuses it.
 - The audit digest covers whole days, and the app makes the digest of a missed day later.

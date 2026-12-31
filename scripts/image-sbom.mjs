@@ -60,7 +60,7 @@ function main([context, layout, version, lockFile, outDir]) {
   const dir = mkdtempSync(path.join(tmpdir(), "ospo-sbom-"));
   const digest = readJson(path.join(layout, "index.json")).manifests[0].digest;
   const { manifests } = readJson(path.join(layout, "blobs", digest.replace(":", "/")));
-  const approved = readJson(path.join(path.dirname(fileURLToPath(import.meta.url)), "../security/not-affected.json"));
+  const judgments = readJson(path.join(path.dirname(fileURLToPath(import.meta.url)), "../security/not-affected.json"));
   try {
     mkdirSync(outDir, { recursive: true });
     // Next.js bundles packages into its own files, where a scan of the image does not find them.
@@ -88,7 +88,7 @@ function main([context, layout, version, lockFile, outDir]) {
       const report = path.join(dir, "report.json");
       run("bomsmith", ["merge", context, file, report, "--name", `OSPO in a Bottle ${version}, ${image.platform}`, "--namespace", namespace, product, image.file, npm.file]);
       const document = readJson(file);
-      addScan(document, { ...common, image: image.digest, findings }, approved, namespace);
+      addScan(document, { ...common, image: image.digest, findings }, judgments, namespace);
       writeFileSync(file, `${JSON.stringify(document)}\n`);
       run("bomsmith", ["validate", "spdx3", context, file, report]);
 

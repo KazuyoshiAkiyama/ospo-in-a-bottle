@@ -145,7 +145,7 @@ accent:
 2. `oidc` の下の `issuer` と `clientId` に IdP の値を書きます。
 3. クライアントシークレットを環境変数 `OIDC_CLIENT_SECRET` に設定します。
 
-リダイレクト URL は `/api/auth/oidc/callback` です。値が空のとき、シークレットがないとき、IdP が続けて3回応答しないとき、アプリは起動しません。理由はログに出ます。開発用のログインには戻りません。`org/config/auth.yaml` には、`provider` を必ず書きます。
+リダイレクト URL は `/api/auth/oidc/callback` です。値が空のとき、シークレットがないとき、IdP が続けて3回応答しないとき、アプリは起動しません。理由はログに出ます。開発用のログインには戻りません。`org/config/auth.yaml` を必ず作り、`provider` を書きます。このファイルがないと、デモモードか `DEV_LOGIN_PASSWORD` を使う場合を除いて、コンテナは起動しません。
 
 社員を最初のログインで自動登録する場合は、`allowedDomains` に会社のメールドメインを書きます。例えば `allowedDomains: [example.com]` と書きます。自動登録した利用者が持つのは、基本の権限だけです。一覧が空のときは、登録済みのメールアドレスの利用者だけがログインできます。
 

@@ -8,6 +8,9 @@ on:
     paths: [Dockerfile, package-lock.json, "scripts/image-*", "security/**", ".github/actions/**", .github/workflows/image.yml]
   workflow_dispatch:
   workflow_call:
+    outputs:
+      digest:
+        value: ${{ jobs.image.outputs.digest }}
     inputs:
       ref:
         type: string
@@ -21,6 +24,8 @@ jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      digest: ${{ steps.scan.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,7 +47,9 @@ jobs:
           outputs: type=oci,dest=image,tar=false
       - uses: ./.github/actions/sbom-tools
       - name: Write the SBOM and scan the image
+        id: scan
         run: |
+          echo "digest=$(jq -r '.manifests[0].digest' image/index.json)" >> "$GITHUB_OUTPUT"
           node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "$VERSION" package-lock.json sbom
           cat sbom/scan.md >> "$GITHUB_STEP_SUMMARY"
         env:

@@ -41,7 +41,7 @@ test("検出が0件でも、日時、データベース、対象のダイジェ�
 });
 
 test("影響なしと書くのは、同じ版について承認された判断だけ", () => {
-  const judgment = { id: "CVE-1", name: "a", version: "1.0.0", justification: "vulnerableCodeNotInExecutePath", explanation: "why" };
+  const judgment = { id: "CVE-1", name: "a", version: "1.0.0", justification: "vulnerableCodeNotInExecutePath", explanation: "why", approved: true };
   const statuses = (approved: object[]) => {
     const document = sbom();
     addScan(document, scan(findingsOf(reports)), approved, "https://example.com/");
@@ -49,6 +49,7 @@ test("影響なしと書くのは、同じ版について承認された判断�
   };
   assert.deepEqual(statuses([]), []);
   assert.deepEqual(statuses([{ ...judgment, version: "0.9.0" }]), []);
+  assert.deepEqual(statuses([{ ...judgment, approved: false }]), []);
   assert.deepEqual(statuses([judgment]), [["a"]]);
 });
 
@@ -80,6 +81,7 @@ test("Haiku の答えは下書きにとどまり、検出にないものと理�
   const answer = { findings: [draft, { ...draft, id: "CVE-9" }, { ...draft, id: "CVE-3", justification: null }, { ...draft, id: "CVE-4", reach: "unknown" }], outside: [] };
   assert.deepEqual(draftsOf(answer, findings, []).map((entry: { id: string }) => entry.id), ["CVE-1"]);
   assert.deepEqual(draftsOf(answer, findings, [draft]), []);
+  assert.equal(draftsOf(answer, findings, [])[0].approved, false);
   const plan = { updates: [], held: [], outside: [{ name: "next", from: "15.0.0", to: "16.0.0" }] };
   assert.match(reportOf(plan, "scan", answer), /draft "not_reached"\. why +b/);
   assert.equal(requestOf(findings, plan.outside, () => []).model, "claude-haiku-5-5");

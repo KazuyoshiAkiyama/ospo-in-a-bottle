@@ -18,6 +18,7 @@ import {
   loadSettingsFile,
   loadTicketConversion,
   loadWorkflow,
+  resolveDemoMode,
   WORKFLOW_TYPES,
 } from "./config";
 import { orgProblems, readMergedSettings, readOrgSettings, replaceableFile } from "./config-files";
@@ -63,6 +64,10 @@ function checkSignIn(): void {
   if (org && !org.provider) throw new Error("provider is missing. Write provider: oidc");
   if (provider !== "oidc") {
     if (oidc.issuer || oidc.clientId) throw new Error("provider is dev, but the oidc values are set. Write provider: oidc");
+    if (process.env[oidc.clientSecretEnv]?.trim()) throw new Error(`${oidc.clientSecretEnv} is set, but provider is dev. Write provider: oidc in org/config/auth.yaml`);
+    if (process.env.OSPO_IN_CONTAINER === "1" && !org && !process.env.DEV_LOGIN_PASSWORD?.trim() && !resolveDemoMode(false)) {
+      throw new Error("org/config/auth.yaml is missing, so nobody can sign in. Write it with provider: oidc");
+    }
     return;
   }
   const errors = [];

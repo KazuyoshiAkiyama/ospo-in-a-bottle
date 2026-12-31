@@ -44,7 +44,7 @@ These parts need you:
 | --- | --- |
 | An update whose CI or scan failed | The open pull request |
 | A new major version of a package or of Node.js | Change `package.json` or the `Dockerfile` |
-| The judgment that a vulnerability does not affect the app | The draft pull request from `triage/not-affected`. Your merge is the approval. The judgment changes the SBOM. It does not let a release pass the scan |
+| The judgment that a vulnerability does not affect the app | The draft pull request from `triage/not-affected`. Set `approved` to `true` for each entry that you agree with, and merge. The judgment changes the SBOM. It does not let a release pass the scan |
 | Publishing a fix that is on `main` | A new version, as in [Each release](#each-release) |
 | Newer versions of Trivy, bomsmith, and spdx3tohtml | `.github/actions/sbom-tools/action.yml` |
 

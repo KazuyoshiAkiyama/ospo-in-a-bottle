@@ -95,6 +95,27 @@ test("設定の値の書き間違いは、起動の前にエラーになる", ()
   }
 });
 
+test("コンテナーで auth.yaml がない、またはシークレットだけがあるときは、開発用のログインで起動しない", () => {
+  org = mkdtempSync(path.join(tmpdir(), "ospo-org-"));
+  process.env.OSPO_ORG_DIR = org;
+  const keep = { ...process.env };
+  const set = (values: Record<string, string>) => {
+    for (const name of ["OSPO_IN_CONTAINER", "DEV_LOGIN_PASSWORD", "OSPO_DEMO_MODE", "OIDC_CLIENT_SECRET"]) delete process.env[name];
+    Object.assign(process.env, values);
+  };
+  try {
+    set({ OSPO_IN_CONTAINER: "1" });
+    assert.throws(readAllConfig, /org\/config\/auth\.yaml is missing/);
+    set({ OSPO_IN_CONTAINER: "1", OSPO_DEMO_MODE: "true" });
+    assert.doesNotThrow(readAllConfig);
+    set({ OSPO_IN_CONTAINER: "1", DEV_LOGIN_PASSWORD: "x", OIDC_CLIENT_SECRET: "s" });
+    assert.throws(readAllConfig, /OIDC_CLIENT_SECRET is set, but provider is dev/);
+  } finally {
+    set({});
+    Object.assign(process.env, keep);
+  }
+});
+
 test("フォームの誤りは、ファイルの名前を示して起動を止める", () => {
   for (const [text, message] of [
     ["{ a", /forms\/contribution\.json/],

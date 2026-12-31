@@ -86,9 +86,14 @@ jobs:
         id: target
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          if skopeo inspect --raw "docker://$image:$VERSION" > /dev/null 2>&1; then echo "$image:$VERSION exists. Publish a new version" >&2; exit 1; fi
+          if skopeo inspect --raw "docker://$image:$VERSION" > /dev/null 2> error.txt; then echo "$image:$VERSION exists. Publish a new version" >&2; exit 1; fi
+          grep -qE "(manifest|name) unknown" error.txt || { echo "The registry did not say whether $image:$VERSION exists:" >&2; cat error.txt >&2; exit 1; }
           echo "image=$image" >> "$GITHUB_OUTPUT"
-          echo "digest=$(jq -r '.manifests[0].digest' image/index.json)" >> "$GITHUB_OUTPUT"
+          digest=$(jq -r '.manifests[0].digest' image/index.json)
+          [ "$digest" = "$SCANNED" ] || { echo "The artifact has $digest in place of $SCANNED" >&2; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+        env:
+          SCANNED: ${{ needs.image.outputs.digest }}
       - uses: ./.github/actions/sbom-tools
       # The approval can come days after the first scan.
       - name: Scan the image again, and stop on a high or critical vulnerability that has a fix

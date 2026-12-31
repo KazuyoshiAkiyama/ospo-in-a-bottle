@@ -9,11 +9,13 @@ if [ "$DRY_RUN" = true ]; then
   exit 0
 fi
 
-gh pr list --state open --limit 100 --json number,headRefName --jq '.[] | select(.headRefName | startswith("update/dependencies-")) | .number' | while read -r number; do
+gh pr list --state open --limit 100 --json number,headRefName --jq '.[] | select((.headRefName | startswith("update/dependencies-")) and .headRefName != env.BRANCH) | .number' | while read -r number; do
   gh pr close "$number" --delete-branch --comment "A newer update replaces this one."
 done
 
-gh pr create --base main --head "$BRANCH" --title "Update the dependencies" --body-file "$1"
+if [ "$(gh pr list --state open --head "$BRANCH" --json number --jq length)" = 0 ]; then
+  gh pr create --base main --head "$BRANCH" --title "Update the dependencies" --body-file "$1"
+fi
 if [ "$PASSED" != true ]; then
   echo "CI or the scan did not pass, so the pull request waits for the owner"
   exit 0

@@ -28,7 +28,7 @@ export function summaryOf({ image, version, scanned, trivy, database, findings }
 }
 
 /** Only a judgment that the owner approved may say "not affected". */
-export function addScan(document, scan, approved, namespace) {
+export function addScan(document, scan, judgments, namespace) {
   const graph = document["@graph"];
   const packages = Map.groupBy(graph.filter((element) => element.software_packageUrl), (element) => element.software_packageUrl);
   const product = graph.find((element) => element.type === "software_Package" && element.software_packageUrl?.startsWith("pkg:oci/ospo-in-a-bottle@"));
@@ -49,7 +49,7 @@ export function addScan(document, scan, approved, namespace) {
   const assessments = scan.findings.map((finding) => {
     if (!packages.has(finding.purl)) throw new Error(`The SBOM does not list ${finding.purl}, which ${finding.id} affects`);
     const base = { spdxId: id(`${finding.id}/${finding.purl}`), creationInfo, from: id(finding.id), to: packages.get(finding.purl).map((element) => element.spdxId), security_publishedTime: scan.scanned };
-    const judgment = approved.find(isSamePackage(finding));
+    const judgment = judgments.filter(({ approved }) => approved === true).find(isSamePackage(finding));
     if (judgment) {
       return { type: "security_VexNotAffectedVulnAssessmentRelationship", ...base, relationshipType: "doesNotAffect", security_justificationType: judgment.justification, security_impactStatement: judgment.explanation };
     }
@@ -60,7 +60,7 @@ export function addScan(document, scan, approved, namespace) {
   });
   const annotation = {
     type: "Annotation", spdxId: id("result"), creationInfo, annotationType: "other", subject: product.spdxId,
-    statement: `Vulnerability scan of ${scan.scanned}: Trivy ${scan.trivy}, with its database of ${time(scan.database)}, compared the operating system packages and npm packages of the image ${scan.image}, and the npm packages of its lock file, with known vulnerabilities, and found ${vulnerabilities.length}. It does not cover the app itself or the Node.js runtime, and it says nothing of vulnerabilities that became known later.`,
+    statement: `Vulnerability scan of ${scan.scanned}: Trivy ${scan.trivy}, with its database of ${time(scan.database)}, compared the operating system packages and npm packages of the image ${scan.image}, and the npm packages of its lock file, with known vulnerabilities, and found ${vulnerabilities.length}. The lock file also lists packages for other platforms, which the image does not contain. The scan does not cover the app itself or the Node.js runtime, and it says nothing of vulnerabilities that became known later.`,
   };
 
   const added = [...vulnerabilities, ...assessments, annotation];
