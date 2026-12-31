@@ -61,7 +61,7 @@ export function repositoryKey(raw: string): string {
   if (!/^https?:$/.test(url.protocol)) return "";
   const host = url.host.replace(/\.(?=:|$)/, "").replace(/^www\./, "").replace(/:(?:80|443)$/, "");
   const parts = url.pathname.toLowerCase().split("/").filter(Boolean).map(decodedPart);
-  if (parts.some((part) => part.split(/%2f|%5c/).some((piece) => /^[.\s\p{Cc}]*\.[.\s\p{Cc}]*$/u.test(piece)))) return "";
+  if (parts.some((part) => part.split(/%2f|%5c/).some((piece) => piece.includes(".") && /^[.\s\p{Cc}]+$/u.test(piece)))) return "";
   const known = /^(github\.com|codeberg\.org|bitbucket\.org)$/.test(host);
   const cut = known ? 2 : parts.indexOf("-", 2);
   const names = cut < 0 ? parts : parts.slice(0, cut);

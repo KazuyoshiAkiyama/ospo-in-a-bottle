@@ -371,8 +371,17 @@ test("括弧を含む別のリポジトリは、禁止にも保留にも巻き�
   assert.deepEqual(await lacking(ready()), []);
   await sql("update application_versions set data = json_set(data, '$.repositoryUrl', $2) where application_id = $1", [back.id, "a ".repeat(500_000)]);
   const start = performance.now();
-  await lacking(ready({ repositoryUrl: "a ".repeat(500_000) }));
+  await lacking(ready());
   assert.ok(performance.now() - start < 2000);
+});
+
+test("長すぎるURLは、確認でも下書きでも断り、点の並んだURLでも止まらない", async () => {
+  const long = { repositoryUrl: `https://example.com/${".".repeat(100_000)}x` };
+  await assert.rejects(previewRoute({ actor: tanaka(), type: "contribution", data: long }), /長すぎます/);
+  await assert.rejects(createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), data: ready(long), submit: false }), /長すぎます/);
+  const start = performance.now();
+  repositoryKey(long.repositoryUrl);
+  assert.ok(performance.now() - start < 1000);
 });
 
 test("版を増やさないワークフローでも見つけ、締まった年度の差し戻しは数えない", async () => {
