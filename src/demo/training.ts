@@ -31,6 +31,21 @@ export function demoTrained(state: TrainingPart, userId: string): boolean {
   return demoCourses(state, userId).every((course) => !course.required || course.status !== "published" || course.state === "satisfied");
 }
 
+export function demoMustRetrain(state: TrainingPart, userId: string): boolean {
+  return demoCourses(state, userId).some(
+    (course) => course.required && course.status === "published" && course.state !== "satisfied" && state.trainingRecords.some((item) => item.userId === userId && item.courseId === course.code && item.revoked),
+  );
+}
+
+export function demoRevoke<T extends TrainingPart & Pick<DemoState, "qualifications">>(state: T, userId: string, course: DemoCourse): T {
+  const next = { ...state, trainingRecords: state.trainingRecords.map((item) => (item.userId === userId && item.courseId === course.code ? { ...item, revoked: true } : item)) };
+  if (!course.required || course.status !== "published") return next;
+  return {
+    ...next,
+    qualifications: state.qualifications.map((item) => (item.userId === userId && item.effectiveStatus === "qualified" ? { ...item, effectiveStatus: "suspended" as const, trainingState: "missing" as const } : item)),
+  };
+}
+
 export function demoAttendees(state: TrainingPart & { users: DemoUser[] }, course: DemoCourse): CourseAttendee[] {
   return state.trainingSignups
     .filter((item) => course.sessions.some((session) => session.id === item.sessionId))

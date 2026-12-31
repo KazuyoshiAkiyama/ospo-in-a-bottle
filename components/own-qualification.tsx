@@ -22,7 +22,7 @@ export async function OwnQualification({ actor, locale }: { actor: Actor; locale
   const latest = own[0];
   const training = (await trainingFor([actor.id])).get(actor.id);
   const canApply = can(actor, "qualification.apply");
-  const showApply = canApply && (!latest || latest.status === "draft" || latest.status === "returned" || latest.effectiveStatus === "expired");
+  const showApply = canApply && (!latest || latest.status === "draft" || latest.status === "returned" || latest.effectiveStatus === "expired" || latest.effectiveStatus === "suspended");
   const catalog = loadQualificationCatalog();
   const managers = settings.prereview.qualificationManagerConsent ? await listManagers({ query: sql }, actor.id, "qualification.review.manager") : undefined;
   return (
@@ -37,6 +37,7 @@ export async function OwnQualification({ actor, locale }: { actor: Actor; locale
       ) : null}
       {own.length === 0 ? <p className="muted">{m.emptyQualifications}</p> : null}
       {own.map((item) => <QualificationCard key={item.id} item={item} locale={locale} />)}
+      {latest?.effectiveStatus === "suspended" ? <p>{m.suspendedNext}</p> : null}
       {showApply ? (
         <details>
           <summary className="btn">{m.applyQualification}</summary>

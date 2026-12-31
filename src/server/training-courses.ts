@@ -3,11 +3,13 @@
 import { randomUUID } from "node:crypto";
 import { safeHttpUrl } from "../shared/safe-url";
 import { COURSE_KINDS, COURSE_STATUSES, selfReportOpen, type CourseInput, type CourseKind, type CourseSession, type CourseState, type CourseStatus, type CourseView } from "../shared/training";
+import { safeNotify } from "../plugins";
 import { appendAudit } from "./audit";
 import { can } from "./authorize";
 import { initialCourse } from "./config";
 import { sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
+import { suspendQualifications } from "./qualification-status";
 import { getSettings } from "./settings";
 import { insertRecord, tokyoToday, trainingInUse } from "./training";
 import { filesOf } from "./training-files";
@@ -94,7 +96,7 @@ async function sessionsOf(courseId: string, userId: string): Promise<CourseSessi
   }));
 }
 
-export type TrainingStanding = { state: CourseState; expiresOn: string | null; lacking: { id: string; title: string }[] };
+export type TrainingStanding = { state: CourseState; expiresOn: string | null; lacking: { id: string; code: string; title: string }[] };
 
 export async function requiredStanding(tx: Queryable, userIds: string[], today = tokyoToday()): Promise<Map<string, TrainingStanding> | null> {
   const courses = await tx.query<CourseRow>(`${COURSES} where c.status = 'published' and c.required = 1 order by c.created_at`);
@@ -109,7 +111,7 @@ export async function requiredStanding(tx: Queryable, userIds: string[], today =
         {
           state: states.includes("missing") ? "missing" : states.includes("expired") ? "expired" : "satisfied",
           expiresOn: states.includes("missing") ? null : held.map((item) => item.expiresOn ?? "").sort()[0],
-          lacking: held.filter((_, index) => states[index] !== "satisfied").map(({ course }) => ({ id: course.id, title: course.content.title })),
+          lacking: held.filter((_, index) => states[index] !== "satisfied").map(({ course }) => ({ id: course.id, code: course.code, title: course.content.title })),
         },
       ];
     }),
@@ -337,22 +339,28 @@ export async function confirmAttendance(actor: Actor, sessionId: string, userId:
   });
 }
 
-export async function revokeRecord(actor: Actor, id: string, reason: string): Promise<{ activeQualifications: number }> {
+export async function revokeRecord(actor: Actor, id: string, reason: string): Promise<{ suspended: number }> {
   assertManager(actor);
   const why = reason.trim();
   if (!why || why.length > 500) throw new AppError("取り消す理由を500文字以内で入力してください", 400, "validation");
-  return withTransaction(async (tx) => {
+  const { suspended, notices } = await withTransaction(async (tx) => {
     const row = (
-      await tx.query<{ user_id: string; session_id: string | null }>("update training_records set revoked_at = $2, revoked_by = $3, revoke_reason = $4 where id = $1 and revoked_at is null returning user_id, session_id", [
-        id, new Date().toISOString(), actor.id, why,
-      ])
+      await tx.query<{ user_id: string; course_id: string; expires_on: string; session_id: string | null }>(
+        "update training_records set revoked_at = $2, revoked_by = $3, revoke_reason = $4 where id = $1 and revoked_at is null returning user_id, course_id, expires_on, session_id",
+        [id, new Date().toISOString(), actor.id, why],
+      )
     )[0];
     if (!row) throw new AppError("受講記録が見つかりません", 404, "not_found");
     if (row.session_id) await tx.query("update training_signups set attended_at = null, attended_by = null where session_id = $1 and user_id = $2", [row.session_id, row.user_id]);
     await appendAudit(tx, { entityType: "training_record", entityId: id, actorUserId: actor.id, action: "training_record_revoke", payload: { userId: row.user_id, reason: why } });
-    const held = await tx.query<{ n: number }>("select count(*) as n from qualifications where developer_id = $1 and status = 'qualified' and expires_at::date >= $2::date", [row.user_id, tokyoToday()]);
-    return { activeQualifications: Number(held[0]?.n ?? 0) };
+    const today = tokyoToday();
+    const lacking = (await requiredStanding(tx, [row.user_id], today))?.get(row.user_id)?.lacking ?? [];
+    const counted = String(row.expires_on).slice(0, 10) >= today;
+    if (!counted || !lacking.some((course) => course.code === row.course_id)) return { suspended: 0, notices: [] };
+    return suspendQualifications(tx, { actor, userId: row.user_id, trainingRecordId: id, reason: why, today });
   });
+  for (const notice of notices) await safeNotify(notice);
+  return { suspended };
 }
 
 export async function trainingOfYear(fiscalYear: number): Promise<{ courses: unknown[]; records: unknown[] }> {

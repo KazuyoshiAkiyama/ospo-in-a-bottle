@@ -11,7 +11,7 @@ import { renderMarkdownLite } from "@/src/shared/markdown-lite";
 import { messages } from "@/src/shared/messages";
 import { trainingMessages } from "@/src/shared/training-messages";
 import { useDemo } from "./store";
-import { addRecord, applyCourseAction, demoAttendees, demoCourses, saveDemoCourse } from "./training";
+import { addRecord, applyCourseAction, demoAttendees, demoCourses, demoRevoke, saveDemoCourse } from "./training";
 
 const courseHref = (id: string) => `/training/view?id=${encodeURIComponent(id)}`;
 const editHref = (id: string) => `/training/edit?id=${encodeURIComponent(id)}`;
@@ -84,7 +84,7 @@ export function TrainingView() {
                         <td data-label={c.due}>{course.expiresOn ?? c.dash}</td>
                         <td data-label={c.recordAction}>
                           {course.state === "satisfied" ? (
-                            <button type="button" className="btn" onClick={() => updateTraining((current) => ({ ...current, trainingRecords: current.trainingRecords.map((item) => (item.userId === user.id && item.courseId === course.code ? { ...item, revoked: true } : item)) }))}>
+                            <button type="button" className="btn" onClick={() => updateTraining((current) => demoRevoke(current, user.id, state.courses.find((item) => item.id === course.id)!))}>
                               {m.revoke}
                             </button>
                           ) : (

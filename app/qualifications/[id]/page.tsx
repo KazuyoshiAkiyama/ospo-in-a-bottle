@@ -16,6 +16,7 @@ import { sql } from "@/src/server/db";
 import { requireActor } from "@/src/server/page-actor";
 import { getQualificationRecord, qualificationChoices } from "@/src/server/prereview";
 import { reviewsQualification } from "@/src/server/qualification-profile";
+import { formatDate } from "@/src/shared/format";
 import { getSettings } from "@/src/server/settings";
 import { PersonName } from "@/components/person-name";
 import { seesAllQualifications } from "@/src/shared/navigation";
@@ -55,6 +56,12 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
         <p className="muted">{m.qualificationsLede}</p>
         {own ? null : <p className="muted">{seesAll ? m.allQualificationsWhy : m.assignedQualificationWhy}</p>}
         {settings.education.requiredQualification && item.trainingState !== "satisfied" ? <Callout title={m.criticalTraining}>{m.trainingUnlock}</Callout> : null}
+        {item.effectiveStatus === "suspended" ? (
+          <Callout title={`${m.qualSuspended} · ${item.suspendedAt ? formatDate(item.suspendedAt) : ""}`}>
+            {m.suspendReason}: {item.suspendReason}
+            {own ? <> {m.suspendedNext}</> : null}
+          </Callout>
+        ) : null}
         <section className="card" style={{ marginTop: 16 }}>
           <dl className="facts">
             <dt>{m.scopes}</dt>

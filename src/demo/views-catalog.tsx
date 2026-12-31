@@ -31,6 +31,7 @@ import {
 } from "@/src/shared/messages";
 import type { DemoQualification, DemoProject, DemoTicket } from "./seed";
 import { DEMO_ROLES, demoPermissions, demoQualified, ticketHref, useDemo, visibleTo } from "./store";
+import { demoMustRetrain } from "./training";
 import { DemoBlogSubscription } from "./views-content";
 
 const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>";
@@ -264,7 +265,8 @@ function DemoOwnQualification() {
       </div>
       <p className="muted">{m.qualificationsLede}</p>
       {own ? <DemoQualificationCard item={own} /> : <p className="muted">{m.emptyQualifications}</p>}
-      {own ? null : (
+      {demoMustRetrain(state, actor.id) ? <p>{m.suspendedNext}</p> : null}
+      {(own && own.effectiveStatus !== "suspended") || demoMustRetrain(state, actor.id) ? null : (
         <form className="card stack" style={{ marginTop: 16, maxWidth: 520 }} onSubmit={onSubmit}>
           <div className="field">
             <label htmlFor="qual-platform">Platform</label>
@@ -328,9 +330,9 @@ export function QualificationDetailView({ id }: { id: string }) {
           <dt>Scopes</dt>
           <dd>{item.scopes.join(", ")}</dd>
         </dl>
-        {actor.capabilities.has("qualification.review.ospo") ? (
+        {actor.capabilities.has("qualification.review.ospo") && item.effectiveStatus !== "suspended" ? (
           <div className="form-actions" style={{ marginTop: 12 }}>
-            <button type="button" className="btn primary" onClick={() => decideQualification(item.id, "qualified")}>
+            <button type="button" className="btn primary" disabled={demoMustRetrain(state, item.userId)} onClick={() => decideQualification(item.id, "qualified")}>
               {m.approve}
             </button>
             <button type="button" className="btn" onClick={() => decideQualification(item.id, "revoked")}>
