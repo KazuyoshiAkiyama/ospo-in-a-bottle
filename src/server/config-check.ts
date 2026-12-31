@@ -75,7 +75,7 @@ function checkWorkflows(): void {
 
 function baseUrlProblem(): string[] {
   const value = process.env.APP_BASE_URL?.trim();
-  if (!value || (URL.canParse(value) && /^https?:$/.test(new URL(value).protocol) && new URL(value).origin === value.toLowerCase())) return [];
+  if (!value || (/^https?:\/\/[^/\\?#@]+$/i.test(value) && URL.canParse(value))) return [];
   return [`APP_BASE_URL must be an address like https://ospo.example.com, without a slash or a path at the end: ${value}`];
 }
 

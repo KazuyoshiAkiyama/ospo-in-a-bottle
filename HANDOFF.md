@@ -46,7 +46,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 - [x] ブログ（`blog`）と読み物（`library`）を共通の記事データとして実装。読み物の分類はコントリビューション事例（`case-study`）、OSS ライセンス（`licenses`）、ガイド（`guides`）。記事は日本語または英語。下書き、公開依頼、差し戻し、公開、公開取り消し、下書き削除、バージョンによる同時更新チェックがあります。`db/migrations/018_articles.sql`、`modules/articles/articles.ts`、`modules/articles/`、`modules/articles/starters.ts`。
 - [x] 見たまま編集できる Markdown エディター（`@mdxeditor/editor` 4.6.5）。`components/markdown-editor.tsx`、`components/markdown-editor-impl.tsx`、`modules/articles/components/content-editor.tsx`。表示時は `src/server/markdown.ts` で `marked` により変換し、`sanitize-html` で無害化します。
-- [x] 希望者のみへのメール配信。初期状態は未購読で、送信直前にも購読状態を再確認し、記事・受信者ごとに重複を防ぎます。配信停止リンクと日英本文があります。`db/migrations/019_blog_mail.sql`、`modules/articles/blog-mail.ts`、`app/api/blog/subscription/route.ts`、`app/blog/unsubscribe/page.tsx`、`src/server/jobs.ts`。
+- [x] 希望者のみへのメール配信。初期状態は未購読で、送信直前にも購読状態を再確認し、記事・受信者ごとに重複を防ぎます。配信停止リンクと日英本文があります。`db/migrations/019_blog_mail.sql`、`modules/articles/blog-mail.ts`、`modules/articles/api/subscription.ts`、`modules/articles/pages/unsubscribe.tsx`、`src/server/jobs.ts`。
 - [x] プラグイン切り替え：`config/plugins.yaml` の `modules.articles`。
 - [x] サーバー側の権限：ログインした利用者は下書きを作成できます。他人の下書きは作成者と編集者のみ閲覧できます。公開、差し戻し、公開取り消し、メール配信は `isArticleEditor`（`ospo` または `admin`）に限定されています。ただし、**ブログと読み物で権限が分かれていません**。
 - [x] 静的デモ：`src/demo/app/blog/`、`src/demo/app/library/`、`src/demo/content-store.ts`、`src/demo/views-content.tsx`。別キー `ospo_static_demo_content_v1` に保存し、初期化時に削除します。メールは送信しません。

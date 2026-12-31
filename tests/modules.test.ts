@@ -9,10 +9,13 @@ import { afterEach, test } from "node:test";
 import { parse } from "yaml";
 import { manifest as template } from "../modules/_template/manifest";
 import { moduleRoutes } from "../modules/routes";
+import { moduleServices } from "../modules/services";
 import { ALL_MODULES, externalManifests, folderManifests, manifests, moduleRewrites, routeOf } from "../modules/manifests";
 import { loadRolesFile } from "../src/server/config";
 import { sql } from "../src/server/db";
 import { seedDemoIfEmpty } from "../src/server/demo-seed";
+import { coreTools } from "../src/server/mcp/tools-core";
+import { featureTools } from "../src/server/mcp/tools-features";
 import { listNotices } from "../src/server/notices";
 import { actorOf } from "../src/server/users";
 import { inDisabledModule, loadModules } from "../src/server/modules";
@@ -66,8 +69,25 @@ test("フォルダーのモジュールは、マニフェストに書いた経�
     assert.ok(routes, `add ${id} to modules/routes.ts`);
     assert.deepEqual(Object.keys({ ...routes.pages, ...routes.publicPages }).sort(), [...pages].sort(), id);
     assert.deepEqual(Object.keys({ ...routes.api, ...routes.publicApi }).sort(), [...api].sort(), id);
+    const handled = [routes.pages, routes.publicPages, routes.api, routes.publicApi].flatMap((group) => Object.keys(group ?? {}));
+    const shapes = handled.map((route) => route.replace(/:\w+/g, ":"));
+    assert.deepEqual(shapes.filter((shape, index) => shapes.indexOf(shape) !== index), [], `${id}: list each route once, either signed-in or public`);
+    for (const route of handled) assert.match(route, /^(\/([a-z0-9-]+|:\w+))+$/, route);
     for (const route of [...pages, ...api]) assert.ok(paths.some((at) => route === at || route.startsWith(`${at}/`)), route);
   }
+});
+
+test("モジュールの依存先は存在し、サービスは登録され、MCP のツールとジョブの名前は重ならない", () => {
+  const ids = manifests.map(({ id }) => id as string);
+  for (const { id, dependsOn } of manifests) for (const other of dependsOn) assert.ok(ids.includes(other), `${id} depends on ${other}, which does not exist`);
+  for (const { id } of folderManifests) {
+    assert.equal(existsSync(path.join("modules", id, "services.ts")), id in moduleServices, `add ${id} to modules/services.ts`);
+  }
+  for (const { id } of externalManifests) {
+    for (const kind of Object.keys(moduleServices[id]?.jobs ?? {})) assert.ok(kind.startsWith(`${id}-`), `start the job ${kind} with ${id}-`);
+  }
+  const names = [...coreTools(), ...featureTools()].map(({ name }) => name);
+  assert.deepEqual(names.filter((name, index) => names.indexOf(name) !== index), [], "MCP tools with the same name");
 });
 
 test("外部のモジュールは、初期状態が無効で、名前の付け方と登録がそろっている", () => {
@@ -83,6 +103,7 @@ test("外部のモジュールは、初期状態が無効で、名前の付け�
     assert.deepEqual(areas.map((area) => area.id), [id]);
     for (const capability of capabilities) assert.ok(capability.id.startsWith(`${id}.`) && capability.area === id, capability.id);
     for (const { href, needs } of menu) {
+      assert.ok((manifest.pages as readonly string[]).includes(href), `${id}: the menu opens ${href}, which is not in pages`);
       assert.ok(href === `/${id}` || href.startsWith(`/${id}/`), href);
       assert.ok(capabilities.some((capability) => capability.id === needs), `${id}: the menu needs ${needs}, which the manifest does not list`);
     }

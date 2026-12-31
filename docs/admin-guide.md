@@ -206,7 +206,7 @@ docker compose exec litestream sh /etc/litestream/run.sh snapshots
 
 ### 複製から復元する
 
-ディスクの故障などでデータベースを失ったときの手順です。
+ディスクの故障などでデータベースを失ったときの手順です。新しいサーバーでは、先に設定ファイル一式と `.env` を置き、手順3から始めます。復元の前にアプリを起動しないでください。空のデータベースができます。
 
 1. アプリと Litestream を止めます。
 
@@ -224,6 +224,7 @@ docker compose exec litestream sh /etc/litestream/run.sh snapshots
 3. 複製からデータベースを作ります。
 
    ```bash
+   docker compose run --rm data-init
    docker compose run --rm --no-deps litestream restore
    ```
 

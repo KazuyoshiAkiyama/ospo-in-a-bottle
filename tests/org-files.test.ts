@@ -154,3 +154,20 @@ test("初期の案内は、日英で同じページがそろっている", () =>
   assert.deepEqual(guidePages("ja").map((page) => page.slug), guidePages("en").map((page) => page.slug));
   assert.ok(guidePages("en").every((page) => page.language === "en" && page.body.length > 0));
 });
+
+test("APP_BASE_URL は、ポートや日本語のホスト名を許し、末尾のスラッシュやパスを断る", () => {
+  const before = process.env.APP_BASE_URL;
+  try {
+    for (const good of ["https://ospo.example.com", "https://ospo.example.com:443", "http://localhost:3000", "https://例え.jp", "https://OSPO.example.com"]) {
+      process.env.APP_BASE_URL = good;
+      assert.doesNotThrow(readAllConfig, good);
+    }
+    for (const bad of ["https://ospo.example.com/", "https://ospo.example.com/portal", "https://a@ospo.example.com", "https://ospo.example.com?x", "ospo.example.com", "ftp://ospo.example.com"]) {
+      process.env.APP_BASE_URL = bad;
+      assert.throws(readAllConfig, /APP_BASE_URL must be/, bad);
+    }
+  } finally {
+    if (before === undefined) delete process.env.APP_BASE_URL;
+    else process.env.APP_BASE_URL = before;
+  }
+});

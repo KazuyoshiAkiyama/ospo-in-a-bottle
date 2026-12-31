@@ -30,7 +30,7 @@ To open the app with sample data, run `OSPO_DEMO_MODE=true OSPO_SEED_DEMO=true D
 
 ## Add a module
 
-A module adds pages, an API, permissions, scheduled work, or MCP tools. It becomes part of the official image after a review, and it is off until an organization turns it on. The app does not load modules from other places.
+A module adds pages, an API, permissions, background jobs, or MCP tools. It becomes part of the official image after a review, and it is off until an organization turns it on. The app does not load modules from other places.
 
 A module cannot add a type of request, a card on the home page, a type of notification, or a page of the static demo. To propose one of these, open an issue.
 
@@ -46,6 +46,7 @@ This example adds a module named `books`. The folder [`modules/_template/`](modu
    | --- | --- |
    | `modules/external.ts` | `import { manifest as books } from "./books/manifest";`, and `books` in the list |
    | `modules/routes.ts` | `import { routes as books } from "./books/routes";`, and `books` in the object |
+   | `modules/services.ts` | Only for a module with a `services.ts`: `import { services as books } from "./books/services";`, and `books` in the object |
    | `config/plugins.yaml` | `books: false` under `modules` |
    | `config/roles.yaml` | Each permission of the module under `admin`. Add it also under `baseline` when every employee needs it, or under the other roles that need it. Then run `npm run roles:generate` |
    | `.github/CODEOWNERS` | `/modules/books/ @KazuyoshiAkiyama @your-account` |
@@ -62,7 +63,7 @@ This example adds a module named `books`. The folder [`modules/_template/`](modu
 - **Forms**: Write a client component that uses `useSend` and `SendResult` from `components/use-send.tsx`, and `useLocale` from `components/locale.tsx`. `safeHttpUrl` in `src/shared/safe-url.ts` checks an address that a person typed.
 - **Database**: Use `sql` and `withTransaction` from `src/server/db.ts`. Add tables in `db/migrations/` with the next number, for example `032_books.sql`, and start each table name with `books_`. The tables exist even while the module is off. Do not write to the tables of other modules. `sql` returns a text that is valid JSON, such as `{}`, as an object, so convert a text that people typed before you show it.
 - **Audit log**: When a change must be traceable, call `appendAudit` from `src/server/audit.ts` in the same transaction.
-- **Jobs, MCP tools, and work at the start**: Export `services` from `modules/books/services.ts`, and register it in `modules/services.ts`. Start the name of each job with `books-`. While the module is off, its jobs do not run. `modules/server-types.ts` describes the parts, and `modules/articles/services.ts` is an example.
+- **Jobs, MCP tools, and work at the start**: Export `services` from `modules/books/services.ts`. `enqueueJob` in `src/server/jobs.ts` adds a job that runs soon. A module cannot repeat a job on a schedule. Start the name of each job with `books-`. While the module is off, its jobs do not run. `modules/server-types.ts` describes the parts, and `modules/articles/services.ts` is an example.
 - **Settings**: Read them from a file `config/books.yaml` with `readMergedSettings`, and add the file to `READERS` in `src/server/config-check.ts`. Secrets come only from environment variables.
 
 ### What the review checks

@@ -9,7 +9,7 @@ import { LocaleProvider } from "@/components/locale";
 import { ThemeSwitch } from "@/components/theme-switch";
 import type { Locale } from "@/src/shared/locale";
 import { messages, roleLabel } from "@/src/shared/messages";
-import { ALL_MODULES } from "@/modules/manifests";
+import { ALL_MODULES, externalManifests } from "@/modules/manifests";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
 import { inboxForActor, useDemo } from "./store";
 import { demoCommunityUnread } from "./community";
@@ -43,14 +43,16 @@ function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
   };
 }
 
+const DEMO_MODULES = { ...ALL_MODULES, ...Object.fromEntries(externalManifests.map(({ id }) => [id, false])) };
+
 export function DemoShell({ children }: { children: ReactNode }) {
   const { state, actor, locale, setLocale, setActorId, resetDemo, community } = useDemo();
   const m = messages(locale);
   const inbox = inboxForActor(state, actor);
   const pending = reviewCount(inbox);
   const copy = copyFrom(m, locale);
-  const groups = navigationFor(actor.capabilities, copy, pending, ALL_MODULES);
-  const tabs = mobileTabs(actor.capabilities, copy, pending, ALL_MODULES);
+  const groups = navigationFor(actor.capabilities, copy, pending, DEMO_MODULES);
+  const tabs = mobileTabs(actor.capabilities, copy, pending, DEMO_MODULES);
   const unread = demoCommunityUnread(community, actor);
   for (const item of [...groups.flatMap((group) => group.items), ...tabs]) {
     if (item.href === "/community" && unread > 0) item.badge = unread;

@@ -206,7 +206,7 @@ In production, replace `docker compose` in the following commands with `docker c
 
 ### Restore from the replica
 
-Use this procedure when you have lost the database, for example after a disk failure.
+Use this procedure when you have lost the database, for example after a disk failure. On a new server, first put your files and `.env` there, and begin at step 3. Do not start the app before the restore, because it would create an empty database.
 
 1. Stop the app and Litestream.
 
@@ -224,6 +224,7 @@ Use this procedure when you have lost the database, for example after a disk fai
 3. Create the database from the replica.
 
    ```bash
+   docker compose run --rm data-init
    docker compose run --rm --no-deps litestream restore
    ```
 
