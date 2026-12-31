@@ -20,6 +20,7 @@ import { defaultCapabilities } from "../src/shared/capabilities";
 import { resetDb } from "./helpers";
 import { mobileTabs, navigationFor } from "../src/shared/navigation";
 
+const DEFAULTS: Record<string, boolean> = { ...ALL_MODULES, mcp: false, ...Object.fromEntries(externalManifests.map(({ id }) => [id, false])) };
 const bundle = path.resolve("dist", "ospo.mjs");
 const directory = mkdtempSync(path.join(tmpdir(), "ospo-modules-"));
 process.on("exit", () => rmSync(directory, { recursive: true, force: true }));
@@ -40,8 +41,8 @@ function initialize(name: string, ...args: string[]): string {
   return target;
 }
 
-test("初期値は、MCP 以外のモジュールが有効", () => {
-  assert.deepEqual(loadModules(), { ...ALL_MODULES, mcp: false });
+test("初期値は、MCP と外部のモジュールだけが無効", () => {
+  assert.deepEqual(loadModules(), DEFAULTS);
 });
 
 test("無効なモジュールのページと API は閉じ、名前の似たパスは閉じない", () => {
@@ -112,8 +113,7 @@ test("init の2つのプリセットは、選んだモジュールだけを有�
   for (const [preset, on] of [["intake", ["community"]], ["requests", ["community", "requests"]]] as const) {
     const target = initialize(preset, "--preset", preset);
     const { modules } = parse(readFileSync(path.join(target, "org/config/plugins.yaml"), "utf8"));
-    const defaults: Record<string, boolean> = { ...ALL_MODULES, mcp: false };
-    assert.deepEqual(modules, Object.fromEntries(Object.entries(defaults).filter(([id, value]) => (on as readonly string[]).includes(id) !== value).map(([id, value]) => [id, !value])));
+    assert.deepEqual(modules, Object.fromEntries(Object.entries(DEFAULTS).filter(([id, value]) => (on as readonly string[]).includes(id) !== value).map(([id, value]) => [id, !value])));
     assert.deepEqual(readdirSync(path.join(target, "org/config")).sort(), ["auth.yaml", "plugins.yaml", "site.yaml"]);
     const env = { OSPO_ORG_DIR: path.join(target, "org") };
     const unfinished = ospo(["check"], env);

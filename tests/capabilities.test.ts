@@ -43,8 +43,8 @@ test("カタログの権限は重複せず、日本語と英語の名前があ�
 test("管理者は全権限を明示的に持ち、静的デモの既定値は roles.yaml と一致する", () => {
   const defaults = loadRolesFile();
   const admin = defaults.roles.find((role) => role.id === "admin");
-  assert.deepEqual([...(admin?.capabilities ?? [])].sort(), CAPABILITIES.map((item) => item.id).sort());
-  assert.deepEqual(defaultRoles, defaults);
+  assert.deepEqual([...(admin?.capabilities ?? [])].sort(), CAPABILITIES.map((item) => item.id).sort(), "list every permission under admin in config/roles.yaml");
+  assert.deepEqual(defaultRoles, defaults, "run npm run roles:generate");
 });
 
 test("roles.yaml の未知・重複の権限、足りない標準ロール、空の表示名はエラーになる", () => {

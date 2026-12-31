@@ -3,9 +3,12 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { cpSync, existsSync, mkdirSync as mkdirSyncFs } from "node:fs";
+import { once } from "node:events";
+import { createServer, type AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { mkdirSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 type Jar = Map<string, string>;
@@ -30,18 +33,17 @@ async function assertNoServerError(response: Response, label: string): Promise<s
   return body;
 }
 
+async function freePort(): Promise<number> {
+  const server = createServer().listen(0);
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+  server.close();
+  return port;
+}
+
 async function prepareDatabase(name: string): Promise<string> {
-  const dir = path.join("/tmp", `ospo-${name}`);
-  mkdirSync(dir, { recursive: true });
+  const dir = mkdtempSync(path.join(tmpdir(), `ospo-${name}-`));
   const file = path.join(dir, "ospo.sqlite");
-  for (const suffix of ["", "-wal", "-shm"]) {
-    try {
-      const { unlinkSync } = await import("node:fs");
-      unlinkSync(file + suffix);
-    } catch {
-      // Fresh file for this sweep.
-    }
-  }
   return file;
 }
 
@@ -149,7 +151,7 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     t.skip("先に npm run build が必要です");
     return;
   }
-  const port = 3461;
+  const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const databaseUrl = await prepareDatabase("sweep_on");
   const { child, log } = startServer(port, databaseUrl, true);
@@ -383,7 +385,7 @@ test("デモモードがオフの本番サーバーはロール切替を 403 に
     t.skip("先に npm run build が必要です");
     return;
   }
-  const port = 3462;
+  const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const databaseUrl = await prepareDatabase("sweep_off");
   const { child, log } = startServer(port, databaseUrl, false);
@@ -422,7 +424,7 @@ test("押すと拒まれる操作は、権限が1つだけの利用者の画面�
     t.skip("先に npm run build が必要です");
     return;
   }
-  const port = 3463;
+  const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const databasePath = await prepareDatabase("sweep_capability");
   const { child, log } = startServer(port, databasePath, false);
@@ -480,7 +482,7 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
     t.skip("先に npm run build が必要です");
     return;
   }
-  const port = 3464;
+  const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const databasePath = await prepareDatabase("sweep_upgrade");
   const { readdir, readFile } = await import("node:fs/promises");

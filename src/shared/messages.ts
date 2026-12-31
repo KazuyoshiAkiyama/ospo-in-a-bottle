@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { externalManifests } from "../../modules/manifests";
 import type { Locale } from "./locale";
 
 const ja = {
@@ -1781,7 +1782,8 @@ const ERROR_EN: Record<string, string> = {
 
 export function translateError(message: string, locale: Locale): string {
   if (locale !== "en" || !message) return message;
-  if (ERROR_EN[message]) return ERROR_EN[message];
+  const english = ERROR_EN[message] ?? externalManifests.find(({ errors }) => errors[message])?.errors[message];
+  if (english) return english;
   if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(message)) return "The request could not be completed.";
   return message;
 }

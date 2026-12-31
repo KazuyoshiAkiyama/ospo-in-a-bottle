@@ -52,9 +52,9 @@ test("画面の辞書と状態名は日本語と英語で切り替わる", () =>
 });
 
 test("権限が無いときの説明はロール名を使わず、英語の訳がある", () => {
-  const found = ["app", "src"].flatMap((dir) =>
+  const found = ["app", "modules", "src"].flatMap((dir) =>
     readdirSync(dir, { recursive: true, encoding: "utf8" })
-      .filter((file) => file.endsWith(".ts"))
+      .filter((file) => /\.tsx?$/.test(file) && !/^_template|\.test\./.test(file))
       .flatMap((file) => [...readFileSync(path.join(dir, file), "utf8").matchAll(/(?:requireCapability|AppError)\([^\n]*?"([^"\n]+)"(?:, 403, "forbidden")?\);/g)])
       .filter(([call]) => call.startsWith("requireCapability") || call.includes("403"))
       .map((match) => match[1]),

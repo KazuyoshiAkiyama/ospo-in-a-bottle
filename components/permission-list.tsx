@@ -7,7 +7,7 @@ import { useLocale, useMessages } from "@/components/locale";
 import { AREAS, CAPABILITIES, type Area, type Capability, type HeldPermission } from "@/src/shared/capabilities";
 import { formatDate } from "@/src/shared/format";
 
-const AREA_ICONS: Record<Area, IconName> = {
+const AREA_ICONS: Partial<Record<Area, IconName>> = {
   application: "list",
   approval: "approve",
   training: "training",
@@ -37,7 +37,7 @@ export function AreaName({ area }: { area: (typeof AREAS)[number] }) {
   const locale = useLocale();
   return (
     <span className="area-name">
-      <Icon name={AREA_ICONS[area.id]} />
+      <Icon name={AREA_ICONS[area.id] ?? "list"} />
       {area.label[locale]}
     </span>
   );

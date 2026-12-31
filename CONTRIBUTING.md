@@ -16,7 +16,7 @@ npm run build
 npm test
 ```
 
-To run one test file, use `npm run test:file tests/modules.test.ts`.
+`npm test` needs a new build after `npm run dev`, because both write to `.next/`. To run one test file, use `npm run test:file tests/modules.test.ts`.
 
 To open the app with sample data, run `OSPO_DEMO_MODE=true OSPO_SEED_DEMO=true DEV_LOGIN_PASSWORD=demo npm run dev`.
 
@@ -35,7 +35,7 @@ A module adds pages, an API, permissions, scheduled work, or MCP tools. It becom
 This example adds a module named `books`. The folder [`modules/_template/`](modules/_template/) is a small module that works.
 
 1. Copy the folder with `cp -r modules/_template modules/books`, and rename `template.test.tsx` to `books.test.tsx`.
-2. Replace `template` with `books` in the files. In `manifest.ts`, set `owner` to your GitHub account.
+2. Replace `template`, `Template`, and `ひな型` with the names of your module in the files, and put your own name in the SPDX headers. In `manifest.ts`, set `owner` to your GitHub account.
 3. Register the module:
 
    | File | What to add |
@@ -43,18 +43,21 @@ This example adds a module named `books`. The folder [`modules/_template/`](modu
    | `modules/external.ts` | `import { manifest as books } from "./books/manifest";`, and `books` in the list |
    | `modules/routes.ts` | `import { routes as books } from "./books/routes";`, and `books` in the object |
    | `config/plugins.yaml` | `books: false` under `modules` |
-   | `config/roles.yaml` | Each permission of the module under `admin`, and under the other roles that need it. Then run `npm run roles:generate` |
+   | `config/roles.yaml` | Each permission of the module under `admin`. Add it also under `baseline` when every employee needs it, or under the other roles that need it. Then run `npm run roles:generate` |
    | `.github/CODEOWNERS` | `/modules/books/ @KazuyoshiAkiyama @your-account` |
 
 4. Remove the cast in `routes.tsx` that the comment there names.
-5. Run the checks from [Set up](#set-up). `tests/modules.test.ts` names a step that you missed.
+5. Run the checks from [Set up](#set-up). `tests/modules.test.ts` and `tests/capabilities.test.ts` name a step that you missed.
 6. Open the module in a browser: add `OSPO_MODULES=books=on` to the command that starts the app with sample data, and sign in as `yamada@example.com` with the password `demo`.
 
 ### What a module can use
 
 - **Paths**: `/books` and `/api/books`, and everything below them. List each route in `manifest.ts`, and write its handler in `routes.tsx`.
 - **Sign-in**: The app checks the session, and refuses changes from other sites, before it calls your handler. Check the permission yourself with `requireCapability`. Put a route in `publicPages` or `publicApi` only when people without an account need it, and explain it in the pull request. The app does not refuse changes from other sites for `publicApi`.
-- **Database**: Use `sql` and `withTransaction` from `src/server/db.ts`. Add tables in `db/migrations/` with the next number, for example `032_books.sql`, and start each table name with `books_`. The tables exist even while the module is off. Do not write to the tables of other modules.
+- **Errors**: Throw `AppError` from `src/server/errors.ts` with a Japanese message, and add the English message to `errors` in `manifest.ts`.
+- **Forms**: Write a client component that uses `useSend` and `SendResult` from `components/use-send.tsx`, and `useLocale` from `components/locale.tsx`. `safeHttpUrl` in `src/shared/safe-url.ts` checks an address that a person typed.
+- **Database**: Use `sql` and `withTransaction` from `src/server/db.ts`. Add tables in `db/migrations/` with the next number, for example `032_books.sql`, and start each table name with `books_`. The tables exist even while the module is off. Do not write to the tables of other modules. `sql` returns a text that is valid JSON, such as `{}`, as an object, so convert a text that people typed before you show it.
+- **Audit log**: When a change must be traceable, call `appendAudit` from `src/server/audit.ts` in the same transaction.
 - **Jobs, MCP tools, and work at the start**: Export `services` from `modules/books/services.ts`, and register it in `modules/services.ts`. Start the name of each job with `books-`. While the module is off, its jobs do not run. `modules/server-types.ts` describes the parts, and `modules/articles/services.ts` is an example.
 - **Settings**: Read them from a file `config/books.yaml` with `readMergedSettings`, and add the file to `READERS` in `src/server/config-check.ts`. Secrets come only from environment variables.
 

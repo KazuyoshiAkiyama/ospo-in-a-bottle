@@ -12,5 +12,6 @@ export const manifest = {
   api: ["/api/template"],
   areas: [{ id: "template", label: { ja: "ひな型", en: "Template" } }],
   capabilities: [{ id: "template.read", area: "template", label: { ja: "ひな型を見る", en: "View the template" } }],
+  errors: { "ひな型を見る権限がありません": "You do not have permission to view the template" },
   menu: [{ href: "/template", label: { ja: "ひな型", en: "Template" }, needs: "template.read" }],
 } as const satisfies ExternalManifest;
