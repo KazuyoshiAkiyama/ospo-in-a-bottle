@@ -3,11 +3,11 @@
 
 # Changelog
 
-Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a change that needs action from you raises the second number, for example from 0.1.0 to 0.2.0, and all other changes raise the third number.
+Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a change that needs action from you raises the second number, for example from 0.1.0 to 0.2.0. Every other change raises the third number.
 
 ## 0.1.0 (not released)
 
-The first version with a published image. These steps are for installations that run an older state of the `main` branch.
+The first version with a published image. If you run an older state of the `main` branch, do these steps before you update.
 
 ### Before you update
 
@@ -17,7 +17,7 @@ The first version with a published image. These steps are for installations that
 4. If you use Microsoft Entra ID, add the optional claims `email` and `xms_edov` to the ID token. The app now refuses an email address that the provider did not verify.
 5. If you use Google, make sure that everyone signs in with a Google Workspace account. The app now refuses personal Google accounts.
 6. If you use another OIDC provider, make sure that it sends `email_verified` as `true` in the ID token or from userinfo. Otherwise nobody can sign in, administrators included.
-7. Move the values under `features` in `config/plugins.yaml` to `modules` in `org/config/plugins.yaml`, and move `notifier` and `archive` to `adapters` there. The names `blog`, `library`, `cfp`, `community`, and `mcp` stay the same, so a module that you turned off stays off. Write each value as `true` or `false`, because other forms such as `off` or `no` are no longer accepted. The app does not start while the old keys are there.
+7. Move the values under `features` in `config/plugins.yaml` to `modules` in `org/config/plugins.yaml`, and move `notifier` and `archive` to `adapters` there. The names `blog`, `library`, `cfp`, `community`, and `mcp` stay the same, so a module that you turned off stays off. Write each value as `true` or `false`. The app no longer accepts other forms, such as `off` or `no`. The app does not start while the old keys are there.
 8. Remove `OSPO_ADMIN_EMAILS`, `OSPO_ADMIN_SUBS`, and `CURSOR_APP_ID`. The app no longer reads them. To make someone an administrator, use the settings page.
 9. If `APP_BASE_URL` ends with a slash or a path, remove that part. The app does not start with it.
 

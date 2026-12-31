@@ -6,7 +6,7 @@ import type { NotifyEvent } from "../plugins/types";
 import { moduleEnabled } from "./modules";
 
 /**
- * Does nothing while the module is off. Never await this inside withTransaction: the database deadlocks.
+ * Does nothing while the module is off. Fails inside withTransaction.
  * A capability reaches people who have it through a role other than admin or an individual grant, not through the baseline.
  */
 export async function sendModuleNotice(kind: string, event: Omit<NotifyEvent, "title">): Promise<void> {

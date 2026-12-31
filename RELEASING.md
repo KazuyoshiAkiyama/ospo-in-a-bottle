@@ -12,7 +12,7 @@ The `Release` workflow builds the image and publishes it to the GitHub container
 
 ## Each release
 
-1. In `CHANGELOG.md`, replace `not released` in the heading of the version with the date, for example `## 0.1.0 (2027-01-15)`. The first version is 0.1.0. After that, raise the second number when **Before you update** has a step, and otherwise the third number.
+1. In `CHANGELOG.md`, replace `not released` in the heading of the version with the date, for example `## 0.1.0 (2027-01-15)`. The first version is 0.1.0. For later versions, raise the second number when **Before you update** has a step. Otherwise, raise the third number.
 2. Try the update from the previous version, and the way back:
    1. Start the previous image with a test database.
    2. Start the new image with the same database, and check that the data is there.
