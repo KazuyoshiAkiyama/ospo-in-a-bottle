@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
-import { mkdtempSync, mkdirSync, cpSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, beforeEach, test } from "node:test";
-import { finishOidc, startOidc } from "../src/plugins/auth/oidc";
+import { checkIdentityProvider, finishOidc, startOidc } from "../src/plugins/auth/oidc";
 import { userIdFor, type VerifiedIdentity } from "../src/server/identity";
 import { updateManagedUser } from "../src/server/accounts";
 import { sql } from "../src/server/db";
@@ -21,6 +21,7 @@ let issuer = "";
 let claims: Record<string, unknown> = {};
 let discoveryIssuer: string | null = null;
 let userinfo: Record<string, unknown> = {};
+let missingEndpoint = "";
 
 before(async () => {
   idp = createServer((request, response) => {
@@ -33,6 +34,7 @@ before(async () => {
         authorization_endpoint: `${other}/authorize`,
         token_endpoint: `${other}/token`,
         userinfo_endpoint: `${other}/userinfo`,
+        ...(missingEndpoint ? { [missingEndpoint]: undefined } : {}),
       });
     }
     if (request.url === "/token") {
@@ -64,6 +66,7 @@ after(() => {
 beforeEach(async () => {
   await resetDb();
   discoveryIssuer = null;
+  missingEndpoint = "";
   userinfo = {};
 });
 
@@ -101,6 +104,45 @@ test("確認されていないメール、許可していないドメイン、�
 
 test("Entra ID のドメイン確認の印は、確認済みのメールとして扱う", async () => {
   assert.equal((await signIn({ ...hana, email_verified: undefined, xms_edov: "1" })).email, "hana@example.co.jp");
+});
+
+test("メールの確認の印とドメインの組み合わせでは、両方がそろったときだけ登録する", async () => {
+  const marks = [
+    [{}, false],
+    ...[true, "true", 1, "1"].flatMap((value) => [[{ email_verified: value }, true], [{ xms_edov: value }, true]]),
+    ...[false, "false", 0, "0", null, ""].flatMap((value) => [[{ email_verified: value }, false], [{ xms_edov: value }, false]]),
+    [{ email_verified: false, xms_edov: true }, true],
+  ] as [Record<string, unknown>, boolean][];
+  for (const [index, [mark, verified]] of marks.entries()) {
+    for (const [domain, allowed] of [["example.co.jp", true], ["EXAMPLE.CO.JP", true], ["sub.example.co.jp", false], ["other.example", false]] as const) {
+      const name = `p${index}-${domain.toLowerCase().replaceAll(".", "-")}-${domain === domain.toLowerCase()}`;
+      userinfo = { sub: name };
+      const attempt = signIn({ sub: name, email: `${name}@${domain}`, ...mark });
+      const label = `${JSON.stringify(mark)} ${domain}`;
+      if (verified && allowed) assert.deepEqual((await attempt).roles, ["developer"], label);
+      else await assert.rejects(attempt, refused(verified ? "forbidden" : "email_unverified"), label);
+    }
+  }
+});
+
+test("認証サーバーに届かない、応答が合わない、シークレットがないときは、起動を止める", async () => {
+  await checkIdentityProvider(0);
+  discoveryIssuer = "https://evil.test";
+  await assert.rejects(checkIdentityProvider(0), /does not answer as expected/);
+  discoveryIssuer = null;
+  for (const key of ["authorization_endpoint", "token_endpoint"]) {
+    missingEndpoint = key;
+    await assert.rejects(checkIdentityProvider(0), /does not answer as expected/);
+  }
+  missingEndpoint = "";
+  delete process.env.OIDC_CLIENT_SECRET;
+  await assert.rejects(checkIdentityProvider(0), /OIDC_CLIENT_SECRET/);
+  process.env.OIDC_CLIENT_SECRET = "secret";
+  const file = path.join(process.cwd(), "config", "auth.yaml");
+  const good = readFileSync(file, "utf8");
+  writeFileSync(file, good.replace(issuer, "http://127.0.0.1:1"));
+  await assert.rejects(checkIdentityProvider(0), /127\.0\.0\.1:1 does not answer as expected/);
+  writeFileSync(file, good);
 });
 
 test("登録済みの利用者は一度だけ結び付き、同じメールの別のアカウントは入れない", async () => {

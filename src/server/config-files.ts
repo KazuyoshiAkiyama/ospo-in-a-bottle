@@ -50,6 +50,11 @@ export function readMergedSettings(relative: string): Tree {
   });
 }
 
+export function readOrgSettings(relative: string): Tree | null {
+  const file = orgFile(relative);
+  return file ? readTree(file) : null;
+}
+
 export function readReplaceableText(relative: string): string {
   return keepSettings(relative, () => readFileSync(replaceableFile(relative), "utf8"));
 }

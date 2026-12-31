@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { getArchiveTarget, getNotifier } from "../plugins";
+import { secureUrl } from "../plugins/auth/oidc";
 import {
   loadAllWorkflows,
   loadAuthFile,
@@ -19,7 +20,7 @@ import {
   loadWorkflow,
   WORKFLOW_TYPES,
 } from "./config";
-import { orgProblems, replaceableFile, readMergedSettings } from "./config-files";
+import { orgProblems, readMergedSettings, readOrgSettings, replaceableFile } from "./config-files";
 import { noticeGaps } from "./notice-route";
 import { checkDependencies, loadModules } from "./modules";
 import { compileForm } from "./forms";
@@ -58,10 +59,16 @@ function refuseOldKeys(): void {
 
 function checkSignIn(): void {
   const { provider, oidc } = loadAuthFile();
-  if (provider !== "oidc") return;
+  const org = readOrgSettings("auth.yaml");
+  if (org && !org.provider) throw new Error("provider is missing. Write provider: oidc");
+  if (provider !== "oidc") {
+    if (oidc.issuer || oidc.clientId) throw new Error("provider is dev, but the oidc values are set. Write provider: oidc");
+    return;
+  }
   const errors = [];
   if (!oidc.clientId) errors.push("oidc.clientId is empty");
   if (!URL.canParse(oidc.issuer)) errors.push(`oidc.issuer must be a URL like https://idp.example.com: ${oidc.issuer}`);
+  else if (!secureUrl(new URL(oidc.issuer))) errors.push(`oidc.issuer must start with https: ${oidc.issuer}`);
   if (errors.length > 0) throw new Error(errors.join("\n"));
 }
 
