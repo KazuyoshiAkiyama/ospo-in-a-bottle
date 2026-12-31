@@ -21,7 +21,7 @@ export function kindOf(from, to) {
   return at === 0 || (at === 1 && old[0] === 0) ? "major" : at === 1 ? "minor" : "patch";
 }
 
-function changesOf(before, after) {
+export function changesOf(before, after) {
   const versions = (text) => new Map(Object.entries(JSON.parse(text).packages).filter(([place]) => place !== "").map(([place, { version }]) => [place, { name: place.split("node_modules/").at(-1), version }]));
   const [old, next] = [versions(before), versions(after)];
   return [...new Set([...old.keys(), ...next.keys()])]

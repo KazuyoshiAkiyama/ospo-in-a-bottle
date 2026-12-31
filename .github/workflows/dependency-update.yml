@@ -142,3 +142,6 @@ jobs:
       - name: Propose the drafts of "not affected" to the owner
         if: always() && env.DRY_RUN != 'true'
         run: scripts/propose-drafts.sh "$RUNNER_TEMP/results"
+      - name: Prepare a patch version, when main fixes the published image
+        if: always() && env.DRY_RUN != 'true'
+        run: gh workflow run patch-release.yml --ref main -f rehearsal=false
