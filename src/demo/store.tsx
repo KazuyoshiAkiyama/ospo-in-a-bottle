@@ -96,6 +96,41 @@ function submitted(state: DemoState, actor: DemoActor, app: DemoApplication): De
   return { ...app, status: app.policy.managerRequired ? "manager_review" : "ospo_review" };
 }
 
+export function transitioned(state: DemoState, actor: DemoActor, item: DemoApplication, action: Parameters<DemoContextValue["transitionApplication"]>[1], comment: string | undefined, now: string): DemoApplication {
+  let status = item.status;
+  let policy = item.policy;
+  let conditions = item.conditions;
+  let sentBackUrls = item.sentBackUrls;
+  if (action === "to_legal") {
+    status = "legal_review";
+    policy = { ...policy, legalRequired: true };
+  } else if (action === "report") {
+    status = "completed";
+  } else if (action === "submit") {
+    ({ status, policy, conditions } = submitted(state, actor, item));
+  } else if (action === "send_back") {
+    status = "returned";
+    policy = { ...policy, notice: undefined };
+    conditions = undefined;
+    sentBackUrls = [...(item.sentBackUrls ?? []), ...repositoryUrls(item)];
+  } else if (action === "reject") {
+    status = "rejected";
+  } else if (action === "approve") {
+    if (item.status === "manager_review") status = "ospo_review";
+    else if (item.status === "ospo_review") status = item.policy.legalRequired ? "legal_review" : "approved";
+    else if (item.status === "legal_review") status = "approved";
+  }
+  return {
+    ...item,
+    status,
+    policy,
+    conditions,
+    sentBackUrls,
+    updatedAt: now,
+    history: [...item.history, { at: now, actorName: actor.name, action, comment: comment?.trim() || undefined }],
+  };
+}
+
 export function decisionsFor(actor: DemoActor, app: DemoApplication): DecisionAction[] {
   const event = app.type !== "contribution" && app.type !== "publication";
   if (canDecide(actor, app)) return ["approve", ...(event && app.status === "ospo_review" ? (["to_legal"] as const) : []), "send_back", "reject"];
@@ -272,39 +307,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setState((prev) => ({
         ...prev,
         applications: prev.applications.map((item) => {
-          if (item.id !== id) return item;
-          let status = item.status;
-          let policy = item.policy;
-          let conditions = item.conditions;
-          let sentBackUrls = item.sentBackUrls;
-          if (action === "to_legal") {
-            status = "legal_review";
-            policy = { ...policy, legalRequired: true };
-          } else if (action === "report") {
-            status = "completed";
-          } else if (action === "submit") {
-            ({ status, policy, conditions } = submitted(prev, actor, item));
-          } else if (action === "send_back") {
-            status = "returned";
-            policy = { ...policy, notice: undefined };
-            conditions = undefined;
-            sentBackUrls = [...(item.sentBackUrls ?? []), ...repositoryUrls(item)];
-          } else if (action === "reject") {
-            status = "rejected";
-          } else if (action === "approve") {
-            if (item.status === "manager_review") status = "ospo_review";
-            else if (item.status === "ospo_review") status = item.policy.legalRequired ? "legal_review" : "approved";
-            else if (item.status === "legal_review") status = "approved";
-          }
-          return {
-            ...item,
-            status,
-            policy,
-            conditions,
-            sentBackUrls,
-            updatedAt: now,
-            history: [...item.history, { at: now, actorName: actor.name, action, comment: comment?.trim() || undefined }],
-          };
+          return item.id === id ? transitioned(prev, actor, item, action, comment, now) : item;
         }),
       }));
     },

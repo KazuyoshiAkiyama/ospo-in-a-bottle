@@ -83,9 +83,9 @@ export function coversUrl(repository: string, url: string): boolean {
   return base !== "" && (target === base || target.startsWith(`${base}/`));
 }
 
-/** Wider than coversUrl: added query text must not hide a prohibited project. */
+/** Wider than coversUrl: added text must not hide a prohibited project or a request that was sent back. */
 export function reachesUrl(repository: string, url: string): boolean {
-  return coversUrl(repository, url) || coversUrl(repository, url.replace(/[?#].*$/s, ""));
+  return [url, ...url.split(/[\s()（）、。]+/)].some((part) => coversUrl(repository, part) || coversUrl(repository, part.replace(/[?#].*$/s, "")));
 }
 
 const TEXT = {

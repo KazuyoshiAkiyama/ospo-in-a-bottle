@@ -7,6 +7,7 @@ import path from "node:path";
 import { beforeEach, test } from "node:test";
 import { demoPreview } from "../src/demo/notice";
 import { createInitialDemoState } from "../src/demo/seed";
+import { transitioned } from "../src/demo/store";
 import { createApplication, getApplication, listApplications, listInbox, previewRoute, renewApplication, saveApplication, transitionApplication } from "../src/server/applications";
 import { verifyAuditChain } from "../src/server/audit";
 import { loadForm, loadWorkflow } from "../src/server/config";
@@ -343,12 +344,18 @@ test("通常の申請の差し戻しと、後から直したURLと、PRだけの
     [ready({ repositoryUrl: "" }), ready()],
     [ready({ repositoryUrl: "", pullRequestUrl: `${REPO}/pull/5` }), null],
     [ready({ repositoryUrl: `${REPO}/tree/main` }), null],
+    [ready({ repositoryUrl: `${REPO} (main)` }), null],
+    [ready({ repositoryUrl: `リポジトリ ${REPO}（main）` }), null],
   ] as const) {
     const back = await submit(first);
     await act("suzuki", back.id, "send_back");
     if (corrected) await saveApplication({ actor: tanaka(), applicationId: back.id, fiscalYear: await fiscalYearNow(), data: corrected, lockVersion: back.lockVersion + 1 });
     assert.deepEqual(await lacking(ready()), ["returned"], JSON.stringify(first));
-    await sql("update applications set status = 'rejected' where id = $1", [back.id]);
+    await sql("update applications set status = 'legal_review' where id = $1", [back.id]);
+    assert.deepEqual(await lacking(ready()), ["returned"]);
+    await sql("update applications set type = 'publication' where id = $1", [back.id]);
+    assert.deepEqual(await lacking(ready()), []);
+    await sql("update applications set status = 'rejected', type = 'contribution' where id = $1", [back.id]);
     assert.deepEqual(await lacking(ready()), []);
   }
 });
@@ -357,7 +364,9 @@ test("版を増やさないワークフローでも見つけ、締まった年�
   const back = await submit();
   await sql("update applications set workflow_snapshot = replace(workflow_snapshot, '\"newVersion\":true', '\"newVersion\":false') where id = $1", [back.id]);
   await act("sato", back.id, "send_back");
-  assert.equal((await getApplication(actorOf("yamada"), back.id)).currentVersion, 1);
+  const returned = await getApplication(actorOf("yamada"), back.id);
+  assert.equal(returned.currentVersion, 1);
+  await saveApplication({ actor: tanaka(), applicationId: back.id, fiscalYear: await fiscalYearNow(), data: ready({ repositoryUrl: "https://example.com/moved" }), lockVersion: returned.lockVersion });
   assert.deepEqual(await lacking(ready()), ["returned"]);
   await sql("update applications set fiscal_year = 2000 where id = $1", [back.id]);
   assert.deepEqual(await lacking(ready()), []);
@@ -379,7 +388,8 @@ test("デモでも、差し戻しが残る間は承認へ進む", () => {
   const preview = () => demoPreview(state, applicant, "contribution", data).judgment;
   state.applications = state.applications.filter((item) => item.applicantId !== owner);
   assert.equal(preview().allowed, true);
-  const back = { ...createInitialDemoState().applications.find((item) => item.type === "contribution")!, id: "back", applicantId: owner, status: "returned" as const, sentBackUrls: [repositoryUrl], data: { repositoryUrl: "https://example.com/moved" }, history: [{ at: "", actorName: "", action: "send_back" }] };
+  const sent = { ...createInitialDemoState().applications.find((item) => item.type === "contribution")!, id: "back", applicantId: owner, status: "ospo_review" as const, data: { repositoryUrl } };
+  const back = { ...transitioned(state, { ...state.users[0], capabilities: new Set() }, sent, "send_back", "理由", ""), data: { repositoryUrl: "https://example.com/moved" } };
   state.applications.push(back);
   assert.deepEqual([preview().allowed, preview().conditions.find((item) => !item.ok)?.key], [false, "returned"]);
   state.applications = [{ ...back, applicantId: "someone" }];

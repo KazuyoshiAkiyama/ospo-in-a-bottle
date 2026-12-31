@@ -71,10 +71,11 @@ async function renewsWithheld(tx: Queryable, source: string | null): Promise<boo
 
 const UNDER_REVIEW = "('returned', 'manager_review', 'ospo_review', 'legal_review')";
 
-/** The send-back is read from the audit log, because a workflow may send back without a new version. */
+// Audit log, not version reason: a workflow may send back without a new version.
 async function openSendBack(tx: Queryable, input: { applicantId: string; applicationId: string; url: string; settings: StoredSettings }): Promise<string | null> {
-  const rows = await tx.query<{ id: string; fiscal_year: number; repository: string | null; pull_request: string | null }>(
-    `select a.id, a.fiscal_year, json_extract(v.data, '$.repositoryUrl') as repository, json_extract(v.data, '$.pullRequestUrl') as pull_request
+  const rows = await tx.query<{ id: string; fiscal_year: number; repository: string | null; pull_request: string | null; sent: string | null }>(
+    `select a.id, a.fiscal_year, json_extract(v.data, '$.repositoryUrl') as repository, json_extract(v.data, '$.pullRequestUrl') as pull_request,
+       (select group_concat(json_extract(e.payload, '$.addresses'), ' ') from audit_events e where e.entity_type = 'application' and e.entity_id = a.id and e.action = 'send_back') as sent
      from applications a join application_versions v on v.application_id = a.id
      where a.applicant_id = $1 and a.id <> $2 and a.type = 'contribution' and a.status in ${UNDER_REVIEW}
        and exists (select 1 from audit_events e where e.entity_type = 'application' and e.entity_id = a.id and e.action = 'send_back')
@@ -82,7 +83,7 @@ async function openSendBack(tx: Queryable, input: { applicantId: string; applica
     [input.applicantId, input.applicationId],
   );
   const open = rows.find(
-    (row) => !isFiscalYearLocked(Number(row.fiscal_year), input.settings) && [row.repository, row.pull_request].some((url) => typeof url === "string" && reachesUrl(input.url, url)),
+    (row) => !isFiscalYearLocked(Number(row.fiscal_year), input.settings) && [row.repository, row.pull_request, row.sent].some((url) => typeof url === "string" && reachesUrl(input.url, url)),
   );
   return open ? `/applications/${open.id}` : null;
 }
