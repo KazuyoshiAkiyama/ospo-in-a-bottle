@@ -218,7 +218,7 @@ Add and edit courses under **Manage training** on the training screen. You need 
 - **Files.** You can add pptx, docx, xlsx, pdf, mp4, webm, png, and jpg files. The limit is 1 GB for each file. To change it, set `OSPO_TRAINING_MAX_FILE_MB` in `.env`. Use mp4 videos in H.264 format. Put larger videos on a video site, and add the link. A file that you remove from a course stays on the server for the earlier versions, and still uses disk space.
 - **Attendance.** On the screen of an in-person course, select **Confirm attendance** after the start. The app records the completion. If the person already reported it, the confirmation is added to the same record.
 - **Roster.** Under **Everyone's training**, choose a course to see the status of everyone. You can also enter completion dates, and import and export CSV files. An imported CSV file is recorded for the course that you chose.
-- **Revoking.** Select **Revoke** in the roster and enter a reason. The person cannot report the course again until you record it for them. A contributor qualification that was already granted is not stopped automatically.
+- **Revoking.** Select **Revoke** in the roster and enter a reason. The person cannot report the course again until you record it for them. If the person then lacks a required course, their valid contributor qualification is suspended at the same time, and they are notified. If they have another valid record of the same course, the qualification stays valid. A new record does not restore a suspended qualification. The person applies for it again.
 
 ## Backup and restore
 

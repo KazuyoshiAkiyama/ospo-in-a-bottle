@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { appendAudit } from "./audit";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
+import { validOn } from "./qualification-status";
 import type { Actor, AppType, StoredSettings } from "./types";
 import { DEMO_USERS } from "./users";
 import type { RecordSource } from "../shared/training";
@@ -101,8 +102,14 @@ export async function describeTraining(
 }
 
 export async function assertCourseRecord(tx: Queryable, userId: string, settings: StoredSettings): Promise<{ expiresOn: string | null }> {
-  const standing = settings.education.requiredQualification ? await standingOf(tx, userId) : null;
+  const standing = await standingOf(tx, userId);
   if (!standing) return { expiresOn: null };
+  if (!settings.education.requiredQualification) {
+    const revoked = await tx.query<{ course_id: string }>("select distinct course_id from training_records where user_id = $1 and revoked_at is not null", [userId]);
+    const lacking = standing.lacking.filter((course) => revoked.some((row) => row.course_id === course.code));
+    if (lacking.length > 0) throw blocked({ ...standing, lacking });
+    return { expiresOn: null };
+  }
   if (standing.state !== "satisfied") throw blocked(standing);
   return { expiresOn: standing.expiresOn };
 }
@@ -518,7 +525,7 @@ async function exemptByQualification(tx: Queryable, userId: string, today: strin
   if (!found[0]?.name) return false;
   const rows = await tx.query<{ n: number }>(
     `select 1 as n from qualifications
-     where developer_id = $1 and status = 'qualified' and expires_at::date >= $2::date
+     where developer_id = $1 and ${validOn("$2")}
      limit 1`,
     [userId, today],
   );

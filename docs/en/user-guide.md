@@ -58,7 +58,7 @@ Open **Account** at the top of the screen. Check the status of your qualificatio
 
 You can register accounts for several services. The OSPO and administrators review, return, and grant qualifications, and edit other people's qualifications. A qualification that waits for consent or a grant appears on the home screen of the people who decide it. The OSPO and administrators see everyone's qualifications under **Qualifications** in the menu.
 
-The name of a person with a valid qualification has a badge. Everyone sees the badge. A pending or expired qualification has none, and posts in Community do not show it.
+The name of a person with a valid qualification has a badge. Everyone sees the badge. A pending, expired, or suspended qualification has none, and posts in Community do not show it. If the record of a required course is revoked, your qualification is suspended too. Complete the course again, then apply for the qualification again.
 
 ## Request event registration and attendance
 

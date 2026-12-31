@@ -11,6 +11,7 @@ import { createApplication } from "./applications";
 import { loadAllWorkflows, type WorkflowFile } from "./config";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { recordDomainEvent } from "./domain-events";
+import { validOn } from "./qualification-status";
 import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
 import { latestInsight } from "./insight";
@@ -57,6 +58,7 @@ const QUALIFICATION_STATUS_LABEL: Record<string, string> = {
   ospo_review: "OSPO確認中",
   qualified: "資格有効",
   expired: "資格期限切れ",
+  suspended: "資格停止中",
 };
 
 const NOTE_STATUS_LABEL: Record<string, string> = {
@@ -104,6 +106,8 @@ export type QualificationView = {
   effectiveStatus: string;
   statusLabel: string;
   expiresOn: string | null;
+  suspendedAt: string | null;
+  suspendReason: string;
   grantedAt: string | null;
   note: string;
   conflictOfInterest: boolean;
@@ -162,6 +166,8 @@ type QualificationRow = {
   status: string;
   expires_at: unknown;
   granted_at: unknown;
+  suspended_at: unknown;
+  suspend_reason: string;
   note: string;
   conflict_of_interest: boolean;
   cla_signing_authority: boolean;
@@ -229,11 +235,12 @@ export function effectiveProjectStatus(status: string, expiresAt: unknown, today
   return status;
 }
 
-function effectiveQualificationStatus(status: string, expiresAt: unknown, today: string): string {
-  if (status !== "qualified") return status;
-  const expires = asDate(expiresAt);
+function effectiveQualificationStatus(row: Pick<QualificationRow, "status" | "expires_at" | "suspended_at">, today: string): string {
+  if (row.status !== "qualified") return row.status;
+  if (row.suspended_at) return "suspended";
+  const expires = asDate(row.expires_at);
   if (expires && expires < today) return "expired";
-  return status;
+  return row.status;
 }
 
 function projectView(row: ProjectRow, today: string, insight: import("./insight").InsightSnapshot | null = null): ProjectView {
@@ -271,7 +278,7 @@ function projectView(row: ProjectRow, today: string, insight: import("./insight"
 }
 
 function qualificationView(row: QualificationRow, today: string): QualificationView {
-  const effective = effectiveQualificationStatus(row.status, row.expires_at, today);
+  const effective = effectiveQualificationStatus(row, today);
   return {
     id: row.id,
     developerId: row.developer_id,
@@ -282,6 +289,8 @@ function qualificationView(row: QualificationRow, today: string): QualificationV
     effectiveStatus: effective,
     statusLabel: QUALIFICATION_STATUS_LABEL[effective] ?? effective,
     expiresOn: asDate(row.expires_at),
+    suspendedAt: row.suspended_at ? asIso(row.suspended_at) : null,
+    suspendReason: row.suspend_reason,
     grantedAt: row.granted_at ? asIso(row.granted_at) : null,
     note: row.note,
     conflictOfInterest: Boolean(row.conflict_of_interest),
@@ -523,7 +532,7 @@ export async function getProjectReview(projectId: string): Promise<ProjectView> 
 }
 
 const QUALIFICATION_SELECT = `q.id, q.developer_id, du.name as developer_name, q.manager_id, mu.name as manager_name,
-  q.status, q.expires_at, q.granted_at, q.note, q.conflict_of_interest, q.cla_signing_authority,
+  q.status, q.expires_at, q.suspended_at, q.suspend_reason, q.granted_at, q.note, q.conflict_of_interest, q.cla_signing_authority,
   q.account_usage_confirmed, q.lock_version, q.renewed_from, q.scopes, q.review_notes, gu.name as approver_name`;
 
 export async function listWaitingQualifications(actor: Actor): Promise<QualificationView[]> {
@@ -533,7 +542,7 @@ export async function listWaitingQualifications(actor: Actor): Promise<Qualifica
 
 export async function qualifiedUserIds(): Promise<ReadonlySet<string>> {
   if (!moduleEnabled("requests")) return new Set();
-  const rows = await sql<{ developer_id: string }>("select distinct developer_id from qualifications where status = 'qualified' and expires_at::date >= $1::date", [tokyoToday()]);
+  const rows = await sql<{ developer_id: string }>(`select distinct developer_id from qualifications where ${validOn("$1")}`, [tokyoToday()]);
   return new Set(rows.map((row) => row.developer_id));
 }
 
@@ -621,7 +630,7 @@ export async function validQualification(tx: Queryable, developerId: string, tod
      join users du on du.id = q.developer_id
      join users mu on mu.id = q.manager_id
      left join users gu on gu.id = q.granted_by
-     where q.developer_id = $1 and q.status = 'qualified' and q.expires_at::date >= $2::date
+     where q.id in (select id from qualifications where developer_id = $1 and ${validOn("$2")})
      order by q.expires_at desc
      limit 1`,
     [developerId, today],
@@ -713,7 +722,7 @@ export async function renewQualification(input: {
     const current = rows[0];
     if (!current) throw new AppError("資格が見つかりません", 404, "not_found");
     if (current.developer_id !== input.actor.id) throw new AppError("自分の資格だけ更新できます", 403, "forbidden");
-    if (effectiveQualificationStatus(current.status, current.expires_at, today) !== "expired") {
+    if (effectiveQualificationStatus(current, today) !== "expired") {
       throw new AppError("期限が切れてから更新できます", 409, "invalid_transition");
     }
     const training = await assertCourseRecord(tx, input.actor.id, settings);

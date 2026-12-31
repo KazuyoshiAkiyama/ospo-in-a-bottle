@@ -18,6 +18,7 @@ import { noticeGaps } from "../src/server/notice-route";
 import { convertContributionNote, decideProjectTier, markProjectForRereview, registerProject, applyQualification, transitionQualification, type ProjectTier } from "../src/server/prereview";
 import { getSettings, updateSettings } from "../src/server/settings";
 import { tokyoToday } from "../src/server/training";
+import { revokeRecord } from "../src/server/training-courses";
 import { DEMO_USERS } from "../src/server/users";
 import { findTransition, routeSummary } from "../src/server/workflow";
 import { coversUrl, reachesUrl, repositoryKey } from "../src/shared/notice";
@@ -360,6 +361,12 @@ test("版を増やさないワークフローでも見つけ、締まった年�
   assert.deepEqual(await lacking(ready()), ["returned"]);
   await sql("update applications set fiscal_year = 2000 where id = $1", [back.id]);
   assert.deepEqual(await lacking(ready()), []);
+});
+
+test("受講記録の取り消しで資格が止まると、資格と研修の両方が足りず、すぐには成立しない", async () => {
+  const [record] = await sql<{ id: string }>("select id from training_records where user_id = $1 and revoked_at is null", [DEMO_USERS.tanaka.id]);
+  assert.deepEqual(await revokeRecord(actorOf("sato"), record.id, "誤り"), { suspended: 1 });
+  assert.deepEqual(await lacking(ready()), ["qualification", "training"]);
 });
 
 test("デモでも、差し戻しが残る間は承認へ進む", () => {

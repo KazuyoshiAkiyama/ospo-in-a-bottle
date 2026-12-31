@@ -29,7 +29,7 @@ The first version with a published image. These steps are for installations that
 
 - One form takes every type of request. While a person types, it shows whether approval is needed, why, and what is missing. A contribution request that meets the conditions completes at once as a notice. The OSPO is notified and can send it back. While a request that was sent back is open, new requests from the same person for the same repository go to approval.
 - Training has several courses. A course is an external link, in-house material with text, documents, and videos, or an in-person course with dates and sign-up.
-- People report completion themselves. The OSPO can check, correct, and revoke the records, and confirm attendance.
+- People report completion themselves. The OSPO can check, correct, and revoke the records, and confirm attendance. If a person lacks a required course after a record is revoked, their contributor qualification is suspended too.
 - Everyone uses the same screens. A role only adds items, for example the requests to review. Approvers also see their own training, and the phone tabs start with the same items for everyone.
 - People apply for a contributor qualification on their account page. The home screen shows the ones that wait for you, and a badge next to a name shows a valid one.
 - The first sign-in registers an employee whose email domain is in `allowedDomains`, with the basic permissions only.

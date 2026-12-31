@@ -61,7 +61,7 @@ export type DemoQualification = {
   id: string;
   userId: string;
   developerName: string;
-  effectiveStatus: "qualified" | "pending" | "revoked";
+  effectiveStatus: "qualified" | "pending" | "revoked" | "suspended";
   trainingState: "satisfied" | "missing" | "expired";
   platforms: string[];
   scopes: string[];

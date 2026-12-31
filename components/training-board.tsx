@@ -75,10 +75,10 @@ export function TrainingBoard({ roster, query, courses }: { roster: TrainingRost
     setPending(true);
     setMessage("");
     const response = await fetch("/api/training", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: recordId, revokeReason }) });
-    const body = (await response.json().catch(() => ({}))) as { error?: string; activeQualifications?: number };
+    const body = (await response.json().catch(() => ({}))) as { error?: string; suspended?: number };
     setPending(false);
     if (!response.ok) return setMessage(translateError(body.error ?? m.registerFailed, locale));
-    setMessage(body.activeQualifications ? `${t.revokedDone}${locale === "ja" ? "" : " "}${t.revokedQualified}` : t.revokedDone);
+    setMessage(body.suspended ? `${t.revokedDone}${locale === "ja" ? "" : " "}${t.revokedSuspended}` : t.revokedDone);
     router.refresh();
   }
 

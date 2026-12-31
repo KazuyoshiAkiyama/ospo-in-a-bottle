@@ -54,6 +54,7 @@ export function QualificationCard({ item, locale }: { item: QualificationView; l
         {" · "}
         {m.approver}: {item.approverName || m.dash}
       </p>
+      {item.effectiveStatus === "suspended" ? <p>{m.suspendReason}: {item.suspendReason}</p> : null}
       {item.reviewNotes ? <p>{item.reviewNotes}</p> : null}
     </article>
   );

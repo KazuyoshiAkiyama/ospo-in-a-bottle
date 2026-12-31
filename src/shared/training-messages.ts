@@ -77,7 +77,7 @@ const ja = {
   revokeReason: "取り消す理由",
   revoked: "取り消し済み",
   revokedDone: "受講記録を取り消しました。",
-  revokedQualified: "この人の貢献者資格は有効なままです。必要なら、資格の画面で見直してください。",
+  revokedSuspended: "必須の研修が足りなくなったため、この人の貢献者資格も停止しました。",
   demoFile: "デモでは、ファイルの名前だけを保存します。",
 };
 
@@ -156,7 +156,7 @@ const en: typeof ja = {
   revokeReason: "Reason for revoking",
   revoked: "Revoked",
   revokedDone: "The training record is revoked.",
-  revokedQualified: "This person's contributor qualification is still valid. Review it on the qualification screen if needed.",
+  revokedSuspended: "This person no longer meets the required training, so the contributor qualification is suspended too.",
   demoFile: "The demo keeps only the name of the file.",
 };
 

@@ -361,6 +361,9 @@ const ja = {
   qualOspo: "OSPO確認中",
   qualValid: "資格有効",
   qualExpired: "資格期限切れ",
+  qualSuspended: "資格停止中",
+  suspendReason: "停止の理由",
+  suspendedNext: "必須の研修を受け直してから、アカウントの画面で資格を申請し直してください。",
   registerProject: "プロジェクトを登録",
   repoUrl: "リポジトリURL",
   registerCandidate: "候補として登録",
@@ -1126,6 +1129,9 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   qualOspo: "OSPO review",
   qualValid: "Valid",
   qualExpired: "Expired",
+  qualSuspended: "Suspended",
+  suspendReason: "Reason for the suspension",
+  suspendedNext: "Complete the required training again, then apply for the qualification again on the account page.",
   registerProject: "Register a project",
   repoUrl: "Repository URL",
   registerCandidate: "Register as a candidate",
@@ -1873,6 +1879,7 @@ export function qualificationStatusLabel(status: string, locale: Locale): string
   if (status === "ospo_review") return m.qualOspo;
   if (status === "qualified") return m.qualValid;
   if (status === "expired") return m.qualExpired;
+  if (status === "suspended") return m.qualSuspended;
   return status;
 }
 
@@ -1918,6 +1925,7 @@ const NOTICE_EN: Record<string, string> = {
   "資格確認のお願い": "Qualification review requested",
   "資格が付与されました": "Qualification granted",
   "資格が差し戻されました": "Qualification returned",
+  "貢献者資格が停止されました": "Contributor qualification suspended",
   "問い合わせに回答しました": "Inquiry answered",
   "問い合わせを申請の下書きにしました": "Inquiry converted to a draft",
   "コミュニティであなたが呼ばれました": "You were mentioned in the community",
