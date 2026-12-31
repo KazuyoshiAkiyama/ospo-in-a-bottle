@@ -34,6 +34,6 @@ export async function suspendQualifications(
   const told = moduleEnabled("requests") ? rows : [];
   return {
     suspended: rows.length,
-    notices: told.map(({ id }) => ({ userId: input.userId, title: "貢献者資格が停止されました", body: "必須研修の受講記録が取り消されました。", href: `/qualifications/${id}` })),
+    notices: told.map(({ id }) => ({ userId: input.userId, title: "貢献者資格が停止されました", body: input.reason, href: `/qualifications/${id}` })),
   };
 }

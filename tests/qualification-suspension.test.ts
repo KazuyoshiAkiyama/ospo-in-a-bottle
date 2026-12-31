@@ -5,11 +5,11 @@ import { beforeEach, test } from "node:test";
 import { createInitialDemoState } from "../src/demo/seed";
 import { addRecord, demoMustRetrain, demoRevoke } from "../src/demo/training";
 import { verifyAuditChain } from "../src/server/audit";
-import { sql } from "../src/server/db";
+import { sql, withTransaction } from "../src/server/db";
 import { AppError } from "../src/server/errors";
 import { applyQualification, getQualification, qualifiedUserIds, renewQualification, transitionQualification } from "../src/server/prereview";
 import { getSettings, updateSettings } from "../src/server/settings";
-import { listTraining, recordTraining, tokyoToday } from "../src/server/training";
+import { describeTraining, listTraining, recordTraining, tokyoToday } from "../src/server/training";
 import { revokeRecord, saveCourse } from "../src/server/training-courses";
 import { DEMO_USERS } from "../src/server/users";
 import { actorOf, resetDb } from "./helpers";
@@ -91,6 +91,17 @@ test("すでに期限が切れていた記録の取り消しでは止めない",
   assert.equal(await state(), "qualified");
 });
 
+test("停止した資格では、申請に必要な研修を免除しない", async () => {
+  const settings = await getSettings();
+  await updateSettings({ ...settings, education: { ...settings.education, requiredPublication: true } });
+  const current = await getSettings();
+  const check = async () => (await withTransaction(async (tx) => describeTraining(tx, { userId: id, applicationId: "", type: "publication", renewedFrom: null, settings: current }))).state;
+  await grant();
+  assert.equal(await check(), "exempt");
+  await revokeRecord(sato(), (await latestRecord()).id, "誤り");
+  assert.equal(await check(), "missing");
+});
+
 test("監査に書けなければ、記録の取り消しも資格の停止も残らない", async () => {
   await grant();
   await sql("create trigger fail_suspend before insert on audit_events when new.action = 'suspend' begin select raise(abort, 'no audit'); end");
@@ -130,8 +141,10 @@ test("デモでも、必須研修の取り消しで資格が止まる", () => {
   const user = demo.qualifications.find((item) => item.effectiveStatus === "qualified")!.userId;
   const required = demo.courses.find((course) => course.required)!;
   const optional = demo.courses.find((course) => !course.required)!;
-  const after = (course: typeof required) => demoRevoke(addRecord(demo, course, user, "staff"), user, course).qualifications.find((item) => item.userId === user)?.effectiveStatus;
-  assert.deepEqual([after(optional), after(required)], ["qualified", "suspended"]);
+  const status = (state: typeof demo) => state.qualifications.find((item) => item.userId === user)?.effectiveStatus;
+  assert.equal(status(demoRevoke(addRecord(demo, optional, user, "staff"), user, optional)), "qualified");
+  const twice = demoRevoke(addRecord(demo, required, user, "staff"), user, required);
+  assert.deepEqual([status(twice), status(demoRevoke(twice, user, required))], ["qualified", "suspended"]);
   const revoked = demoRevoke(demo, user, required);
   assert.deepEqual([demoMustRetrain(demo, user), demoMustRetrain(revoked, user), demoMustRetrain(addRecord(revoked, required, user, "staff"), user)], [false, true, false]);
 });

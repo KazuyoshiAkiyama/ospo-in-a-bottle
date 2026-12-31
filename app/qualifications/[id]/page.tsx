@@ -59,7 +59,7 @@ export default async function QualificationPage({ params }: { params: Promise<{ 
         {item.effectiveStatus === "suspended" ? (
           <Callout title={`${m.qualSuspended} · ${item.suspendedAt ? formatDate(item.suspendedAt) : ""}`}>
             {m.suspendReason}: {item.suspendReason}
-            {own ? <> {m.suspendedNext}</> : null}
+            {own ? <><br />{m.suspendedNext}</> : null}
           </Callout>
         ) : null}
         <section className="card" style={{ marginTop: 16 }}>
