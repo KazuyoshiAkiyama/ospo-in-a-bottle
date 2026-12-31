@@ -38,8 +38,10 @@ export function demoMustRetrain(state: TrainingPart, userId: string): boolean {
 }
 
 export function demoRevoke<T extends TrainingPart & Pick<DemoState, "qualifications">>(state: T, userId: string, course: DemoCourse): T {
-  const next = { ...state, trainingRecords: state.trainingRecords.map((item) => (item.userId === userId && item.courseId === course.code ? { ...item, revoked: true } : item)) };
-  if (!course.required || course.status !== "published") return next;
+  const before = standing(state, userId, course.code);
+  const latest = state.trainingRecords.find((item) => item.userId === userId && item.courseId === course.code && !item.revoked && item.expiresOn === before.expiresOn);
+  const next = { ...state, trainingRecords: state.trainingRecords.map((item) => (item === latest ? { ...item, revoked: true } : item)) };
+  if (!course.required || course.status !== "published" || before.state !== "satisfied" || standing(next, userId, course.code).state === "satisfied") return next;
   return {
     ...next,
     qualifications: state.qualifications.map((item) => (item.userId === userId && item.effectiveStatus === "qualified" ? { ...item, effectiveStatus: "suspended" as const, trainingState: "missing" as const } : item)),
