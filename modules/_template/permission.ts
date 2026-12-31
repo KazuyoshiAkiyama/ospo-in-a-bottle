@@ -2,5 +2,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Capability } from "@/src/shared/capabilities";
 
-// In a registered module, delete the cast: Capability then includes the permissions of the manifest.
+// After you register the module, delete the cast: Capability then includes the permissions of the manifest.
 export const READ = "template.read" as Capability;

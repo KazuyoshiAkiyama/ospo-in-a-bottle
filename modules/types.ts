@@ -14,7 +14,7 @@ export type ModuleManifest = {
   paths: readonly string[];
 };
 
-/** Raised when types.ts, server-types.ts, or a function that CONTRIBUTING.md names changes in a way that breaks modules. */
+/** Raised when a change to types.ts, server-types.ts, or a function named in CONTRIBUTING.md breaks modules. */
 export const MODULE_API = 1;
 
 export type FolderManifest = ModuleManifest & {
@@ -30,7 +30,7 @@ export type ExternalManifest = FolderManifest & {
   /** GitHub account of the person who maintains the module. */
   owner: string;
   errors: Readonly<Record<string, string>>;
-  /** Titles by the kind of the notification. */
+  /** Titles by notification kind. */
   notices: Readonly<Record<string, Label>>;
   menu: readonly { href: string; label: Label; needs: string }[];
 };

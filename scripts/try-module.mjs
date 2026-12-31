@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-// Registers a copy of modules/_template as CONTRIBUTING.md describes, in a copy of the repository, and runs it in a production build.
+// Registers modules/_template in a copy of the repository, as CONTRIBUTING.md describes, and runs the production build.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";

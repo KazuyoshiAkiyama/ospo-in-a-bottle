@@ -196,8 +196,8 @@ OSPO_BOOTSTRAP_ADMIN_EMAIL=
 # The client secret of your identity provider. The other sign-in values are in org/config/auth.yaml.
 OIDC_CLIENT_SECRET=
 
-# Where Litestream copies the database. Set one of them. Without them, the copy is on the same disk as the database,
-# and a disk failure loses both. The app then starts, and the log and the settings page show a warning.
+# Where Litestream copies the database. Set one of them. Otherwise the copy is on the same disk as the database,
+# and a disk failure loses both.
 # The absolute path of a folder on another disk:
 OSPO_BACKUP_DIR=
 # Or S3-compatible object storage:

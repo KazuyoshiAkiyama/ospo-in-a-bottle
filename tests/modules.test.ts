@@ -103,7 +103,10 @@ test("モジュールの依存先は存在し、サービスは登録され、MC
     assert.equal(existsSync(path.join("modules", id, "services.ts")), id in moduleServices, `add ${id} to modules/services.ts`);
   }
   for (const { id } of externalManifests) {
-    for (const kind of Object.keys(moduleServices[id]?.jobs ?? {})) assert.ok(kind.startsWith(`${id}-`), `start the job ${kind} with ${id}-`);
+    for (const [kind, { everyHours = 1 }] of Object.entries(moduleServices[id]?.jobs ?? {})) {
+      assert.ok(kind.startsWith(`${id}-`), `start the job ${kind} with ${id}-`);
+      assert.ok(everyHours >= 1, `set everyHours of ${kind} to 1 or more`);
+    }
   }
   const names = [...coreTools(), ...featureTools()].map(({ name }) => name);
   assert.deepEqual(names.filter((name, index) => names.indexOf(name) !== index), [], "MCP tools with the same name");

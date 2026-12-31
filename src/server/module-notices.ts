@@ -6,8 +6,8 @@ import type { NotifyEvent } from "../plugins/types";
 import { moduleEnabled } from "./modules";
 
 /**
- * The kind must be in the notices of a manifest. Does nothing while that module is off. Inside withTransaction, this never returns.
- * A capability reaches the people who have it through a role other than admin, or through a grant to one person. The baseline reaches nobody.
+ * Does nothing while the module is off. Never await this inside withTransaction: the database deadlocks.
+ * A capability reaches people who have it through a role other than admin or an individual grant, not through the baseline.
  */
 export async function sendModuleNotice(kind: string, event: Omit<NotifyEvent, "title">): Promise<void> {
   const owner = externalManifests.find(({ notices }) => Object.hasOwn(notices, kind));
