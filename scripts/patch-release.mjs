@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { changesOf } from "./dependency-update.mjs";
+import { baseImageOf, changesOf } from "./dependency-update.mjs";
 import { summaryOf } from "./image-scan.mjs";
 
 // Code font keeps a name such as @types/node from notifying a person on GitHub.
@@ -26,14 +26,14 @@ function sectionsOf(changelog) {
 
 const notVerifiedOf = (body) => body.split(/^(?=### )/m).find((text) => text.startsWith("### Not verified\n"))?.trim();
 
-/** Adds the notes of the next patch version, or completes the ones that a person began. */
 export function withPatch(changelog, { version, date, base, fixed, updates, commits, scan }) {
-  const [first, ...older] = sectionsOf(changelog);
+  const sections = sectionsOf(changelog);
+  const [first, second] = sections;
   const draft = first.state === "not released" ? first : undefined;
   if (draft && draft.version !== version) throw new Error(`CHANGELOG.md prepares ${draft.version}, and the next patch version is ${version}. Release it by hand`);
   if (draft && /^### Before you update$/m.test(draft.body)) throw new Error(`The notes of ${version} have steps under "Before you update", so it is no patch version. Release it by hand`);
-  if (!draft && [first, ...older].some((section) => section.version === version)) throw new Error(`CHANGELOG.md already has ${version}`);
-  const notVerified = !notVerifiedOf(draft?.body ?? "") && notVerifiedOf((draft ? older[0] : first).body);
+  if (!draft && sections.some((section) => section.version === version)) throw new Error(`CHANGELOG.md already has ${version}`);
+  const notVerified = draft && notVerifiedOf(draft.body) ? undefined : notVerifiedOf((draft ? second : first).body);
   const notes = [
     `## ${version} (${date})`, "",
     `This version was prepared automatically. Known vulnerabilities that it fixes in the image ${base.slice(1)}: ${new Set(fixed.map(({ id }) => id)).size}.`, "",
@@ -52,11 +52,10 @@ function main([version, base, scanFile, publishedFile]) {
   const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const scan = JSON.parse(readFileSync(scanFile, "utf8"));
   const published = existsSync(publishedFile) ? JSON.parse(readFileSync(publishedFile, "utf8")).findings : [];
-  const digestOf = (dockerfile) => /(node:[\w.-]+)@(sha256:[0-9a-f]{64})/.exec(dockerfile);
-  const [, , from] = digestOf(git("show", `${base}:Dockerfile`));
-  const [, image, to] = digestOf(readFileSync("Dockerfile", "utf8"));
+  const { digest: from } = baseImageOf(git("show", `${base}:Dockerfile`));
+  const { tag, digest: to } = baseImageOf(readFileSync("Dockerfile", "utf8"));
   const updates = changesOf(git("show", `${base}:package-lock.json`), readFileSync("package-lock.json", "utf8"));
-  if (from !== to) updates.push({ name: image, from, to });
+  if (from !== to) updates.push({ name: `the image ${tag}`, from, to });
   const fixed = fixedBetween(published, scan.findings);
   const commits = git("log", "--no-merges", "--format=%an%x09%s", `${base}..HEAD`).split("\n").filter((line) => line && !line.startsWith("github-actions[bot]\t")).map((line) => line.slice(line.indexOf("\t") + 1));
   const date = new Date().toISOString().slice(0, 10);

@@ -37,6 +37,11 @@ export function whyHeld({ from, to }, { isFix, isOldEnough }) {
   return isFix || isOldEnough ? undefined : `is younger than ${DAYS_BEFORE_USE} days`;
 }
 
+export function baseImageOf(dockerfile) {
+  const [, tag, digest] = /(node:[\w.-]+)@(sha256:[0-9a-f]{64})/.exec(dockerfile);
+  return { tag, digest };
+}
+
 export const withDigest = (dockerfile, digest) => dockerfile.replace(/(node:[\w.-]+)@sha256:[0-9a-f]{64}/g, `$1@${digest}`);
 
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
@@ -61,7 +66,6 @@ function npmUpdate(name, limit) {
   run("npm", ["update", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", ...(limit ? [`--before=${limit}`] : []), ...(name ? [name] : [])]);
 }
 
-/** The versions for a package that another package pins to a vulnerable one. */
 export function overridesFor(name, findings) {
   return Object.fromEntries(findings.filter((finding) => finding.name === name).flatMap(({ version, fixed }) => {
     const target = fixed.split(", ").find((entry) => ["patch", "minor"].includes(kindOf(version, entry)));
@@ -71,7 +75,7 @@ export function overridesFor(name, findings) {
 
 function override(name, known) {
   const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
-  // npm refuses an override of a direct dependency.
+  // npm refuses an override of a direct dependency with another range.
   if (name in { ...manifest.dependencies, ...manifest.devDependencies }) return;
   manifest.overrides = { ...manifest.overrides, ...overridesFor(name, known) };
   writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -99,9 +103,9 @@ function attempt(change, limit, known) {
   const left = scan();
   const isIn = (list, { id, name: other }) => list.some((finding) => finding.id === id && finding.name === other);
   const fixed = new Set(known.filter((finding) => !isIn(left, finding)).map((finding) => finding.name));
-  const reasons = changes.flatMap((change) => {
-    const reason = whyHeld(change, { isFix: fixed.has(change.name), isOldEnough: change.to !== undefined && releasedAt(change.name, change.to) <= limit });
-    return reason ? [`${change.name} ${change.from ?? "(new)"} to ${change.to} ${reason}`] : [];
+  const reasons = changes.flatMap(({ name, from, to }) => {
+    const reason = whyHeld({ from, to }, { isFix: fixed.has(name), isOldEnough: to !== undefined && releasedAt(name, to) <= limit });
+    return reason ? [`${name} ${from ?? "(new)"} to ${to} ${reason}`] : [];
   });
   for (const finding of left) if (!isIn(known, finding)) reasons.push(`it brings ${finding.id} in ${finding.name}`);
   if (reasons.length > 0) restore();
@@ -151,11 +155,11 @@ async function main(output) {
   const limit = new Date(Date.now() - DAYS_BEFORE_USE * 24 * 60 * 60 * 1000).toISOString();
   const plan = { ...updateLock(limit), outside: outsideRange(limit) };
   const dockerfile = readFileSync("Dockerfile", "utf8");
-  const [, tag, from] = /node:([\w.-]+)@(sha256:[0-9a-f]{64})/.exec(dockerfile);
-  const digest = await baseDigest(tag);
+  const { tag, digest: from } = baseImageOf(dockerfile);
+  const digest = await baseDigest(tag.slice("node:".length));
   if (digest !== from) {
     writeFileSync("Dockerfile", withDigest(dockerfile, digest));
-    plan.updates.push({ name: `the image node:${tag}`, from, to: digest });
+    plan.updates.push({ name: `the image ${tag}`, from, to: digest });
   }
   writeFileSync(output, `${JSON.stringify(plan, null, 1)}\n`);
   console.log(`${plan.updates.length} updates, ${plan.held.length} held, ${plan.outside.length} outside the range, ${plan.findings.length} vulnerabilities left in ${LOCK}`);

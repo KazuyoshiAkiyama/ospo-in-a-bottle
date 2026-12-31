@@ -50,7 +50,7 @@ export async function checkIdentityProvider(pauseMs = 3000): Promise<void> {
   const { provider, oidc } = loadAuthFile();
   if (provider !== "oidc") return;
   clientSecret(oidc.clientSecretEnv);
-  const issuer = oidc.issuer;
+  const { issuer } = oidc;
   for (let left = 3; ; left--) {
     try {
       const discovery = await discover(issuer);

@@ -55,7 +55,7 @@ These parts need you:
 After each daily update, the `Patch release` workflow compares the published image with `main`. When `main` fixes a known vulnerability of the published image, the workflow does these steps:
 
 1. It adds the notes of the next patch version to `CHANGELOG.md`. The notes list the fixed vulnerabilities, the updated dependencies, the other commits, the scan, and the parts that nobody verified.
-2. It pushes that commit and the version tag together. If the tag exists or `main` moved, GitHub refuses both.
+2. It pushes that commit and the version tag together. If the tag exists or `main` moved, neither goes in.
 3. It starts the `Release` workflow, which waits for your approval of the `release` environment. Nothing is published without it.
 
 Read the notes and the scan in the summary of the `Release` run. Then approve it, or reject it. When you do nothing, GitHub ends the run after 30 days.

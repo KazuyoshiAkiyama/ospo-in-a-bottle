@@ -8,8 +8,7 @@ set -euo pipefail
 DAYS_BETWEEN_TAGS=3
 
 say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
-# A rehearsal goes on, because it can publish nothing.
-stop() {
+stop_unless_rehearsal() {
   if [ "$REHEARSAL" = true ]; then say "Rehearsal. A real run stops here: $1"; else say "No new version: $1"; exit 0; fi
 }
 
@@ -21,13 +20,13 @@ check() {
     runs=$(gh run list --workflow release.yml --branch "$newest" --json status)
     if [ "$(jq length <<< "$runs")" = 0 ]; then
       [ "$REHEARSAL" = true ] || gh workflow run release.yml --ref "$newest"
-      stop "$newest had a tag and no Release run, so the run starts now"
+      stop_unless_rehearsal "$newest had a tag and no Release run, so the run starts now"
     fi
-    if jq -e 'any(.status != "completed")' <<< "$runs" > /dev/null; then stop "$newest waits for the approval of its release"; fi
+    if jq -e 'any(.status != "completed")' <<< "$runs" > /dev/null; then stop_unless_rehearsal "$newest waits for the approval of its release"; fi
   fi
-  [ -n "$published" ] || stop "no version is published yet"
+  [ -n "$published" ] || stop_unless_rehearsal "no version is published yet"
   age=$(( ($(date +%s) - $(git log -1 --format=%ct "$newest")) / 86400 ))
-  [ "$age" -ge "$DAYS_BETWEEN_TAGS" ] || stop "$newest is younger than $DAYS_BETWEEN_TAGS days"
+  [ "$age" -ge "$DAYS_BETWEEN_TAGS" ] || stop_unless_rehearsal "$newest is younger than $DAYS_BETWEEN_TAGS days"
   version=$(node scripts/patch-release.mjs next "$newest")
   image="ghcr.io/${GITHUB_REPOSITORY,,}"
   if skopeo inspect --raw "docker://$image:$version" > /dev/null 2> "$RUNNER_TEMP/error.txt"; then echo "$image:$version exists already" >&2; exit 1; fi
@@ -37,7 +36,7 @@ check() {
 
 tag() {
   fixed=$(node scripts/patch-release.mjs notes "${VERSION:?}" "$BASE" "$1" "$2")
-  [ "$fixed" -gt 0 ] || stop "main fixes no vulnerability of the published image"
+  [ "$fixed" -gt 0 ] || stop_unless_rehearsal "main fixes no vulnerability of the published image"
   git diff CHANGELOG.md | sed -n 's/^+\([^+]\|$\)/\1/p' >> "$GITHUB_STEP_SUMMARY"
   git config user.name "github-actions[bot]"
   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -47,7 +46,6 @@ tag() {
     git push --quiet origin "HEAD:refs/tags/$name"
   else
     name="v$VERSION"
-    # GitHub refuses both when the tag exists or main moved.
     git push --quiet --atomic origin HEAD:refs/heads/main "HEAD:refs/tags/$name"
   fi
   gh workflow run release.yml --ref "$name"
