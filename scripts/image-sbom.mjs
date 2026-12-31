@@ -16,6 +16,7 @@ const SOURCE = "https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle";
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 512 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
 const hash = (algorithm, content) => createHash(algorithm).update(content).digest("hex");
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
+const blobOf = (layout, digest) => path.join(layout, "blobs", digest.replace(":", "/"));
 
 /** The licenses and copyright notices that `reuse spdx` found, by file name. */
 export function licensesOf(text) {
@@ -25,7 +26,7 @@ export function licensesOf(text) {
   }]));
 }
 
-/** Every tracked file of the commit. REUSE skips license texts and empty files, so their license stays unknown. */
+/** Every tracked file of the commit. REUSE skips license texts, REUSE.toml and empty files, so their license stays unknown. */
 function sourceOf(ref, dir) {
   const root = path.join(dir, "source");
   mkdirSync(root);
@@ -45,11 +46,13 @@ function sourceOf(ref, dir) {
 function unchangedIn(layout, manifest, files, dir) {
   const root = path.join(dir, "content");
   mkdirSync(root);
-  const blob = (digest) => path.join(layout, "blobs", digest.replace(":", "/"));
-  for (const { digest } of readJson(blob(manifest.digest)).layers) {
-    if (/^app\//m.test(run("tar", ["-tzf", blob(digest)]))) run("tar", ["-xzf", blob(digest), "-C", root, "app"]);
+  for (const { digest } of readJson(blobOf(layout, manifest.digest)).layers) {
+    if (/^app\//m.test(run("tar", ["-tzf", blobOf(layout, digest)]))) run("tar", ["-xzf", blobOf(layout, digest), "-C", root, "app"]);
   }
-  const isUnchanged = ({ name, sha256 }) => existsSync(path.join(root, "app", name)) && hash("sha256", readFileSync(path.join(root, "app", name))) === sha256;
+  const isUnchanged = ({ name, sha256 }) => {
+    const file = path.join(root, "app", name);
+    return existsSync(file) && hash("sha256", readFileSync(file)) === sha256;
+  };
   return new Set(files.filter(isUnchanged).map(({ name }) => name));
 }
 
@@ -123,7 +126,7 @@ function scan(kind, target, id, name, relationship, dir) {
 function main([context, layout, version, ref, outDir]) {
   const dir = mkdtempSync(path.join(tmpdir(), "ospo-sbom-"));
   const digest = readJson(path.join(layout, "index.json")).manifests[0].digest;
-  const { manifests } = readJson(path.join(layout, "blobs", digest.replace(":", "/")));
+  const { manifests } = readJson(blobOf(layout, digest));
   const judgments = readJson(path.join(path.dirname(fileURLToPath(import.meta.url)), "../security/not-affected.json"));
   try {
     mkdirSync(outDir, { recursive: true });
