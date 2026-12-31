@@ -28,6 +28,7 @@ export function AppChrome({
   groups,
   tabs,
   top,
+  viewingAs,
   children,
 }: {
   name: string;
@@ -35,6 +36,7 @@ export function AppChrome({
   groups: NavGroup[];
   tabs: NavItem[];
   top: ReactNode;
+  viewingAs?: string;
   children: ReactNode;
 }) {
   const path = usePathname();
@@ -132,6 +134,7 @@ export function AppChrome({
         </>
       ) : null}
       <main id="main" className="main">
+        {viewingAs ? <p className="viewing-as">{viewingAs}</p> : null}
         {children}
       </main>
       <nav className="tabbar" aria-label={m.navMain}>

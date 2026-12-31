@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { InfoTip } from "@/components/info-tip";
+import { OwnQualification } from "@/components/own-qualification";
 import { PasswordForm } from "@/components/password-form";
 import { PermissionList } from "@/components/permission-list";
 import { BlogSubscriptionToggle } from "@/modules/_articles/components/content-actions";
@@ -31,7 +32,8 @@ export default async function AccountPage() {
     return (
       <>
         <h1>{m.accountTitle}</h1>
-        <div style={{ marginTop: 16 }}>
+        {modules.requests ? <OwnQualification actor={actor} locale={locale} /> : null}
+        <div style={{ marginTop: 24 }}>
           <PasswordForm available={state.available} />
         </div>
         <section className="card" style={{ marginTop: 16 }}>

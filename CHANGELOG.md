@@ -23,6 +23,8 @@ The first version with a published image. These steps are for installations that
 
 ### Added
 
+- Everyone uses the same screens. A role only adds items, for example the requests to review. Approvers also see their own training, and the phone tabs start with the same items for everyone.
+- People apply for a contributor qualification on their account page. The home screen shows the ones that wait for you, and a badge next to a name shows a valid one.
 - The first sign-in registers an employee whose email domain is in `allowedDomains`, with the basic permissions only.
 - The applicant chooses the manager when manager approval is on.
 - The app copies the database before an update changes it. `ospo restore` puts a copy back.

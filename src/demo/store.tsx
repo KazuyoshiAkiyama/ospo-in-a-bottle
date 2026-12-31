@@ -9,6 +9,7 @@ import type { DecisionAction, WorkflowAction } from "@/src/shared/workflow-actio
 import type { Locale } from "@/src/shared/locale";
 import {
   createInitialDemoState,
+  INITIAL_DEMO_USERS,
   SEED_APPLICATION_IDS,
   SEED_CFP_IDS,
   SEED_EVENT_IDS,
@@ -29,6 +30,7 @@ import {
 import { createInitialCommunity, type DemoCommunityState } from "./community";
 
 const STORAGE_KEY = "ospo_static_demo_v1";
+const ACTOR_KEY = "ospo_static_demo_actor";
 const LANG_KEY = "ospo_demo_lang";
 
 export function appHref(id: string): string {
@@ -70,6 +72,22 @@ export function inboxForActor(state: DemoState, actor: DemoActor): DemoApplicati
   );
 }
 
+export function visibleTo(actor: DemoActor, state: DemoState): Pick<DemoState, "applications" | "tickets" | "notes" | "qualifications"> {
+  const held = actor.capabilities;
+  const seesApplications = held.has("application.read.all") || held.has("application.read.team");
+  const seesQualifications = held.has("qualification.review.ospo") || held.has("qualification.review.manager");
+  return {
+    applications: state.applications.filter((item) => seesApplications || item.applicantId === actor.id || canDecide(actor, item)),
+    tickets: state.tickets.filter((item) => held.has("ticket.manage") || item.requesterId === actor.id),
+    notes: state.notes.filter((item) => held.has("note.manage") || item.authorName === actor.name),
+    qualifications: state.qualifications.filter((item) => seesQualifications || item.userId === actor.id),
+  };
+}
+
+export function demoQualified(state: DemoState): ReadonlySet<string> {
+  return new Set(state.qualifications.filter((item) => item.effectiveStatus === "qualified").map((item) => item.userId));
+}
+
 export function decisionsFor(actor: DemoActor, app: DemoApplication): DecisionAction[] {
   const event = app.type !== "contribution" && app.type !== "publication";
   if (canDecide(actor, app)) return ["approve", ...(event && app.status === "ospo_review" ? (["to_legal"] as const) : []), "send_back", "reject"];
@@ -100,6 +118,7 @@ type DemoContextValue = {
   }) => string;
   transitionApplication: (id: string, action: WorkflowAction, comment?: string) => void;
   createNote: (input: { projectName: string; title: string; url: string }) => void;
+  updateNote: (id: string, status: DemoNote["status"]) => void;
   createProject: (input: { name: string; repoUrl: string; tier: DemoProject["tier"]; conditions: string }) => void;
   refreshInsight: (id: string) => void;
   applyQualification: (input: { platforms: string[]; scopes: string[] }) => void;
@@ -139,7 +158,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       if (saved) {
         const parsed = JSON.parse(saved) as DemoState;
         if (parsed && Array.isArray(parsed.applications) && Array.isArray(parsed.users)) {
-          setState(parsed);
+          const viewer = sessionStorage.getItem(ACTOR_KEY);
+          setState({ ...parsed, actorId: viewer ?? INITIAL_DEMO_USERS[0].id });
         }
       }
       const params = new URLSearchParams(window.location.search);
@@ -164,6 +184,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      sessionStorage.setItem(ACTOR_KEY, state.actorId);
     } catch {
       /* storage unavailable */
     }
@@ -284,7 +305,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         projectName: input.projectName,
         title: input.title,
         url: input.url,
-        status: "recorded",
+        status: "notified",
         authorName: actor.name,
         createdAt: new Date().toISOString(),
       };
@@ -293,13 +314,17 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     [actor.name],
   );
 
+  const updateNote = useCallback<DemoContextValue["updateNote"]>((id, status) => {
+    setState((prev) => ({ ...prev, notes: prev.notes.map((note) => (note.id === id ? { ...note, status } : note)) }));
+  }, []);
+
   const createProject = useCallback<DemoContextValue["createProject"]>((input) => {
     const next: DemoProject = {
       id: "proj-" + Date.now(),
       name: input.name,
       repoUrl: input.repoUrl,
       tier: input.tier,
-      effectiveStatus: input.tier === "prohibited" ? "excluded" : "approved",
+      effectiveStatus: !actor.capabilities.has("project.manage") ? "candidate" : input.tier === "prohibited" ? "excluded" : "approved",
       expiresOn: input.tier === "prohibited" ? null : "2027-03-31",
       conditions: input.conditions,
       prohibitionReason: input.tier === "prohibited" ? input.conditions : "",
@@ -311,7 +336,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       warnings: [],
     };
     setState((prev) => ({ ...prev, projects: [next, ...prev.projects] }));
-  }, []);
+  }, [actor.capabilities]);
 
   const refreshInsight = useCallback((id: string) => {
     setState((prev) => ({
@@ -548,6 +573,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       createApplication,
       transitionApplication,
       createNote,
+      updateNote,
       createProject,
       refreshInsight,
       applyQualification,
@@ -579,6 +605,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       createApplication,
       transitionApplication,
       createNote,
+      updateNote,
       createProject,
       refreshInsight,
       applyQualification,

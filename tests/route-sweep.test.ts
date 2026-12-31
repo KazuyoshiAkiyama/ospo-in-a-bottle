@@ -321,7 +321,7 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
     const applicantHtml = await assertNoServerError(applicantHome, "GET applicant home");
     assert.equal(applicantHtml.includes('aria-label="ロール"') || applicantHtml.includes('aria-label="Role"'), false);
     assert.equal(applicantHtml.includes('href="/projects"'), true);
-    assert.equal(applicantHtml.includes('href="/qualifications"'), true);
+    assert.equal(applicantHtml.includes('href="/qualifications"'), false);
     assert.equal(applicantHtml.includes('href="/training"'), true);
     assert.equal(applicantHtml.includes('href="/amounts"'), false);
     assert.equal(applicantHtml.includes('href="/settings"'), false);
@@ -434,6 +434,61 @@ test("CFP とブログだけを切ると、イベントとアカウントの画�
     }
   };
   assert.deepEqual(await Promise.all([texts("modules: {}\n"), texts("modules: { cfp: false, blog: false }\n")]), [[true, true, true], [false, false, false]]);
+});
+
+test("全ロールが同じ画面を使い、権限があるときだけ要素が足され、権限のない操作は拒否される", { timeout: 120_000 }, async (t) => {
+  if (!existsSync(".next/BUILD_ID")) {
+    assert.equal(process.env.CI, undefined, "CI ではビルドの後に実行します");
+    t.skip("先に npm run build が必要です");
+    return;
+  }
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const databasePath = await prepareDatabase("roles");
+  const { child, log } = startServer(port, databasePath, true);
+  const common: Record<string, string[]> = { qualifications: [], home: ["何をしたいですか？", "今すぐ対応が必要", "お知らせ"], training: ["受講できる研修", "受講の履歴"], list: ["申請一覧"], account: ["毎回申請せずに届け出だけで済むことがあります"] };
+  const added = {
+    account: [],
+    home: ["あなたの確認・承認待ち", "未対応の相談", "プロジェクトの注意"],
+    training: ["全員の受講状況"],
+    list: ['aria-label="申請一覧"'],
+    qualifications: ["同意・付与待ち", "全員の資格"],
+  };
+  const post = (jar: Jar, url: string, body: unknown) =>
+    hit(base, jar, url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  try {
+    await waitForServer(child, base);
+    const db = new DatabaseSync(databasePath, { readOnly: true });
+    const waiting = db.prepare("select id, lock_version from applications where status = 'ospo_review'").get() as { id: string; lock_version: number };
+    db.close();
+    const see = async (user: string, lockVersion = waiting.lock_version) => {
+      const jar: Jar = new Map([["ospo_lang", "ja"]]);
+      assert.equal((await post(jar, "/api/auth/login", { email: `${user}@example.com`, password: "demo" })).status, 200, log());
+      const shown: Record<string, string[]> = {};
+      for (const [name, url] of [["home", "/"], ["training", "/training"], ["list", "/applications?queue=review"], ["account", "/account"], ["qualifications", "/qualifications"]] as const) {
+        const response = await hit(base, jar, url);
+        const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<!-- -->/g, "");
+        const main = html.slice(html.indexOf("<main"));
+        if (response.status === 307) {
+          shown[name] = [];
+          continue;
+        }
+        for (const text of common[name]) assert.ok(main.includes(text), `${user} ${url} ${text}`);
+        shown[name] = added[name].filter((text: string) => main.includes(text));
+      }
+      const approve = await post(jar, `/api/applications/${waiting.id}/transition`, { action: "approve", lockVersion });
+      const record = await post(jar, "/api/training", { userIds: [], completedOn: "2026-04-01" });
+      return { ...shown, approve: approve.status, record: record.status };
+    };
+    const { account: [], home, training, list, qualifications } = added;
+    assert.deepEqual(await see("tanaka"), { account: [], home: [], training: [], list: [], qualifications: [], approve: 403, record: 403 });
+    assert.deepEqual(await see("suzuki"), { account: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });
+    assert.deepEqual(await see("takahashi"), { account: [], home: [home[0]], training: [], list, qualifications: [], approve: 403, record: 403 });
+    assert.deepEqual(await see("sato", -1), { account: [], home, training, list, qualifications, approve: 409, record: 400 });
+    assert.deepEqual(await see("yamada", -1), { account: [], home, training, list, qualifications, approve: 409, record: 400 });
+  } finally {
+    child.kill("SIGTERM");
+  }
 });
 
 test("デモモードがオフの本番サーバーはロール切替を 403 にし、画面は 500 にしない", { timeout: 120_000 }, async (t) => {

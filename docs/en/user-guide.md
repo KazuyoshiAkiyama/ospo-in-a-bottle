@@ -13,7 +13,7 @@ You need a registered account. Depending on your organization's settings, you si
 
 Switch the display language with `JA / EN` in the top right of the screen. The portal remembers your choice the next time you open it.
 
-The menu shows projects, qualifications, training, events, inquiries, and contribution notes to everyone. Community, Blog, and Library appear when your organization has turned the feature on and you have permission to read it. Amounts and settings appear only for users who have permission. With the standard roles, the OSPO and administrators can see amounts, and administrators can see settings. Where this guide names a role, such as "the OSPO and administrators", it describes the standard roles.
+The menu shows projects, training, events, inquiries, and contribution notes to everyone. Community, Blog, and Library appear when your organization has turned the feature on and you have permission to read it. The list of qualifications, amounts, and settings appear only for users who have permission. With the standard roles, the OSPO and administrators can see the list of qualifications and amounts, and administrators can see settings. Where this guide names a role, such as "the OSPO and administrators", it describes the standard roles.
 
 ## Sign in
 
@@ -35,7 +35,7 @@ Open **Account** at the top of the screen. **My permissions** lists what you can
 
 Open **Training** in the menu. Check the courses you can take, your status, deadlines, and guidance. Check your training history too.
 
-General users see only their own status. The OSPO and administrators register completion records, manage the company-wide roster, and import and export CSV files. If your organization requires training, you cannot submit the requests it applies to without a completion record.
+Everyone sees their own status. Below it, the OSPO and administrators also see **Everyone's training**. There they register completion records, and import and export CSV files. If your organization requires training, you cannot submit the requests it applies to without a completion record.
 
 ## Request project registration
 
@@ -45,9 +45,13 @@ Requested projects are saved as candidates. Candidates you requested appear on y
 
 ## Apply for a qualification
 
-Open **Qualifications** in the menu. Check the status of your qualification. If you can apply, enter the scope and your accounts, then submit.
+A contributor qualification confirms in advance who may contribute to open source at work, and what work it covers.
 
-You can register accounts for several services. The OSPO and administrators review, return, and grant qualifications, and edit other people's qualifications. Managers can see pending consent for the applicants they supervise.
+Open **Account** at the top of the screen. Check the status of your qualification under **Contributor qualification**. If you can apply, open **Apply for a qualification**, enter the scope and your accounts, then submit.
+
+You can register accounts for several services. The OSPO and administrators review, return, and grant qualifications, and edit other people's qualifications. A qualification that waits for consent or a grant appears on the home screen of the people who decide it. The OSPO and administrators see everyone's qualifications under **Qualifications** in the menu.
+
+The name of a person with a valid qualification has a badge. Everyone sees the badge. A pending or expired qualification has none, and posts in Community do not show it.
 
 ## Request event registration and attendance
 
@@ -126,7 +130,13 @@ To report an inappropriate post, press **Report** and enter the reason. The repo
 
 ## Decide approvals
 
-The home screen shows approvers their pending approvals first. On a phone, the tabs are the pending approvals, the list, and home. When the community is on, it has a tab too.
+Everyone uses the same screens. If you have permission to approve, these items are added:
+
+- **Waiting for your review** is at the top of the home screen.
+- **To review** is in the menu and in the tabs on a phone.
+- The request list lets you switch between **All** and **To review**.
+
+Approvers create their own requests, join events, and send inquiries from the same screens.
 
 Open a request from the pending approvals or from the request screen. Review the contents. Choose approve, return, or reject. Write a comment when you return or reject.
 

@@ -3,6 +3,7 @@
 import { ContentActions, MailingPanel } from "@/modules/_articles/components/content-actions";
 import { ContentArticleView } from "@/modules/_articles/components/content-views";
 import type { PageProps } from "@/modules/server-types";
+import { qualifiedUserIds } from "@/src/server/prereview";
 import { getArticleBySlug, type ArticleKind } from "../articles";
 import { blogMailConfigured, mailingForArticle } from "../blog-mail";
 
@@ -14,6 +15,7 @@ export const articlePage = (kind: ArticleKind) => async ({ actor, locale, params
     <ContentArticleView
       locale={locale}
       article={article}
+      qualified={await qualifiedUserIds()}
       actions={<ContentActions article={article} mailing={mailing} mailConfigured={mailConfigured} />}
       mailPanel={article.canMail ? <MailingPanel mailing={mailing} mailConfigured={mailConfigured} /> : null}
     />

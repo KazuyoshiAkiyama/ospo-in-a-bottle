@@ -65,6 +65,7 @@ export type ApplicationListItem = {
   status: AppStatus;
   statusLabel: string;
   fiscalYear: number;
+  applicantId: string;
   applicantName: string;
   updatedAt: string;
 };
@@ -116,6 +117,7 @@ type Filters = {
   applicantId?: string;
   fiscalYear?: number;
   q?: string;
+  review?: boolean;
 };
 
 export async function planApplicationDraft(input: {
@@ -319,7 +321,7 @@ export async function transitionApplication(input: {
 
 export async function listApplications(actor: Actor, filters: Filters = {}): Promise<ApplicationListItem[]> {
   const params: unknown[] = [];
-  const where = [scopeClause(actor, params)];
+  const where = [filters.review ? reviewClause(actor, params) : scopeClause(actor, params)];
   if (filters.status && filters.status in STATUS_LABEL) {
     params.push(filters.status);
     where.push(`a.status = $${params.length}`);
@@ -350,7 +352,7 @@ export async function listApplications(actor: Actor, filters: Filters = {}): Pro
       `(a.title ilike ${mark} escape '\\' or au.name ilike ${mark} escape '\\' or v.data::text ilike ${mark} escape '\\')`,
     );
   }
-  return queryList(where.join(" and "), params);
+  return queryList(where.join(" and "), params, filters.review ? await reviewable(actor) : undefined);
 }
 
 export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
@@ -360,6 +362,18 @@ export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
     params.push(actor.id);
     parts.push(`a.applicant_id = $${params.length} and a.status in ('draft', 'returned')`);
   }
+  parts.push(reviewClause(actor, params));
+  const review = await reviewable(actor);
+  return queryList(parts.map((part) => `(${part})`).join(" or "), params, (row) => row.status === "draft" || row.status === "returned" || review(row));
+}
+
+async function reviewable(actor: Actor): Promise<(row: AppRow) => boolean> {
+  const { demoMode } = await getSettings();
+  return (row) => canDecide(actor, row) && selfApproval(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, "approve", demoMode) !== "block";
+}
+
+function reviewClause(actor: Actor, params: unknown[]): string {
+  const parts: string[] = [];
   if (can(actor, "application.approve.manager.any")) {
     parts.push(`a.status = 'manager_review'`);
   } else if (can(actor, "application.approve.manager")) {
@@ -368,8 +382,7 @@ export async function listInbox(actor: Actor): Promise<ApplicationListItem[]> {
   }
   if (can(actor, "application.approve.ospo")) parts.push(`a.status = 'ospo_review'`);
   if (can(actor, "application.approve.legal")) parts.push(`a.status = 'legal_review'`);
-  if (parts.length === 0) return [];
-  return queryList(parts.map((part) => `(${part})`).join(" or "), params);
+  return parts.length === 0 ? "false" : `(${parts.join(" or ")})`;
 }
 
 export async function listInProgress(actor: Actor): Promise<ApplicationListItem[]> {
@@ -663,7 +676,7 @@ function detailSelect(): string {
     join users mu on mu.id = a.manager_id`;
 }
 
-async function queryList(where: string, params: unknown[]): Promise<ApplicationListItem[]> {
+async function queryList(where: string, params: unknown[], keep: (row: AppRow) => boolean = () => true): Promise<ApplicationListItem[]> {
   const rows = await sql<AppRow>(
     `${detailSelect()}
      left join application_versions v on v.application_id = a.id and v.version_number = a.current_version
@@ -672,7 +685,7 @@ async function queryList(where: string, params: unknown[]): Promise<ApplicationL
      limit 200`,
     params,
   );
-  return rows.map((row) => ({
+  return rows.filter(keep).map((row) => ({
     id: row.id,
     title: row.title,
     type: row.type,
@@ -680,6 +693,7 @@ async function queryList(where: string, params: unknown[]): Promise<ApplicationL
     status: row.status,
     statusLabel: STATUS_LABEL[row.status] ?? row.status,
     fiscalYear: Number(row.fiscal_year),
+    applicantId: row.applicant_id,
     applicantName: row.applicant_name,
     updatedAt: asIso(row.updated_at),
   }));

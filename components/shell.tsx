@@ -15,6 +15,8 @@ import { loadSite } from "@/src/server/site";
 import type { Locale } from "@/src/shared/locale";
 import { messages, roleLabel } from "@/src/shared/messages";
 import { loadModules } from "@/src/server/modules";
+import { PersonName } from "@/components/person-name";
+import { qualifiedUserIds } from "@/src/server/prereview";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
 import type { Actor } from "@/src/server/types";
 import { DEMO_USERS, listActiveUsers } from "@/src/server/users";
@@ -39,9 +41,7 @@ function copyFrom(m: ReturnType<typeof messages>, locale: Locale): NavCopy {
     amounts: m.navAmounts,
     settings: m.navSettings,
     apply: m.navApply,
-    history: m.navHistory,
     toReview: m.navToReview,
-    list: m.navList,
     contentGroup: m.navContentGroup,
     blog: m.navBlog,
     library: m.navLibrary,
@@ -91,6 +91,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
         tagline={site.tagline[locale]}
         groups={groups}
         tabs={tabs}
+        viewingAs={people.length > 0 ? m.viewingAs(actor.name, people.find((person) => person.id === actor.id)?.roleLabel ?? "") : undefined}
         top={
           <>
             <span className="year-chip">{m.fiscalYear(windowInfo.current)}</span>
@@ -99,7 +100,9 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
             <ThemeSwitch />
             {people.length > 0 ? <RoleSwitch people={people} currentId={actor.id} /> : null}
             <div className="who">
-              <b>{actor.name}</b>
+              <b>
+                <PersonName name={actor.name} qualified={(await qualifiedUserIds()).has(actor.id)} locale={locale} />
+              </b>
               <a href="/account">{m.navAccount}</a>
               <LogoutButton />
             </div>

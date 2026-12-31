@@ -6,11 +6,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { Badge } from "@/components/badge";
-import { Callout } from "@/components/callout";
 import { ExternalLink } from "@/components/external-link";
 import { decisionLabels } from "@/components/decision-bar";
 import type { DecisionAction } from "@/src/shared/workflow-actions";
 import { Icon } from "@/components/icons";
+import { PersonName } from "@/components/person-name";
+import { HomeView } from "@/components/home-view";
+import { QueueSwitch } from "@/components/queue-switch";
 import { InfoTip } from "@/components/info-tip";
 import { formatDateTime } from "@/src/shared/format";
 import { STATUS_LABEL, TYPE_LABEL } from "@/src/shared/labels";
@@ -22,162 +24,62 @@ import {
   routeText,
   statusLabel,
   typeLabel,
-  warningText,
 } from "@/src/shared/messages";
-import { REVIEW_STATUSES, reviewsApplications } from "@/src/shared/navigation";
+import { reviewsApplications } from "@/src/shared/navigation";
 import type { DemoApplication } from "./seed";
-import { appHref, decisionsFor, inboxForActor, ticketHref, useDemo } from "./store";
+import { appHref, canDecide, decisionsFor, demoQualified, inboxForActor, ticketHref, useDemo, visibleTo } from "./store";
 import { DemoContentHome } from "./views-content";
 import { DemoCommunityHomeCard } from "./community-view";
 
-function Queue({ items }: { items: DemoApplication[] }) {
-  const { locale } = useDemo();
-  const m = messages(locale);
-  return (
-    <div className="stack">
-      {items.map((item) => (
-        <Link key={item.id} className="queue-card" href={appHref(item.id)}>
-          <Badge status={item.status}>{statusLabel(item.status, locale)}</Badge>
-          <strong>{item.title}</strong>
-          <span className="meta">
-            <span>{typeLabel(item.type, locale)}</span>
-            <span>{item.applicantName}</span>
-            <span>{m.fiscalYear(item.fiscalYear)}</span>
-          </span>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-export function HomeView() {
+export function DemoHome() {
   const { state, actor, locale } = useDemo();
   const m = messages(locale);
-  const approver = reviewsApplications(actor.capabilities);
-  const staff = actor.capabilities.has("ticket.manage");
+  const visible = visibleTo(actor, state);
   const inbox = inboxForActor(state, actor);
-  const reviews = inbox.filter((item) => (REVIEW_STATUSES as readonly string[]).includes(item.status));
+  const reviews = reviewsApplications(actor.capabilities) ? visible.applications.filter((item) => canDecide(actor, item)) : null;
   const attention = inbox.filter((item) => item.status === "draft" || item.status === "returned");
   const progress = state.applications.filter(
     (item) =>
       item.applicantId === actor.id &&
       ["manager_review", "ospo_review", "legal_review"].includes(item.status),
   );
-  const openTickets = staff
+  const openTickets = actor.capabilities.has("ticket.manage")
     ? state.tickets.filter((t) => t.status === "new" || t.status === "in_progress")
-    : [];
-  const alerts = staff ? state.projects.filter((p) => p.warnings.length > 0) : [];
+    : null;
+  const alerts = actor.capabilities.has("insight.manage") ? state.projects.filter((p) => p.warnings.length > 0) : null;
   const qualification = state.qualifications.find((q) => q.userId === actor.id);
   const fastRoute = state.settings.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
   const training = state.trainings.find((t) => t.userId === actor.id);
-  const trainingDue = !approver && training?.state !== "satisfied";
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <p className="eyebrow">{actor.roles.map((r) => roleLabel(r, locale)).join(" ")}</p>
-          <h1>
-            {actor.name}
-            {m.honorific}
-          </h1>
-        </div>
-        {approver && actor.capabilities.has("application.create") ? (
-          <Link className="btn primary" href="/applications/new">
-            {m.navAsk}
-          </Link>
-        ) : null}
-      </div>
-
-      {!approver ? (
-        <section className="launcher" aria-label={m.taskPrompt}>
-          <h2>{m.taskPrompt}</h2>
-          <div className="choices">
-            <Link className="choice" href="/applications/new?type=publication">
-              <Icon name="publish" />
-              <strong>{m.taskPublish}</strong>
-            </Link>
-            <Link className="choice" href={fastRoute ? "/contribution-notes" : "/applications/new?type=contribution"}>
-              <Icon name="contribute" />
-              <strong>{m.taskContribute}</strong>
-            </Link>
-            <Link className="choice" href="/events">
-              <Icon name="speak" />
-              <strong>{m.taskEvent}</strong>
-            </Link>
-            <Link className="choice" href="/tickets">
-              <Icon name="inbox" />
-              <strong>{m.taskAsk}</strong>
-            </Link>
-          </div>
-        </section>
-      ) : null}
-
-      {approver ? (
-        <section className="stack" style={{ marginTop: 20 }} aria-label={m.reviewPrompt}>
-          <h2>
-            {m.reviewPrompt}
-            {reviews.length > 0 ? <span className="count">{reviews.length}</span> : null}
-          </h2>
-          {reviews.length === 0 ? <p className="muted">{m.reviewEmpty}</p> : <Queue items={reviews} />}
-        </section>
-      ) : null}
-
-      {staff ? (
-        <div className="grid-2" style={{ marginTop: 20 }}>
-          <section className="card">
-            <h2>{m.openInquiries}</h2>
-            {openTickets.length === 0 ? <p className="muted">{m.inquiriesEmpty}</p> : null}
-            {openTickets.map((ticket) => (
-              <Link key={ticket.id} className="notice" href={ticketHref(ticket.id)}>
-                <strong>{ticket.title}</strong>
-                <span>{ticket.requesterName}</span>
-              </Link>
-            ))}
-          </section>
-          <section className="card">
-            <h2>{m.insightAlerts}</h2>
-            {alerts.length === 0 ? <p className="muted">{m.insightAlertsEmpty}</p> : null}
-            {alerts.map((item) => (
-              <Link key={item.id} className="notice" href={"/projects/" + item.id}>
-                <strong>{item.name}</strong>
-                <span>{item.warnings.map((w) => warningText(w.message, locale)).join(" / ")}</span>
-              </Link>
-            ))}
-          </section>
-        </div>
-      ) : null}
-
-      {!approver || attention.length > 0 || progress.length > 0 ? (
-        <section className="stack" style={{ marginTop: 24 }}>
-          <h2>{m.needsAttention}</h2>
-          {attention.length === 0 && !trainingDue ? <p className="muted">{m.attentionEmpty}</p> : null}
-          {trainingDue ? (
-            <Link href="/training">
-              <Callout title={m.trainingMissing + " · " + m.criticalTraining}>{m.trainingUnlock}</Callout>
-            </Link>
-          ) : null}
-          {attention.map((item) => (
-            <Link key={item.id} className="queue-card" href={appHref(item.id)}>
-              <Badge status={item.status}>{statusLabel(item.status, locale)}</Badge>
-              <strong>{item.title}</strong>
-              <span className="muted">{item.status === "returned" ? m.fixNow : m.statusDraft}</span>
-            </Link>
-          ))}
-          {progress.length > 0 ? (
-            <>
-              <h2>{m.inProgress}</h2>
-              <Queue items={progress} />
-            </>
-          ) : null}
-        </section>
-      ) : null}
-
+    <HomeView
+      locale={locale}
+      roles={actor.roles.map((r) => roleLabel(r, locale)).join(" ")}
+      name={actor.name}
+      modules={{ requests: true, events: true, guide: false }}
+      canApply={actor.capabilities.has("application.create")}
+      fastRoute={fastRoute}
+      attention={attention}
+      progress={progress}
+      trainingDue={training?.state !== "satisfied"}
+      reviews={reviews}
+      waitingQualifications={
+        actor.capabilities.has("qualification.review.ospo")
+          ? state.qualifications.filter((item) => item.effectiveStatus === "pending").map((item) => ({ id: item.id, name: item.developerName, status: item.effectiveStatus }))
+          : null
+      }
+      qualified={demoQualified(state)}
+      tickets={openTickets}
+      alerts={alerts}
+      applicationHref={appHref}
+      ticketHref={ticketHref}
+    >
+      <DemoContentHome />
       <DemoCommunityHomeCard />
 
       <section className="card" style={{ marginTop: 24 }}>
         <h2>{m.notices}</h2>
-        {state.applications.slice(0, 3).map((item) => (
+        {visible.applications.slice(0, 3).map((item) => (
           <Link key={item.id} className="notice" href={appHref(item.id)}>
             <strong>{statusLabel(item.status, locale)}</strong>
             <span>{item.title}</span>
@@ -185,7 +87,7 @@ export function HomeView() {
           </Link>
         ))}
       </section>
-    </>
+    </HomeView>
   );
 }
 
@@ -193,13 +95,15 @@ export function ApplicationsView() {
   const { state, actor, locale } = useDemo();
   const m = messages(locale);
   const search = useSearchParams();
-  const queue = search.get("queue") === "review";
+  const reviewer = reviewsApplications(actor.capabilities);
+  const qualified = demoQualified(state);
+  const queue = reviewer && search.get("queue") === "review";
   const [status, setStatus] = useState("");
   const [type, setType] = useState("");
   const [keyword, setKeyword] = useState("");
 
   const items = useMemo(() => {
-    const base = queue ? inboxForActor(state, actor) : state.applications;
+    const base = visibleTo(actor, state).applications.filter((item) => !queue || canDecide(actor, item));
     const needle = keyword.trim().toLowerCase();
     return base.filter((item) => {
       if (status && item.status !== status) return false;
@@ -212,7 +116,7 @@ export function ApplicationsView() {
   return (
     <>
       <div className="page-head">
-        <h1>{queue ? m.navToReview : m.navRequests}</h1>
+        <h1>{m.navRequests}</h1>
         {actor.capabilities.has("application.create") ? (
           <Link className="btn primary" href="/applications/new">
             {m.newApplication}
@@ -220,6 +124,7 @@ export function ApplicationsView() {
         ) : null}
       </div>
 
+      {reviewer ? <QueueSwitch queue={queue} locale={locale} /> : null}
       <div className="filters card" style={{ margin: "16px 0" }}>
         <div className="field">
           <label htmlFor="demo-status">{m.status}</label>
@@ -278,7 +183,9 @@ export function ApplicationsView() {
                     <td data-label={m.status}>
                       <Badge status={item.status}>{statusLabel(item.status, locale)}</Badge>
                     </td>
-                    <td data-label={m.applicant}>{item.applicantName}</td>
+                    <td data-label={m.applicant}>
+                      <PersonName name={item.applicantName} qualified={qualified.has(item.applicantId)} locale={locale} />
+                    </td>
                     <td data-label={m.updated}>{formatDateTime(item.updatedAt)}</td>
                   </tr>
                 ))}
@@ -406,7 +313,7 @@ export function ApplicationDetailView({ id }: { id?: string }) {
   const m = messages(locale);
   const search = useSearchParams();
   const resolvedId = id ?? search.get("id") ?? "";
-  const detail = state.applications.find((item) => item.id === resolvedId);
+  const detail = visibleTo(actor, state).applications.find((item) => item.id === resolvedId);
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
 
@@ -525,7 +432,7 @@ export function ApplicationDetailView({ id }: { id?: string }) {
 }
 
 export function ContributionNotesView() {
-  const { state, actor, locale, createNote } = useDemo();
+  const { state, actor, locale, createNote, updateNote } = useDemo();
   const m = messages(locale);
   const [projectName, setProjectName] = useState(state.projects[0]?.name ?? "example-cli");
   const [title, setTitle] = useState("");
@@ -607,13 +514,27 @@ export function ContributionNotesView() {
               </tr>
             </thead>
             <tbody>
-              {state.notes.map((note) => (
+              {visibleTo(actor, state).notes.map((note) => (
                 <tr key={note.id}>
                   <td data-label={m.projects}>{note.projectName}</td>
                   <td data-label={m.title}>
                     <ExternalLink href={note.url}>{note.title}</ExternalLink>
                   </td>
-                  <td data-label={m.status}>{noteStatusLabel(note.status, locale)}</td>
+                  <td data-label={m.status}>
+                    {noteStatusLabel(note.status, locale)}
+                    {actor.capabilities.has("note.manage") && note.status !== "converted" ? (
+                      <div className="row">
+                        {note.status === "notified" ? (
+                          <button type="button" className="btn" onClick={() => updateNote(note.id, "recorded")}>
+                            {m.markRecorded}
+                          </button>
+                        ) : null}
+                        <button type="button" className="btn" onClick={() => updateNote(note.id, "converted")}>
+                          {m.convertNote}
+                        </button>
+                      </div>
+                    ) : null}
+                  </td>
                   <td data-label={m.applicant}>{note.authorName}</td>
                 </tr>
               ))}

@@ -106,7 +106,7 @@ export type DemoNote = {
   projectName: string;
   title: string;
   url: string;
-  status: "recorded" | "flagged";
+  status: "notified" | "recorded" | "converted";
   authorName: string;
   createdAt: string;
 };
@@ -673,7 +673,7 @@ export function createInitialDemoState(): DemoState {
         projectName: "example-cli",
         title: "Fix typo in installation guide",
         url: "https://github.com/example/example-cli/pull/142",
-        status: "recorded",
+        status: "notified",
         authorName: "Misaki Tanaka",
         createdAt: "2026-12-16T05:30:00Z",
       },

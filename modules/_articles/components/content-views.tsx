@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
+import { PersonName } from "@/components/person-name";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
@@ -58,6 +59,7 @@ export function ContentListView({
   query,
   allDrafts,
   canWrite,
+  qualified,
   basePath = "",
   linkFor,
   newHref,
@@ -69,6 +71,7 @@ export function ContentListView({
   query: ContentQuery;
   allDrafts: boolean;
   canWrite: boolean;
+  qualified: ReadonlySet<string>;
   basePath?: string;
   linkFor?: (item: ContentCard) => string;
   newHref?: string;
@@ -183,7 +186,7 @@ export function ContentListView({
                 <strong>{item.title}</strong>
                 {item.summary ? <span className="content-summary">{item.summary}</span> : null}
                 <span className="content-meta">
-                  <span>{item.authorName}</span>
+                  <PersonName name={item.authorName} qualified={qualified.has(item.authorId)} locale={locale} />
                   <time dateTime={item.publishedAt ?? item.updatedAt}>{formatDate(item.publishedAt ?? item.updatedAt)}</time>
                   {item.tags.slice(0, 3).map((tag) => (
                     <span key={tag} className="content-tag">
@@ -205,6 +208,7 @@ export function ContentArticleView({
   article,
   actions,
   mailPanel,
+  qualified,
   basePath = "",
   editHref,
 }: {
@@ -212,6 +216,7 @@ export function ContentArticleView({
   article: ContentArticle;
   actions?: ReactNode;
   mailPanel?: ReactNode;
+  qualified: ReadonlySet<string>;
   basePath?: string;
   editHref?: string;
 }) {
@@ -235,7 +240,7 @@ export function ContentArticleView({
         {article.summary ? <p className="lede">{article.summary}</p> : null}
         <p className="content-meta">
           <span>
-            {m.contentBy}: {article.authorName}
+            {m.contentBy}: <PersonName name={article.authorName} qualified={qualified.has(article.authorId)} locale={locale} />
           </span>
           <time dateTime={article.publishedAt ?? article.updatedAt}>{formatDate(article.publishedAt ?? article.updatedAt)}</time>
         </p>

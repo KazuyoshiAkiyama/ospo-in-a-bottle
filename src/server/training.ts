@@ -125,10 +125,10 @@ export async function assertTrainingAllowsSubmit(
   }
 }
 
-export async function listTraining(actor: Actor): Promise<TrainingRecord[]> {
+export async function listTraining(actor: Actor, ownOnly = false): Promise<TrainingRecord[]> {
   const params: unknown[] = [];
   let where = "";
-  if (!canRecordTraining(actor)) {
+  if (ownOnly || !canRecordTraining(actor)) {
     if (!can(actor, "training.read.own")) return [];
     params.push(actor.id);
     where = "where t.user_id = $1";

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
+import { PersonName } from "@/components/person-name";
+import { qualifiedUserIds } from "@/src/server/prereview";
 import { notFound } from "next/navigation";
 import { ApplicationEditor } from "@/components/application-editor";
 import { Callout } from "@/components/callout";
@@ -65,7 +67,7 @@ export default async function ApplicationPage({
         <p className="meta">
           <span>{typeLabel(detail.type, locale)}</span>
           <span>{m.fiscalYear(detail.fiscalYear)}</span>
-          <span>{detail.applicant.name}</span>
+          <PersonName name={detail.applicant.name} qualified={(await qualifiedUserIds()).has(detail.applicant.id)} locale={locale} />
           {detail.manager ? (
             <span>
               {m.roleManager} {detail.manager.name}

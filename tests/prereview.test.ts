@@ -10,6 +10,8 @@ import {
   applyQualification,
   decideProjectTier,
   getProject,
+  listWaitingQualifications,
+  qualifiedUserIds,
   registerProject,
   renewQualification,
   submitContributionNote,
@@ -329,3 +331,17 @@ function shiftDays(iso: string, days: number): string {
   const [year, month, day] = iso.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
+
+test("同意・付与待ちは次に判断する人だけに出て、バッジは有効な資格だけに付く", async () => {
+  const waiting = async () =>
+    Object.fromEntries(await Promise.all((["tanaka", "suzuki", "sato", "takahashi"] as const).map(async (user) => [user, (await listWaitingQualifications(actorOf(user))).length])));
+  const applied = await applyQualification({ actor: actorOf("tanaka") });
+  assert.deepEqual(await waiting(), { tanaka: 0, suzuki: 1, sato: 0, takahashi: 0 });
+  const consented = await transitionQualification({ actor: actorOf("suzuki"), qualificationId: applied.id, action: "approve", lockVersion: applied.lockVersion });
+  assert.deepEqual(await waiting(), { tanaka: 0, suzuki: 0, sato: 1, takahashi: 0 });
+  assert.deepEqual([...(await qualifiedUserIds())], []);
+  await transitionQualification({ actor: actorOf("sato"), qualificationId: applied.id, action: "approve", lockVersion: consented.lockVersion });
+  assert.deepEqual([...(await qualifiedUserIds())], [DEMO_USERS.tanaka.id]);
+  await sql("update qualifications set expires_at = $2 where id = $1", [applied.id, `${shiftDays(tokyoToday(), -1)}T03:00:00.000Z`]);
+  assert.deepEqual([...(await qualifiedUserIds())], []);
+});

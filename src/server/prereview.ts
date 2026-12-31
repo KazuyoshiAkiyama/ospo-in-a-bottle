@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { seesAllQualifications } from "../shared/navigation";
+import { moduleEnabled } from "./modules";
 import { createHash, randomUUID } from "node:crypto";
 import { safeNotify } from "../plugins";
 import type { NotifyEvent } from "../plugins/types";
@@ -524,12 +526,19 @@ const QUALIFICATION_SELECT = `q.id, q.developer_id, du.name as developer_name, q
   q.status, q.expires_at, q.granted_at, q.note, q.conflict_of_interest, q.cla_signing_authority,
   q.account_usage_confirmed, q.lock_version, q.renewed_from, q.scopes, q.review_notes, gu.name as approver_name`;
 
-function canSeeAllQualifications(actor: Actor): boolean {
-  return can(actor, "qualification.review.ospo") || can(actor, "qualification.review.manager.any");
+export async function listWaitingQualifications(actor: Actor): Promise<QualificationView[]> {
+  const settings = await getSettings();
+  return (await listQualifications(actor)).filter((item) => qualificationChoices(actor, item, settings).some(({ action }) => action === "approve"));
+}
+
+export async function qualifiedUserIds(): Promise<ReadonlySet<string>> {
+  if (!moduleEnabled("requests")) return new Set();
+  const rows = await sql<{ developer_id: string }>("select distinct developer_id from qualifications where status = 'qualified' and expires_at::date >= $1::date", [tokyoToday()]);
+  return new Set(rows.map((row) => row.developer_id));
 }
 
 function canSeeQualification(actor: Actor, row: { developer_id: string; manager_id: string }): boolean {
-  if (canSeeAllQualifications(actor)) return true;
+  if (seesAllQualifications(actor.capabilities)) return true;
   return actor.id === row.developer_id || actor.id === row.manager_id;
 }
 
@@ -537,7 +546,7 @@ export async function listQualifications(actor: Actor): Promise<QualificationVie
   const today = tokyoToday();
   const params: unknown[] = [];
   let where = "";
-  if (!canSeeAllQualifications(actor)) {
+  if (!seesAllQualifications(actor.capabilities)) {
     params.push(actor.id);
     where = "where q.developer_id = $1 or q.manager_id = $1";
   }
