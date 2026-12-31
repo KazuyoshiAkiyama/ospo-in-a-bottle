@@ -22,7 +22,6 @@ type HomeViewProps = {
   attention: Row[];
   progress: Row[];
   trainingDue: boolean;
-  /** null: the person lacks the capability. */
   reviews: Row[] | null;
   waitingQualifications: { id: string; name: string; status: string }[] | null;
   tickets: { id: string; title: string; requesterId: string; requesterName: string }[] | null;
