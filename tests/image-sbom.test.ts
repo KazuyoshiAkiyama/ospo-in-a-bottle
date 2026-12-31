@@ -122,5 +122,6 @@ test("追跡ファイルはすべて、製品と同じ名前で製品の元に�
   assert.deepEqual(containedIn("SPDXRef-source"), part.files.map((file: { SPDXID: string }) => file.SPDXID));
   assert.deepEqual(containedIn("SPDXRef-product"), [part.files[1].SPDXID]);
   assert.deepEqual([part.package.name, part.package.versionInfo, part.package.primaryPackagePurpose], ["ospo-in-a-bottle", "abc", "SOURCE"]);
+  assert.equal(part.package.externalRefs[0].referenceLocator, "pkg:github/kazuyoshiakiyama/ospo-in-a-bottle@abc");
   assert.deepEqual(part.relationships[0], { spdxElementId: "SPDXRef-product", relationshipType: "GENERATED_FROM", relatedSpdxElement: "SPDXRef-source" });
 });
