@@ -367,6 +367,7 @@ export async function registerProject(input: {
 }): Promise<{ id: string }> {
   requireCapability(input.actor, "project.create", "プロジェクトの登録を申請する権限がありません");
   const name = input.name.trim();
+  if (input.repoUrl.length > 2000) throw new AppError("URLが長すぎます", 400, "validation");
   const repoUrl = normalizeRepoUrl(input.repoUrl);
   if (!name || name.length > 120) throw new AppError("プロジェクト名を入力してください", 400, "validation");
   if (!safeHttpUrl(repoUrl)) throw new AppError("リポジトリURLを入力してください", 400, "validation");

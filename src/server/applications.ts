@@ -267,6 +267,7 @@ export async function previewRoute(input: {
   const settings = await getSettings();
   const target = input.applicationId ? await ownDraft(actor, input.applicationId) : newRequest(actor, input.type, settings);
   const data = normalizeFormData(target.form, input.data);
+  if ([data.repositoryUrl, data.pullRequestUrl].some((url) => String(url ?? "").length > 2000)) throw new AppError("URLが長すぎます", 400, "validation");
   const { assertContributionAllowed, judgeNotice } = await import("./notice-route");
   const judgment = await judgeNotice(db, { ...target, applicationId: input.applicationId ?? "", actor, applicantId: actor.id, managerId: actor.managerId ?? "", data, settings });
   const stop = await (async () => {

@@ -14,9 +14,6 @@ const compiled = new Map<string, ReturnType<Ajv["compile"]>>();
 
 export type FieldErrors = Record<string, string>;
 
-/** Limited in drafts too, because the check of the approval route parses them on every change. */
-const ADDRESSES = new Set(["repositoryUrl", "pullRequestUrl"]);
-
 export function normalizeFormData(form: FormSnapshot, input: unknown): Record<string, unknown> {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new AppError("入力内容が不正です", 400, "validation");
@@ -33,6 +30,7 @@ export function normalizeFormData(form: FormSnapshot, input: unknown): Record<st
       continue;
     }
     if (raw === undefined || raw === null) continue;
+    if (typeof raw === "object") throw new AppError("入力内容が不正です", 400, "validation");
     if (hint.widget === "number") {
       if (raw === "") continue;
       const numeric = typeof raw === "number" ? raw : Number(String(raw).trim());
@@ -46,9 +44,6 @@ export function normalizeFormData(form: FormSnapshot, input: unknown): Record<st
     if (!text) continue;
     if (hint.widget === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(text)) {
       throw new AppError(`${fieldLabel(form, key)}は日付で入力してください`, 400, "validation", { fields: { [key]: `${fieldLabel(form, key)}は日付で入力してください` } });
-    }
-    if (ADDRESSES.has(key) && text.length > (property.maxLength ?? 2000)) {
-      throw new AppError(`${fieldLabel(form, key)}が長すぎます`, 400, "validation", { fields: { [key]: `${fieldLabel(form, key)}が長すぎます` } });
     }
     data[key] = text;
   }

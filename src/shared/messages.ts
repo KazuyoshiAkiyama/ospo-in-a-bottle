@@ -1663,6 +1663,7 @@ const ERROR_EN: Record<string, string> = {
   "ファイルの中身が拡張子と合いません": "The content of the file does not match its extension",
   "ファイルを正しく受け取れませんでした。もう一度選んでください": "The file did not arrive correctly. Choose it again",
   "メモが長すぎます": "The note is too long",
+  "URLが長すぎます": "The URL is too long",
   "リンクは http または https だけです": "Links must use http or https",
   "先に、必須の研修を1つ公開してください": "Publish a required course first",
   "公開していない研修は申告できません": "You cannot report a course that is not published",

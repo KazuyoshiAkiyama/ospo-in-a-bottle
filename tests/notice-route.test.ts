@@ -375,13 +375,18 @@ test("括弧を含む別のリポジトリは、禁止にも保留にも巻き�
   assert.ok(performance.now() - start < 2000);
 });
 
-test("長すぎるURLは、確認でも下書きでも断り、点の並んだURLでも止まらない", async () => {
-  const long = { repositoryUrl: `https://example.com/${".".repeat(100_000)}x` };
-  await assert.rejects(previewRoute({ actor: tanaka(), type: "contribution", data: long }), /長すぎます/);
-  await assert.rejects(createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), data: ready(long), submit: false }), /長すぎます/);
+test("長すぎるURLと入れ子の値は、確かめる前に断り、上限を少し超えた下書きは残す", async () => {
+  const long = `https://example.com/${".".repeat(100_000)}x`;
+  await assert.rejects(previewRoute({ actor: tanaka(), type: "contribution", data: { repositoryUrl: long } }), /長すぎます/);
+  await assert.rejects(previewRoute({ actor: tanaka(), type: "contribution", data: { title: [["x"]] } }), /入力内容が不正です/);
+  await assert.rejects(registerProject({ actor: tanaka(), name: "long", repoUrl: `https://example.com/${"/".repeat(200_000)}x` }), /長すぎます/);
   const start = performance.now();
-  repositoryKey(long.repositoryUrl);
+  repositoryKey(long);
   assert.ok(performance.now() - start < 1000);
+  const draft = ready({ repositoryUrl: `https://example.com/${"a".repeat(300)}` });
+  const { id } = await createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), data: draft, submit: false });
+  assert.equal((await getApplication(tanaka(), id)).data.repositoryUrl, draft.repositoryUrl);
+  await previewRoute({ actor: tanaka(), type: "contribution", data: draft });
 });
 
 test("版を増やさないワークフローでも見つけ、締まった年度の差し戻しは数えない", async () => {
