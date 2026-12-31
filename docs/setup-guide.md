@@ -20,7 +20,7 @@
 イメージの `init` コマンドが、compose ファイル、初期値と違う設定、README を出力します。このファイルを組織のリポジトリで管理します。ソースコードの写しは必要ありません。
 
 1. VM に Docker と Compose を入れます。Compose は 2.24 以上が必要です。
-2. [リリースの一覧](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/releases)から版を選びます。最初の版が公開されるまでは、このリポジトリで `docker build -t ospo:local .` を実行してイメージを作り、次の手順で `ospo:local` を使います。
+2. [リリースの一覧](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/releases)から最新の版を選びます。このページのコマンドにある `0.1.0` は、選んだ版の番号に置き換えます。最初の版が公開されるまでは、このリポジトリで `docker build -t ospo:local .` を実行してイメージを作り、次の手順で `ospo:local` を使います。
 3. 空のフォルダーで、ファイルを作ります。
 
    ```bash

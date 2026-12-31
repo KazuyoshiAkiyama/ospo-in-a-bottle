@@ -1,0 +1,102 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+name: Patch release
+
+on:
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Push only a rehearsal tag, whose Release run cannot publish
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: patch-release
+  cancel-in-progress: false
+
+env:
+  REHEARSAL: ${{ inputs.rehearsal }}
+
+jobs:
+  check:
+    if: github.repository == 'KazuyoshiAkiyama/ospo-in-a-bottle' && (github.ref == 'refs/heads/main' || inputs.rehearsal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      contents: read
+      packages: read
+    outputs:
+      base: ${{ steps.check.outputs.base }}
+      commit: ${{ steps.check.outputs.commit }}
+      version: ${{ steps.check.outputs.version }}
+      due: ${{ steps.published.outputs.due || (steps.check.outputs.version != '' && inputs.rehearsal) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Decide whether a version may be prepared
+        id: check
+        run: |
+          skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          scripts/patch-release.sh check
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: ./.github/actions/sbom-tools
+        if: steps.check.outputs.published != ''
+      - name: Scan the published image with the vulnerabilities that are known today
+        id: published
+        if: steps.check.outputs.published != ''
+        run: |
+          skopeo copy --all --preserve-digests "docker://ghcr.io/${GITHUB_REPOSITORY,,}:${TAG#v}" oci:image
+          git show "$TAG:package-lock.json" > "$RUNNER_TEMP/package-lock.json"
+          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "${TAG#v}" "$RUNNER_TEMP/package-lock.json" published
+          cat published/scan.md >> "$GITHUB_STEP_SUMMARY"
+          echo "due=$(jq --argjson rehearsal "$REHEARSAL" '$rehearsal or .findings != []' published/scan.json)" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ steps.check.outputs.published }}
+      - uses: actions/upload-artifact@v4
+        if: steps.published.outputs.due == 'true'
+        with:
+          name: published
+          path: published/scan.json
+
+  # New packages run here, so this job gets no secret and no write permission.
+  image:
+    needs: check
+    if: needs.check.outputs.due == 'true'
+    uses: ./.github/workflows/image.yml
+    with:
+      ref: ${{ needs.check.outputs.commit }}
+
+  tag:
+    needs: [check, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{sbom,published}"
+          path: ${{ runner.temp }}/results
+      - name: Write the notes, push the tag, and start the release
+        run: scripts/patch-release.sh tag "$RUNNER_TEMP/results/sbom/scan.json" "$RUNNER_TEMP/results/published/scan.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.check.outputs.base }}
+          VERSION: ${{ needs.check.outputs.version }}

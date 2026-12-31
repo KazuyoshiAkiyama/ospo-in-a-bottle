@@ -31,5 +31,5 @@ if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$BASE" ]; then
   exit 0
 fi
 gh pr merge "$BRANCH" --merge --match-head-commit "$COMMIT" --delete-branch
-# A push that a workflow makes starts no other workflow.
+# A merge with GITHUB_TOKEN starts no workflow.
 gh workflow run pages.yml --ref main

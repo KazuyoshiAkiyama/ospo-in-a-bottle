@@ -46,8 +46,35 @@ These parts need you:
 | A new major version of a package | Change `package.json` |
 | A new major version of Node.js. No workflow reports it | Change the `Dockerfile` |
 | The judgment that a vulnerability does not affect the app | The draft pull request from `triage/not-affected`. Set `approved` to `true` for each entry that you agree with, and merge. The judgment changes the SBOM. It does not let a release pass the scan |
-| Publishing a fix that is on `main` | A new version, as in [Each release](#each-release) |
+| Publishing the fix of a vulnerability | The waiting `Release` run. See [Automatic patch versions](#automatic-patch-versions) |
+| Publishing any other change | A new version, as in [Each release](#each-release) |
 | Newer versions of Trivy, bomsmith, and spdx3tohtml | `.github/actions/sbom-tools/action.yml` |
+
+## Automatic patch versions
+
+After each daily update, the `Patch release` workflow compares the published image with `main`. When `main` fixes a known vulnerability of the published image, the workflow does these steps:
+
+1. It adds the notes of the next patch version to `CHANGELOG.md`. The notes list the fixed vulnerabilities, the updated dependencies, the other commits, the scan, and the parts that nobody verified.
+2. It pushes that commit and the version tag together. If the tag exists or `main` moved, neither goes in.
+3. It starts the `Release` workflow, which waits for your approval of the `release` environment. Nothing is published without it.
+
+Read the notes and the scan in the summary of the `Release` run. Then approve it, or reject it. When you do nothing, GitHub ends the run after 30 days. After a rejection, the workflow prepares the next version once the newest tag is 3 days old. `CHANGELOG.md` keeps the rejected version. To stop this, disable the `Patch release` workflow under **Actions**.
+
+The statement under **Not verified** goes into each automatic version. It stays until you release a version by hand without it.
+
+The workflow makes no version in these cases:
+
+- An earlier version still waits for its approval.
+- The newest version tag points to a commit that is less than 3 days old.
+- No version is published yet.
+- A version that is not published has steps under **Before you update**, or `CHANGELOG.md` prepares another version number. The run fails, and you release that version yourself.
+- The image of `main` still has a high or critical vulnerability that has a fix. The run fails.
+
+GitHub may send you no email about these runs, because a workflow starts them. Look at **Actions** from time to time.
+
+To try the steps, start `Patch release` by hand. **rehearsal** is on by default. The run then pushes only a tag such as `rehearsal-v0.1.1`, and `main` stays as it is. A `Release` run on such a tag waits for the approval, but it has no job that publishes. Afterwards, cancel the run and delete the tag: `git push origin :refs/tags/rehearsal-v0.1.1`.
+
+## Settings for the daily update
 
 The `Dependency update` workflow needs two settings:
 
