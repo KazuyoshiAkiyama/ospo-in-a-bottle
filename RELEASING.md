@@ -12,15 +12,17 @@ The `Release` workflow builds the image and publishes it to the GitHub container
 
 ## Each release
 
-1. In `CHANGELOG.md`, rename `Unreleased` to the version and the date, for example `## 1.0.0 (2027-01-15)`. Raise the first number when **Before you update** has a step.
+1. In `CHANGELOG.md`, replace `not released` in the heading of the version with the date, for example `## 0.1.0 (2027-01-15)`. The first version is 0.1.0. After that, raise the second number when **Before you update** has a step, and otherwise the third number.
 2. Try the update from the previous version, and the way back:
    1. Start the previous image with a test database.
    2. Start the new image with the same database, and check that the data is there.
    3. Stop the app and Litestream, and run `ospo restore` with the copy that the update made.
    4. Start the previous image again.
 3. Merge the change to `main`, and wait until CI succeeds.
-4. Push the tag: `git tag v1.0.0 && git push origin v1.0.0`.
+4. Push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
 5. Approve the `release` environment in the workflow run.
 6. After the first release, open the package on GitHub and make it public.
+
+After the release, add a heading for the next version to `CHANGELOG.md`, for example `## 0.1.1 (not released)`.
 
 Never move a published tag. If a release is wrong, publish a new version. If a step fails after the image was pushed, publish a new version too.

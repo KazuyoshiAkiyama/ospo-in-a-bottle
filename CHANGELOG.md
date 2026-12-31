@@ -3,19 +3,21 @@
 
 # Changelog
 
-Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). A change that needs action from you raises the first number.
+Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a change that needs action from you raises the second number, for example from 0.1.0 to 0.2.0, and all other changes raise the third number.
 
-## Unreleased
+## 0.1.0 (not released)
+
+The first version with a published image. These steps are for installations that run an older state of the `main` branch.
 
 ### Before you update
 
 1. If you changed `config/roles.yaml`, make the same changes on the settings page of the version that you run now, before you update. The update keeps a role that was changed there, and resets the others to the defaults. A change to `baseline` is not kept.
 2. If you changed other files in `config/`, move only the values that you changed to `org/config/`. See [Change the settings and the guide](docs/en/setup-guide.md#change-the-settings-and-the-guide). Do not move `settings.yaml` or `roles.yaml`. Settings that you changed on the settings page stay in the database.
-3. Set `LITESTREAM_BUCKET`, or set `OSPO_BACKUP_DIR` to a folder on another disk. With `compose.prod.yml`, the app does not start without one of them.
+3. Check where Litestream copies the database. If neither `LITESTREAM_BUCKET` nor `OSPO_BACKUP_DIR` is set, the copy is on the same disk as the database, and a disk failure loses both. The app still starts. The log of the `litestream` container and the settings page show a warning until you set one of them.
 4. If you use Microsoft Entra ID, add the optional claims `email` and `xms_edov` to the ID token. The app now refuses an email address that the provider did not verify.
 5. If you use Google, make sure that everyone signs in with a Google Workspace account. The app now refuses personal Google accounts.
 6. If you use another OIDC provider, make sure that it sends `email_verified` as `true` in the ID token or from userinfo. Otherwise nobody can sign in, administrators included.
-7. In `plugins.yaml`, replace `features` with `modules`, and write `notifier` and `archive` under `adapters`. The switches `blog` and `library` are now `articles`, and `cfp` is now `events`. If you turned only one of them off, that choice is no longer available.
+7. Move the values under `features` in `config/plugins.yaml` to `modules` in `org/config/plugins.yaml`, and move `notifier` and `archive` to `adapters` there. The names `blog`, `library`, `cfp`, `community`, and `mcp` stay the same, so a module that you turned off stays off. Write each value as `true` or `false`, because other forms such as `off` or `no` are no longer accepted. The app does not start while the old keys are there.
 8. Remove `OSPO_ADMIN_EMAILS`, `OSPO_ADMIN_SUBS`, and `CURSOR_APP_ID`. The app no longer reads them. To make someone an administrator, use the settings page.
 9. If `APP_BASE_URL` ends with a slash or a path, remove that part. The app does not start with it.
 
@@ -27,8 +29,8 @@ Each version lists what you must do before you update, and then what changed. Th
 - The settings page shows where the database is copied, and warns when the copy is on the same disk.
 - An organization can change settings, the name, the colors, and the guide pages without a rebuild.
 - A guide tells employees when they need approval.
-- Every module has a switch. A module that is off also returns 404 for its pages.
-- Other people can contribute modules. `CONTRIBUTING.md` and `modules/_template/` show how. A contributed module is off until you turn it on.
+- Requests, events, and amounts also have a switch. A module that is off also returns 404 for its pages.
+- Other people can contribute modules, with cards on the home page, notifications, and scheduled jobs. `CONTRIBUTING.md` and `modules/_template/` show how. A contributed module is off until you turn it on.
 - `ospo init` writes the files for an organization, and `ospo check` checks them.
 
 ### Changed

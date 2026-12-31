@@ -17,4 +17,4 @@ The maintainers answer in the report, and publish an advisory with the fixed ver
 
 ## Supported versions
 
-The latest release and the minor version before it receive security fixes.
+The latest version and the version before it with a different second number receive security fixes. For example, when 0.3.1 is the latest, the fixes are for 0.3 and 0.2.
