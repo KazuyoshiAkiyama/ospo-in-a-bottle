@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 const time = (text) => new Date(text).toISOString().replace(/\.\d+/, "");
 
-/** One entry for each vulnerability of a package, however many of the reports name it. */
+/** The reports of the two platforms and of the lock file name the same packages. */
 export function findingsOf(reports) {
   const rows = reports.flatMap((report) => report.Results ?? []).flatMap((result) => result.Vulnerabilities ?? []);
   const unique = new Map(rows.map((row) => [`${row.VulnerabilityID} ${row.PkgIdentifier.PURL}`, row]));
@@ -12,7 +12,6 @@ export function findingsOf(reports) {
   }));
 }
 
-/** What stops a release. */
 export const blockers = (findings) => findings.filter(({ severity, fixed }) => fixed !== "" && (severity === "HIGH" || severity === "CRITICAL"));
 
 export const isSamePackage = (a) => (b) => a.id === b.id && a.name === b.name && a.version === b.version;
@@ -28,7 +27,7 @@ export function summaryOf({ image, version, scanned, trivy, database, findings }
   ].join("\n");
 }
 
-/** Adds the scan to the SPDX 3 document. Only a judgment that the owner approved says that a vulnerability does not affect the image. */
+/** Only a judgment that the owner approved may say "not affected". */
 export function addScan(document, scan, approved, namespace) {
   const graph = document["@graph"];
   const packages = Map.groupBy(graph.filter((element) => element.software_packageUrl), (element) => element.software_packageUrl);

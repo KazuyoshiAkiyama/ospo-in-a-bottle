@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # No code of a new package runs here: npm only writes the lock file and unpacks the packages.
+  # No code of a new package may run here, because this job can write to the repository.
   plan:
     if: github.repository == 'KazuyoshiAkiyama/ospo-in-a-bottle' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -49,7 +49,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --create "$branch"
-          git add package-lock.json Dockerfile THIRD_PARTY_NOTICES.md src/generated/third-party-notices.json
+          git add package.json package-lock.json Dockerfile THIRD_PARTY_NOTICES.md src/generated/third-party-notices.json
           git diff --quiet || { echo "An update must not change other files" >&2; git diff --stat >&2; exit 1; }
           git commit --quiet --message "Update the dependencies"
           git push --quiet origin "$branch"
@@ -59,7 +59,7 @@ jobs:
           name: plan
           path: ${{ runner.temp }}/plan
 
-  # The new packages run in these two jobs for the first time, so they have no secret and no right to write.
+  # New packages run here for the first time, so these two jobs get no secret and no write permission.
   checks:
     needs: plan
     if: needs.plan.outputs.branch != ''
@@ -74,7 +74,7 @@ jobs:
     with:
       ref: ${{ needs.plan.outputs.commit }}
 
-  # The one job with the key of the Claude API. It writes drafts, and it can change nothing.
+  # This job has the API key and reads text from strangers, so it can write nothing to the repository.
   triage:
     needs: [plan, image]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}

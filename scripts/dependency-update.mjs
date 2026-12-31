@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { findingsOf } from "./image-scan.mjs";
 
 const LOCK = "package-lock.json";
+const MANIFEST = "package.json";
 const DAYS_BEFORE_USE = 3;
 
 export function kindOf(from, to) {
@@ -16,11 +17,11 @@ export function kindOf(from, to) {
   const at = old.findIndex((part, index) => part !== next[index]);
   if (at < 0) return "same";
   if (next[at] < old[at]) return "older";
-  // Below 1.0.0, the second number says that something breaks.
+  // npm ranges also treat 0.1 to 0.2 as breaking.
   return at === 0 || (at === 1 && old[0] === 0) ? "major" : at === 1 ? "minor" : "patch";
 }
 
-export function changesOf(before, after) {
+function changesOf(before, after) {
   const versions = (text) => new Map(Object.entries(JSON.parse(text).packages).filter(([place]) => place !== "").map(([place, { version }]) => [place, { name: place.split("node_modules/").at(-1), version }]));
   const [old, next] = [versions(before), versions(after)];
   return [...new Set([...old.keys(), ...next.keys()])]
@@ -28,11 +29,11 @@ export function changesOf(before, after) {
     .filter(({ from, to }) => from !== to);
 }
 
-/** Why a change to the lock file must not go to main by itself. */
 export function whyHeld({ from, to }, { isFix, isOldEnough }) {
   if (to === undefined) return undefined;
-  if (from !== undefined && kindOf(from, to) === "older") return "goes back to an older version";
-  if (from !== undefined && kindOf(from, to) === "major") return "is a major update";
+  const kind = from && kindOf(from, to);
+  if (kind === "older") return "goes back to an older version";
+  if (kind === "major") return "is a major update";
   return isFix || isOldEnough ? undefined : `is younger than ${DAYS_BEFORE_USE} days`;
 }
 
@@ -60,12 +61,32 @@ function npmUpdate(name, limit) {
   run("npm", ["update", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", ...(limit ? [`--before=${limit}`] : []), ...(name ? [name] : [])]);
 }
 
-/** Updates one package, and puts the lock file back when a change must wait. */
-function attempt(name, limit, before, known) {
+/** The versions for a package that another package pins to a vulnerable one. */
+export function overridesFor(name, findings) {
+  return Object.fromEntries(findings.filter((finding) => finding.name === name).flatMap(({ version, fixed }) => {
+    const target = fixed.split(", ").find((entry) => ["patch", "minor"].includes(kindOf(version, entry)));
+    return target ? [[`${name}@${version}`, `^${target}`]] : [];
+  }));
+}
+
+function override(name, known) {
+  const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
+  // npm refuses an override of a direct dependency.
+  if (name in { ...manifest.dependencies, ...manifest.devDependencies }) return;
+  manifest.overrides = { ...manifest.overrides, ...overridesFor(name, known) };
+  writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
+  run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]);
+}
+
+function attempt(change, limit, known) {
   const first = readFileSync(LOCK, "utf8");
-  npmUpdate(name, before);
+  const manifest = readFileSync(MANIFEST, "utf8");
+  change();
   const changes = changesOf(first, readFileSync(LOCK, "utf8"));
-  if (changes.length === 0) return { changes, left: known, reasons: [] };
+  if (changes.length === 0) {
+    writeFileSync(MANIFEST, manifest);
+    return { left: known, reasons: [] };
+  }
   const left = scan();
   const isIn = (list, { id, name: other }) => list.some((finding) => finding.id === id && finding.name === other);
   const fixed = new Set(known.filter((finding) => !isIn(left, finding)).map((finding) => finding.name));
@@ -74,8 +95,11 @@ function attempt(name, limit, before, known) {
     return reason ? [`${change.name} ${change.from ?? "(new)"} to ${change.to} ${reason}`] : [];
   });
   for (const finding of left) if (!isIn(known, finding)) reasons.push(`it brings ${finding.id} in ${finding.name}`);
-  if (reasons.length > 0) writeFileSync(LOCK, first);
-  return { changes, left, reasons };
+  if (reasons.length > 0) {
+    writeFileSync(LOCK, first);
+    writeFileSync(MANIFEST, manifest);
+  }
+  return { left, reasons };
 }
 
 function updateLock(limit) {
@@ -86,21 +110,21 @@ function updateLock(limit) {
   writeFileSync(LOCK, first);
   const held = [];
   for (const name of names) {
-    let result = attempt(name, limit, limit, known);
-    if (result.reasons.length === 0) known = result.left;
-    // A young version is worth it only for a vulnerability that no older version fixes.
-    if (known.some((finding) => finding.name === name)) {
-      result = attempt(name, limit, undefined, known);
-      if (result.reasons.length === 0) known = result.left;
+    let reasons = [];
+    // The later ways are worth it only for a vulnerability that the ones before do not fix.
+    for (const change of [() => npmUpdate(name, limit), () => npmUpdate(name), () => override(name, known)]) {
+      const result = attempt(change, limit, known);
+      reasons = result.reasons;
+      if (reasons.length === 0) known = result.left;
+      if (!known.some((finding) => finding.name === name)) break;
     }
-    if (result.reasons.length > 0) held.push({ name, reasons: result.reasons });
+    if (reasons.length > 0) held.push({ name, reasons });
   }
   return { updates: changesOf(first, readFileSync(LOCK, "utf8")), held, findings: known };
 }
 
-/** The new versions that package.json does not allow. */
 function outsideRange(limit) {
-  const { dependencies, devDependencies } = JSON.parse(readFileSync("package.json", "utf8"));
+  const { dependencies, devDependencies } = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const locked = JSON.parse(readFileSync(LOCK, "utf8")).packages;
   return Object.entries({ ...dependencies, ...devDependencies }).flatMap(([name, range]) => {
     const from = locked[`node_modules/${name}`].version;

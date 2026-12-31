@@ -108,7 +108,7 @@ jobs:
           subject-name: ${{ steps.target.outputs.image }}
           subject-digest: ${{ steps.target.outputs.digest }}
           push-to-registry: true
-      # The SBOM input of this action refuses SPDX 3, so the document goes in as the predicate.
+      # The SBOM action of GitHub refuses SPDX 3, so the document goes in as the predicate.
       - uses: actions/attest@v2
         with:
           subject-name: ${{ steps.target.outputs.image }}

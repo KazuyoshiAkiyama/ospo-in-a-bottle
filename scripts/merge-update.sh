@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 # SPDX-License-Identifier: Apache-2.0
-# Opens the pull request of an update, and merges it only when CI and the scan of the image passed for this commit.
 set -euo pipefail
 
 if [ "$DRY_RUN" = true ]; then

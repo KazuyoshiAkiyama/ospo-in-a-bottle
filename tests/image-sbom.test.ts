@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { kindOf, whyHeld, withDigest } from "../scripts/dependency-update.mjs";
+import { kindOf, overridesFor, whyHeld, withDigest } from "../scripts/dependency-update.mjs";
 import { addScan, blockers, findingsOf, summaryOf } from "../scripts/image-scan.mjs";
 import { answerOf, draftsOf, reportOf, requestOf } from "../scripts/vulnerability-triage.mjs";
 
@@ -60,6 +60,11 @@ test("自動で入れる更新に、メジャー更新、古い版への後戻�
   assert.match(whyHeld({ from: "1.0.1", to: "1.0.0" }, old)!, /older version/);
   assert.match(whyHeld({ from: "1.0.0", to: "1.0.1" }, { isFix: false, isOldEnough: false })!, /younger/);
   assert.equal(whyHeld({ from: "1.0.0", to: "1.0.1" }, { isFix: true, isOldEnough: false }), undefined);
+});
+
+test("ほかのパッケージが古い版に固定しているときは、同じメジャーの修正版へ上書きする", () => {
+  const finding = (version: string, fixed: string) => ({ name: "a", version, fixed });
+  assert.deepEqual(overridesFor("a", [finding("4.3.2", "3.15.3, 4.3.3"), finding("3.0.0", "4.3.3"), { ...finding("1.0.0", "1.0.1"), name: "b" }]), { "a@4.3.2": "^4.3.3" });
 });
 
 test("基になるイメージはすべてダイジェストで固定し、まとめて差し替えられる", () => {

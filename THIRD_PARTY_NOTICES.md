@@ -249,7 +249,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | isomorphic.js | 0.2.5 | MIT | Copyright (c) 2020 Kevin Jahns <kevin.jahns@protonmail.com>. | app |
 | jose | 6.3.1 | MIT | Copyright (c) 2018 Filip Skokan | dev |
 | js-tokens | 4.0.0 | MIT | Copyright (c) 2014, 2015, 2016, 2017, 2018 Simon Lydell | app |
-| js-yaml | 4.3.2 | MIT | Copyright (C) 2011-2015 by Vitaly Puzrin | app |
+| js-yaml | 4.3.3 | MIT | Copyright (C) 2011-2015 by Vitaly Puzrin | app |
 | json-schema-traverse | 1.0.0 | MIT | Copyright (c) 2017 Evgeny Poberezkin | app |
 | jsonfile | 6.2.1 | MIT | Copyright (c) 2012-2015, JP Richardson <jprichardson@gmail.com> | app |
 | jszip | 3.10.2 | (MIT OR GPL-3.0-or-later) | Copyright (c) 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso; Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>; copyright on the Program, and are irrevocable provided the stated; copyright holder, and you cure the violation prior to 30 days after | app |
@@ -10870,7 +10870,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## js-yaml 4.3.2
+## js-yaml 4.3.3
 
 License: MIT
 

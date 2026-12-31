@@ -24,7 +24,7 @@ export function oidcBaseUrl(request: Request): string {
 
 export async function startOidc(baseUrl: string): Promise<{ url: string; state: string }> {
   const file = configured();
-  const issuer = file.oidc.issuer.replace(/\/$/, "");
+  const issuer = file.oidc.issuer;
   assertIssuer(issuer);
   await sql("delete from oidc_states where expires_at < now()");
   const discovery = await discover(issuer);
@@ -45,12 +45,12 @@ export async function startOidc(baseUrl: string): Promise<{ url: string; state: 
   return { url: url.toString(), state };
 }
 
-/** Stops the start, so that a wrong setting shows in the log and not at the first sign-in. */
+/** Runs at the start, so that a wrong setting does not wait for the first sign-in to show. */
 export async function checkIdentityProvider(pauseMs = 3000): Promise<void> {
   const { provider, oidc } = loadAuthFile();
   if (provider !== "oidc") return;
   clientSecret(oidc.clientSecretEnv);
-  const issuer = oidc.issuer.replace(/\/$/, "");
+  const issuer = oidc.issuer;
   for (let left = 3; ; left--) {
     try {
       const discovery = await discover(issuer);
@@ -72,7 +72,7 @@ function clientSecret(name: string): string {
 export async function finishOidc(input: { state: string; startedState: string | undefined; code: string; baseUrl: string }): Promise<Actor> {
   if (input.state !== input.startedState) throw new AppError("ログインの状態が無効です。もう一度お試しください", 400, "oidc_state");
   const file = configured();
-  const issuer = file.oidc.issuer.replace(/\/$/, "");
+  const issuer = file.oidc.issuer;
   assertIssuer(issuer);
   const rows = await sql<{ verifier: string; expires_at: unknown }>(
     "delete from oidc_states where state = $1 returning verifier, expires_at",

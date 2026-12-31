@@ -8,16 +8,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { addScan, blockers, findingsOf, summaryOf } from "./image-scan.mjs";
 
-// Writes one SPDX 3 SBOM with the known vulnerabilities for each platform of an image, and their pages. It needs trivy, bomsmith and spdx3tohtml on the PATH.
-export const PLATFORMS = ["linux/amd64", "linux/arm64"];
+const PLATFORMS = ["linux/amd64", "linux/arm64"];
 const REPOSITORY = "ghcr.io/kazuyoshiakiyama/ospo-in-a-bottle";
 const PRODUCT = "ospo-in-a-bottle";
 
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 512 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
-/** The parts of the image that Trivy cannot see: the product itself, and Node.js, which the base image installs without a package manager. */
-export function productPart({ version, digest, nodeVersion, namespace, parts, created }) {
+/** Trivy sees neither the product nor Node.js, which the base image unpacks from an archive. */
+function productPart({ version, digest, nodeVersion, namespace, parts, created }) {
   const packageOf = (id, name, versionInfo, licenseDeclared, purl) => ({
     SPDXID: `SPDXRef-${id}`, name, versionInfo, licenseDeclared, downloadLocation: "NOASSERTION", filesAnalyzed: false,
     externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: purl }],
@@ -45,10 +44,12 @@ function platformLayout(layout, manifest, dir) {
   return dir;
 }
 
-function scan(kind, target, id, relationship, dir) {
+function scan(kind, target, id, name, relationship, dir) {
   const report = path.join(dir, `${id}.json`);
   const file = path.join(dir, `${id}.spdx.json`);
   run("trivy", [kind, "--quiet", "--scanners", "vuln", "--list-all-pkgs", "--format", "json", "--output", report, ...target]);
+  // Trivy names the scan after the temporary folder.
+  writeFileSync(report, JSON.stringify({ ...readJson(report), ArtifactName: name }));
   run("trivy", ["convert", "--quiet", "--format", "spdx-json", "--output", file, report]);
   const document = readJson(file);
   const root = document.relationships.find((entry) => entry.relationshipType === "DESCRIBES").relatedSpdxElement;
@@ -65,11 +66,11 @@ function main([context, layout, version, lockFile, outDir]) {
     // Next.js bundles packages into its own files, where a scan of the image does not find them.
     mkdirSync(path.join(dir, PRODUCT));
     cpSync(lockFile, path.join(dir, PRODUCT, "package-lock.json"));
-    const npm = scan("fs", [path.join(dir, PRODUCT)], "npm", "DEPENDS_ON", dir);
+    const npm = scan("fs", [path.join(dir, PRODUCT)], "npm", "npm packages of the lock file", "DEPENDS_ON", dir);
     const images = PLATFORMS.map((platform) => {
       const id = platform.replace("/", "-");
       const manifest = manifests.find((entry) => `${entry.platform.os}/${entry.platform.architecture}` === platform);
-      const image = scan("image", ["--input", platformLayout(layout, manifest, path.join(dir, id))], id, "CONTAINS", dir);
+      const image = scan("image", ["--input", platformLayout(layout, manifest, path.join(dir, id))], id, `container image ${platform}`, "CONTAINS", dir);
       const { architecture, config } = image.report.Metadata.ImageConfig;
       if (`linux/${architecture}` !== platform) throw new Error(`Trivy read ${architecture} in place of ${platform}`);
       return { ...image, platform, digest: manifest.digest, nodeVersion: config.Env.find((entry) => entry.startsWith("NODE_VERSION=")).slice(13) };

@@ -5,7 +5,7 @@ name: Deploy documentation
 on:
   push:
     branches: [main]
-  # Vulnerabilities become known without a change here, so the SBOM of the published image is scanned every day.
+  # New vulnerabilities become known without a change here.
   schedule:
     - cron: "41 20 * * *"
   workflow_dispatch:
