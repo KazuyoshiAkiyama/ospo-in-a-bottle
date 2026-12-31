@@ -11,15 +11,19 @@ if git fetch --quiet origin "$branch" 2> /dev/null; then
   proposed=("$RUNNER_TEMP/proposed.json")
 fi
 count=$(node scripts/vulnerability-triage.mjs drafts "$1" "${proposed[@]}")
-[ "$count" -gt 0 ] || exit 0
-
-if [ ${#proposed[@]} -gt 0 ]; then git switch --quiet --create "$branch" FETCH_HEAD; else git switch --quiet --create "$branch"; fi
-cp "$1/not-affected.json" "$file"
-git config user.name "github-actions[bot]"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-git commit --quiet --message "Draft: vulnerabilities that do not affect the app" -- "$file"
-git push --quiet origin "$branch"
-if [ "$(gh pr list --state open --head "$branch" --json number --jq length)" = 0 ]; then
+pulls() { gh pr list --state "$1" --head "$branch" --json number --jq length; }
+if [ "$count" = 0 ]; then
+  # An earlier run can have pushed the branch and then failed to open the pull request.
+  if [ ${#proposed[@]} = 0 ] || [ "$(pulls all)" != 0 ]; then exit 0; fi
+else
+  if [ ${#proposed[@]} -gt 0 ]; then git switch --quiet --create "$branch" FETCH_HEAD; else git switch --quiet --create "$branch"; fi
+  cp "$1/not-affected.json" "$file"
+  git config user.name "github-actions[bot]"
+  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+  git commit --quiet --message "Draft: vulnerabilities that do not affect the app" -- "$file"
+  git push --quiet origin "$branch"
+fi
+if [ "$(pulls open)" = 0 ]; then
   gh pr create --draft --base main --head "$branch" --title "Draft: vulnerabilities that do not affect the app" \
     --body "Claude Haiku wrote these drafts. Check each entry of \`$file\` against the code. To approve an entry, set \`approved\` to \`true\`. Keep the entries that you reject at \`false\`, so that nobody proposes them again. Then merge. The SBOM says \"not affected\" only for approved entries, and only for the version that they name."
 fi

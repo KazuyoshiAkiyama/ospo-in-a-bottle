@@ -5,14 +5,14 @@
 
 Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a change that needs action from you raises the second number, for example from 0.1.0 to 0.2.0. Every other change raises the third number.
 
-## 0.1.0 (not released)
+## 0.1.0 (2026-12-31)
 
 The first version with a published image. If you run an older state of the `main` branch, do these steps before you update.
 
 ### Before you update
 
 1. If you changed `config/roles.yaml`, make the same changes on the settings page of the version that you run now, before you update. The update keeps a role that was changed there, and resets the others to the defaults. A change to `baseline` is not kept.
-2. If you changed other files in `config/`, move only the values that you changed to `org/config/`. See [Change the settings and the guide](docs/en/setup-guide.md#change-the-settings-and-the-guide). Do not move `settings.yaml` or `roles.yaml`. Settings that you changed on the settings page stay in the database.
+2. If you changed other files in `config/`, move only the values that you changed to `org/config/`. See [Change the settings and the guide](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/blob/v0.1.0/docs/en/setup-guide.md#change-the-settings-and-the-guide). Do not move `settings.yaml` or `roles.yaml`. Settings that you changed on the settings page stay in the database.
 3. Check where Litestream copies the database. If neither `LITESTREAM_BUCKET` nor `OSPO_BACKUP_DIR` is set, the copy is on the same disk as the database, and a disk failure loses both. The app still starts. The log of the `litestream` container and the settings page show a warning until you set one of them.
 4. If you use Microsoft Entra ID, add the optional claims `email` and `xms_edov` to the ID token. The app now refuses an email address that the provider did not verify.
 5. If you use Google, make sure that everyone signs in with a Google Workspace account. The app now refuses personal Google accounts.
@@ -49,7 +49,7 @@ These parts were also tried only with a replacement: the database copy to Amazon
 - Requests, events, and amounts also have a switch. A module that is off also returns 404 for its pages.
 - Other people can contribute modules, with cards on the home page, notifications, and scheduled jobs. `CONTRIBUTING.md` and `modules/_template/` show how. A contributed module is off until you turn it on.
 - `ospo init` writes the files for an organization, and `ospo check` checks them.
-- Each image has a signed statement of its origin and an SBOM in SPDX 3 format for each processor type, with the known vulnerabilities. See [Check the image](docs/en/setup-guide.md#check-the-image).
+- Each image has a signed statement of its origin and an SBOM in SPDX 3 format for each processor type, with the known vulnerabilities. See [Check the image](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/blob/v0.1.0/docs/en/setup-guide.md#check-the-image).
 
 ### Changed
 

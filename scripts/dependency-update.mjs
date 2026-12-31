@@ -89,7 +89,7 @@ function attempt(change, limit, known) {
     change();
   } catch {
     restore();
-    return { left: known, reasons: ["npm could not install the new version"] };
+    return { left: known, failure: "npm could not install the new version" };
   }
   const changes = changesOf(first, readFileSync(LOCK, "utf8"));
   if (changes.length === 0) {
@@ -121,7 +121,7 @@ function updateLock(limit) {
     for (const change of [() => npmUpdate(name, limit), () => npmUpdate(name), () => override(name, known)]) {
       const result = attempt(change, limit, known);
       known = result.reasons?.length === 0 ? result.left : known;
-      reasons = result.reasons ?? reasons;
+      reasons = result.failure ? [...reasons, result.failure] : (result.reasons ?? reasons);
       if (!known.some((finding) => finding.name === name)) break;
     }
     if (reasons.length > 0) held.push({ name, reasons });
