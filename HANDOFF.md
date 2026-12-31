@@ -441,7 +441,7 @@ Git が自動で統合した共有ファイルも、内容を確認してくだ�
 - [ ] **権限**：サーバー側で Capability を確認し、機能スイッチがオフの場合は画面・API・ジョブ・MCP でも利用できないようにします。
 - [ ] **テストとビルド**：`npm run typecheck`、`npm test`、`npm run build`、`node scripts/build-docs.mjs`（静的デモを含む）を順番に実行します。新しいテストは `package.json` の `test` に登録します。
 - [ ] **運用構成**：特定のクラウドに依存しない1台の VM で動かします。Docker、SQLite（WAL）、Litestream、Caddy を使い、AWS Lightsail は Linux VM の一例としてのみ記載します。新機能のために別サービスを必須にしないでください。
-- [ ] **ライセンス**：コードは Apache-2.0、文書（`docs/`）は CC BY 4.0 です。REUSE 3.3 に準拠し、`reuse lint` を通します（この環境では `/workspace/.reuse-venv/bin/reuse`）。SPDX ヘッダーは `SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>` と、対応する `SPDX-License-Identifier` を記載します。新しい依存関係は `npm run licenses:generate` で第三者通知に反映します。
+- [ ] **ライセンス**：コードは Apache-2.0、文書（`docs/`）は CC BY 4.0 です。REUSE 3.3 に準拠し、`reuse lint` を通します（この環境では `/workspace/.reuse-venv/bin/reuse`）。SPDX ヘッダーには、ほかのファイルと同じ `SPDX-FileCopyrightText` と、対応する `SPDX-License-Identifier` を記載します。新しい依存関係は `npm run licenses:generate` で第三者通知に反映します。
 - [ ] **反映**：移行前にデータベースをバックアップし、`main` へは強制プッシュを使わずに通常のプッシュで反映します。
 - [ ] **公開確認**：GitHub の **Deploy documentation** ワークフロー（`.github/workflows/pages.yml`）の成功を確認します。公開デモを日本語と英語、スマートフォンと PC で開き、HTTP エラー、JavaScript エラー、404 がないことを確認します。
 

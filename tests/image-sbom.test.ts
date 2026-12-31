@@ -104,9 +104,10 @@ test("Haiku が答えないときは、理由を残して下書きを作らな�
 });
 
 test("追跡ファイルはすべてソースに載せ、ライセンスが分からないか1つに決まらないファイルは不明と書く", () => {
+  const tag = "SPDX-File" + "CopyrightText";
   const known = licensesOf([
     "PackageName: x\n",
-    "FileName: ./a.ts\nLicenseConcluded: NOASSERTION\nLicenseInfoInFile: Apache-2.0\nLicenseInfoInFile: MIT\nFileCopyrightText: <text>SPDX-FileCopyrightText: 2026 A\nSPDX-FileCopyrightText: 2026 B</text>\n",
+    `FileName: ./a.ts\nLicenseConcluded: NOASSERTION\nLicenseInfoInFile: Apache-2.0\nLicenseInfoInFile: MIT\nFileCopyrightText: <text>${tag}: 2026 A\ncopyright: string;\n${tag}: 2026 B</text>\n`,
   ].join("\n"));
   assert.deepEqual([...known], [["a.ts", { licenses: ["Apache-2.0", "MIT"], copyright: "2026 A\n2026 B" }]]);
 

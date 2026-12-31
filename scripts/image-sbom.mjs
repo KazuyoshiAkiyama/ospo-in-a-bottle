@@ -18,11 +18,11 @@ const hash = (algorithm, content) => createHash(algorithm).update(content).diges
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 const blobOf = (layout, digest) => path.join(layout, "blobs", digest.replace(":", "/"));
 
-/** The licenses and copyright notices that `reuse spdx` found, by file name. */
+/** The licenses and copyright tags that `reuse spdx` found, by file name. It also reports loose text such as code that contains "copyright". */
 export function licensesOf(text) {
   return new Map(text.split(/^FileName: \.\//m).slice(1).map((entry) => [entry.slice(0, entry.indexOf("\n")), {
     licenses: [...entry.matchAll(/^LicenseInfoInFile: (.+)$/gm)].map(([, license]) => license),
-    copyright: entry.match(/^FileCopyrightText: <text>([^]*?)<\/text>/m)?.[1].replace(/^SPDX-(File|Snippet)CopyrightText: /gm, ""),
+    copyright: [...(entry.match(/^FileCopyrightText: <text>([^]*?)<\/text>/m)?.[1] ?? "").matchAll(/^SPDX-(?:File|Snippet)CopyrightText: (.+)$/gm)].map(([, notice]) => notice).join("\n") || undefined,
   }]));
 }
 
@@ -48,7 +48,7 @@ function unchangedIn(layout, manifest, files, dir) {
   mkdirSync(root);
   for (const { digest } of readJson(blobOf(layout, manifest.digest)).layers) {
     const members = run("tar", ["-tzf", blobOf(layout, digest)]);
-    if (/^app\/(.*\/)?\.wh\./m.test(members)) throw new Error(`The layer ${digest} deletes files in /app, which this script does not follow`);
+    if (/^(app\/(.*\/)?)?\.wh\./m.test(members)) throw new Error(`The layer ${digest} deletes files in / or /app, which this script does not follow`);
     if (/^app\//m.test(members)) run("tar", ["-xzf", blobOf(layout, digest), "-C", root, "app"]);
   }
   const isUnchanged = ({ name, sha256 }) => {
