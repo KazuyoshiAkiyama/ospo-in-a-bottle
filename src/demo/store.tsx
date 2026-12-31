@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
-import { demoJudgment, demoPolicy } from "./notice";
+import { demoJudgment, demoPolicy, repositoryUrls } from "./notice";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import defaultRoles from "@/src/generated/default-roles.json";
 import { defaultCapabilities, permissionOrigins, type Capability, type HeldPermission, type RoleDefaults } from "@/src/shared/capabilities";
@@ -276,6 +276,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           let status = item.status;
           let policy = item.policy;
           let conditions = item.conditions;
+          let sentBackUrls = item.sentBackUrls;
           if (action === "to_legal") {
             status = "legal_review";
             policy = { ...policy, legalRequired: true };
@@ -287,6 +288,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             status = "returned";
             policy = { ...policy, notice: undefined };
             conditions = undefined;
+            sentBackUrls = [...(item.sentBackUrls ?? []), ...repositoryUrls(item)];
           } else if (action === "reject") {
             status = "rejected";
           } else if (action === "approve") {
@@ -299,6 +301,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             status,
             policy,
             conditions,
+            sentBackUrls,
             updatedAt: now,
             history: [...item.history, { at: now, actorName: actor.name, action, comment: comment?.trim() || undefined }],
           };

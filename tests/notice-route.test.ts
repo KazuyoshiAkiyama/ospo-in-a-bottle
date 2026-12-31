@@ -5,7 +5,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, test } from "node:test";
-import { createApplication, getApplication, listApplications, listInbox, previewRoute, renewApplication, transitionApplication } from "../src/server/applications";
+import { demoPreview } from "../src/demo/notice";
+import { createInitialDemoState } from "../src/demo/seed";
+import { createApplication, getApplication, listApplications, listInbox, previewRoute, renewApplication, saveApplication, transitionApplication } from "../src/server/applications";
 import { verifyAuditChain } from "../src/server/audit";
 import { loadForm, loadWorkflow } from "../src/server/config";
 import { readAllConfig } from "../src/server/config-check";
@@ -294,6 +296,89 @@ test("差し戻された届け出を更新しても、すぐには成立しな�
   const draft = await getApplication(tanaka(), copy.id);
   await transitionApplication({ actor: tanaka(), applicationId: copy.id, action: "submit", lockVersion: draft.lockVersion });
   assert.equal((await getApplication(tanaka(), copy.id)).status, "manager_review");
+});
+
+const filed = async (id: string) => (await getApplication(actorOf("yamada"), id)).status;
+const act = async (user: Parameters<typeof actorOf>[0], id: string, action: "send_back" | "submit" | "approve" | "reject") =>
+  transitionApplication({ actor: actorOf(user), applicationId: id, action, comment: "理由", lockVersion: (await getApplication(actorOf("yamada"), id)).lockVersion });
+
+test("差し戻しの審査が終わるまで、同じ人の同じリポジトリの新しい申請は承認へ進み、入力中に理由を示す", async () => {
+  const back = await submit();
+  await act("sato", back.id, "send_back");
+  const held = async () => (await previewRoute({ actor: tanaka(), type: "contribution", data: ready() })).judgment.conditions.filter((item) => !item.ok);
+  assert.deepEqual(await held(), [{ key: "returned", ok: false, href: `/applications/${back.id}` }]);
+  assert.equal((await submit()).status, "manager_review");
+  assert.equal((await submit(ready({ repositoryUrl: `${REPO}.git`, pullRequestUrl: `${REPO}/pull/9` }))).status, "manager_review");
+  await act("tanaka", back.id, "submit");
+  assert.equal((await held()).length, 1);
+  await act("suzuki", back.id, "approve");
+  assert.equal((await held()).length, 1);
+  await act("sato", back.id, "approve");
+  assert.deepEqual([await filed(back.id), await held()], ["completed", []]);
+  assert.equal((await submit()).status, "completed");
+});
+
+test("却下で審査が終わったときも、差し戻しは残らない", async () => {
+  const back = await submit();
+  await act("sato", back.id, "send_back");
+  await act("tanaka", back.id, "submit");
+  await act("suzuki", back.id, "reject");
+  assert.equal((await submit()).status, "completed");
+});
+
+test("別のリポジトリと別の申請者は止めない", async () => {
+  await project("https://example.com/other", "preapproved");
+  const back = await submit();
+  await act("sato", back.id, "send_back");
+  assert.equal((await submit(ready({ repositoryUrl: "https://example.com/other" }))).status, "completed");
+  await sql("insert into qualifications (id, developer_id, status, manager_id, expires_at) values ('q-yamada', $1, 'qualified', $2, '2099-01-01')", [DEMO_USERS.yamada.id, DEMO_USERS.suzuki.id]);
+  await sql("insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note) select 't-yamada', $1, code, '2026-04-01', '2099-01-01', $1, '' from training_courses where required = 1", [DEMO_USERS.yamada.id]);
+  assert.equal((await submit(ready(), actorOf("yamada"))).status, "completed");
+});
+
+test("通常の申請の差し戻しと、後から直したURLと、PRだけのURLも見つける", async () => {
+  for (const [first, corrected] of [
+    [ready({ withinScope: false }), ready({ repositoryUrl: "https://example.com/moved" })],
+    [ready({ repositoryUrl: "" }), ready()],
+    [ready({ repositoryUrl: "", pullRequestUrl: `${REPO}/pull/5` }), null],
+    [ready({ repositoryUrl: `${REPO}/tree/main` }), null],
+  ] as const) {
+    const back = await submit(first);
+    await act("suzuki", back.id, "send_back");
+    if (corrected) await saveApplication({ actor: tanaka(), applicationId: back.id, fiscalYear: await fiscalYearNow(), data: corrected, lockVersion: back.lockVersion + 1 });
+    assert.deepEqual(await lacking(ready()), ["returned"], JSON.stringify(first));
+    await sql("update applications set status = 'rejected' where id = $1", [back.id]);
+    assert.deepEqual(await lacking(ready()), []);
+  }
+});
+
+test("版を増やさないワークフローでも見つけ、締まった年度の差し戻しは数えない", async () => {
+  const back = await submit();
+  await sql("update applications set workflow_snapshot = replace(workflow_snapshot, '\"newVersion\":true', '\"newVersion\":false') where id = $1", [back.id]);
+  await act("sato", back.id, "send_back");
+  assert.equal((await getApplication(actorOf("yamada"), back.id)).currentVersion, 1);
+  assert.deepEqual(await lacking(ready()), ["returned"]);
+  await sql("update applications set fiscal_year = 2000 where id = $1", [back.id]);
+  assert.deepEqual(await lacking(ready()), []);
+});
+
+test("デモでも、差し戻しが残る間は承認へ進む", () => {
+  const state = createInitialDemoState();
+  state.settings.fastRouteEnabled = true;
+  const repositoryUrl = state.projects.find((item) => item.effectiveStatus === "approved" && item.tier === "preapproved")!.repoUrl;
+  const owner = state.qualifications.find((item) => item.effectiveStatus === "qualified")!.userId;
+  const applicant = { id: owner, capabilities: new Set(["note.create"]) };
+  const data = ready({ repositoryUrl });
+  const preview = () => demoPreview(state, applicant, "contribution", data).judgment;
+  state.applications = state.applications.filter((item) => item.applicantId !== owner);
+  assert.equal(preview().allowed, true);
+  const back = { ...createInitialDemoState().applications.find((item) => item.type === "contribution")!, id: "back", applicantId: owner, status: "returned" as const, sentBackUrls: [repositoryUrl], data: { repositoryUrl: "https://example.com/moved" }, history: [{ at: "", actorName: "", action: "send_back" }] };
+  state.applications.push(back);
+  assert.deepEqual([preview().allowed, preview().conditions.find((item) => !item.ok)?.key], [false, "returned"]);
+  state.applications = [{ ...back, applicantId: "someone" }];
+  assert.equal(preview().allowed, true);
+  state.applications = [{ ...back, status: "completed" }];
+  assert.equal(preview().allowed, true);
 });
 
 test("見られないプロジェクトの状態と条件は、判定結果に出さない", async () => {

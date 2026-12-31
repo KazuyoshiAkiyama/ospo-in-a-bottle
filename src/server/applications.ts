@@ -268,7 +268,7 @@ export async function previewRoute(input: {
   const target = input.applicationId ? await ownDraft(actor, input.applicationId) : newRequest(actor, input.type, settings);
   const data = normalizeFormData(target.form, input.data);
   const { assertContributionAllowed, judgeNotice } = await import("./notice-route");
-  const judgment = await judgeNotice(db, { ...target, actor, applicantId: actor.id, managerId: actor.managerId ?? "", data, settings });
+  const judgment = await judgeNotice(db, { ...target, applicationId: input.applicationId ?? "", actor, applicantId: actor.id, managerId: actor.managerId ?? "", data, settings });
   const stop = await (async () => {
     if (target.type === "contribution") await assertContributionAllowed(db, data);
     await assertTrainingAllowsSubmit(db, { userId: actor.id, applicationId: input.applicationId ?? "", type: target.type, renewedFrom: target.renewedFrom, settings });
@@ -593,7 +593,7 @@ async function transitionInTx(
   const data = await versionData(tx, row.id, Number(row.current_version));
   const { assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
   const judgment = input.action === "submit"
-    ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, renewedFrom: row.renewed_from, workflow, form, policy: stored, data, settings: input.settings })
+    ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, applicationId: row.id, renewedFrom: row.renewed_from, workflow, form, policy: stored, data, settings: input.settings })
     : null;
   const policy: Policy = judgment?.allowed ? { ...stored, notice: "allowed" } : stored;
   const transition = findTransition(workflow, row.status, input.action, policy);

@@ -2,10 +2,28 @@
 // SPDX-License-Identifier: Apache-2.0
 import { coversUrl, judge, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
 import type { DemoApplication, DemoState } from "./seed";
+import { appHref } from "./store";
 import { demoTrained } from "./training";
 
 type Applicant = { id: string; capabilities: ReadonlySet<string> };
 type Data = Record<string, unknown>;
+
+export function repositoryUrls(app: Pick<DemoApplication, "data">): string[] {
+  return [app.data.repositoryUrl, app.data.pullRequestUrl].filter((url) => typeof url === "string");
+}
+
+function openSendBack(state: DemoState, app: { id?: string; applicantId: string }, url: string): string | null {
+  const open = state.applications.find(
+    (item) =>
+      item.id !== app.id &&
+      item.applicantId === app.applicantId &&
+      item.type === "contribution" &&
+      ["returned", "manager_review", "ospo_review", "legal_review"].includes(item.status) &&
+      item.history.some((entry) => entry.action === "send_back") &&
+      [...(item.sentBackUrls ?? []), ...repositoryUrls(item)].some((sent) => reachesUrl(url, sent)),
+  );
+  return open ? appHref(open.id) : null;
+}
 
 export function demoPolicy(state: DemoState, type: DemoApplication["type"]): DemoApplication["policy"] {
   const event = type !== "contribution" && type !== "publication";
@@ -23,7 +41,7 @@ function matchProject(state: DemoState, url: string, pullRequest: string): { pro
   return at(!pullRequest || coversUrl(url, pullRequest) ? "ok" : "other_pull_request");
 }
 
-export function demoJudgment(state: DemoState, actor: Applicant, app: Pick<DemoApplication, "type" | "status" | "applicantId">, data: Data): NoticeJudgment {
+export function demoJudgment(state: DemoState, actor: Applicant, app: Pick<DemoApplication, "type" | "status" | "applicantId"> & { id?: string }, data: Data): NoticeJudgment {
   if (app.type !== "contribution" || !state.settings.fastRouteEnabled) return NOT_OFFERED;
   if (app.status === "returned") return { ...NOT_OFFERED, sentBack: true };
   return judge({
@@ -34,6 +52,7 @@ export function demoJudgment(state: DemoState, actor: Applicant, app: Pick<DemoA
     training: state.courses.some((course) => course.required && course.status === "published") ? { completed: demoTrained(state, app.applicantId), href: "/training" } : null,
     cla: data.claDcoConfirmed === true,
     confidential: data.confidentialClear === true,
+    sentBackHref: openSendBack(state, app, String(data.repositoryUrl ?? "")),
   });
 }
 

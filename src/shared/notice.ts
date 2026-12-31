@@ -13,10 +13,11 @@ export type NoticeFacts = {
   training: { completed: boolean; href: string } | null;
   cla: boolean;
   confidential: boolean;
+  sentBackHref: string | null;
 };
 
 export type NoticeCondition = {
-  key: "permission" | "project" | "scope" | "qualification" | "training" | "cla" | "confidential";
+  key: "permission" | "project" | "scope" | "qualification" | "training" | "cla" | "confidential" | "returned";
   ok: boolean;
   match?: ProjectMatch;
   scope?: string;
@@ -41,6 +42,7 @@ export function judge(facts: NoticeFacts): NoticeJudgment {
     ...(facts.training ? [{ key: "training" as const, ok: facts.training.completed, href: facts.training.href }] : []),
     { key: "cla", ok: facts.cla },
     { key: "confidential", ok: facts.confidential },
+    ...(facts.sentBackHref ? [{ key: "returned" as const, ok: false, href: facts.sentBackHref }] : []),
     ...(facts.permitted ? [] : [{ key: "permission" as const, ok: false }]),
   ];
   return { offered: true, allowed: conditions.every((item) => item.ok), sentBack: false, conditions };
@@ -94,6 +96,7 @@ const TEXT = {
     training: "必須の研修",
     cla: "CLA・DCO の確認",
     confidential: "社外秘の情報を含まないことの確認",
+    returned: "同じリポジトリに、差し戻しの続いている申請がないこと",
     permission: "申請者本人による提出と、届け出の権限",
     match: {
       ok: "",
@@ -110,9 +113,10 @@ const TEXT = {
       training: "受講すると満たせます。",
       cla: "確認したら、フォームでチェックしてください。",
       confidential: "確認したら、フォームでチェックしてください。",
+      returned: "差し戻された申請の審査が終わるまで、このリポジトリへの新しい申請は承認へ進みます。",
       permission: "この条件は OSPO に確認してください。",
     },
-    open: { project: "プロジェクトを見る", qualification: "資格を申請する", training: "研修を見る" },
+    open: { project: "プロジェクトを見る", qualification: "資格を申請する", training: "研修を見る", returned: "差し戻された申請を見る" },
     met: "満たしている",
     unmet: "不足",
     scopeNote: (text: string) => `範囲: ${text}`,
@@ -143,6 +147,7 @@ const TEXT = {
     training: "Required training",
     cla: "The CLA or DCO is checked",
     confidential: "No confidential information is confirmed",
+    returned: "No open request for this repository that was sent back",
     permission: "Submitted by the applicant, who may file notices",
     match: {
       ok: "",
@@ -159,9 +164,10 @@ const TEXT = {
       training: "Take the training to meet this condition.",
       cla: "After you check it, select the box in the form.",
       confidential: "After you check it, select the box in the form.",
+      returned: "Until the review of the request that was sent back ends, new requests for this repository go to approval.",
       permission: "Ask the OSPO about this condition.",
     },
-    open: { project: "See projects", qualification: "Apply for a qualification", training: "See training" },
+    open: { project: "See projects", qualification: "Apply for a qualification", training: "See training", returned: "See the request that was sent back" },
     met: "Met",
     unmet: "Missing",
     scopeNote: (text: string) => `Scope: ${text}`,

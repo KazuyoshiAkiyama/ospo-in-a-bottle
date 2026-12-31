@@ -200,7 +200,7 @@ A contribution request that meets the conditions completes as a notice, without 
 
 - **List.** In the request list, set **Status** to **Completed as a notice**. The app selects a share of the notices, which you set in the settings, and marks them **Selected for a spot check**.
 - **Reasons.** Open a request to see the conditions that it met. The audit log also records the conditions that a request did not meet.
-- **Send back.** If a notice needs another review, write a reason and send it back. When the applicant submits it again, it goes to the normal approval.
+- **Send back.** If a notice needs another review, write a reason and send it back. When the applicant submits it again, it goes to the normal approval. Until that review ends with a completion or a rejection, new contribution requests from the same person for the same repository also go to approval.
 - **Earlier notices.** To open the notices that were recorded separately from requests, select **See earlier notices** in the request list.
 
 ## Manage training

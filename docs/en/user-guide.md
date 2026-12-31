@@ -111,7 +111,7 @@ While you type, **Is approval needed?** shows whether the request needs approval
 - You completed every required course.
 - You confirmed that you checked the CLA or DCO, and that the change contains no confidential information.
 
-If a condition is missing, you can still submit from the same form, and the request goes to the normal approval. A request that was sent back also goes to approval, even when it meets the conditions. Your organization can also require approval for every request.
+If a condition is missing, you can still submit from the same form, and the request goes to the normal approval. A request that was sent back also goes to approval, even when it meets the conditions. Until the review of that request ends, your new contribution requests for the same repository go to approval too. Your organization can also require approval for every request.
 
 You can fix and resubmit a request that was returned. A prohibited project shows the reason and blocks submission.
 

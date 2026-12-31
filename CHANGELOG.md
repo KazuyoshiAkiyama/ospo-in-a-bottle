@@ -27,7 +27,7 @@ The first version with a published image. These steps are for installations that
 
 ### Added
 
-- One form takes every type of request. While a person types, it shows whether approval is needed, why, and what is missing. A contribution request that meets the conditions completes at once as a notice. The OSPO is notified and can send it back.
+- One form takes every type of request. While a person types, it shows whether approval is needed, why, and what is missing. A contribution request that meets the conditions completes at once as a notice. The OSPO is notified and can send it back. While a request that was sent back is open, new requests from the same person for the same repository go to approval.
 - Training has several courses. A course is an external link, in-house material with text, documents, and videos, or an in-person course with dates and sign-up.
 - People report completion themselves. The OSPO can check, correct, and revoke the records, and confirm attendance.
 - Everyone uses the same screens. A role only adds items, for example the requests to review. Approvers also see their own training, and the phone tabs start with the same items for everyone.

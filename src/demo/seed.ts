@@ -34,6 +34,7 @@ export type DemoApplication = {
   updatedAt: string;
   policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: "filed" };
   conditions?: NoticeCondition[];
+  sentBackUrls?: string[];
   data: Record<string, string | number | boolean>;
   history: DemoHistoryEntry[];
   eventId?: string;
