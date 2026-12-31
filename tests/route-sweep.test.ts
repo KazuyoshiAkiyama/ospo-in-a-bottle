@@ -7,6 +7,7 @@ import { once } from "node:events";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { moduleRoutes } from "../modules/routes";
 import { test } from "node:test";
 import { mkdtempSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -116,6 +117,9 @@ function firstHref(html: string, prefix: string): string | null {
   const match = html.match(new RegExp(`href="${prefix}/([^"?#]+)"`));
   return match?.[1] ? `${prefix}/${match[1]}` : null;
 }
+
+// app/loading.tsx makes Next.js answer 200 and redirect inside the stream.
+const TO_LOGIN = /NEXT_REDIRECT;replace;\/login;/;
 
 const PAGES = [
   "/",
@@ -360,6 +364,24 @@ test("本番ビルドの主要画面と操作は日本語でも英語でも 500 
       body: JSON.stringify({ grants: [{ capability: "unknown" }] }),
     });
     assert.equal(badGrant.status, 400);
+    for (const { pages, api, publicPages, publicApi } of Object.values(moduleRoutes)) {
+      const real = (route: string) => base + route.replace(/:\w+/g, "x");
+      for (const route of Object.keys(pages)) {
+        assert.match(await (await fetch(real(route))).text(), TO_LOGIN, `signed out ${route}`);
+      }
+      for (const [route, handlers] of Object.entries(api)) {
+        for (const method of ["GET", "POST", "PATCH", "DELETE"].filter((name) => name in handlers)) {
+          assert.equal((await hit(base, new Map(), real(route).slice(base.length), { method })).status, 401, `signed out ${method} ${route}`);
+          if (method === "GET") continue;
+          const headers = { cookie: `ospo_session=${applicant.get("ospo_session")}`, origin: "https://other.example.com", "sec-fetch-site": "cross-site" };
+          assert.equal((await fetch(real(route), { method, headers })).status, 403, `other site ${method} ${route}`);
+        }
+      }
+      for (const route of [...Object.keys(publicPages ?? {}), ...Object.keys(publicApi ?? {})]) {
+        assert.doesNotMatch(await (await fetch(real(route))).text(), TO_LOGIN, `public ${route}`);
+      }
+    }
+
     const signedLicenses = await hit(base, applicant, "/licenses");
     const signedLicenseHtml = await assertNoServerError(signedLicenses, "GET /licenses after login");
     assert.equal(signedLicenses.status, 200);
