@@ -24,21 +24,32 @@ function sectionsOf(changelog) {
   });
 }
 
-const notVerifiedOf = (body) => body.split(/^(?=### )/m).find((text) => text.startsWith("### Not verified\n"))?.trim();
+const HEADING = "### Not verified\n";
+const partsOf = (body) => body.split(/^(?=### )/m);
+const notVerifiedIn = ({ body }) => partsOf(body).filter((text) => text.startsWith(HEADING)).map((text) => text.slice(HEADING.length).trim());
+
+/** Throws when a person must release the version. */
+export function checkNotes(changelog, { version, base }) {
+  const sections = sectionsOf(changelog);
+  const [first] = sections;
+  const unpublished = sections.slice(0, sections.findIndex((section) => `v${section.version}` === base));
+  if (first.state === "not released" && first.version !== version) throw new Error(`CHANGELOG.md prepares ${first.version}, and the next patch version is ${version}. Release it by hand`);
+  const steps = unpublished.find(({ body }) => /^### Before you update$/m.test(body));
+  if (steps) throw new Error(`The notes of ${steps.version} have steps under "Before you update", and that version is not published. Release the next version by hand`);
+  if (sections.some((section) => section.version === version && section.state !== "not released")) throw new Error(`CHANGELOG.md already has ${version}`);
+}
 
 export function withPatch(changelog, { version, date, base, fixed, updates, commits, scan }) {
-  const sections = sectionsOf(changelog);
-  const [first, second] = sections;
+  checkNotes(changelog, { version, base });
+  const [first, second] = sectionsOf(changelog);
   const draft = first.state === "not released" ? first : undefined;
-  if (draft && draft.version !== version) throw new Error(`CHANGELOG.md prepares ${draft.version}, and the next patch version is ${version}. Release it by hand`);
-  if (draft && /^### Before you update$/m.test(draft.body)) throw new Error(`The notes of ${version} have steps under "Before you update", so it is no patch version. Release it by hand`);
-  if (!draft && sections.some((section) => section.version === version)) throw new Error(`CHANGELOG.md already has ${version}`);
-  const notVerified = draft && notVerifiedOf(draft.body) ? undefined : notVerifiedOf((draft ? second : first).body);
+  const notVerified = [...new Set([...notVerifiedIn(draft ? second : first), ...(draft ? notVerifiedIn(draft) : [])])];
+  const written = draft ? partsOf(draft.body).filter((text) => !text.startsWith(HEADING)).join("").trim() : "";
   const notes = [
     `## ${version} (${date})`, "",
     `This version was prepared automatically. Known vulnerabilities that it fixes in the image ${base.slice(1)}: ${new Set(fixed.map(({ id }) => id)).size}.`, "",
-    ...(notVerified ? [notVerified, ""] : []),
-    ...(draft?.body ? [draft.body, ""] : []),
+    ...part("Not verified", notVerified.length > 0 ? [notVerified.join("\n\n")] : []),
+    ...(written ? [written, ""] : []),
     ...part("Vulnerabilities fixed", fixed.length > 0 ? ["| Severity | Vulnerability | Package | Version |", "| --- | --- | --- | --- |", ...fixed.map(({ severity, id, name, version: old }) => `| ${severity} | ${id} | ${code(name)} | ${old} |`).sort()] : []),
     ...part("Dependencies updated", [...new Set(updates.map(({ name, from, to }) => `- ${code(name)}: ${from ?? "new"} to ${to ?? "removed"}`))].sort()),
     ...part(`Other commits since ${base.slice(1)}`, commits.map((subject) => `- ${code(subject)}`)),
@@ -65,10 +76,14 @@ function main([version, base, scanFile, publishedFile]) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  if (args[0] === "next" && args.length === 2) console.log(nextPatch(args[1]));
+  if (args[0] === "next" && args.length === 3) {
+    const version = nextPatch(args[1]);
+    checkNotes(readFileSync("CHANGELOG.md", "utf8"), { version, base: args[2] });
+    console.log(version);
+  }
   else if (args[0] === "notes" && args.length === 5) main(args.slice(1));
   else {
-    console.error("usage: node scripts/patch-release.mjs next TAG | notes VERSION BASE-TAG SCAN.json PUBLISHED-SCAN.json");
+    console.error("usage: node scripts/patch-release.mjs next NEWEST-TAG BASE-TAG | notes VERSION BASE-TAG SCAN.json PUBLISHED-SCAN.json");
     process.exit(2);
   }
 }

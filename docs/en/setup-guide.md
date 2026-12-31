@@ -20,7 +20,7 @@ Turn off demo mode in production. Set `OSPO_DEMO_MODE` and `OSPO_SEED_DEMO` to `
 The `init` command of the image writes a compose file, the settings that differ from the defaults, and a README. Keep these files in a repository of your organization. You do not need a copy of the source code.
 
 1. Install Docker and Compose on the VM. Compose must be version 2.24 or later.
-2. Choose a version from the [releases](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/releases). Until the first version is published, build the image from this repository with `docker build -t ospo:local .`, and use `ospo:local` in the next step.
+2. Choose the newest version from the [releases](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/releases). In the commands on this page, replace `0.1.0` with its number. Until the first version is published, build the image from this repository with `docker build -t ospo:local .`, and use `ospo:local` in the next step.
 3. Create the files in an empty folder.
 
    ```bash

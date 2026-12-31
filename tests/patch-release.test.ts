@@ -29,6 +29,10 @@ test("人が書きかけた節は、内容を残して日付を入れ、パッ�
   assert.throws(() => withPatch(draft("0.2.0", ""), change), /by hand/);
   assert.throws(() => withPatch(draft("0.1.1", "### Before you update\n\n1. Stop"), change), /by hand/);
   assert.throws(() => withPatch(`# Changelog\n\n${released}`, { ...change, version: "0.1.0" }), /already/);
+  const rejected = `# Changelog\n\n## 0.2.0 (2027-01-05)\n\n### Before you update\n\n1. Stop\n\n${released}`;
+  assert.throws(() => withPatch(rejected, { ...change, version: "0.2.1" }), /0\.2\.0 have steps/);
+  const other = withPatch(draft("0.1.1", "### Not verified\n\nWindows.\n\n### Fixed\n\n- By hand"), change);
+  assert.match(other, /### Not verified\n\nNobody has signed in with a real account\.\n\nWindows\.\n\n### Fixed\n\n- By hand/);
 });
 
 test("次の版は3番目の数字だけを上げ、直った脆弱性は main に残らないものだけを数える", () => {
