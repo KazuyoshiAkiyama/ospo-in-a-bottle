@@ -105,7 +105,8 @@ test("endpoint: missing, invalid, revoked, and expired tokens are rejected", asy
   assert.equal((await init("ospo_mcp_not-a-real-token")).status, 401);
 
   const revoked = await createOwnToken(tanaka, { name: "revoke me" });
-  assert.equal((await init(revoked.token)).status, 200);
+  const greeted = await init(revoked.token);
+  assert.deepEqual([greeted.status, (greeted.body.result?.serverInfo as { version: string }).version], [200, process.env.OSPO_VERSION || "dev"]);
   await revokeOwnToken(tanaka, revoked.record.id);
   assert.equal((await init(revoked.token)).status, 401);
   const audits = await auditActions();

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
-import { manifests } from "../../modules/manifests";
+import { manifests, type ModuleId } from "../../modules/manifests";
 import { sql, withTransaction, type Queryable } from "./db";
 import { moduleEnabled } from "./modules";
 
@@ -139,6 +139,8 @@ export async function deferJob(id: string, runAt: Date, message: string): Promis
   );
 }
 
+const CORE_JOBS: Record<string, ModuleId> = { "cfp-reminder-sweep": "cfp", "project-insight": "requests", "project-insight-sweep": "requests" };
+
 export async function runDueJobs(limit = 5): Promise<number> {
   let ran = 0;
   try {
@@ -152,14 +154,13 @@ export async function runDueJobs(limit = 5): Promise<number> {
       const { moduleServices } = await import("../../modules/services");
       const owner = manifests.find(({ id }) => moduleServices[id]?.jobs?.[job.kind]);
       const step = owner && moduleServices[owner.id]?.jobs?.[job.kind];
-      if (step) {
-        if (moduleEnabled(owner.id)) {
-          await step.run(job.payload);
-          await finishJob(job.id);
-        } else {
-          await step.cancel?.(job.payload);
-          await sql("delete from jobs where id = $1", [job.id]);
-        }
+      const module = owner?.id ?? CORE_JOBS[job.kind];
+      if (module && !moduleEnabled(module)) {
+        await step?.cancel?.(job.payload);
+        await sql("delete from jobs where id = $1", [job.id]);
+      } else if (step) {
+        await step.run(job.payload);
+        await finishJob(job.id);
       } else if (job.kind === "project-insight" || job.kind === "project-insight-sweep") {
         const { performInsightJob } = await import("./insight");
         const outcome = await performInsightJob(job);

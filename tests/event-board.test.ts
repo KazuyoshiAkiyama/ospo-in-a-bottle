@@ -16,9 +16,11 @@ import {
   upsertCfpDraft,
 } from "../src/server/cfp";
 import { sql } from "../src/server/db";
+import { enqueueJob, runDueJobs } from "../src/server/jobs";
 import { AppError } from "../src/server/errors";
 import {
   createAttendanceDraft,
+  getEventCatalogEntry,
   createTalkDraft,
   getEventOrganizerView,
   listEventCatalog,
@@ -292,8 +294,13 @@ test("主催者ビューの CFP の下書きは、CFP を確認する権限の�
 
 test("CFP だけを切ると、下書きは 404 になって締切も知らせず、イベントと参加の申請は使える", async () => {
   const { eventId, draftId } = await sharedDraft();
-  process.env.OSPO_MODULES = "cfp=off";
   const owner = actorOf("tanaka");
+  assert.equal((await getEventCatalogEntry(owner, eventId)).cfpDraftId, draftId);
+  process.env.OSPO_MODULES = "cfp=off";
+  assert.equal((await getEventCatalogEntry(owner, eventId)).cfpDraftId, null);
+  await enqueueJob("cfp-reminder-sweep", { date: day(9) });
+  await runDueJobs();
+  assert.deepEqual(await sql("select 1 from jobs where kind = 'cfp-reminder-sweep'"), []);
   assert.equal(await status(getCfpDraft(owner, draftId)), 404);
   assert.equal(await status(openCfpDraft({ actor: owner, eventId })), 404);
   assert.equal(await status(listMyCfpDrafts(owner)), 404);
