@@ -56,7 +56,13 @@ export async function judgeNotice(
 
 async function renewsWithheld(tx: Queryable, source: string | null): Promise<boolean> {
   if (!source) return false;
-  const rows = await tx.query("select 1 from applications where id = $1 and json_extract(policy, '$.notice') = 'withheld'", [source]);
+  const rows = await tx.query(
+    `with recursive source(id) as (
+       select $1 union select a.renewed_from from applications a join source on a.id = source.id where a.renewed_from is not null
+     )
+     select 1 from applications where id in (select id from source) and json_extract(policy, '$.notice') = 'withheld' limit 1`,
+    [source],
+  );
   return rows.length > 0;
 }
 
@@ -66,7 +72,9 @@ function projects(tx: Queryable): Promise<ProjectRow[]> {
 
 function matchProject(actor: Actor, all: ProjectRow[], url: string, pullRequest: string, today: string): { project: ProjectMatch; reviewedScope: string } {
   const key = repositoryKey(url);
-  const found = all.filter((row) => key && repositoryKey(row.repo_url) === key);
+  const matches = all.filter((row) => key && repositoryKey(row.repo_url) === key);
+  const decided = matches.filter((row) => row.status !== "candidate");
+  const found = decided.length > 0 ? decided : matches;
   const visible = found.filter((row) => canSeeProject(actor, row, effectiveProjectStatus(row.status, row.expires_at, today)));
   const reviewedScope = visible.map((row) => row.conditions.trim()).filter(Boolean).join(" / ");
   const verdict = (): ProjectMatch => {
@@ -86,7 +94,7 @@ export async function assertContributionAllowed(tx: Queryable, data: Record<stri
   const urls = [textAt(data, "repositoryUrl"), textAt(data, "pullRequestUrl")].filter(Boolean);
   if (urls.length === 0) return;
   const closed = (await projects(tx)).find((row) => row.tier === "prohibited" && urls.some((url) => reachesUrl(row.repo_url, url)));
-  if (closed) throw new AppError(closed.prohibition_reason.trim() || "このプロジェクトへの貢献は禁止されています。", 400, "contribution_prohibited");
+  if (closed) throw new AppError((closed.status === "excluded" ? "" : closed.prohibition_reason.trim()) || "このプロジェクトへの貢献は禁止されています。", 400, "contribution_prohibited");
 }
 
 function textAt(data: Record<string, unknown>, key: string): string {

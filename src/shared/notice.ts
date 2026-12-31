@@ -50,22 +50,30 @@ export function judge(facts: NoticeFacts): NoticeJudgment {
 export function repositoryKey(raw: string): string {
   const spelled = raw
     .trim()
-    .replace(/^(?:ssh:\/\/)?git@([^:/]+)(?::\d+(?=\/))?[:/]+/i, "https://$1/")
+    .replace(/^(?:git\+)?ssh:\/\/(?:[^@/]*@)?([^:/]+)(?::22)?(?=[:/])/i, "https://$1")
+    .replace(/^[\w.-]+@([^:/]+):\/*/, "https://$1/")
     .replace(/^git(?:\+https?)?:\/\//i, "https://");
-  let url: URL;
-  let parts: string[];
-  try {
-    url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(spelled) ? spelled : `https://${spelled}`);
-    parts = url.pathname.split("/").filter(Boolean).map((part) => decodeURIComponent(part).toLowerCase());
-  } catch {
-    return "";
-  }
-  if (!/^https?:$/.test(url.protocol) || parts.some((part) => /^\.*$|[/\\\s]/.test(part))) return "";
+  const address = /^[a-z][a-z\d+.-]*:\/\//i.test(spelled) ? spelled : `https://${spelled}`;
+  if (!URL.canParse(address)) return "";
+  const url = new URL(address);
+  if (!/^https?:$/.test(url.protocol)) return "";
   const host = url.host.replace(/\.(?=:|$)/, "").replace(/^www\./, "").replace(/:(?:80|443)$/, "");
-  const names = (parts.includes("-") ? parts.slice(0, parts.indexOf("-")) : parts).map((part) => part.replace(/\.git$/, ""));
-  if (/^(github\.com|codeberg\.org|bitbucket\.org)$/.test(host)) return [host, ...names.slice(0, 2)].join("/");
-  const inQuery = url.search + (/^#[!/]/.test(url.hash) ? url.hash : "");
-  return [host, ...names].join("/") + inQuery;
+  const parts = url.pathname.toLowerCase().split("/").filter(Boolean).map(decodedPart);
+  if (parts.some((part) => part.split(/%2f|%5c/).some((piece) => /^[.\s\p{Cc}]*\.[.\s\p{Cc}]*$/u.test(piece)))) return "";
+  const known = /^(github\.com|codeberg\.org|bitbucket\.org)$/.test(host);
+  const cut = known ? 2 : parts.indexOf("-", 2);
+  const names = cut < 0 ? parts : parts.slice(0, cut);
+  const query = known || cut >= 0 ? "" : (url.search + (/^#[!/]/.test(url.hash) ? url.hash : "")).toLowerCase();
+  return [host, ...names.map((name) => name.replace(/\.git$/, ""))].join("/") + query;
+}
+
+/** An encoded slash stays encoded, because it does not separate the parts of a path. */
+function decodedPart(part: string): string {
+  try {
+    return decodeURIComponent(part).toLowerCase().replaceAll("/", "%2f").replaceAll("\\", "%5c");
+  } catch {
+    return part;
+  }
 }
 
 export function coversUrl(repository: string, url: string): boolean {

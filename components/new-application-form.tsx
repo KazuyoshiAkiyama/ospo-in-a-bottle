@@ -134,7 +134,7 @@ export function NewApplicationForm({
                 setEventId(change.target.value);
                 const filled = eventValues(events.find((item) => item.id === eventId));
                 const next = eventValues(events.find((item) => item.id === change.target.value));
-                setTyped((current) => ({ ...current, ...Object.fromEntries(Object.entries(next).filter(([key]) => !current[key] || current[key] === filled[key])) }));
+                setTyped((current) => ({ ...current, ...Object.fromEntries(Object.keys({ ...filled, ...next }).filter((key) => !current[key] || current[key] === filled[key]).map((key) => [key, next[key] ?? ""])) }));
               }}
             >
               <option value="">{t.chooseEvent}</option>

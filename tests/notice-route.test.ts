@@ -193,7 +193,7 @@ test("リポジトリの書き方が違っても、同じプロジェクトと�
 
 test("禁止したプロジェクトは、入力中に理由を示し、書き方を変えても提出できない", async () => {
   await project("https://example.com/closed", "prohibited");
-  for (const data of [ready({ repositoryUrl: "https://example.com/closed.git" }), ready({ pullRequestUrl: "https://example.com/closed/pull/1" })]) {
+  for (const data of [ready({ repositoryUrl: "https://example.com/closed?x=1" }), ready({ repositoryUrl: "https://example.com/closed.git" }), ready({ pullRequestUrl: "https://example.com/closed/pull/1" })]) {
     assert.equal((await previewRoute({ actor: tanaka(), type: "contribution", data })).blocked?.message, "提出は禁止です。");
     await assert.rejects(submit(data), refuses("contribution_prohibited"));
   }
@@ -242,6 +242,11 @@ const OTHERS = [
   "https://github.com:8443/acme/lib",
   "https://github.com.evil.example/acme/lib",
   "https://github.com/acme/%zz",
+  "https://github.com/acme/lib/%2e%2e%00/evil",
+  "https://github.com/acme/lib/..%5c%2e",
+  "git@github.com:2600/acme/lib",
+  "ssh://git@github.com:2222/acme/lib",
+  "https://github.com/acme/-/lib",
 ];
 
 test("別のリポジトリを開くURLは、承認済みのリポジトリとして扱わない", async () => {
@@ -259,11 +264,15 @@ test("別のリポジトリを開くURLは、承認済みのリポジトリと�
 });
 
 test("禁止したリポジトリは、どの書き方でも見つける", () => {
-  for (const url of ["https://github.com:443/bad/repo", "http://github.com:443/bad/repo", "https://github.com./bad/repo", "github.com/bad/%72epo", "https://github.com/x/../bad/repo", "https://user@github.com/bad/repo", "git://github.com/bad/repo.git", "ssh://git@github.com:22/bad/repo"]) {
+  for (const url of ["https://github.com:443/bad/repo", "http://github.com:443/bad/repo", "https://github.com./bad/repo", "github.com/bad/%72epo", "https://github.com/x/../bad/repo", "https://user@github.com/bad/repo", "git://github.com/bad/repo.git", "ssh://git@github.com:22/bad/repo", "ssh://github.com/bad/repo", "https://github.com/bad/repo/blob/main/my%20file.md", "https://github.com/bad/repo/tree/feat%2Fx"]) {
     assert.equal(reachesUrl("https://github.com/bad/repo", url), true, url);
   }
   assert.equal(coversUrl("https://gitlab.com/grp/app", "https://gitlab.com/grp/app.git/tree"), true);
   assert.equal(reachesUrl("https://gitlab.com/grp/app", "https://gitlab.com/grp/app?x=1"), true);
+  assert.equal(reachesUrl("https://gitlab.com/grp/app", "https://gitlab.com/grp/app/tree/feat%2Fx"), true);
+  assert.equal(coversUrl("https://gitlab.com/grp/app", "https://gitlab.com/grp/app/-/merge_requests/3?tab=diffs"), true);
+  assert.equal(coversUrl("https://gitlab.com/grp/app", "https://gitlab.com/grp/app/..%2f..%2fevil/x"), false);
+  assert.equal(repositoryKey("https://git.example.org/?p=Public.git"), repositoryKey("https://git.example.org/?p=public.git"));
   assert.equal(coversUrl("not a url", "not a url"), false);
 });
 
@@ -278,6 +287,10 @@ test("差し戻された届け出を更新しても、すぐには成立しな�
   assert.equal((await previewRoute({ actor: tanaka(), applicationId: copy.id, data: ready() })).judgment.allowed, true);
   await transitionApplication({ actor: actorOf("sato"), applicationId: done.id, action: "send_back", comment: "範囲外", lockVersion: done.lockVersion });
   assert.equal((await previewRoute({ actor: tanaka(), applicationId: copy.id, data: ready() })).judgment.sentBack, true);
+  await sql("update applications set status = 'completed' where id = $1", [copy.id]);
+  const second = await renewApplication({ actor: tanaka(), applicationId: copy.id });
+  await sql("update applications set status = 'draft' where id = $1", [copy.id]);
+  assert.equal((await previewRoute({ actor: tanaka(), applicationId: second.id, data: ready() })).judgment.sentBack, true);
   const draft = await getApplication(tanaka(), copy.id);
   await transitionApplication({ actor: tanaka(), applicationId: copy.id, action: "submit", lockVersion: draft.lockVersion });
   assert.equal((await getApplication(tanaka(), copy.id)).status, "manager_review");
@@ -309,4 +322,13 @@ test("組織のワークフローに届け出の遷移が足りないと、判�
   process.env.OSPO_ORG_DIR = org;
   t.after(() => delete process.env.OSPO_ORG_DIR);
   assert.match(readAllConfig().join("\n"), /guard: noticeFiled/);
+});
+
+test("判断前の候補を同じリポジトリで登録しても、承認済みのプロジェクトは止まらない。区分のないものは成立しない", async () => {
+  const add = (id: string, url: string, status: string, tier: string) =>
+    sql("insert into projects (id, name, repo_url, tier, status, requested_by) values ($1, 'x', $2, $3, $4, $5)", [id, url, tier, status, DEMO_USERS.suzuki.id]);
+  await add("cccccccc-cccc-4ccc-8ccc-cccccccccccd", `${REPO}.git`, "candidate", "unset");
+  assert.deepEqual(await lacking(ready()), []);
+  await add("cccccccc-cccc-4ccc-8ccc-ccccccccccce", "https://example.com/unset", "approved", "unset");
+  assert.deepEqual(await lacking(ready({ repositoryUrl: "https://example.com/unset" })), ["project"]);
 });
