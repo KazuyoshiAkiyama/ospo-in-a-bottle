@@ -103,7 +103,7 @@ test("Haiku が答えないときは、理由を残して下書きを作らな�
   assert.equal(answerOf(200, text('{"findings":[],"outside":[]}')).unavailable, undefined);
 });
 
-test("追跡ファイルはすべてソースに載せ、ライセンスが分からないか1つに決まらないファイルは不明と書く", () => {
+test("追跡ファイルはすべて、製品と同じ名前で製品の元になるソースに載せ、ライセンスが分からないか1つに決まらないファイルは不明と書く", () => {
   const tag = "SPDX-File" + "CopyrightText";
   const known = licensesOf([
     "PackageName: x\n",
@@ -121,4 +121,6 @@ test("追跡ファイルはすべてソースに載せ、ライセンスが分�
   const containedIn = (owner: string) => part.relationships.filter((entry) => entry.relationshipType === "CONTAINS" && entry.spdxElementId === owner).map((entry) => entry.relatedSpdxElement);
   assert.deepEqual(containedIn("SPDXRef-source"), part.files.map((file: { SPDXID: string }) => file.SPDXID));
   assert.deepEqual(containedIn("SPDXRef-product"), [part.files[1].SPDXID]);
+  assert.deepEqual([part.package.name, part.package.versionInfo, part.package.primaryPackagePurpose], ["ospo-in-a-bottle", "abc", "SOURCE"]);
+  assert.deepEqual(part.relationships[0], { spdxElementId: "SPDXRef-product", relationshipType: "GENERATED_FROM", relatedSpdxElement: "SPDXRef-source" });
 });

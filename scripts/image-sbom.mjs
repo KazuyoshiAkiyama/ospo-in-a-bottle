@@ -66,9 +66,10 @@ export function sourcePart({ commit, files, unchanged }) {
   const licenses = [...new Set(files.map(licenseOf))].filter((license) => license !== "NOASSERTION").sort();
   return {
     package: {
-      SPDXID: "SPDXRef-source", name: `${PRODUCT} source`, versionInfo: commit, downloadLocation: `git+${SOURCE}.git@${commit}`, filesAnalyzed: true,
+      SPDXID: "SPDXRef-source", name: PRODUCT, versionInfo: commit, primaryPackagePurpose: "SOURCE", downloadLocation: `git+${SOURCE}.git@${commit}`, filesAnalyzed: true,
       packageVerificationCode: { packageVerificationCodeValue: hash("sha1", files.map(({ sha1 }) => sha1).sort().join("")) },
       licenseConcluded: "NOASSERTION", licenseDeclared: licenses.join(" AND ") || "NOASSERTION", licenseInfoFromFiles: licenses, copyrightText: "NOASSERTION",
+      externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: `pkg:github/kazuyoshiakiyama/${PRODUCT}@${commit}` }],
       comment: "Every file that Git tracks in this commit. The image package lists the ones that the image has unchanged at the same path in /app. The image can have others in built form or at another path, or not at all.",
     },
     files: files.map((file) => ({
