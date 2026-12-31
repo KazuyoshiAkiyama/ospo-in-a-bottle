@@ -38,6 +38,7 @@ export async function judgeNotice(
   },
 ): Promise<NoticeJudgment> {
   const { workflow, form, policy, data } = input;
+  if ([data.repositoryUrl, data.pullRequestUrl].some((url) => String(url ?? "").length > 2000)) throw new AppError("URLが長すぎます", 400, "validation");
   if (!input.settings.prereview.fastRouteEnabled || noticeGaps(workflow, form).length > 0) return NOT_OFFERED;
   if (policy.notice === "withheld" || input.status === "returned" || (await renewsWithheld(tx, input.renewedFrom))) return { ...NOT_OFFERED, sentBack: true };
   const transition = workflow.transitions.find((item) => item.from === input.status && item.guard === "noticeAllowed");

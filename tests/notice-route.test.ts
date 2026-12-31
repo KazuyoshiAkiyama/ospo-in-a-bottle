@@ -380,6 +380,8 @@ test("長すぎるURLと入れ子の値は、確かめる前に断り、上限�
   await assert.rejects(previewRoute({ actor: tanaka(), type: "contribution", data: { repositoryUrl: long } }), /長すぎます/);
   await assert.rejects(previewRoute({ actor: tanaka(), type: "contribution", data: { title: [["x"]] } }), /入力内容が不正です/);
   await assert.rejects(registerProject({ actor: tanaka(), name: "long", repoUrl: `https://example.com/${"/".repeat(200_000)}x` }), /長すぎます/);
+  const stored = await createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), data: ready({ repositoryUrl: long }), submit: false });
+  await assert.rejects(act("tanaka", stored.id, "submit"), /長すぎます/);
   const start = performance.now();
   repositoryKey(long);
   assert.ok(performance.now() - start < 1000);

@@ -97,6 +97,7 @@ export async function createDraftFromTicket(dto: TicketDraftRequest): Promise<Ti
   }
 
   if (dto.targetWorkflow === "project_review") {
+    if (repo.length > 2000) throw new AppError("URLが長すぎます", 400, "validation");
     if (!/^https?:\/\/[^\s]+$/.test(repo)) throw new AppError("リポジトリURLを入力してください", 400, "validation");
     const id = randomUUID();
     return {

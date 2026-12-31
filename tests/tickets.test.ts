@@ -150,3 +150,9 @@ test("イベントを切ると、問い合わせをイベントの申請へ変�
     delete process.env.OSPO_MODULES;
   }
 });
+
+test("長すぎるURLの問い合わせは、プロジェクトの審査へ変換しない", async () => {
+  const ticket = await createTicket({ actor: actorOf("tanaka"), title: "長いURL", body: "確認したいです。", relatedRepoUrl: `https://example.com/${"/".repeat(200_000)}x` });
+  await assignTicket({ actor: actorOf("sato"), ticketId: ticket.id });
+  await assert.rejects(convertTicket({ actor: actorOf("sato"), ticketId: ticket.id, targetWorkflow: "project_review" }), /長すぎます/);
+});
