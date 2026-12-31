@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
+import { PersonName } from "@/components/person-name";
 import { HomeView } from "@/components/home-view";
 import { CommunityHomeCard } from "@/components/community-home-card";
 import { communityUnreadCount } from "@/src/server/community";
@@ -86,7 +87,7 @@ export default async function HomePage() {
               <Link key={item.id} className="notice" href={`/${item.kind}/${encodeURIComponent(item.slug)}`}>
                 <strong>{item.title}</strong>
                 <span>
-                  {item.kind === "blog" ? m.navBlog : m.navLibrary} · {item.authorName}
+                  {item.kind === "blog" ? m.navBlog : m.navLibrary} · <PersonName name={item.authorName} qualified={qualified.has(item.authorId)} locale={locale} />
                 </span>
               </Link>
             ))}

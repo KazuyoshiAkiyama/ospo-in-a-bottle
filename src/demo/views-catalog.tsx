@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Callout } from "@/components/callout";
 import { ExternalLink } from "@/components/external-link";
 import { Icon } from "@/components/icons";
@@ -221,7 +221,12 @@ function DemoQualificationCard({ item }: { item: DemoQualification }) {
 export function QualificationsView() {
   const { state, actor, locale } = useDemo();
   const m = messages(locale);
-  if (!seesAllQualifications(actor.capabilities)) return <DemoOwnQualification />;
+  const router = useRouter();
+  const seesAll = seesAllQualifications(actor.capabilities);
+  useEffect(() => {
+    if (!seesAll) router.replace("/account#qualification");
+  }, [seesAll, router]);
+  if (!seesAll) return null;
   const waiting = state.qualifications.filter((item) => item.effectiveStatus === "pending");
   return (
     <>
@@ -306,7 +311,11 @@ export function QualificationDetailView({ id }: { id: string }) {
       <p className="eyebrow">
         <Link href="/qualifications">{m.qualifications}</Link>
       </p>
-      <h1>{item.developerName}</h1>
+      <h1>
+        <PersonName name={item.developerName} qualified={item.effectiveStatus === "qualified"} locale={locale} />
+      </h1>
+      <p className="muted">{m.qualificationsLede}</p>
+      {item.userId === actor.id ? null : <p className="muted">{seesAllQualifications(actor.capabilities) ? m.allQualificationsWhy : m.assignedQualificationWhy}</p>}
       <section className="card" style={{ marginTop: 16 }}>
         <dl className="facts">
           <dt>{m.status}</dt>

@@ -9,6 +9,7 @@ import { loadQualificationCatalog } from "@/src/server/config";
 import { sql } from "@/src/server/db";
 import { listManagers } from "@/src/server/managers";
 import { listQualifications } from "@/src/server/prereview";
+import { trainingFor } from "@/src/server/qualification-profile";
 import { getSettings } from "@/src/server/settings";
 import type { Actor } from "@/src/server/types";
 import type { Locale } from "@/src/shared/locale";
@@ -19,6 +20,7 @@ export async function OwnQualification({ actor, locale }: { actor: Actor; locale
   const settings = await getSettings();
   const own = (await listQualifications(actor)).filter((item) => item.developerId === actor.id);
   const latest = own[0];
+  const training = (await trainingFor([actor.id])).get(actor.id);
   const canApply = can(actor, "qualification.apply");
   const showApply = canApply && (!latest || latest.status === "draft" || latest.status === "returned" || latest.effectiveStatus === "expired");
   const catalog = loadQualificationCatalog();
@@ -30,7 +32,7 @@ export async function OwnQualification({ actor, locale }: { actor: Actor; locale
         <InfoTip text={m.tipScope} />
       </div>
       <p className="muted">{m.qualificationsLede}</p>
-      {canApply && settings.education.requiredQualification && latest?.trainingState !== "satisfied" ? (
+      {canApply && settings.education.requiredQualification && training?.state !== "satisfied" ? (
         <Callout title={`${m.trainingMissing} · ${m.criticalTraining}`}>{m.trainingUnlock}</Callout>
       ) : null}
       {own.length === 0 ? <p className="muted">{m.emptyQualifications}</p> : null}

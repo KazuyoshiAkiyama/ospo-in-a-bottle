@@ -446,29 +446,40 @@ test("全ロールが同じ画面を使い、権限があるときだけ要素�
   const base = `http://127.0.0.1:${port}`;
   const databasePath = await prepareDatabase("roles");
   const { child, log } = startServer(port, databasePath, true);
-  const common: Record<string, string[]> = { qualifications: [], home: ["何をしたいですか？", "今すぐ対応が必要", "お知らせ"], training: ["受講できる研修", "受講の履歴"], list: ["申請一覧"], account: ["毎回申請せずに届け出だけで済むことがあります"] };
+  const common: Record<string, string[]> = { qualifications: [], home: ["何をしたいですか？", "今すぐ対応が必要", "お知らせ"], training: ["受講できる研修", "受講の履歴"], list: ["<h1>申請一覧</h1>"], account: ["毎回申請せずに届け出だけで済むことがあります"] };
   const added = {
     account: [],
     home: ["あなたの確認・承認待ち", "未対応の相談", "プロジェクトの注意"],
     training: ["全員の受講状況"],
-    list: ['aria-label="申請一覧"'],
+    list: ['href="/applications?queue=review"'],
     qualifications: ["同意・付与待ち", "全員の資格"],
   };
   const post = (jar: Jar, url: string, body: unknown) =>
     hit(base, jar, url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   try {
     await waitForServer(child, base);
-    const db = new DatabaseSync(databasePath, { readOnly: true });
+    const db = new DatabaseSync(databasePath);
+    db.function("now", () => new Date().toISOString());
+    const idOf = (user: string) => (db.prepare("select id from users where email = ?").get(`${user}@example.com`) as { id: string }).id;
+    const qualify = db.prepare("insert into qualifications (id, developer_id, status, manager_id, expires_at) values (?, ?, ?, ?, ?)");
+    qualify.run("q-valid", idOf("tanaka"), "qualified", idOf("suzuki"), "2099-01-01");
+    qualify.run("q-consent", idOf("yamada"), "manager_consent", idOf("suzuki"), null);
+    qualify.run("q-grant", idOf("takahashi"), "ospo_review", idOf("suzuki"), null);
+    db.prepare("insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note) values ('t-other', ?, 'TANAKA-ONLY', '2026-04-01', '2099-01-01', ?, '')").run(idOf("tanaka"), idOf("sato"));
     const waiting = db.prepare("select id, lock_version from applications where status = 'ospo_review'").get() as { id: string; lock_version: number };
     db.close();
     const see = async (user: string, lockVersion = waiting.lock_version) => {
       const jar: Jar = new Map([["ospo_lang", "ja"]]);
       assert.equal((await post(jar, "/api/auth/login", { email: `${user}@example.com`, password: "demo" })).status, 200, log());
       const shown: Record<string, string[]> = {};
-      for (const [name, url] of [["home", "/"], ["training", "/training"], ["list", "/applications?queue=review"], ["account", "/account"], ["qualifications", "/qualifications"]] as const) {
+      for (const [name, url] of [["home", "/"], ["training", "/training"], ["list", "/applications"], ["account", "/account"], ["qualifications", "/qualifications"]] as const) {
         const response = await hit(base, jar, url);
         const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<!-- -->/g, "");
-        const main = html.slice(html.indexOf("<main"));
+        const main = html.slice(html.indexOf("<main")).replace(/<nav class="tabbar"[\s\S]*?<\/nav>/g, "");
+        if (response.status === 200) assert.equal(html.includes("として表示しています"), user === "yamada", `${user} ${url}`);
+        if (name === "training") assert.equal(main.includes("TANAKA-ONLY"), user === "tanaka", user);
+        if (name === "home" && ["tanaka", "suzuki"].includes(user)) assert.ok(html.includes('aria-label="貢献者資格あり"'), user);
+        if (name === "home") assert.equal(main.includes("同意・付与待ち"), ["suzuki", "sato", "yamada"].includes(user), user);
         if (response.status === 307) {
           shown[name] = [];
           continue;

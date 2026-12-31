@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ReactNode } from "react";
 
-/** `why` tells the reader why they can see other people's items. */
 export function TitledSection({ title, count, why, empty, children }: { title: string; count: number; why: string; empty: string; children: ReactNode }) {
   return (
     <section className="stack" style={{ marginTop: 20 }} aria-label={title}>

@@ -147,6 +147,12 @@ type DemoContextValue = {
 
 const DemoContext = createContext<DemoContextValue | null>(null);
 
+export function restoreDemoState(saved: string, viewer: string | null): DemoState | null {
+  const parsed = JSON.parse(saved) as DemoState | null;
+  if (!parsed || !Array.isArray(parsed.applications) || !Array.isArray(parsed.users)) return null;
+  return { ...parsed, actorId: viewer ?? INITIAL_DEMO_USERS[0].id };
+}
+
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DemoState>(() => createInitialDemoState());
   const [locale, setLocaleState] = useState<Locale>("en");
@@ -156,11 +162,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as DemoState;
-        if (parsed && Array.isArray(parsed.applications) && Array.isArray(parsed.users)) {
-          const viewer = sessionStorage.getItem(ACTOR_KEY);
-          setState({ ...parsed, actorId: viewer ?? INITIAL_DEMO_USERS[0].id });
-        }
+        const restored = restoreDemoState(saved, sessionStorage.getItem(ACTOR_KEY));
+        if (restored) setState(restored);
       }
       const params = new URLSearchParams(window.location.search);
       const qLang = params.get("lang");

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BoardGlyph, CfpCountdown } from "@/components/event-board";
+import { PersonName } from "@/components/person-name";
 import { InfoTip } from "@/components/info-tip";
 import { useLocale } from "@/components/locale";
 import { CFP_CHECKS, CFP_RESULTS, countChars, type CfpLimits } from "@/src/shared/event-catalog";
@@ -20,7 +21,9 @@ export type CfpModel = {
   cfpUrl: string;
   cfpDeadline: string;
   limits: CfpLimits;
+  ownerId: string;
   ownerName: string;
+  qualified: string[];
   title: string;
   abstract: string;
   audience: string;
@@ -34,7 +37,7 @@ export type CfpModel = {
   applicationId: string | null;
   applicationHref: string | null;
   shares: { userId: string; name: string }[];
-  comments: { id: string; authorName: string; body: string; createdAt: string }[];
+  comments: { id: string; authorId: string; authorName: string; body: string; createdAt: string }[];
   canEdit: boolean;
 };
 
@@ -158,7 +161,7 @@ export function CfpWorkspace({ model, adapter, candidates, today }: { model: Cfp
       <p className="ev-card-chips" style={{ marginTop: 10 }}>
         <CfpCountdown deadline={model.cfpDeadline} open={Boolean(model.cfpDeadline) && model.cfpDeadline >= today} today={today} />
         <span className="ev-chip">{cfpResultLabel(result, locale)}</span>
-        {!editable ? <span className="ev-chip">{m.draftOf(model.ownerName)}</span> : null}
+        {!editable ? <span className="ev-chip"><PersonName name={m.draftOf(model.ownerName)} qualified={model.qualified.includes(model.ownerId)} locale={locale} /></span> : null}
         {model.cfpUrl ? (
           <a className="ev-chip ev-cfp" href={model.cfpUrl} target="_blank" rel="noopener noreferrer">
             <BoardGlyph name="cfp" />
@@ -255,7 +258,7 @@ export function CfpWorkspace({ model, adapter, candidates, today }: { model: Cfp
               <h2>{m.feedback}</h2>
               {model.comments.map((item) => (
                 <div className="cfp-comment" key={item.id}>
-                  <strong>{item.authorName}</strong>
+                  <PersonName strong name={item.authorName} qualified={model.qualified.includes(item.authorId)} locale={locale} />
                   <span style={{ whiteSpace: "pre-wrap" }}>{item.body}</span>
                 </div>
               ))}

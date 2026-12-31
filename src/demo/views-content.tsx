@@ -11,6 +11,7 @@ import { Icon } from "@/components/icons";
 import { messages, translateError } from "@/src/shared/messages";
 import { articlePermissions, changedSinceRequest, type ContentKind, type MailingView } from "@/modules/_articles/model";
 import { demoArticleHref, demoEditHref, useDemoContent, type ContentActionInput } from "./content-store";
+import { PersonName } from "@/components/person-name";
 import { demoQualified, useDemo } from "./store";
 
 export function DemoContentListView({ kind }: { kind: ContentKind }) {
@@ -242,7 +243,7 @@ export function DemoBlogSubscription() {
 }
 
 export function DemoContentHome() {
-  const { locale } = useDemo();
+  const { locale, state } = useDemo();
   const content = useDemoContent();
   const m = messages(locale);
   const latestBlog = content.list("blog", { scope: "published" }).slice(0, 3);
@@ -259,7 +260,7 @@ export function DemoContentHome() {
             <Link key={item.id} className="notice" href={demoArticleHref(item)}>
               <strong>{item.title}</strong>
               <span>
-                {item.kind === "blog" ? m.navBlog : m.navLibrary} · {item.authorName}
+                {item.kind === "blog" ? m.navBlog : m.navLibrary} · <PersonName name={item.authorName} qualified={demoQualified(state).has(item.authorId)} locale={locale} />
               </span>
             </Link>
           ))}
