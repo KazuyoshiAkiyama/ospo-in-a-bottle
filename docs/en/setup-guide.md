@@ -33,7 +33,7 @@ The `init` command of the image writes a compose file, the settings that differ 
 | --- | --- |
 | `--preset intake` | The guide, inquiries, and the community |
 | `--preset requests` | `intake`, and requests, projects, qualifications, and training |
-| `--with`, `--without` | Turn more modules on or off, for example `--with events,articles` |
+| `--with`, `--without` | Turn more modules on or off, for example `--with events,blog` |
 | `--tls auto` | Caddy gets a certificate from a public authority. This is the default |
 | `--tls files` | Caddy uses `certs/cert.pem` and `certs/key.pem` |
 | `--tls proxy` | No Caddy. Your reverse proxy sends requests to `127.0.0.1:3000` |
@@ -159,8 +159,10 @@ Under `modules` in `org/config/plugins.yaml`, set each module to `true` or `fals
 | Name | Content | Default |
 | --- | --- | --- |
 | `requests` | Requests, projects, qualifications, and training | On |
-| `events` | Events, talks, sponsorship, and CFP drafts. Needs `requests` | On |
-| `articles` | Blog and its email, and the library | On |
+| `events` | Events, talks, and sponsorship. Needs `requests` | On |
+| `cfp` | CFP drafts and deadline reminders. Needs `events` | On |
+| `blog` | Blog and its email | On |
+| `library` | Library | On |
 | `community` | Community | On |
 | `amounts` | Amounts | On |
 | `mcp` | MCP server | Off |
@@ -169,7 +171,7 @@ The guide, inquiries, accounts, and settings are always on.
 
 A module that is off disappears from the menu and the screens. Its pages and API return 404, and its scheduled jobs and MCP tools stop. Its data and the permissions that you gave remain, and they work again when you turn the module on. Restart the app to apply a change.
 
-In tests and development, the `OSPO_MODULES` environment variable overrides the file, for example `OSPO_MODULES="mcp=on,articles=off"`. Production builds ignore it.
+In tests and development, the `OSPO_MODULES` environment variable overrides the file, for example `OSPO_MODULES="mcp=on,blog=off"`. Production builds ignore it.
 
 ## SMTP email notifications
 
@@ -218,7 +220,7 @@ Authentication uses personal access tokens that each user creates. The user choo
 
 ## Litestream replication target
 
-Set one of these in `.env`. Production does not start without it. Only a local check from the repository starts without a setting, and then replicates to `./data/litestream`. This folder is on the same disk as the database, so a disk failure loses both.
+Set one of these in `.env`. The app also starts without them, but the replica is then in `./data/litestream`, on the same disk as the database, and a disk failure loses both. In that case, the log of the `litestream` container and the settings page show a warning.
 
 - Object storage: set `LITESTREAM_BUCKET`, `LITESTREAM_ACCESS_KEY_ID`, and `LITESTREAM_SECRET_ACCESS_KEY`. For storage other than S3, also set `LITESTREAM_ENDPOINT`. For storage that needs path-style access, set `LITESTREAM_FORCE_PATH_STYLE=true`.
 - A folder on another disk: set `OSPO_BACKUP_DIR` to a folder where another disk or a NAS is mounted.

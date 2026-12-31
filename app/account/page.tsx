@@ -3,8 +3,8 @@
 import { InfoTip } from "@/components/info-tip";
 import { PasswordForm } from "@/components/password-form";
 import { PermissionList } from "@/components/permission-list";
-import { BlogSubscriptionToggle } from "@/modules/articles/components/content-actions";
-import { getBlogSubscription } from "@/modules/articles/blog-mail";
+import { BlogSubscriptionToggle } from "@/modules/_articles/components/content-actions";
+import { getBlogSubscription } from "@/modules/_articles/blog-mail";
 import { moduleEnabled, loadModules } from "@/src/server/modules";
 import { can } from "@/src/server/authorize";
 import { McpAccountSection } from "@/components/mcp-account-section";
@@ -25,7 +25,7 @@ export default async function AccountPage() {
     const m = messages(locale);
     const state = await ownPasswordState(actor);
     const { permissions } = await userPermissions(actor, actor.id);
-    const subscription = moduleEnabled("articles") && can(actor, "blog.subscribe") ? await getBlogSubscription(actor) : null;
+    const subscription = moduleEnabled("blog") && can(actor, "blog.subscribe") ? await getBlogSubscription(actor) : null;
     const modules = loadModules();
     const showsMcp = modules.mcp && (can(actor, "mcp.token.create") || can(actor, "mcp.token.revoke.own"));
     return (

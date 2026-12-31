@@ -14,10 +14,11 @@ export function loadModules(): ModuleFlags {
 }
 
 export function checkDependencies(enabled: Record<string, boolean>): void {
-  for (const { id, dependsOn } of manifests) {
-    const missing = dependsOn.find((other) => enabled[id] && !enabled[other]);
-    if (missing) throw new Error(`the module ${id} needs ${missing}. Turn both on, or turn ${id} off`);
-  }
+  const errors = manifests.flatMap(({ id, dependsOn }) => {
+    if (typeof enabled[id] !== "boolean") return [`modules.${id} is missing from the defaults in config/plugins.yaml. Restore that file, and write your changes in org/config/plugins.yaml`];
+    return dependsOn.filter((other) => enabled[id] && !enabled[other]).map((other) => `the module ${id} needs ${other}. Turn both on, or turn ${id} off`);
+  });
+  if (errors.length > 0) throw new Error(errors.join("\n"));
 }
 
 export function moduleEnabled(id: ModuleId): boolean {
@@ -30,6 +31,6 @@ export function requireModule(id: ModuleId): void {
 
 export function inDisabledModule(href: string): boolean {
   const path = href.toLowerCase().split(/[?#]/, 1)[0];
-  const owner = manifests.find(({ paths }) => paths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)));
-  return owner !== undefined && !moduleEnabled(owner.id);
+  const owners = manifests.filter(({ paths }) => paths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)));
+  return owners.length > 0 && owners.every(({ id }) => !moduleEnabled(id));
 }

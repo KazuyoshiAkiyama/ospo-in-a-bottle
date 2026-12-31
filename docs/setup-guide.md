@@ -33,7 +33,7 @@
 | --- | --- |
 | `--preset intake` | 案内、問い合わせ、コミュニティ |
 | `--preset requests` | `intake` に、申請、プロジェクト、資格、研修を加えます |
-| `--with`、`--without` | 使うモジュールを足す、または外します。例: `--with events,articles` |
+| `--with`、`--without` | 使うモジュールを足す、または外します。例: `--with events,blog` |
 | `--tls auto` | Caddy が公開の認証局から証明書を取得します。初期値です |
 | `--tls files` | Caddy が `certs/cert.pem` と `certs/key.pem` を使います |
 | `--tls proxy` | Caddy を使いません。組織のリバースプロキシから `127.0.0.1:3000` へ転送します |
@@ -159,8 +159,10 @@ OIDC を使う場合は、`OSPO_BOOTSTRAP_ADMIN_EMAIL` に、IdP で使うメー
 | 名前 | 内容 | 初期値 |
 | --- | --- | --- |
 | `requests` | 申請、プロジェクト、資格、研修 | 有効 |
-| `events` | イベント、登壇、協賛、CFP の下書き。`requests` が必要です | 有効 |
-| `articles` | ブログとメール配信、ライブラリ | 有効 |
+| `events` | イベント、登壇、協賛。`requests` が必要です | 有効 |
+| `cfp` | CFP の下書きと締切のお知らせ。`events` が必要です | 有効 |
+| `blog` | ブログとメール配信 | 有効 |
+| `library` | ライブラリ | 有効 |
 | `community` | コミュニティ | 有効 |
 | `amounts` | 金額 | 有効 |
 | `mcp` | MCP サーバー | 無効 |
@@ -169,7 +171,7 @@ OIDC を使う場合は、`OSPO_BOOTSTRAP_ADMIN_EMAIL` に、IdP で使うメー
 
 無効にしたモジュールは、メニューと画面から消えます。ページと API は 404 を返し、定期処理と MCP のツールも止まります。保存済みのデータと付与した権限は残り、有効に戻すとまた使えます。変更は、アプリを再起動すると反映されます。
 
-テストと開発では、環境変数 `OSPO_MODULES` がファイルの値を上書きします。例えば `OSPO_MODULES="mcp=on,articles=off"` と書きます。本番のビルドでは無視されます。
+テストと開発では、環境変数 `OSPO_MODULES` がファイルの値を上書きします。例えば `OSPO_MODULES="mcp=on,blog=off"` と書きます。本番のビルドでは無視されます。
 
 ## SMTP メール通知
 
@@ -218,7 +220,7 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 
 ## Litestream の複製先
 
-次のどちらかを `.env` に設定します。本番では、設定がないと起動しません。リポジトリからローカル確認をする場合だけは設定なしで起動し、`./data/litestream` に複製します。データベースと同じディスクなので、ディスクが壊れると両方を失います。
+次のどちらかを `.env` に設定します。設定がなくても起動しますが、複製先はデータベースと同じディスクの `./data/litestream` になり、ディスクが壊れると両方を失います。このときは、`litestream` コンテナのログと設定画面に警告が出ます。
 
 - オブジェクトストレージ: `LITESTREAM_BUCKET`、`LITESTREAM_ACCESS_KEY_ID`、`LITESTREAM_SECRET_ACCESS_KEY` を設定します。S3 以外では `LITESTREAM_ENDPOINT` も設定します。path-style が必要な保管先では `LITESTREAM_FORCE_PATH_STYLE=true` にします。
 - 別のディスクのフォルダー: `OSPO_BACKUP_DIR` に、別のディスクか NAS をマウントしたフォルダーを設定します。

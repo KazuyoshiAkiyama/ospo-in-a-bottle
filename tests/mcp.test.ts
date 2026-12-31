@@ -266,9 +266,20 @@ test("feature tools: each one appears only with its permission and its switch", 
   assert.deepEqual(await toolNames(blog.token), ["get_blog_post", "search_blog_posts", "whoami"]);
   const denied = await callTool(blog.token, "create_blog_draft", { title: "x", bodyMd: "y" });
   assert.equal(denied.error !== undefined || denied.result?.isError === true, true);
-  process.env.OSPO_MODULES = "mcp=on,articles=off";
+  const all = await createOwnToken(tanaka, { name: "all", capabilities: ["blog.read", "library.read", "events.read", "cfp.write.own"] });
+  const tools = {
+    blog: ["get_blog_post", "search_blog_posts"],
+    library: ["get_library_article", "search_library"],
+    cfp: ["list_my_cfp_drafts", "save_cfp_draft"],
+  };
   try {
-    assert.deepEqual(await toolNames(blog.token), ["whoami"]);
+    for (const [off, gone] of Object.entries(tools)) {
+      process.env.OSPO_MODULES = "mcp=on";
+      const before = await toolNames(all.token);
+      process.env.OSPO_MODULES = `mcp=on,${off}=off`;
+      assert.deepEqual(await toolNames(all.token), before.filter((name) => !gone.includes(name)), off);
+      assert.equal(gone.every((name) => before.includes(name)), true, off);
+    }
   } finally {
     process.env.OSPO_MODULES = "mcp=on";
   }

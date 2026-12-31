@@ -3,12 +3,9 @@
 import { requireCapability } from "@/src/server/authorize";
 import { json } from "@/src/server/http";
 import type { Actor } from "@/src/server/types";
-import type { Capability } from "@/src/shared/capabilities";
-import type { ApiContext, ModuleRoutes, PageProps } from "../server-types";
+import type { ApiContext, HomeCardProps, ModuleRoutes, PageProps } from "../server-types";
+import { READ } from "./permission";
 import { text } from "./text";
-
-// In a registered module, delete the cast: Capability then includes the permissions of the manifest.
-const READ = "template.read" as Capability;
 
 function requireReader(actor: Actor): void {
   requireCapability(actor, READ, "ひな型を見る権限がありません");
@@ -27,6 +24,11 @@ async function helloPage({ actor, locale, params }: PageProps) {
   );
 }
 
+async function homeCard({ actor, locale }: HomeCardProps) {
+  const t = text(locale);
+  return { title: t.title, empty: t.empty, items: [{ title: t.hello(actor.name), text: t.weekly, href: "/template" }], href: "/template" };
+}
+
 async function readName(_request: Request, { actor }: ApiContext) {
   requireReader(actor);
   return json({ name: actor.name });
@@ -35,4 +37,5 @@ async function readName(_request: Request, { actor }: ApiContext) {
 export const routes: ModuleRoutes = {
   pages: { "/template": helloPage, "/template/:name": helloPage },
   api: { "/api/template": { GET: readName } },
+  homeCard: { needs: READ, load: homeCard },
 };

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createApplication } from "./applications";
 import { can, requireCapability } from "./authorize";
+import { moduleEnabled } from "./modules";
 import { sql } from "./db";
 import { AppError } from "./errors";
 import { getEvent, type EventView } from "./events";
@@ -77,7 +78,7 @@ async function myApplicationsByEvent(actor: Actor): Promise<Map<string, MyApplic
 }
 
 async function myCfpDrafts(actor: Actor): Promise<Map<string, string>> {
-  if (!can(actor, "cfp.write.own")) return new Map();
+  if (!moduleEnabled("cfp") || !can(actor, "cfp.write.own")) return new Map();
   const rows = await sql<{ id: string; event_id: string }>("select id, event_id from cfp_drafts where user_id = $1", [actor.id]);
   return new Map(rows.map((row) => [row.event_id, row.id]));
 }
@@ -194,7 +195,7 @@ export async function getEventOrganizerView(actor: Actor, eventId: string): Prom
       updatedAt: String(row.updated_at ?? ""),
     };
   };
-  const seesDrafts = can(actor, "cfp.review");
+  const seesDrafts = moduleEnabled("cfp") && can(actor, "cfp.review");
   const drafts = seesDrafts
     ? await sql<{ id: string; user_id: string; name: string; title: string; result: string }>(
         `select d.id, d.user_id, u.name, d.title, d.result from cfp_drafts d join users u on u.id = d.user_id

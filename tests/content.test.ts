@@ -19,7 +19,7 @@ import {
   unpublishArticle,
   updateArticle,
   type ArticleKind,
-} from "../modules/articles/articles";
+} from "../modules/_articles/articles";
 import {
   getBlogSubscription,
   mailingForArticle,
@@ -28,13 +28,13 @@ import {
   subscriptionByToken,
   unsubscribeByToken,
   type BlogMailMessage,
-} from "../modules/articles/blog-mail";
+} from "../modules/_articles/blog-mail";
 import { sql } from "../src/server/db";
 import { runDueJobs } from "../src/server/jobs";
 import { listNotices } from "../src/server/notices";
 import { DEMO_USERS } from "../src/server/users";
-import { unsubscribe as unsubscribeRoute } from "../modules/articles/api/unsubscribe";
-import { unsubscribePage } from "../modules/articles/pages/unsubscribe";
+import { unsubscribe as unsubscribeRoute } from "../modules/_articles/api/unsubscribe";
+import { unsubscribePage } from "../modules/_articles/pages/unsubscribe";
 import type { Actor } from "../src/server/types";
 import type { Capability } from "../src/shared/capabilities";
 import { actorOf, resetDb } from "./helpers";
@@ -304,13 +304,16 @@ test("配信を受け取る権限が無い人は、設定できない", async ()
   assert.equal((await getBlogSubscription(actorOf("suzuki"))).optedIn, false);
 });
 
-test("記事を切ると、ブログとライブラリの操作は 404 になる", async () => {
+test("ブログとライブラリは別々に切れて、切った方の操作だけが 404 になる", async () => {
   for (const off of KINDS) {
     delete process.env.OSPO_MODULES;
     await resetDb();
     const { id, version } = await draft(off);
     await requestNow({ actor: actorOf("tanaka"), id });
-    process.env.OSPO_MODULES = "articles=off";
+    const kept = KINDS.find((kind) => kind !== off)!;
+    const other = await draft(kept);
+    await requestNow({ actor: actorOf("tanaka"), id: other.id });
+    process.env.OSPO_MODULES = `${off}=off`;
     const actor = actorOf("yamada");
     const calls: (() => Promise<unknown>)[] = [
       () => listArticles(actor, { kind: off }),
@@ -325,7 +328,10 @@ test("記事を切ると、ブログとライブラリの操作は 404 になる
       () => deleteArticleDraft({ actor, id }),
     ];
     for (const call of calls) await assert.rejects(call(), hidden);
-    assert.deepEqual(await listPublicationRequests(actor), []);
+    assert.deepEqual((await listPublicationRequests(actor)).map((item) => item.id), [other.id]);
+    assert.equal((await getArticle(actor, other.id)).kind, kept);
+    assert.equal((await publishNow({ actor, id: other.id })).article.status, "published");
+    assert.equal((await listArticles(actor, { kind: kept })).length, 1);
   }
 });
 
@@ -334,7 +340,7 @@ test("ブログを切ると、配信の依頼、設定、停止が使えず、�
   const { id } = await published();
   await queueBlogMailing({ actor: actorOf("sato"), id });
   const token = (await sql<{ token: string }>("select token from blog_subscriptions"))[0]!.token;
-  process.env.OSPO_MODULES = "articles=off";
+  process.env.OSPO_MODULES = "blog=off";
   await assert.rejects(queueBlogMailing({ actor: actorOf("sato"), id }), hidden);
   await assert.rejects(setBlogSubscription(actorOf("suzuki"), false), hidden);
   assert.equal(await unsubscribeByToken(token), false);

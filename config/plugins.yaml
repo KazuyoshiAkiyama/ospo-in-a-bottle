@@ -4,10 +4,14 @@
 modules:
   # 申請、プロジェクト、資格、研修
   requests: true
-  # イベント、登壇、協賛、CFP の下書き。requests が必要です。
+  # イベント、登壇、協賛。requests が必要です。
   events: true
-  # ブログとライブラリ
-  articles: true
+  # CFP の下書きと締切のお知らせ。events が必要です。
+  cfp: true
+  # ブログとメール配信
+  blog: true
+  # ライブラリ
+  library: true
   # 投稿、返信、リアクション
   community: true
   # 協賛と出展の金額の登録と取り込み

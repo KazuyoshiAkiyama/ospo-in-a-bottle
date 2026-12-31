@@ -31,11 +31,11 @@ test("組織のファイルに書いた値だけが変わり、書いていな�
   readAllConfig();
   const before = { auth: loadAuthFile(), flags: loadModules(), categories: loadInquiryCategories() };
   put("config/auth.yaml", "provider: oidc\noidc:\n  issuer: https://idp.example.com\n  clientId: portal\n  allowedDomains: [example.com]\n");
-  put("config/plugins.yaml", "modules:\n  articles: false\n");
+  put("config/plugins.yaml", "modules:\n  blog: false\n");
   put("config/inquiry-categories.yaml", "categories:\n  - { id: other, label: { ja: その他, en: Other } }\n");
   readAllConfig();
   assert.deepEqual(loadAuthFile(), { provider: "oidc", oidc: { ...before.auth.oidc, issuer: "https://idp.example.com", clientId: "portal", allowedDomains: ["example.com"] } });
-  assert.deepEqual(loadModules(), { ...before.flags, articles: false });
+  assert.deepEqual(loadModules(), { ...before.flags, blog: false });
   assert.equal(loadPluginsFile().notifier, "log");
   assert.deepEqual(loadInquiryCategories().map((item) => item.id), ["other"]);
   assert.ok(before.categories.length > 1);
@@ -78,8 +78,8 @@ test("設定の値の書き間違いは、起動の前にエラーになる", ()
     ["workflows/publication", "", /workflows\/publication\.yaml/],
     ["workflows/publication", "{ applicationType: publication, form: publication.json }", /publication has no transitions/],
     ["plugins", "modules: { requests: false }", /the module events needs requests/],
-    ["plugins", "features: { blog: false }", /replace features with modules/],
-    ["plugins", "notifier: smtp", /under adapters/],
+    ["plugins", "features: { blog: false }", /features is now modules/],
+    ["plugins", "notifier: smtp", /notifier is now adapters\.notifier/],
     ["auth", "provider: oicd", /auth\.yaml: provider must be oidc or dev/],
     ["auth", 'oidc: { allowedDomains: ["@example.com"] }', /auth\.yaml: allowedDomains/],
     ["plugins", "adapters: { notifier: smtpp }", /plugins\.yaml: .*smtpp/],

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { ContentListView, type ContentScope } from "@/modules/articles/components/content-views";
+import { ContentListView, type ContentScope } from "@/modules/_articles/components/content-views";
 import type { PageProps } from "@/modules/server-types";
 import { can } from "@/src/server/authorize";
 import { listArticles, type ArticleKind } from "../articles";

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { useLocale, useMessages } from "@/components/locale";
 import { translateError } from "@/src/shared/messages";
-import { changedSinceRequest, type ContentArticle, type MailingView } from "@/modules/articles/model";
+import { changedSinceRequest, type ContentArticle, type MailingView } from "@/modules/_articles/model";
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: string }> {
   const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

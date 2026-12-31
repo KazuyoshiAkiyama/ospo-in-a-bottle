@@ -49,7 +49,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
     if (!event) notFound();
     const manages = can(actor, "events.manage");
     const canApply = event.status === "published" && !event.past && can(actor, "events.apply");
-    const cfp = moduleEnabled("events") && can(actor, "cfp.write.own");
+    const cfp = moduleEnabled("cfp") && can(actor, "cfp.write.own");
     const today = tokyoToday();
     const organizer = can(actor, "events.organizer.read") ? await getEventOrganizerView(actor, event.id) : null;
     const open = (type: string) => event.myApplications.find((app) => app.type === type && app.status !== "rejected")?.id ?? null;

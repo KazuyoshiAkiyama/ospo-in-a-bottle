@@ -290,16 +290,20 @@ test("主催者ビューの CFP の下書きは、CFP を確認する権限の�
   assert.equal(await status(updateEventCatalog({ actor: only("suzuki", "events.read", "events.manage"), eventId, format: "online" })), 200);
 });
 
-test("イベントを切ると、CFP の操作と参加の申請は 404 になり、締切も知らせない", async () => {
+test("CFP だけを切ると、下書きは 404 になって締切も知らせず、イベントと参加の申請は使える", async () => {
   const { eventId, draftId } = await sharedDraft();
-  process.env.OSPO_MODULES = "events=off";
+  process.env.OSPO_MODULES = "cfp=off";
   const owner = actorOf("tanaka");
   assert.equal(await status(getCfpDraft(owner, draftId)), 404);
   assert.equal(await status(openCfpDraft({ actor: owner, eventId })), 404);
   assert.equal(await status(listMyCfpDrafts(owner)), 404);
   assert.deepEqual(await cfpWrites(owner, draftId), [404, 404, 404, 404]);
   assert.equal(await runCfpReminderSweep(day(9)), 0);
-  assert.equal(await status(createAttendanceDraft({ actor: owner, eventId })), 404);
+  const organizer = await getEventOrganizerView(actorOf("sato"), eventId);
+  assert.deepEqual(organizer.cfpDrafts, []);
+  assert.equal(await status(createAttendanceDraft({ actor: owner, eventId })), 200);
+  process.env.OSPO_MODULES = "cfp=off,events=off";
+  assert.equal(await status(createAttendanceDraft({ actor: actorOf("sato"), eventId })), 404);
 });
 
 test("CFP から申請へ写すと申請の版が進み、参照のみの年度には書けない", async () => {

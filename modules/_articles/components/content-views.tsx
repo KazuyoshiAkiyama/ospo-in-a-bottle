@@ -7,7 +7,7 @@ import { InfoTip } from "@/components/info-tip";
 import { formatDate } from "@/src/shared/format";
 import { messages, type Messages } from "@/src/shared/messages";
 import type { Locale } from "@/src/shared/locale";
-import { CONTENT_CATEGORIES, changedSinceRequest, contentHref, type ContentArticle, type ContentCard, type ContentKind } from "@/modules/articles/model";
+import { CONTENT_CATEGORIES, changedSinceRequest, contentHref, type ContentArticle, type ContentCard, type ContentKind } from "@/modules/_articles/model";
 
 export type ContentScope = "published" | "mine" | "drafts";
 

@@ -44,17 +44,17 @@ SPDX-License-Identifier: CC-BY-4.0
 
 完了済み：
 
-- [x] ブログ（`blog`）と読み物（`library`）を共通の記事データとして実装。読み物の分類はコントリビューション事例（`case-study`）、OSS ライセンス（`licenses`）、ガイド（`guides`）。記事は日本語または英語。下書き、公開依頼、差し戻し、公開、公開取り消し、下書き削除、バージョンによる同時更新チェックがあります。`db/migrations/018_articles.sql`、`modules/articles/articles.ts`、`modules/articles/`、`modules/articles/starters.ts`。
-- [x] 見たまま編集できる Markdown エディター（`@mdxeditor/editor` 4.6.5）。`components/markdown-editor.tsx`、`components/markdown-editor-impl.tsx`、`modules/articles/components/content-editor.tsx`。表示時は `src/server/markdown.ts` で `marked` により変換し、`sanitize-html` で無害化します。
-- [x] 希望者のみへのメール配信。初期状態は未購読で、送信直前にも購読状態を再確認し、記事・受信者ごとに重複を防ぎます。配信停止リンクと日英本文があります。`db/migrations/019_blog_mail.sql`、`modules/articles/blog-mail.ts`、`modules/articles/api/subscription.ts`、`modules/articles/pages/unsubscribe.tsx`、`src/server/jobs.ts`。
-- [x] プラグイン切り替え：`config/plugins.yaml` の `modules.articles`。
+- [x] ブログ（`blog`）と読み物（`library`）を共通の記事データとして実装。読み物の分類はコントリビューション事例（`case-study`）、OSS ライセンス（`licenses`）、ガイド（`guides`）。記事は日本語または英語。下書き、公開依頼、差し戻し、公開、公開取り消し、下書き削除、バージョンによる同時更新チェックがあります。`db/migrations/018_articles.sql`、`modules/_articles/articles.ts`、`modules/_articles/`、`modules/_articles/starters.ts`。
+- [x] 見たまま編集できる Markdown エディター（`@mdxeditor/editor` 4.6.5）。`components/markdown-editor.tsx`、`components/markdown-editor-impl.tsx`、`modules/_articles/components/content-editor.tsx`。表示時は `src/server/markdown.ts` で `marked` により変換し、`sanitize-html` で無害化します。
+- [x] 希望者のみへのメール配信。初期状態は未購読で、送信直前にも購読状態を再確認し、記事・受信者ごとに重複を防ぎます。配信停止リンクと日英本文があります。`db/migrations/019_blog_mail.sql`、`modules/_articles/blog-mail.ts`、`modules/_articles/api/subscription.ts`、`modules/_articles/pages/unsubscribe.tsx`、`src/server/jobs.ts`。
+- [x] プラグイン切り替え：`config/plugins.yaml` の `modules.blog` と `modules.library`。
 - [x] サーバー側の権限：ログインした利用者は下書きを作成できます。他人の下書きは作成者と編集者のみ閲覧できます。公開、差し戻し、公開取り消し、メール配信は `isArticleEditor`（`ospo` または `admin`）に限定されています。ただし、**ブログと読み物で権限が分かれていません**。
 - [x] 静的デモ：`src/demo/app/blog/`、`src/demo/app/library/`、`src/demo/content-store.ts`、`src/demo/views-content.tsx`。別キー `ospo_static_demo_content_v1` に保存し、初期化時に削除します。メールは送信しません。
 
 残作業：
 
-- [ ] `modules/articles/articles.ts` の `isArticleEditor` を、ブログと読み物それぞれの Capability に置き換えます。監査や初期記事の `modules/articles/seed.ts` にあるロール判定も確認します。
-- [ ] `modules/articles/articles.ts` と `modules/articles/blog-mail.ts` には、イベント・コミュニティにあるようなプレビュー時の書き込み禁止（`assertWritable`）が見当たりません。Capability の共通判定で統一し、確認してください。
+- [ ] `modules/_articles/articles.ts` の `isArticleEditor` を、ブログと読み物それぞれの Capability に置き換えます。監査や初期記事の `modules/_articles/seed.ts` にあるロール判定も確認します。
+- [ ] `modules/_articles/articles.ts` と `modules/_articles/blog-mail.ts` には、イベント・コミュニティにあるようなプレビュー時の書き込み禁止（`assertWritable`）が見当たりません。Capability の共通判定で統一し、確認してください。
 - [ ] 専用テストがありません。たとえば `tests/content.test.ts` を追加し、`package.json` の `test` に登録します。対象は、下書きの閲覧制限、ブログと読み物の権限分離、公開フロー、機能オフ時の 404、Markdown の無害化、メールの受信者限定・重複防止・配信停止です。メールは `setBlogMailTransport` の疑似送信で検証します。
 - [ ] 日本語 `docs/user-guide.md`・`docs/admin-guide.md` と、英語 `docs/en/user-guide.md`・`docs/en/admin-guide.md` に文書を追加します。このブランチは `docs/` を変更していません。SMTP と `APP_BASE_URL` の設定も記載します。
 - [ ] `THIRD_PARTY_NOTICES.md` と `src/generated/third-party-notices.json` が更新されていません。`@mdxeditor/editor`、`marked`、`sanitize-html` は通知データにパッケージとして登録されていません。`npm run licenses:generate` で再生成し、依存先も含めて差分を確認します。

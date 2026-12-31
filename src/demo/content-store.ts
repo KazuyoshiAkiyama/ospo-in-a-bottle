@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useCallback, useEffect, useState } from "react";
-import { STARTER_ARTICLES, STARTER_BLOG_POSTS } from "@/modules/articles/starters";
+import { STARTER_ARTICLES, STARTER_BLOG_POSTS } from "@/modules/_articles/starters";
 import { renderMarkdownLite } from "@/src/shared/markdown-lite";
 import {
   articlePermissions,
@@ -15,7 +15,7 @@ import {
   type ContentCard,
   type ContentKind,
   type MailingView,
-} from "@/modules/articles/model";
+} from "@/modules/_articles/model";
 import { INITIAL_DEMO_USERS } from "./seed";
 import { useDemo } from "./store";
 

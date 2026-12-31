@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
+import type { ArticleKind } from "./articles";
 import { STARTER_ARTICLES, STARTER_BLOG_POSTS } from "./starters";
 import { sql } from "@/src/server/db";
-
-let seeded: Promise<void> | null = null;
 
 async function authorId(): Promise<string | null> {
   const rows = await sql<{ id: string }>(
@@ -19,15 +18,12 @@ async function authorId(): Promise<string | null> {
   return rows[0]?.id ?? null;
 }
 
-async function seed(): Promise<void> {
-  const counts = await sql<{ kind: string; n: number }>("select kind, count(*) as n from articles group by kind");
-  const has = (kind: string) => Number(counts.find((row) => row.kind === kind)?.n ?? 0) > 0;
-  if (has("library") && has("blog")) return;
-  seeded = null;
+export async function ensureStarterArticles(kind: ArticleKind): Promise<void> {
+  const existing = await sql("select 1 from articles where kind = $1 limit 1", [kind]);
+  if (existing[0]) return;
   const author = await authorId();
   if (!author) return;
   const insert = async (item: {
-    kind: "blog" | "library";
     category: string;
     language: string;
     slug: string;
@@ -43,25 +39,16 @@ async function seed(): Promise<void> {
       `insert into articles (id, kind, category, language, title, slug, summary, tags, body_md, author_id, status, example, published_at, published_by, created_at, updated_at)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'published', $11, $12, $10, $12, $12)
        on conflict (kind, slug) do nothing`,
-      [randomUUID(), item.kind, item.category, item.language, item.title, item.slug, item.summary, JSON.stringify(item.tags), item.bodyMd.trim() + "\n", author, item.example ? 1 : 0, at],
+      [randomUUID(), kind, item.category, item.language, item.title, item.slug, item.summary, JSON.stringify(item.tags), item.bodyMd.trim() + "\n", author, item.example ? 1 : 0, at],
     );
   };
-  if (!has("library")) {
+  if (kind === "library") {
     for (const [index, item] of STARTER_ARTICLES.entries()) {
-      await insert({ ...item, kind: "library", daysAgo: 30 - index });
+      await insert({ ...item, daysAgo: 30 - index });
     }
-  }
-  if (!has("blog")) {
+  } else {
     for (const [index, item] of STARTER_BLOG_POSTS.entries()) {
-      await insert({ ...item, kind: "blog", category: "", example: false, daysAgo: 7 - index });
+      await insert({ ...item, category: "", example: false, daysAgo: 7 - index });
     }
   }
-}
-
-export function ensureStarterArticles(): Promise<void> {
-  seeded ??= seed().catch((error: unknown) => {
-    seeded = null;
-    throw error;
-  });
-  return seeded;
 }

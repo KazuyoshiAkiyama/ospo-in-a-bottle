@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { ContentEditor } from "@/modules/articles/components/content-editor";
+import { ContentEditor } from "@/modules/_articles/components/content-editor";
 import type { PageProps } from "@/modules/server-types";
 import { can, requireCapability } from "@/src/server/authorize";
 import type { ArticleKind } from "../articles";

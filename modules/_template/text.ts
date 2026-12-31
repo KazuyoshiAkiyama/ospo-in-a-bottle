@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Locale } from "@/src/shared/locale";
 
-const TEXT = {
-  ja: { title: "ひな型", hello: (name: string) => `こんにちは、${name}さん` },
-  en: { title: "Template", hello: (name: string) => `Hello, ${name}` },
+export const TEXT = {
+  ja: { title: "ひな型", weekly: "今週のひな型です。", empty: "まだ何もありません。", hello: (name: string) => `こんにちは、${name}さん` },
+  en: { title: "Template", weekly: "This is the template of the week.", empty: "There is nothing yet.", hello: (name: string) => `Hello, ${name}` },
 };
 
 export const text = (locale: Locale) => TEXT[locale];

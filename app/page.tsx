@@ -7,9 +7,10 @@ import { communityUnreadCount } from "@/src/server/community";
 import { Callout } from "@/components/callout";
 import { Icon } from "@/components/icons";
 import { can } from "@/src/server/authorize";
-import { listArticles, listPublicationRequests } from "@/modules/articles/articles";
+import { listPublicationRequests } from "@/modules/_articles/articles";
 import { canCreate, listInbox, listInProgress, type ApplicationListItem } from "@/src/server/applications";
 import { sql } from "@/src/server/db";
+import { moduleCards } from "@/src/server/module-cards";
 import { loadModules } from "@/src/server/modules";
 import { listInsightAlerts } from "@/src/server/insight";
 import { getLocale } from "@/src/server/locale";
@@ -63,13 +64,7 @@ export default async function HomePage() {
       seesAlerts ? listInsightAlerts() : Promise.resolve([]),
       seesTickets ? listTickets(actor) : Promise.resolve([]),
     ]);
-    const blogOn = modules.articles && can(actor, "blog.read");
-    const libraryOn = modules.articles && can(actor, "library.read");
-    const [articleRequests, latestBlog, libraryPicks] = await Promise.all([
-      listPublicationRequests(actor),
-      blogOn ? listArticles(actor, { kind: "blog", limit: 3 }) : Promise.resolve([]),
-      libraryOn ? listArticles(actor, { kind: "library", limit: 3 }) : Promise.resolve([]),
-    ]);
+    const [articleRequests, cards] = await Promise.all([listPublicationRequests(actor), moduleCards(actor, locale)]);
     const reviews = inbox.filter((item) => (REVIEW_STATUSES as readonly string[]).includes(item.status));
     const attention = inbox.filter((item) => item.status === "draft" || item.status === "returned");
     const openTickets = tickets.filter((ticket) => ticket.status === "new" || ticket.status === "in_progress");
@@ -208,47 +203,30 @@ export default async function HomePage() {
           </section>
         ) : null}
 
-        {blogOn || libraryOn ? (
+        {cards.length > 0 ? (
           <div className="grid-2 content-home" style={{ marginTop: 24 }}>
-            {blogOn ? (
-              <section className="card">
+            {cards.map((card) => (
+              <section key={card.id} className="card">
                 <div className="heading-row content-home-head">
-                  <h2>{m.contentLatestBlog}</h2>
-                  {can(actor, "blog.write") ? (
-                    <Link href="/blog/new" className="btn content-write-small">
-                      {m.contentWrite}
+                  <h2>{card.title}</h2>
+                  {card.action ? (
+                    <Link href={card.action.href} className="btn content-write-small">
+                      {card.action.label}
                     </Link>
                   ) : null}
-                  <Link href="/blog" className="content-see-all">
+                  <Link href={card.href} className="content-see-all">
                     {m.contentSeeAll} ›
                   </Link>
                 </div>
-                {latestBlog.length === 0 ? <p className="muted">{m.contentBlogEmpty}</p> : null}
-                {latestBlog.map((item) => (
-                  <Link key={item.id} className="notice" href={`/blog/${encodeURIComponent(item.slug)}`}>
+                {card.items.length === 0 ? <p className="muted">{card.empty}</p> : null}
+                {card.items.map((item) => (
+                  <Link key={item.href} className="notice" href={item.href}>
                     <strong>{item.title}</strong>
-                    <span>{item.summary}</span>
+                    <span>{item.text}</span>
                   </Link>
                 ))}
               </section>
-            ) : null}
-            {libraryOn ? (
-              <section className="card">
-                <div className="heading-row content-home-head">
-                  <h2>{m.contentLibraryPicks}</h2>
-                  <Link href="/library" className="content-see-all">
-                    {m.contentSeeAll} ›
-                  </Link>
-                </div>
-                {libraryPicks.length === 0 ? <p className="muted">{m.contentEmpty}</p> : null}
-                {libraryPicks.map((item) => (
-                  <Link key={item.id} className="notice" href={`/library/${encodeURIComponent(item.slug)}`}>
-                    <strong>{item.title}</strong>
-                    <span>{item.summary}</span>
-                  </Link>
-                ))}
-              </section>
-            ) : null}
+            ))}
           </div>
         ) : null}
         {modules.community && can(actor, "community.read") ? <CommunityHomeCard locale={locale} unread={await communityUnreadCount(actor)} /> : null}

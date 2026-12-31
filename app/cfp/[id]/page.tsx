@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function CfpDraftPage({ params }: { params: Promise<{ id: string }> }) {
   const locale = await getLocale();
   return guardedPage(locale, async () => {
-    if (!moduleEnabled("events")) notFound();
+    if (!moduleEnabled("cfp")) notFound();
     const actor = await requireActor();
     const { id } = await params;
     const draft = await getCfpDraft(actor, id).catch((error: unknown) => {

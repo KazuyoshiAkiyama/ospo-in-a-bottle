@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { ContentActions, MailingPanel } from "@/modules/articles/components/content-actions";
-import { ContentArticleView } from "@/modules/articles/components/content-views";
+import { ContentActions, MailingPanel } from "@/modules/_articles/components/content-actions";
+import { ContentArticleView } from "@/modules/_articles/components/content-views";
 import type { PageProps } from "@/modules/server-types";
 import { getArticleBySlug, type ArticleKind } from "../articles";
 import { blogMailConfigured, mailingForArticle } from "../blog-mail";

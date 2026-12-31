@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { manifest as articles } from "./articles/manifest";
+import { manifest as blog } from "./blog/manifest";
+import { manifest as library } from "./library/manifest";
 import type { ModuleManifest } from "./types";
 
 export const builtin = [
@@ -15,11 +16,18 @@ export const builtin = [
   },
   {
     id: "events",
-    label: { ja: "イベント、登壇、協賛、CFP の下書き", en: "Events, talks, sponsorship, and CFP drafts" },
+    label: { ja: "イベント、登壇、協賛", en: "Events, talks, and sponsorship" },
     dependsOn: ["requests"],
-    paths: ["/events", "/cfp", "/api/events", "/api/cfp"],
+    paths: ["/events", "/api/events"],
   },
-  articles,
+  {
+    id: "cfp",
+    label: { ja: "CFP の下書きと締切のお知らせ", en: "CFP drafts and deadline reminders" },
+    dependsOn: ["events"],
+    paths: ["/cfp", "/api/cfp"],
+  },
+  blog,
+  library,
   {
     id: "community",
     label: { ja: "コミュニティ", en: "Community" },

@@ -23,7 +23,7 @@ export default async function EventsPage() {
     const em = eventMessages(locale);
     const catalog = await listEventCatalog(actor);
     const manages = can(actor, "events.manage");
-    const cfp = moduleEnabled("events") && (can(actor, "cfp.write.own") || can(actor, "cfp.comment"));
+    const cfp = moduleEnabled("cfp") && (can(actor, "cfp.write.own") || can(actor, "cfp.comment"));
     const drafts = cfp ? await listMyCfpDrafts(actor) : [];
     const toBoard = (event: CatalogEvent): BoardEvent => ({
       id: event.id,

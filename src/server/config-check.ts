@@ -18,7 +18,7 @@ import {
   loadTicketConversion,
   WORKFLOW_TYPES,
 } from "./config";
-import { orgProblems, replaceableFile } from "./config-files";
+import { orgProblems, replaceableFile, readMergedSettings } from "./config-files";
 import { checkDependencies, loadModules } from "./modules";
 import { compileForm } from "./forms";
 import { loadSite } from "./site";
@@ -27,6 +27,7 @@ const READERS: [string, () => unknown][] = [
   ["settings.yaml", loadSettingsFile],
   ["site.yaml", loadSite],
   ["auth.yaml", checkSignIn],
+  ["plugins.yaml", refuseOldKeys],
   ["plugins.yaml", getNotifier],
   ["plugins.yaml", getArchiveTarget],
   ["plugins.yaml", () => checkDependencies(loadModules())],
@@ -40,6 +41,14 @@ const READERS: [string, () => unknown][] = [
   ["project-review.yaml", loadProjectReviewConfig],
   ["workflows", checkWorkflows],
 ];
+
+const OLD_KEYS = { features: "modules", notifier: "adapters.notifier", archive: "adapters.archive" };
+
+function refuseOldKeys(): void {
+  const file = readMergedSettings("plugins.yaml");
+  const errors = Object.entries(OLD_KEYS).filter(([old]) => old in file).map(([old, now]) => `${old} is now ${now}. Move the values there, in org/config/plugins.yaml`);
+  if (errors.length > 0) throw new Error(errors.join("\n"));
+}
 
 function checkSignIn(): void {
   const { provider, oidc } = loadAuthFile();

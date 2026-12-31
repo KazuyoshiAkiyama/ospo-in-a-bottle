@@ -191,6 +191,27 @@ export async function scheduleRecurringJobs(): Promise<void> {
   const { ensureInsightSweep } = await import("./insight");
   await ensureAuditDigests();
   await ensureInsightSweep();
+  await scheduleModuleJobs();
+}
+
+export async function scheduleModuleJobs(now = new Date()): Promise<void> {
+  const { moduleServices } = await import("../../modules/services");
+  for (const { id } of manifests) {
+    if (!moduleEnabled(id)) continue;
+    for (const [kind, { everyHours }] of Object.entries(moduleServices[id]?.jobs ?? {})) {
+      if (!everyHours) continue;
+      const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
+      await sql(
+        `insert into jobs (id, kind, payload, status, created_at)
+         select $1, $2, '{}', 'queued', $3
+         where not exists (
+           select 1 from jobs
+           where kind = $2 and (status in ('queued', 'running') or created_at > case status when 'failed' then $4 else $5 end)
+         )`,
+        [randomUUID(), kind, now.toISOString(), hoursAgo(1), hoursAgo(everyHours)],
+      );
+    }
+  }
 }
 
 let loopStarted = false;

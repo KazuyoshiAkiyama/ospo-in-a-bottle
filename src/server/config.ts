@@ -192,9 +192,7 @@ export function loadInquiryCategories(): CatalogItem[] {
 }
 
 export function loadPluginsFile(): { notifier: string; archive: string } {
-  const { adapters, ...raw } = readMergedSettings("plugins.yaml") as { adapters: { notifier: string; archive: string } };
-  if ("features" in raw) throw new AppError("replace features with modules. See CHANGELOG.md", 500, "config");
-  if ("notifier" in raw || "archive" in raw) throw new AppError("write notifier and archive under adapters", 500, "config");
+  const { adapters } = readMergedSettings("plugins.yaml") as { adapters: { notifier: string; archive: string } };
   return adapters;
 }
 

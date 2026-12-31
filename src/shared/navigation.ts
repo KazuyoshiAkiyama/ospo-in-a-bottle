@@ -99,8 +99,8 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, mo
     },
   ];
   const contentItems: NavItem[] = [];
-  if (modules.articles && held.has("blog.read")) contentItems.push({ href: "/blog", label: copy.blog });
-  if (modules.articles && held.has("library.read")) contentItems.push({ href: "/library", label: copy.library });
+  if (modules.blog && held.has("blog.read")) contentItems.push({ href: "/blog", label: copy.blog });
+  if (modules.library && held.has("library.read")) contentItems.push({ href: "/library", label: copy.library });
   if (contentItems.length > 0) {
     groups.push({ id: "content", label: copy.contentGroup, items: contentItems });
   }

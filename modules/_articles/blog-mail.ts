@@ -65,7 +65,7 @@ export async function getBlogSubscription(actor: Actor): Promise<{ optedIn: bool
 }
 
 export async function setBlogSubscription(actor: Actor, optedIn: boolean): Promise<{ optedIn: boolean }> {
-  requireModule("articles");
+  requireModule("blog");
   requireCapability(actor, "blog.subscribe", "ブログのメール配信を設定する権限がありません");
   await withTransaction(async (tx) => {
     await tx.query(
@@ -84,7 +84,7 @@ export async function setBlogSubscription(actor: Actor, optedIn: boolean): Promi
 }
 
 async function subscriberByToken(token: string): Promise<{ user_id: string; opted_in: unknown } | null> {
-  if (!moduleEnabled("articles")) return null;
+  if (!moduleEnabled("blog")) return null;
   if (!/^[A-Za-z0-9_-]{16,80}$/.test(token)) return null;
   const rows = await sql<{ user_id: string; opted_in: unknown }>("select user_id, opted_in from blog_subscriptions where token = $1", [token]);
   return rows[0] ?? null;

@@ -1917,7 +1917,7 @@ const NOTICE_EN: Record<string, string> = {
 
 export function noticeTitle(title: string, locale: Locale): string {
   if (locale !== "en") return title;
-  return NOTICE_EN[title] ?? title;
+  return NOTICE_EN[title] ?? externalManifests.flatMap(({ notices }) => Object.values(notices)).find(({ ja }) => ja === title)?.en ?? title;
 }
 
 export function translateFieldErrors(

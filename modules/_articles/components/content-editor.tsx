@@ -8,7 +8,7 @@ import { InfoTip } from "@/components/info-tip";
 import { MarkdownEditor, type MarkdownEditorHandle } from "@/components/markdown-editor";
 import { useLocale, useMessages } from "@/components/locale";
 import { translateError } from "@/src/shared/messages";
-import { CONTENT_CATEGORIES, slugifyTitle, type ContentArticle, type ContentKind } from "@/modules/articles/model";
+import { CONTENT_CATEGORIES, slugifyTitle, type ContentArticle, type ContentKind } from "@/modules/_articles/model";
 
 export type EditorSaveResult = {
   ok: boolean;

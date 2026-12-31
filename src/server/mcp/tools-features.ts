@@ -19,7 +19,7 @@ export function featureTools(): McpToolDefinition[] {
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       access: "read",
       needsAny: ["cfp.write.own"],
-      module: "events",
+      module: "cfp",
       handler: async (_args, ctx) => {
         const items = await listMyCfpDrafts(ctx.actor);
         return { data: { items }, summary: `${items.length} draft(s)` };
@@ -42,7 +42,7 @@ export function featureTools(): McpToolDefinition[] {
       },
       access: "write",
       needsAny: ["cfp.write.own"],
-      module: "events",
+      module: "cfp",
       handler: async (args, ctx) => {
         const fields: Partial<CfpFields> = {};
         for (const key of CFP_FIELDS) {

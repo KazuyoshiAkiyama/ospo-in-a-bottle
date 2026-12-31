@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { external } from "../../modules/external";
-import { manifest as articles } from "../../modules/articles/manifest";
+import { manifest as blog } from "../../modules/blog/manifest";
+import { manifest as library } from "../../modules/library/manifest";
 import type { FolderManifest } from "../../modules/types";
 
 function listed<const M extends readonly FolderManifest[], K extends "areas" | "capabilities">(modules: M, key: K): M[number][K][number][] {
@@ -50,7 +51,8 @@ export const CAPABILITIES = [
   { id: "community.report", area: "community", label: { ja: "コミュニティの投稿を報告する", en: "Report community posts" } },
   { id: "community.moderate", area: "community", label: { ja: "コミュニティの投稿を固定・非表示・ロック・削除する", en: "Pin, hide, lock, and delete community posts" } },
   { id: "community.reports.read", area: "community", label: { ja: "コミュニティの報告を見る", en: "View community reports" } },
-  ...articles.capabilities,
+  ...blog.capabilities,
+  ...library.capabilities,
   { id: "mcp.token.create", area: "mcp", label: { ja: "MCP のトークンを作成して使う", en: "Create and use MCP tokens" } },
   { id: "mcp.token.revoke.own", area: "mcp", label: { ja: "自分の MCP のトークンを取り消す", en: "Revoke own MCP tokens" } },
   { id: "amounts.read", area: "amounts", label: { ja: "金額を見る", en: "View amounts" } },
@@ -78,7 +80,8 @@ export const AREAS: { id: Area; label: { ja: string; en: string } }[] = [
   { id: "events", label: { ja: "イベント", en: "Events" } },
   { id: "cfp", label: { ja: "CFP", en: "CFP" } },
   { id: "community", label: { ja: "コミュニティ", en: "Community" } },
-  ...articles.areas,
+  ...blog.areas,
+  ...library.areas,
   { id: "mcp", label: { ja: "MCP", en: "MCP" } },
   { id: "amounts", label: { ja: "金額", en: "Amounts" } },
   { id: "insight", label: { ja: "指標", en: "Metrics" } },
