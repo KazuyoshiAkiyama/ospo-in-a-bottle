@@ -1,17 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 # SPDX-License-Identifier: Apache-2.0
 services:
-  data-init:
-    environment:
-      REPLICA: ${LITESTREAM_BUCKET:-}${OSPO_BACKUP_DIR:-}
-    command:
-      - sh
-      - -ec
-      - |
-        [ -n "$$REPLICA" ] || { echo "set LITESTREAM_BUCKET or OSPO_BACKUP_DIR in .env" >&2; exit 1; }
-        mkdir -p /data/archives /data/litestream
-        chown -R 1000:1000 /data
-
   app:
     ports: !override []
     environment:

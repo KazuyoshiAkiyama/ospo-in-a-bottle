@@ -20,7 +20,7 @@ const USAGE = `usage: ospo init --preset <name> [options] > ospo.tar
 
   --preset intake      the guide, inquiries, and the community
   --preset requests    intake, and requests, projects, qualifications, and training
-  --with <modules>     turn more modules on, for example --with events,articles
+  --with <modules>     turn more modules on, for example --with events,blog
   --without <modules>  turn modules off
   --tls auto           Caddy gets a certificate from a public authority (default)
   --tls files          Caddy uses certs/cert.pem and certs/key.pem
@@ -115,12 +115,9 @@ function compose(image: string, tls: Tls): string {
   data-init:
     image: ${image}
     user: "0:0"
-    environment:
-      REPLICA: \${LITESTREAM_BUCKET:-}\${OSPO_BACKUP_DIR:-}
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        [ -n "$$REPLICA" ] || { echo "set LITESTREAM_BUCKET or OSPO_BACKUP_DIR in .env" >&2; exit 1; }
         mkdir -p /data/archives /data/litestream
         chown -R 1000:1000 /data
         cp /app/deploy/litestream/* /litestream/${caddy ? "\n        cp /app/deploy/caddy/* /caddy/" : ""}
@@ -199,7 +196,8 @@ OSPO_BOOTSTRAP_ADMIN_EMAIL=
 # The client secret of your identity provider. The other sign-in values are in org/config/auth.yaml.
 OIDC_CLIENT_SECRET=
 
-# Where Litestream copies the database. Set one of them.
+# Where Litestream copies the database. Set one of them. Without them, the copy is on the same disk as the database,
+# and a disk failure loses both. The app then starts, and the log and the settings page show a warning.
 # The absolute path of a folder on another disk:
 OSPO_BACKUP_DIR=
 # Or S3-compatible object storage:

@@ -27,9 +27,11 @@ Data lives in `./data` on the host. `ospo.sqlite`, its WAL and SHM files, fiscal
 docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
 ```
 
-`compose.prod.yml` turns off the demo, closes port 3000 on the host, and does not start without a replication target. Check the deployment at `https://<OSPO_SITE>/api/health`.
+`compose.prod.yml` turns off the demo, and closes port 3000 on the host. Check the deployment at `https://<OSPO_SITE>/api/health`.
 
-For a local check, `docker compose up --build` is enough. When `LITESTREAM_BUCKET` and `OSPO_BACKUP_DIR` are empty, Litestream replicates to `./data/litestream`, on the same disk as the database.
+For a local check, `docker compose up --build` is enough.
+
+When `LITESTREAM_BUCKET` and `OSPO_BACKUP_DIR` are empty, Litestream replicates to `./data/litestream`, on the same disk as the database. The `litestream` log and the settings page then show a warning.
 
 ## Environment variables
 

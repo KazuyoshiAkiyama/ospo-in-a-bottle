@@ -2,12 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BackupPanel } from "../components/backup-panel";
 import { replicaDestination } from "../src/server/backup";
+import { messages } from "../src/shared/messages";
 
 const bundle = path.resolve("dist", "ospo.mjs");
 let dir = "";
@@ -104,6 +108,25 @@ test("壊れたデータベースも、コピーへ置き換えられる", () =>
   const restored = ospo("restore", "before-900_change.sqlite");
   assert.equal(restored.status, 0, restored.stderr);
   assert.deepEqual(notes(file), ["before"]);
+});
+
+test("複製先が同じディスクのときだけ、Litestream のログに警告が出て、設定画面にも出る", () => {
+  const box = mkdtempSync(path.join(tmpdir(), "ospo-litestream-"));
+  for (const folder of ["data", "backup", "bin"]) mkdirSync(path.join(box, folder));
+  writeFileSync(path.join(box, "bin/litestream"), "#!/bin/sh\n", { mode: 0o755 });
+  const script = readFileSync("deploy/litestream/run.sh", "utf8").replaceAll("/data", `${box}/data`).replaceAll("/backup", `${box}/backup`);
+  const run = (bucket: string) => spawnSync("sh", ["-c", script], { env: { PATH: `${box}/bin:${process.env.PATH}`, LITESTREAM_BUCKET: bucket } as unknown as NodeJS.ProcessEnv, encoding: "utf8" });
+  const panel = (locale: "ja" | "en") =>
+    renderToStaticMarkup(createElement(BackupPanel, { destination: replicaDestination(path.join(box, "data/ospo.sqlite")), copies: [], m: messages(locale), locale }));
+  const local = run("");
+  assert.equal(local.status, 0, local.stderr);
+  assert.match(local.stderr, /WARNING: the replica is on the same disk/);
+  assert.match(panel("ja"), /class="error">複製先がデータベースと同じディスクです/);
+  assert.match(panel("en"), /class="error">The copy of the database is on the same disk/);
+  const remote = run("bucket");
+  assert.equal(remote.status, 0, remote.stderr);
+  assert.equal(remote.stderr, "");
+  assert.doesNotMatch(panel("ja"), /class="error"/);
 });
 
 test("設定画面は、run.sh が書く複製先をすべて区別する", () => {
