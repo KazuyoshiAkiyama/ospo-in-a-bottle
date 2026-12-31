@@ -29,25 +29,27 @@ export function licensesOf(text) {
 /** Every tracked file of the commit. REUSE skips license texts, REUSE.toml and empty files, so their license stays unknown. */
 function sourceOf(ref, dir) {
   const root = path.join(dir, "source");
-  mkdirSync(root);
   const commit = run("git", ["rev-parse", `${ref}^{commit}`]).trim();
-  const archive = path.join(dir, "source.tar");
-  run("git", ["archive", "--output", archive, commit]);
-  run("tar", ["-xf", archive, "-C", root]);
-  const known = licensesOf(run("reuse", ["--root", root, "spdx"]));
-  const files = run("git", ["ls-tree", "-r", "-z", "--name-only", "--full-tree", commit]).split("\0").filter(Boolean).map((name) => {
-    const content = readFileSync(path.join(root, name));
-    return { name, sha1: hash("sha1", content), sha256: hash("sha256", content), ...known.get(name) };
+  const files = run("git", ["ls-tree", "-r", "-z", "--full-tree", commit]).split("\0").filter(Boolean).map((entry) => {
+    const [, mode, object, name] = entry.match(/^(\d+) \w+ (\w+)\t([^]+)$/);
+    if (!mode.startsWith("100")) throw new Error(`${name} is a symbolic link or a submodule, which the SBOM cannot list yet`);
+    const content = execFileSync("git", ["cat-file", "blob", object], { maxBuffer: 512 * 1024 * 1024 });
+    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    writeFileSync(path.join(root, name), content);
+    return { name, sha1: hash("sha1", content), sha256: hash("sha256", content) };
   });
-  return { root, commit, files };
+  const known = licensesOf(run("reuse", ["--root", root, "spdx"]));
+  return { root, commit, files: files.map((file) => ({ ...file, ...known.get(file.name) })) };
 }
 
-/** The names of the tracked files that the image has unchanged in /app. */
+/** The names of the tracked files that the image has unchanged at the same path in /app. */
 function unchangedIn(layout, manifest, files, dir) {
   const root = path.join(dir, "content");
   mkdirSync(root);
   for (const { digest } of readJson(blobOf(layout, manifest.digest)).layers) {
-    if (/^app\//m.test(run("tar", ["-tzf", blobOf(layout, digest)]))) run("tar", ["-xzf", blobOf(layout, digest), "-C", root, "app"]);
+    const members = run("tar", ["-tzf", blobOf(layout, digest)]);
+    if (/^app\/(.*\/)?\.wh\./m.test(members)) throw new Error(`The layer ${digest} deletes files in /app, which this script does not follow`);
+    if (/^app\//m.test(members)) run("tar", ["-xzf", blobOf(layout, digest), "-C", root, "app"]);
   }
   const isUnchanged = ({ name, sha256 }) => {
     const file = path.join(root, "app", name);
@@ -57,20 +59,22 @@ function unchangedIn(layout, manifest, files, dir) {
 }
 
 export function sourcePart({ commit, files, unchanged }) {
+  // REUSE does not say whether several licenses are a choice or all apply.
+  const licenseOf = ({ licenses }) => (licenses?.length === 1 ? licenses[0] : "NOASSERTION");
   const id = ({ name }) => `SPDXRef-File-${hash("sha1", name)}`;
   const relate = (spdxElementId, relationshipType, relatedSpdxElement) => ({ spdxElementId, relationshipType, relatedSpdxElement });
-  const licenses = [...new Set(files.flatMap((file) => file.licenses ?? []))].sort();
+  const licenses = [...new Set(files.map(licenseOf))].filter((license) => license !== "NOASSERTION").sort();
   return {
     package: {
       SPDXID: "SPDXRef-source", name: `${PRODUCT} source`, versionInfo: commit, downloadLocation: `git+${SOURCE}.git@${commit}`, filesAnalyzed: true,
       packageVerificationCode: { packageVerificationCodeValue: hash("sha1", files.map(({ sha1 }) => sha1).sort().join("")) },
       licenseConcluded: "NOASSERTION", licenseDeclared: licenses.join(" AND ") || "NOASSERTION", licenseInfoFromFiles: licenses, copyrightText: "NOASSERTION",
-      comment: "Every file that Git tracks in this commit. The image has only some of them unchanged, and the image package lists those. Other files, such as the tests, are not in the image.",
+      comment: "Every file that Git tracks in this commit. The image package lists the ones that the image has unchanged at the same path in /app. The image can have others in built form or at another path, or not at all.",
     },
     files: files.map((file) => ({
       SPDXID: id(file), fileName: `./${file.name}`,
       checksums: [{ algorithm: "SHA1", checksumValue: file.sha1 }, { algorithm: "SHA256", checksumValue: file.sha256 }],
-      licenseConcluded: "NOASSERTION", licenseInfoInFiles: file.licenses?.length ? file.licenses : ["NOASSERTION"], copyrightText: file.copyright ?? "NOASSERTION",
+      licenseConcluded: "NOASSERTION", licenseInfoInFiles: [licenseOf(file)], copyrightText: file.copyright ?? "NOASSERTION",
     })),
     relationships: [
       relate("SPDXRef-product", "GENERATED_FROM", "SPDXRef-source"),

@@ -45,7 +45,7 @@ To check the files after a change, run `docker compose run --rm --no-deps app ch
 
 ## Check the image
 
-Each published image has a signed statement of where it was built, and one SBOM for each processor type. An SBOM lists the operating system packages and npm packages of the image, and the known vulnerabilities in them. It also lists the npm packages of the lock file, and some of those are for other platforms. The package `ospo-in-a-bottle source` lists every file that Git tracks in the source commit, with its hashes, and with its license if the license is known. The image package lists the ones that the image has unchanged. To check an image, use the GitHub CLI.
+Each published image has a signed statement of where it was built, and one SBOM for each processor type. An SBOM lists the operating system packages and npm packages of the image, and the known vulnerabilities in them. It also lists the npm packages of the lock file, and some of those are for other platforms. From version 0.1.1, the package `ospo-in-a-bottle source` lists every file that Git tracks in the source commit, with its hashes, and with its license if the license is known. The image package lists the ones that the image has unchanged at the same path in `/app`. To check an image, use the GitHub CLI.
 
 ```bash
 image=oci://ghcr.io/kazuyoshiakiyama/ospo-in-a-bottle:0.1.0

@@ -9,7 +9,7 @@ Each version lists what you must do before you update, and then what changed. Th
 
 ### Changed
 
-- The SBOM lists every file that Git tracks in the source commit, with its hashes, and with its license if the license is known. It shows which of these files the image has unchanged.
+- The SBOM lists every file that Git tracks in the source commit, with its hashes, and with its license if the license is known. It shows which of these files the image has unchanged at the same path.
 
 ## 0.1.0 (2026-12-31)
 

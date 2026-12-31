@@ -103,18 +103,19 @@ test("Haiku が答えないときは、理由を残して下書きを作らな�
   assert.equal(answerOf(200, text('{"findings":[],"outside":[]}')).unavailable, undefined);
 });
 
-test("追跡ファイルはすべてソースに載せ、ライセンスが分からないファイルは不明と書く", () => {
+test("追跡ファイルはすべてソースに載せ、ライセンスが分からないか1つに決まらないファイルは不明と書く", () => {
   const known = licensesOf([
     "PackageName: x\n",
     "FileName: ./a.ts\nLicenseConcluded: NOASSERTION\nLicenseInfoInFile: Apache-2.0\nLicenseInfoInFile: MIT\nFileCopyrightText: <text>SPDX-FileCopyrightText: 2026 A\nSPDX-FileCopyrightText: 2026 B</text>\n",
   ].join("\n"));
   assert.deepEqual([...known], [["a.ts", { licenses: ["Apache-2.0", "MIT"], copyright: "2026 A\n2026 B" }]]);
 
-  const files = ["a.ts", "LICENSE"].map((name) => ({ name, sha1: "1", sha256: "2", ...known.get(name) }));
+  const files = [...["a.ts", "LICENSE"].map((name) => ({ name, sha1: "1", sha256: "2", ...known.get(name) })), { name: "b.ts", sha1: "1", sha256: "2", licenses: ["MIT"], copyright: "2026 C" }];
   const part = sourcePart({ commit: "abc", files, unchanged: new Set(["LICENSE"]) });
   assert.deepEqual(part.files.map((file: { fileName: string; licenseInfoInFiles: string[]; copyrightText: string }) => [file.fileName, file.licenseInfoInFiles, file.copyrightText]), [
-    ["./a.ts", ["Apache-2.0", "MIT"], "2026 A\n2026 B"],
+    ["./a.ts", ["NOASSERTION"], "2026 A\n2026 B"],
     ["./LICENSE", ["NOASSERTION"], "NOASSERTION"],
+    ["./b.ts", ["MIT"], "2026 C"],
   ]);
   const containedIn = (owner: string) => part.relationships.filter((entry) => entry.relationshipType === "CONTAINS" && entry.spdxElementId === owner).map((entry) => entry.relatedSpdxElement);
   assert.deepEqual(containedIn("SPDXRef-source"), part.files.map((file: { SPDXID: string }) => file.SPDXID));
