@@ -86,6 +86,8 @@ test("強制終了で WAL に残った行も、戻す前のデータベースと
   assert.deepEqual(notes(file), ["before"]);
   const replaced = copies().find((name) => name.startsWith("replaced-"));
   assert.deepEqual(notes(path.join(dir, "backups", String(replaced))), ["in wal"]);
+  assert.equal(ospo("restore", String(replaced)).status, 0);
+  assert.deepEqual(notes(file), ["in wal"]);
 });
 
 test("壊れたコピーと空のコピーでは、今のデータベースを置き換えない", () => {

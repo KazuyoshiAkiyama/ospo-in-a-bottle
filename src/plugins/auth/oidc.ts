@@ -75,12 +75,13 @@ export async function finishOidc(input: { state: string; code: string; baseUrl: 
     body,
   });
   const claims = idTokenClaims(token.id_token, String(discovery.issuer), file.oidc.clientId);
-  if (!claims.email && typeof token.access_token === "string") {
+  const unsaid = claims.email_verified === undefined && claims.xms_edov === undefined;
+  if ((!claims.email || unsaid) && typeof token.access_token === "string") {
     const profile = await fetchJson(requiredEndpoint(discovery, "userinfo_endpoint"), {
       headers: { authorization: `Bearer ${token.access_token}` },
     });
     if (profile.sub !== claims.sub) throw new AppError("OIDC の応答が不正です", 502, "oidc_profile");
-    Object.assign(claims, { email: profile.email, email_verified: profile.email_verified, name: claims.name ?? profile.name });
+    if (profile.email) Object.assign(claims, { email: profile.email, email_verified: profile.email_verified, name: claims.name ?? profile.name });
   }
   const userId = await userIdFor(verifiedIdentity(claims, issuer), file.oidc.allowedDomains);
   const user = await findUserById(userId);

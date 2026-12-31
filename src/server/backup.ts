@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -59,7 +59,8 @@ export function restoreDatabase(databaseFile: string, copy: string): string | nu
   const directory = copiesDirectory(databaseFile);
   mkdirSync(directory, { recursive: true });
   const partial = `${databaseFile}.partial`;
-  copyFileSync(source, partial);
+  rmSync(partial, { force: true });
+  copyWithWal(source, partial);
   let replaced: string | null = null;
   if (existsSync(databaseFile)) {
     try {
@@ -78,6 +79,15 @@ export function restoreDatabase(databaseFile: string, copy: string): string | nu
   }
   renameSync(partial, databaseFile);
   return replaced;
+}
+
+function copyWithWal(source: string, target: string): void {
+  const db = new DatabaseSync(source, { readOnly: true });
+  try {
+    db.prepare("vacuum into ?").run(target);
+  } finally {
+    db.close();
+  }
 }
 
 function assertUsable(file: string): void {

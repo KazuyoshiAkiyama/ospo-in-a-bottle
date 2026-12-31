@@ -26,6 +26,8 @@ export async function userIdFor(identity: VerifiedIdentity, allowedDomains: read
     );
     if (linked[0]) return linked[0].active ? linked[0].id : refuse("このアカウントは無効です");
 
+    if (!identity.domain) refuse("組織のアカウントでログインしてください");
+
     const link = async (userId: string, action: "identity_link" | "auto_register") => {
       await tx.query("insert into user_identities (issuer, subject, user_id) values ($1, $2, $3)", [issuer, subject, userId]);
       await appendAudit(tx, { entityType: "user", entityId: userId, actorUserId: userId, action, payload: { issuer, email } });

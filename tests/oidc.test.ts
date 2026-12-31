@@ -90,6 +90,7 @@ test("許可したドメインの社員は、最初のログインで基本の�
 
 test("確認されていないメール、許可していないドメイン、無効な利用者は入れない", async () => {
   await assert.rejects(signIn({ ...hana, email_verified: false }), refused("email_unverified"));
+  userinfo = { sub: "hana", email: hana.email };
   await assert.rejects(signIn({ ...hana, email_verified: undefined }), refused("email_unverified"));
   await assert.rejects(signIn({ ...hana, email: "hana@example.co.jp.evil.test" }), refused("forbidden"));
   const actor = await signIn(hana);
@@ -126,8 +127,14 @@ test("トークンにメールがなければ userinfo を読み、別人の応�
   await assert.rejects(signIn({ sub: "hana" }), refused("oidc_profile"));
 });
 
+test("メールの確認の印が userinfo だけにあっても、ログインできる", async () => {
+  userinfo = { sub: "hana", email: hana.email, email_verified: true };
+  assert.equal((await signIn({ sub: "hana", email: hana.email })).email, "hana@example.co.jp");
+});
+
 test("Google では組織のドメインの印がなければ登録しない", async () => {
   const identity: VerifiedIdentity = { issuer: "https://accounts.google.com", subject: "g", email: "x@example.co.jp", name: "", domain: "" };
   await assert.rejects(userIdFor(identity, ["example.co.jp"]), refused("forbidden"));
+  await assert.rejects(userIdFor({ ...identity, email: "yamada@example.com" }, ["example.com"]), refused("forbidden"));
   assert.ok(await userIdFor({ ...identity, domain: "example.co.jp" }, ["example.co.jp"]));
 });

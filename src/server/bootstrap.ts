@@ -44,5 +44,5 @@ async function bootstrap(): Promise<void> {
   const { ensureStarterArticles } = await import("./article-seed");
   await ensureStarterArticles();
   startJobLoop();
-  await runDueJobs();
+  void runDueJobs().catch((error: unknown) => console.error(error instanceof Error ? error.message : "job failed"));
 }

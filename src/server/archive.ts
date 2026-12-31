@@ -239,13 +239,11 @@ const CATCH_UP_DAYS = 31;
 
 export async function ensureAuditDigests(now = new Date()): Promise<void> {
   const yesterday = tokyoDate(new Date(now.getTime() - DAY));
-  const last = await sql<{ date: string | null }>(
-    "select max(payload->>'date') as date from jobs where kind = 'audit-digest' and status = 'done' and payload->>'date' <= $1",
-    [yesterday],
-  );
-  for (let age = last[0]?.date ? CATCH_UP_DAYS : 1; age >= 1; age -= 1) {
+  const rows = await sql<{ date: string | null }>("select min(payload->>'date') as date from jobs where kind = 'audit-digest'");
+  const first = rows[0]?.date ?? yesterday;
+  for (let age = CATCH_UP_DAYS; age >= 1; age -= 1) {
     const date = tokyoDate(new Date(now.getTime() - age * DAY));
-    if (last[0]?.date && date <= last[0].date) continue;
+    if (date < first && date !== yesterday) continue;
     if (!(await doneOrTriedWithinAnHour("audit-digest", date, now))) await enqueueJob("audit-digest", { date });
   }
 }
@@ -293,7 +291,9 @@ function toItem(row: ArchiveRow): ArchiveListItem {
 export async function listArchives(): Promise<ArchiveListItem[]> {
   const rows = await sql<ArchiveRow>(
     `select id, purpose, fiscal_year, target, object_key, sha256, byte_size, created_at
-     from archive_objects order by created_at desc limit 12`,
+     from archive_objects
+     where purpose = 'yearly' or id in (select id from archive_objects where purpose = 'audit-digest' order by created_at desc limit 12)
+     order by created_at desc`,
   );
   return rows.map(toItem);
 }

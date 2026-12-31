@@ -265,6 +265,34 @@ test("止まっていた日の監査ダイジェストも作り、失敗した�
   assert.equal((await dates()).length, 4);
 });
 
+test("後の日が成功しても、失敗した日の監査ダイジェストを作り直す", async () => {
+  const day = 86_400_000;
+  const start = Date.now();
+  await ensureAuditDigests(new Date(start));
+  await runDueJobs();
+  await ensureAuditDigests(new Date(start + day));
+  await sql("update jobs set status = 'failed', created_at = $1 where status = 'queued'", [new Date(start + 2 * day - 60_000).toISOString()]);
+  await ensureAuditDigests(new Date(start + 2 * day));
+  await runDueJobs();
+  await ensureAuditDigests(new Date(start + 2 * day + 3_600_000));
+  await runDueJobs();
+  const done = await sql<{ date: string }>("select payload->>'date' as date from jobs where kind = 'audit-digest' and status = 'done' order by date");
+  assert.deepEqual(done.map((row) => row.date), [-1, 0, 1].map((age) => tokyoDate(new Date(start + age * day))));
+});
+
+test("監査ダイジェストが増えても、年度の写しは一覧に残る", async () => {
+  const { year } = await oneApplication();
+  const yearly = await requestYearlyArchive({ actor: actorOf("yamada"), fiscalYear: year });
+  await sql("update archive_objects set created_at = $1", [new Date(Date.now() - 1000).toISOString()]);
+  for (let age = 0; age < 13; age += 1) {
+    await ensureAuditDigests(new Date(Date.now() + age * 86_400_000));
+    await runDueJobs();
+  }
+  const listed = await listArchives();
+  assert.equal(listed.length, 13);
+  assert.ok(listed.some((item) => item.id === yearly.id));
+});
+
 test("保管先は設定で選び、Azure と SharePoint はモックで送る", async () => {
   assert.equal(loadPluginsFile().archive, "local-dir");
   assert.equal(getArchiveTarget().id, "local-dir");
