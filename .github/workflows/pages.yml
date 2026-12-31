@@ -49,8 +49,7 @@ jobs:
           skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
           skopeo copy --all --preserve-digests "docker://ghcr.io/${GITHUB_REPOSITORY,,}:${TAG#v}" oci:image
           git fetch --quiet --depth 1 origin tag "$TAG"
-          git show "$TAG:package-lock.json" > "$RUNNER_TEMP/package-lock.json"
-          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "${TAG#v}" "$RUNNER_TEMP/package-lock.json" docs-site/sbom
+          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "${TAG#v}" "$TAG" docs-site/sbom
           cat docs-site/sbom/scan.md >> "$GITHUB_STEP_SUMMARY"
         env:
           GH_TOKEN: ${{ github.token }}

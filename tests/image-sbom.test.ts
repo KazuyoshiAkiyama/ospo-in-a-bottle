@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { kindOf, overridesFor, whyHeld, withDigest } from "../scripts/dependency-update.mjs";
 import { addScan, blockers, findingsOf, summaryOf } from "../scripts/image-scan.mjs";
+import { licensesOf, sourcePart } from "../scripts/image-sbom.mjs";
 import { answerOf, draftsOf, reportOf, requestOf } from "../scripts/vulnerability-triage.mjs";
 
 const row = (VulnerabilityID: string, PkgName: string, Severity: string, FixedVersion?: string) => ({
@@ -100,4 +101,24 @@ test("Haiku が答えないときは、理由を残して下書きを作らな�
     assert.deepEqual(answer.findings, []);
   }
   assert.equal(answerOf(200, text('{"findings":[],"outside":[]}')).unavailable, undefined);
+});
+
+test("追跡ファイルはすべてソースに載せ、ライセンスが分からないか1つに決まらないファイルは不明と書く", () => {
+  const tag = "SPDX-File" + "CopyrightText";
+  const known = licensesOf([
+    "PackageName: x\n",
+    `FileName: ./a.ts\nLicenseConcluded: NOASSERTION\nLicenseInfoInFile: Apache-2.0\nLicenseInfoInFile: MIT\nFileCopyrightText: <text>${tag}: 2026 A\ncopyright: string;\n${tag}: 2026 B</text>\n`,
+  ].join("\n"));
+  assert.deepEqual([...known], [["a.ts", { licenses: ["Apache-2.0", "MIT"], copyright: "2026 A\n2026 B" }]]);
+
+  const files = [...["a.ts", "LICENSE"].map((name) => ({ name, sha1: "1", sha256: "2", ...known.get(name) })), { name: "b.ts", sha1: "1", sha256: "2", licenses: ["MIT"], copyright: "2026 C" }];
+  const part = sourcePart({ commit: "abc", files, unchanged: new Set(["LICENSE"]) });
+  assert.deepEqual(part.files.map((file: { fileName: string; licenseInfoInFiles: string[]; copyrightText: string }) => [file.fileName, file.licenseInfoInFiles, file.copyrightText]), [
+    ["./a.ts", ["NOASSERTION"], "2026 A\n2026 B"],
+    ["./LICENSE", ["NOASSERTION"], "NOASSERTION"],
+    ["./b.ts", ["MIT"], "2026 C"],
+  ]);
+  const containedIn = (owner: string) => part.relationships.filter((entry) => entry.relationshipType === "CONTAINS" && entry.spdxElementId === owner).map((entry) => entry.relatedSpdxElement);
+  assert.deepEqual(containedIn("SPDXRef-source"), part.files.map((file: { SPDXID: string }) => file.SPDXID));
+  assert.deepEqual(containedIn("SPDXRef-product"), [part.files[1].SPDXID]);
 });

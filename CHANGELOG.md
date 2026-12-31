@@ -5,6 +5,12 @@
 
 Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a change that needs action from you raises the second number, for example from 0.1.0 to 0.2.0. Every other change raises the third number.
 
+## 0.1.1 (not released)
+
+### Changed
+
+- The SBOM lists every file that Git tracks in the source commit, with its hashes, and with its license if the license is known. It shows which of these files the image has unchanged at the same path.
+
 ## 0.1.0 (2026-12-31)
 
 The first version with a published image. If you run an older state of the `main` branch, do these steps before you update.

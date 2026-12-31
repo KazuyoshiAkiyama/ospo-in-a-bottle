@@ -261,8 +261,9 @@ const notice = [
 writeFileSync(path.join(root, "NOTICE"), notice);
 
 const spdxId = "SPDX-License-" + "Identifier";
+const spdxCopyright = "SPDX-File" + "CopyrightText";
 const lines = [
-  "<!-- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> -->",
+  `<!-- ${spdxCopyright}: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> -->`,
   `<!-- ${spdxId}: Apache-2.0 -->`,
   "",
   "# Third-party notices",

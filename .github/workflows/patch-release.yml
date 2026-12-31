@@ -55,8 +55,7 @@ jobs:
         if: steps.check.outputs.published != ''
         run: |
           skopeo copy --all --preserve-digests "docker://ghcr.io/${GITHUB_REPOSITORY,,}:${TAG#v}" oci:image
-          git show "$TAG:package-lock.json" > "$RUNNER_TEMP/package-lock.json"
-          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "${TAG#v}" "$RUNNER_TEMP/package-lock.json" published
+          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "${TAG#v}" "$TAG" published
           cat published/scan.md >> "$GITHUB_STEP_SUMMARY"
           echo "due=$(jq --argjson rehearsal "$REHEARSAL" '$rehearsal or .findings != []' published/scan.json)" >> "$GITHUB_OUTPUT"
         env:
