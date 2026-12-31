@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import type { Capability } from "../../shared/capabilities";
-import type { FeatureKey } from "../../shared/features";
+import type { ModuleId } from "../../../modules/manifests";
 import type { Actor } from "../types";
 
 export type JsonSchema = {
@@ -28,7 +28,7 @@ export type McpToolDefinition = {
   inputSchema: JsonSchema;
   access: "read" | "write";
   needsAny: readonly Capability[];
-  feature?: FeatureKey;
+  module?: ModuleId;
   handler: (args: Record<string, unknown>, ctx: McpToolContext) => Promise<McpToolResult>;
 };
 

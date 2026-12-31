@@ -38,6 +38,7 @@ COPY --from=builder --chown=node:node /app/content ./content
 COPY --from=builder --chown=node:node /app/db ./db
 COPY --from=builder --chown=node:node /app/samples ./samples
 COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --from=builder --chown=node:node /app/deploy ./deploy
 USER node
 EXPOSE 3000
 ENTRYPOINT ["node", "dist/ospo.mjs"]

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { CAPABILITIES, type Capability } from "./capabilities";
-import type { FeatureFlags } from "./features";
+import type { ModuleFlags } from "../../modules/manifests";
 
 export const REVIEW_STATUSES = ["manager_review", "ospo_review", "legal_review"] as const;
 
@@ -53,11 +53,15 @@ export function opensSettings(held: Held): boolean {
   return CAPABILITIES.some((item) => item.area === "administration" && held.has(item.id));
 }
 
-function communityItems(held: Held, copy: NavCopy, features: FeatureFlags): NavItem[] {
-  return features.community && held.has("community.read") ? [{ href: "/community", label: copy.community }] : [];
+function when(enabled: boolean, items: NavItem[]): NavItem[] {
+  return enabled ? items : [];
 }
 
-export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, features: FeatureFlags): NavGroup[] {
+function communityItems(held: Held, copy: NavCopy, modules: ModuleFlags): NavItem[] {
+  return modules.community && held.has("community.read") ? [{ href: "/community", label: copy.community }] : [];
+}
+
+export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, modules: ModuleFlags): NavGroup[] {
   const groups: NavGroup[] = [
     {
       id: "core",
@@ -65,45 +69,55 @@ export function navigationFor(held: Held, copy: NavCopy, reviewCount: number, fe
       items: [
         { href: "/", label: copy.home },
         ...(copy.guide ? [{ href: "/guide", label: copy.guide }] : []),
-        { href: "/applications/new", label: copy.ask },
-        { href: "/applications", label: copy.requests, badge: reviewsApplications(held) && reviewCount > 0 ? reviewCount : undefined },
-        ...communityItems(held, copy, features),
+        ...when(modules.requests, [
+          { href: "/applications/new", label: copy.ask },
+          { href: "/applications", label: copy.requests, badge: reviewsApplications(held) && reviewCount > 0 ? reviewCount : undefined },
+        ]),
+        ...communityItems(held, copy, modules),
       ],
     },
     {
       id: "catalog",
       label: copy.catalog,
-      items: [
+      items: when(modules.requests, [
         { href: "/projects", label: copy.projects },
         { href: "/qualifications", label: copy.qualifications },
         { href: "/training", label: copy.training },
-      ],
+      ]),
     },
     {
       id: "events",
-      label: copy.eventsGroup,
+      label: modules.events ? copy.eventsGroup : copy.inquiries,
       items: [
-        { href: "/events", label: copy.events },
+        ...when(modules.events, [{ href: "/events", label: copy.events }]),
         { href: "/tickets", label: copy.inquiries },
-        { href: "/contribution-notes", label: copy.notes },
+        ...when(modules.requests, [{ href: "/contribution-notes", label: copy.notes }]),
       ],
     },
   ];
   const contentItems: NavItem[] = [];
-  if (features.blog && held.has("blog.read")) contentItems.push({ href: "/blog", label: copy.blog });
-  if (features.library && held.has("library.read")) contentItems.push({ href: "/library", label: copy.library });
+  if (modules.articles && held.has("blog.read")) contentItems.push({ href: "/blog", label: copy.blog });
+  if (modules.articles && held.has("library.read")) contentItems.push({ href: "/library", label: copy.library });
   if (contentItems.length > 0) {
     groups.push({ id: "content", label: copy.contentGroup, items: contentItems });
   }
   const adminItems: NavItem[] = [];
-  if (held.has("amounts.read")) adminItems.push({ href: "/amounts", label: copy.amounts });
+  if (modules.amounts && held.has("amounts.read")) adminItems.push({ href: "/amounts", label: copy.amounts });
   if (opensSettings(held)) adminItems.push({ href: "/settings", label: copy.settings });
   if (adminItems.length > 0) groups.push({ id: "admin", label: copy.administration, items: adminItems });
-  return groups;
+  return groups.filter((group) => group.items.length > 0);
 }
 
-export function mobileTabs(held: Held, copy: NavCopy, reviewCount: number, features: FeatureFlags): NavItem[] {
-  const community = communityItems(held, copy, features);
+export function mobileTabs(held: Held, copy: NavCopy, reviewCount: number, modules: ModuleFlags): NavItem[] {
+  const community = communityItems(held, copy, modules);
+  if (!modules.requests) {
+    return [
+      { href: "/", label: copy.home },
+      ...(copy.guide ? [{ href: "/guide", label: copy.guide }] : []),
+      ...community,
+      { href: "/tickets", label: copy.inquiries },
+    ];
+  }
   if (reviewsApplications(held)) {
     return [
       ...community,

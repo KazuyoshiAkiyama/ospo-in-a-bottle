@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ContentEditor } from "@/components/content-editor";
 import { can, requireCapability } from "@/src/server/authorize";
-import { requireFeature } from "@/src/server/features";
+import { requireModule } from "@/src/server/modules";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
@@ -11,7 +11,7 @@ export default async function NewBlogPage() {
   const locale = await getLocale();
   return guardedPage(locale, async () => {
     const actor = await requireActor();
-    requireFeature("blog");
+    requireModule("articles");
     requireCapability(actor, "blog.write", "記事を書く権限がありません");
     return <ContentEditor kind="blog" staff={can(actor, "blog.publish")} />;
   });

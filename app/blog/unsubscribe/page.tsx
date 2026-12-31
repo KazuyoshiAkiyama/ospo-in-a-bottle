@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { subscriptionByToken } from "@/src/server/blog-mail";
-import { featureEnabled } from "@/src/server/features";
+import { moduleEnabled } from "@/src/server/modules";
 import { getLocale } from "@/src/server/locale";
 import { messages } from "@/src/shared/messages";
 
 export const dynamic = "force-dynamic";
 
 export default async function UnsubscribePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  if (!featureEnabled("blog")) notFound();
+  if (!moduleEnabled("articles")) notFound();
   const locale = await getLocale();
   const m = messages(locale);
   const raw = (await searchParams).token;

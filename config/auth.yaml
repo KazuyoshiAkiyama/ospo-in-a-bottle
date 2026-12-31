@@ -4,7 +4,6 @@
 # 本番（単一 VM）: provider を oidc にします。issuer と clientId を IdP の値にし、シークレットは
 # OIDC_CLIENT_SECRET だけに置きます。provider が oidc のあいだは、値が空でも
 # 開発用の名前ログインには戻りません。
-# Grok Build に公開したときは、このファイルよりサインインが優先されます。
 provider: dev
 oidc:
   issuer: ""

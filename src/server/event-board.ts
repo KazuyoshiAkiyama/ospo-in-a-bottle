@@ -5,7 +5,6 @@ import { can, requireCapability } from "./authorize";
 import { sql } from "./db";
 import { AppError } from "./errors";
 import { getEvent, type EventView } from "./events";
-import { featureEnabled } from "./features";
 import { tokyoToday } from "./training";
 import type { Actor } from "./types";
 import { safeHttpUrl } from "../shared/safe-url";
@@ -78,7 +77,7 @@ async function myApplicationsByEvent(actor: Actor): Promise<Map<string, MyApplic
 }
 
 async function myCfpDrafts(actor: Actor): Promise<Map<string, string>> {
-  if (!featureEnabled("cfp") || !can(actor, "cfp.write.own")) return new Map();
+  if (!can(actor, "cfp.write.own")) return new Map();
   const rows = await sql<{ id: string; event_id: string }>("select id, event_id from cfp_drafts where user_id = $1", [actor.id]);
   return new Map(rows.map((row) => [row.event_id, row.id]));
 }
@@ -195,7 +194,7 @@ export async function getEventOrganizerView(actor: Actor, eventId: string): Prom
       updatedAt: String(row.updated_at ?? ""),
     };
   };
-  const seesDrafts = featureEnabled("cfp") && can(actor, "cfp.review");
+  const seesDrafts = can(actor, "cfp.review");
   const drafts = seesDrafts
     ? await sql<{ id: string; user_id: string; name: string; title: string; result: string }>(
         `select d.id, d.user_id, u.name, d.title, d.result from cfp_drafts d join users u on u.id = d.user_id

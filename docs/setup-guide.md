@@ -15,13 +15,41 @@
 
 本番ではデモモードを切ります。`OSPO_DEMO_MODE` と `OSPO_SEED_DEMO` は `false` にします。
 
-## リポジトリの配置
+## 組織のファイルを作る
 
-1. VM に Docker と Compose をインストールします。
-2. リポジトリを VM に置きます。
-3. `.env.example` を `.env` にコピーします。
+イメージの `init` コマンドが、compose ファイル、初期値と違う設定、README を出力します。このファイルを組織のリポジトリで管理します。ソースコードの写しは必要ありません。
 
-`.env` には秘密の値だけを書きます。リポジトリにはコミットしません。
+1. VM に Docker と Compose を入れます。Compose は 2.24 以上が必要です。
+2. 最初の版が公開されるまでは、このリポジトリで `docker build -t ospo:local .` を実行して、イメージを作ります。
+3. 空のフォルダーで、ファイルを作ります。
+
+   ```bash
+   docker run --rm ospo:local init --preset intake --image ospo:local | tar -x
+   ```
+
+4. 出力された `README.md` の手順に従います。
+
+| 指定 | 意味 |
+| --- | --- |
+| `--preset intake` | 案内、問い合わせ、コミュニティ |
+| `--preset requests` | `intake` に、申請、プロジェクト、資格、研修を加えます |
+| `--with`、`--without` | 使うモジュールを足す、または外します。例: `--with events,articles` |
+| `--tls auto` | Caddy が公開の認証局から証明書を取得します。初期値です |
+| `--tls files` | Caddy が `certs/cert.pem` と `certs/key.pem` を使います |
+| `--tls proxy` | Caddy を使いません。組織のリバースプロキシから `127.0.0.1:3000` へ転送します |
+
+データベースの複製先を設定するまで、アプリは起動しません。理由は `docker compose logs data-init` で確認できます。
+
+ファイルを変えたら、`docker compose run --rm --no-deps app check` で確かめます。起動時と同じ方法で設定を読み、誤りをすべて表示します。
+
+## リポジトリから動かす
+
+コードを変える場合などは、このリポジトリの写しから動かすこともできます。
+
+1. リポジトリを VM に置きます。
+2. `.env.example` を `.env` にコピーします。
+
+`.env` には秘密の値だけを書きます。`.env` はリポジトリに含めません。
 
 ## 設定と案内の変更
 
@@ -124,27 +152,30 @@ accent:
 
 OIDC を使う場合は、`OSPO_BOOTSTRAP_ADMIN_EMAIL` に、IdP で使うメールアドレスを設定します。
 
-## 機能の切り替え
+## 使うモジュールを選ぶ
 
-`org/config/plugins.yaml` の `features` で、機能ごとに `true` か `false` を書きます。
+`org/config/plugins.yaml` の `modules` で、モジュールごとに `true` か `false` を書きます。書かないモジュールは初期値に従います。
 
-| 名前 | 機能 | 書かない場合 |
+| 名前 | 内容 | 初期値 |
 | --- | --- | --- |
-| `blog` | ブログとメール配信 | 有効 |
-| `library` | ライブラリ | 有効 |
-| `cfp` | CFP の下書きと締切のお知らせ | 有効 |
+| `requests` | 申請、プロジェクト、資格、研修 | 有効 |
+| `events` | イベント、登壇、協賛、CFP の下書き。`requests` が必要です | 有効 |
+| `articles` | ブログとメール配信、ライブラリ | 有効 |
 | `community` | コミュニティ | 有効 |
+| `amounts` | 金額 | 有効 |
 | `mcp` | MCP サーバー | 無効 |
 
-無効にした機能は、メニューと画面から消え、API も 404 を返します。保存済みのデータは残ります。変更は、アプリを再起動すると反映されます。
+案内、問い合わせ、アカウント、設定は、つねに使えます。
 
-環境変数 `OSPO_FEATURES` は、テストと開発でだけファイルの値を上書きします。例えば `OSPO_FEATURES="mcp=on,blog=off"` と書きます。本番のビルドでは無視されます。
+無効にしたモジュールは、メニューと画面から消えます。ページと API は 404 を返し、定期処理と MCP のツールも止まります。保存済みのデータと付与した権限は残り、有効に戻すとまた使えます。変更は、アプリを再起動すると反映されます。
+
+テストと開発では、環境変数 `OSPO_MODULES` がファイルの値を上書きします。例えば `OSPO_MODULES="mcp=on,articles=off"` と書きます。本番のビルドでは無視されます。
 
 ## SMTP メール通知
 
-通知の実装は `org/config/plugins.yaml` の `notifier` です。`log` は画面のお知らせだけを保存します。`smtp` はお知らせを保存したうえで、メールも送ります。
+通知の実装は `org/config/plugins.yaml` の `adapters.notifier` です。`log` は画面のお知らせだけを保存します。`smtp` はお知らせを保存したうえで、メールも送ります。
 
-1. `org/config/plugins.yaml` の `notifier` を `smtp` にします。
+1. `org/config/plugins.yaml` の `adapters.notifier` を `smtp` にします。
 2. `.env` に SMTP の値を設定します。
 3. `APP_BASE_URL` を設定します。
 
@@ -166,7 +197,7 @@ OIDC を使う場合は、`OSPO_BOOTSTRAP_ADMIN_EMAIL` に、IdP で使うメー
 
 MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサービスは要りません。プロトコルは MCP の Streamable HTTP で、2026-07-28 版と、`initialize` を使う 2025 年版のクライアントの両方に応答します。
 
-1. `org/config/plugins.yaml` の `features.mcp` を `true` にします。
+1. `org/config/plugins.yaml` の `modules.mcp` を `true` にします。
 2. `APP_BASE_URL` にポータルの公開 URL を設定します。アカウント画面の設定例と、Origin の確認に使います。
 3. アプリを再起動します。
 
@@ -207,11 +238,11 @@ MCP サーバーは Next.js アプリの `/api/mcp` で動きます。別のサ�
 | `AZURE_CLIENT_ID` | Azure のマネージド ID が複数あるときに使う ID |
 | `SHAREPOINT_SITE_ID`、`SHAREPOINT_DRIVE_ID` | `archive` が `sharepoint` のときの保管先 |
 
-`azure-blob` を使う場合は、Azure で次の準備をします。アプリはコンテナーを作りません。
+`azure-blob` を使う場合は、Azure で次の準備をします。アプリはコンテナを作りません。
 
 1. アプリを動かす VM のマネージド ID に、ストレージアカウントの「ストレージ BLOB データ共同作成者」ロールを割り当てます。
-2. 年度ごとに、`archive-fy2026` のような名前のコンテナーを作ります。
-3. 保管物の変更と削除を防ぐ場合は、コンテナーに時間ベースの保持ポリシーを設定します。
+2. 年度ごとに、`archive-fy2026` のような名前のコンテナを作ります。
+3. 保管物の変更と削除を防ぐ場合は、コンテナに時間ベースの保持ポリシーを設定します。
 
 ## 起動
 

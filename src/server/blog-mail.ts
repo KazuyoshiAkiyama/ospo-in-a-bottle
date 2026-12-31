@@ -5,7 +5,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { appendAudit } from "./audit";
 import { requireCapability } from "./authorize";
 import { sql, withTransaction, type Queryable } from "./db";
-import { featureEnabled, requireFeature } from "./features";
+import { moduleEnabled, requireModule } from "./modules";
 import { enqueueJob } from "./jobs";
 import { markdownToText } from "./markdown";
 import { effectiveCapabilities } from "./roles";
@@ -65,7 +65,7 @@ export async function getBlogSubscription(actor: Actor): Promise<{ optedIn: bool
 }
 
 export async function setBlogSubscription(actor: Actor, optedIn: boolean): Promise<{ optedIn: boolean }> {
-  requireFeature("blog");
+  requireModule("articles");
   requireCapability(actor, "blog.subscribe", "ブログのメール配信を設定する権限がありません");
   await withTransaction(async (tx) => {
     await tx.query(
@@ -84,7 +84,7 @@ export async function setBlogSubscription(actor: Actor, optedIn: boolean): Promi
 }
 
 async function subscriberByToken(token: string): Promise<{ user_id: string; opted_in: unknown } | null> {
-  if (!featureEnabled("blog")) return null;
+  if (!moduleEnabled("articles")) return null;
   if (!/^[A-Za-z0-9_-]{16,80}$/.test(token)) return null;
   const rows = await sql<{ user_id: string; opted_in: unknown }>("select user_id, opted_in from blog_subscriptions where token = $1", [token]);
   return rows[0] ?? null;
@@ -232,7 +232,7 @@ export async function performBlogMailJob(mailingId: string): Promise<void> {
     await sql("update blog_mailings set status = 'skipped', skip_reason = $2, finished_at = now() where id = $1", [mailing.id, reason]);
   };
   if (!article || article.kind !== "blog" || article.status !== "published") return skip("not_published");
-  if (!featureEnabled("blog")) return skip("disabled");
+  if (!moduleEnabled("articles")) return skip("disabled");
   if (!blogMailConfigured()) return skip("not_configured");
 
   await startMailing(mailing.id, article.id);

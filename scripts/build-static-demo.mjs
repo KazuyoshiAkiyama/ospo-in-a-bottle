@@ -12,7 +12,7 @@ rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 
 try {
-  for (const name of ["node_modules", "components", "src", "public", "config", "package.json", "tsconfig.json", "next.config.ts", "next-env.d.ts"]) {
+  for (const name of ["node_modules", "components", "modules", "src", "public", "config", "package.json", "tsconfig.json", "next.config.ts", "next-env.d.ts"]) {
     const srcPath = path.join(root, name);
     if (existsSync(srcPath)) symlinkSync(srcPath, path.join(stage, name));
   }

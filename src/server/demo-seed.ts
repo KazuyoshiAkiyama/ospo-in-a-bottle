@@ -8,6 +8,7 @@ import { loadAuthFile, loadForm, loadWorkflow } from "./config";
 import { sql, withTransaction } from "./db";
 import { AppError } from "./errors";
 import { currentFiscalYear } from "./fiscal";
+import { moduleEnabled } from "./modules";
 import { writeUserRoles } from "./roles";
 import { getSettings, updateSettings } from "./settings";
 import { actorOf, insertDemoUsers } from "./users";
@@ -41,8 +42,10 @@ export async function seedDemoIfEmpty(): Promise<void> {
     await seedDemoPrereview();
     const { seedDemoTicket } = await import("./tickets");
     await seedDemoTicket();
-    const { seedDemoEvents } = await import("./events");
-    await seedDemoEvents();
+    if (moduleEnabled("events")) {
+      const { seedDemoEvents } = await import("./events");
+      await seedDemoEvents();
+    }
     await seedShowcase();
   } finally {
     await sql("select pg_advisory_unlock(481516234)").catch(() => undefined);

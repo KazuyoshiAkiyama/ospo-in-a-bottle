@@ -8,7 +8,7 @@ import { AppChrome } from "@/components/app-chrome";
 import { LocaleProvider } from "@/components/locale";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { messages, roleLabel } from "@/src/shared/messages";
-import { ALL_FEATURES } from "@/src/shared/features";
+import { ALL_MODULES } from "@/modules/manifests";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
 import { inboxForActor, useDemo } from "./store";
 import { demoCommunityUnread } from "./community";
@@ -46,8 +46,8 @@ export function DemoShell({ children }: { children: ReactNode }) {
   const inbox = inboxForActor(state, actor);
   const pending = reviewCount(inbox);
   const copy = copyFrom(m);
-  const groups = navigationFor(actor.capabilities, copy, pending, ALL_FEATURES);
-  const tabs = mobileTabs(actor.capabilities, copy, pending, ALL_FEATURES);
+  const groups = navigationFor(actor.capabilities, copy, pending, ALL_MODULES);
+  const tabs = mobileTabs(actor.capabilities, copy, pending, ALL_MODULES);
   const unread = demoCommunityUnread(community, actor);
   for (const item of [...groups.flatMap((group) => group.items), ...tabs]) {
     if (item.href === "/community" && unread > 0) item.badge = unread;

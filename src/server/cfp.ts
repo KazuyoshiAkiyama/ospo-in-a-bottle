@@ -7,7 +7,7 @@ import { can, requireCapability } from "./authorize";
 import { sql, withTransaction } from "./db";
 import { AppError } from "./errors";
 import { createTalkDraft, findOpenEventApplication, getEventCatalogEntry } from "./event-board";
-import { featureEnabled, requireFeature } from "./features";
+import { moduleEnabled, requireModule } from "./modules";
 import { enqueueJob } from "./jobs";
 import { tokyoToday } from "./training";
 import type { Actor } from "./types";
@@ -194,7 +194,7 @@ export async function saveSpeakerBio(actor: Actor, bio: string): Promise<void> {
 }
 
 export async function openCfpDraft(input: { actor: Actor; eventId: string }): Promise<CfpDraftView> {
-  requireFeature("cfp");
+  requireModule("events");
   const event = await getEventCatalogEntry(input.actor, input.eventId);
   const existing = await sql<{ id: string }>("select id from cfp_drafts where event_id = $1 and user_id = $2", [event.id, input.actor.id]);
   if (existing[0]) return getCfpDraft(input.actor, existing[0].id);
@@ -225,7 +225,7 @@ export async function upsertCfpDraft(input: {
 }
 
 export async function getCfpDraft(actor: Actor, draftId: string): Promise<CfpDraftView> {
-  requireFeature("cfp");
+  requireModule("events");
   const row = await loadRow(draftId);
   const access = await accessOf(actor, row);
   if (!access) throw new AppError("このCFPの下書きを見る権限がありません", 403, "forbidden");
@@ -240,7 +240,7 @@ export async function updateCfpDraft(input: {
   result?: string;
   saveBioAsDefault?: boolean;
 }): Promise<CfpDraftView> {
-  requireFeature("cfp");
+  requireModule("events");
   requireWriter(input.actor);
   const row = await loadRow(input.draftId);
   if (row.user_id !== input.actor.id) throw new AppError("CFPの下書きを編集できるのは本人だけです", 403, "forbidden");
@@ -274,7 +274,7 @@ export async function updateCfpDraft(input: {
 }
 
 export async function shareCfpDraft(input: { actor: Actor; draftId: string; userId: string; remove?: boolean }): Promise<CfpDraftView> {
-  requireFeature("cfp");
+  requireModule("events");
   requireWriter(input.actor);
   const row = await loadRow(input.draftId);
   if (row.user_id !== input.actor.id) throw new AppError("共有できるのは本人だけです", 403, "forbidden");
@@ -297,7 +297,7 @@ export async function shareCfpDraft(input: { actor: Actor; draftId: string; user
 }
 
 export async function commentOnCfpDraft(input: { actor: Actor; draftId: string; body: string }): Promise<CfpDraftView> {
-  requireFeature("cfp");
+  requireModule("events");
   const row = await loadRow(input.draftId);
   const access = await accessOf(input.actor, row);
   if (!access) throw new AppError("このCFPの下書きを見る権限がありません", 403, "forbidden");
@@ -316,7 +316,7 @@ export async function commentOnCfpDraft(input: { actor: Actor; draftId: string; 
 }
 
 export async function createTalkApplicationFromCfp(input: { actor: Actor; draftId: string }): Promise<{ id: string; existing: boolean }> {
-  requireFeature("cfp");
+  requireModule("events");
   requireWriter(input.actor);
   const row = await loadRow(input.draftId);
   if (row.user_id !== input.actor.id) throw new AppError("登壇申請にできるのは本人の下書きだけです", 403, "forbidden");
@@ -360,7 +360,7 @@ export async function createTalkApplicationFromCfp(input: { actor: Actor; draftI
 }
 
 export async function listMyCfpDrafts(actor: Actor): Promise<CfpDraftSummary[]> {
-  requireFeature("cfp");
+  requireModule("events");
   const rows = await sql<{
     id: string;
     event_id: string;
@@ -400,7 +400,7 @@ export async function listShareCandidates(actor: Actor): Promise<{ id: string; n
 const REMIND_DAYS = [7, 3, 1, 0];
 
 export async function ensureCfpReminderSweep(today = tokyoToday()): Promise<void> {
-  if (!featureEnabled("cfp")) return;
+  if (!moduleEnabled("events")) return;
   const rows = await sql<{ id: string }>(
     "select id from jobs where kind = 'cfp-reminder-sweep' and payload->>'date' = $1 limit 1",
     [today],
@@ -410,7 +410,7 @@ export async function ensureCfpReminderSweep(today = tokyoToday()): Promise<void
 }
 
 export async function runCfpReminderSweep(today = tokyoToday()): Promise<number> {
-  if (!featureEnabled("cfp")) return 0;
+  if (!moduleEnabled("events")) return 0;
   const rows = await sql<{ id: string; user_id: string; event_id: string; title: string; cfp_deadline: unknown }>(
     `select d.id, d.user_id, d.event_id, e.title, e.cfp_deadline from cfp_drafts d join events e on e.id = d.event_id
      join users u on u.id = d.user_id and u.active = true

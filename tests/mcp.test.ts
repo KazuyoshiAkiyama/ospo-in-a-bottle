@@ -8,7 +8,7 @@ import { createCommunityPost, moderateCommunityPost, reportCommunityPost } from 
 import { sql } from "../src/server/db";
 import { createTicket } from "../src/server/tickets";
 import { recommendEvent } from "../src/server/events";
-import { featureEnabled, readFeatureFlags } from "../src/server/features";
+import { moduleEnabled } from "../src/server/modules";
 import { handleMcpRequest } from "../src/server/mcp/http";
 import { resetRateLimits } from "../src/server/mcp/rate-limit";
 import { createOwnToken, listOwnTokens, revokeOwnToken } from "../src/server/mcp/tokens";
@@ -18,7 +18,7 @@ import type { Capability } from "../src/shared/capabilities";
 const MCP_READ_OWN: Capability[] = ["application.read.own", "project.read", "training.read.own", "ticket.read.own", "events.read"];
 
 before(async () => {
-  process.env.OSPO_FEATURES = "mcp=on";
+  process.env.OSPO_MODULES = "mcp=on";
   process.env.APP_BASE_URL = "http://portal.test";
   await resetDb();
 });
@@ -77,14 +77,6 @@ async function auditActions(): Promise<{ action: string; payload: Record<string,
     "select action, payload from audit_events where entity_type = 'mcp_token' order by seq",
   );
 }
-
-test("feature flags: mcp is off by default, other features are on when missing", () => {
-  assert.equal(readFeatureFlags({}).mcp, false);
-  assert.equal(readFeatureFlags({}).blog, true);
-  assert.equal(readFeatureFlags({ features: { mcp: true } }).mcp, true);
-  assert.equal(readFeatureFlags({ features: { blog: false } }).blog, false);
-  assert.equal(readFeatureFlags({ features: { mcp: true } }).blog, true);
-});
 
 test("tokens: only a hash is stored, the value is returned once, creation is audited", async () => {
   const tanaka = actorOf("tanaka");
@@ -274,11 +266,11 @@ test("feature tools: each one appears only with its permission and its switch", 
   assert.deepEqual(await toolNames(blog.token), ["get_blog_post", "search_blog_posts", "whoami"]);
   const denied = await callTool(blog.token, "create_blog_draft", { title: "x", bodyMd: "y" });
   assert.equal(denied.error !== undefined || denied.result?.isError === true, true);
-  process.env.OSPO_FEATURES = "mcp=on,blog=off";
+  process.env.OSPO_MODULES = "mcp=on,articles=off";
   try {
     assert.deepEqual(await toolNames(blog.token), ["whoami"]);
   } finally {
-    process.env.OSPO_FEATURES = "mcp=on";
+    process.env.OSPO_MODULES = "mcp=on";
   }
 });
 
@@ -324,9 +316,9 @@ test("feature tools: community is read only, hides hidden posts even from a mode
 });
 
 test("disabled feature: endpoint and token API answer 404", async () => {
-  process.env.OSPO_FEATURES = "mcp=off";
+  process.env.OSPO_MODULES = "mcp=off";
   try {
-    assert.equal(featureEnabled("mcp"), false);
+    assert.equal(moduleEnabled("mcp"), false);
     assert.equal((await init(null)).status, 404);
     const response = await listTokensRoute(new Request("http://portal.test/api/account/mcp-tokens"));
     assert.equal(response.status, 404);
@@ -335,7 +327,7 @@ test("disabled feature: endpoint and token API answer 404", async () => {
     );
     assert.equal(created.status, 404);
   } finally {
-    process.env.OSPO_FEATURES = "mcp=on";
+    process.env.OSPO_MODULES = "mcp=on";
   }
 });
 

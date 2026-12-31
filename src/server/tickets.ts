@@ -6,7 +6,7 @@ import { createDraftFromTicket, recordTicketConverted } from "./application-faca
 import { appendAudit } from "./audit";
 import { asIso, sql, withTransaction } from "./db";
 import { AppError } from "./errors";
-import { featureEnabled } from "./features";
+import { moduleEnabled, requireModule } from "./modules";
 import type { Actor } from "./types";
 import { actorOf } from "./users";
 import { safeHttpUrl } from "../shared/safe-url";
@@ -122,7 +122,7 @@ function targetUrl(type: string | null, id: string | null): string | null {
 function readsReport(actor: Actor, row: TicketRow): boolean {
   if (can(actor, "community.reports.read")) return true;
   const mine = can(actor, "ticket.read.own") && actor.id === row.requester_id;
-  return mine && featureEnabled("community") && can(actor, "community.read");
+  return mine && moduleEnabled("community") && can(actor, "community.read");
 }
 
 function visible(actor: Actor, row: TicketRow): boolean {
@@ -272,6 +272,7 @@ export async function convertTicket(input: {
   ticketId: string;
   targetWorkflow: string;
 }): Promise<{ result: "ok"; draftId: string; targetUrl: string }> {
+  requireModule("requests");
   const ticket = await requireTicketHandler(input.actor, input.ticketId);
   // A request has more readers than the report, and the body quotes the reported post.
   if (ticket.is_report) throw new AppError("コミュニティの報告は申請に変換できません", 409, "invalid_transition");

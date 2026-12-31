@@ -127,7 +127,6 @@ The screen never shows the password. It shows only whether authentication is con
 
 The OSPO and administrators can see **Organizer view** on an event page. It lists attendance requests, speakers and talk requests, sponsorship requests, and CFP drafts with their status.
 Under **Event details and CFP settings**, you can set the format (in person, online, or in person + online), the end date, the CFP site URL, the CFP deadline, and the character limits for the CFP title, abstract, and bio.
-The CFP draft feature is switched with `features.cfp` in `org/config/plugins.yaml`. The event list, attendance requests, and talk requests still work when it is `false`.
 CFP deadline notices use the existing job processing and notification mechanism. When the notifier is `smtp`, they are also sent by email.
 
 ## Publish articles and send them by email
@@ -171,7 +170,7 @@ Users who have permission to view community reports get a notice about each new 
 
 Open the fiscal-year archive section on the settings screen. Select the fiscal year. Create the archive. Download the archive.
 
-The archive centers on Excel and Word files. It is a zip file that also contains CSV, JSON, and `manifest.json`. Creating an archive does not delete requests from the portal. The storage target is `archive` in `org/config/plugins.yaml`. The default on a single VM is `local-dir`.
+The archive centers on Excel and Word files. It is a zip file that also contains CSV, JSON, and `manifest.json`. Creating an archive does not delete requests from the portal. The storage target is `adapters.archive` in `org/config/plugins.yaml`. The default on a single VM is `local-dir`.
 
 ## Operate the MCP server
 

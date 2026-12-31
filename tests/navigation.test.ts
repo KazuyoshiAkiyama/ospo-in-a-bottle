@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { messages } from "../src/shared/messages";
 import { loadRolesFile } from "../src/server/config";
 import { defaultCapabilities } from "../src/shared/capabilities";
-import { ALL_FEATURES } from "../src/shared/features";
+import { ALL_MODULES } from "../modules/manifests";
 import { mobileTabs, navigationFor, nextReviewId, type NavCopy } from "../src/shared/navigation";
 
 const copy: NavCopy = {
@@ -38,8 +38,8 @@ function holding(...roles: string[]) {
   return defaultCapabilities(loadRolesFile(), roles);
 }
 
-function hrefs(roles: string[], features = ALL_FEATURES): string[] {
-  return navigationFor(holding(...roles), copy, 0, features).flatMap((group) => group.items.map((item) => item.href));
+function hrefs(roles: string[], modules = ALL_MODULES): string[] {
+  return navigationFor(holding(...roles), copy, 0, modules).flatMap((group) => group.items.map((item) => item.href));
 }
 
 test("申請者と上長と法務には金額と設定を出さず、事前確認と相談は出す", () => {
@@ -60,7 +60,7 @@ test("申請者と上長と法務には金額と設定を出さず、事前確�
 });
 
 test("OSPO の管理には設定を含めず、管理者だけ設定を出す", () => {
-  const ospo = navigationFor(holding("ospo"), copy, 0, ALL_FEATURES);
+  const ospo = navigationFor(holding("ospo"), copy, 0, ALL_MODULES);
   assert.equal(ospo.some((group) => group.id === "admin"), true);
   assert.equal(ospo.flatMap((group) => group.items.map((item) => item.href)).includes("/settings"), false);
   assert.equal(hrefs(["admin"]).includes("/settings"), true);
@@ -68,14 +68,14 @@ test("OSPO の管理には設定を含めず、管理者だけ設定を出す", 
 });
 
 test("モバイルの下段は役割ごとに決まり、コミュニティは使えるときだけ出る", () => {
-  const applicant = mobileTabs(holding("developer"), copy, 0, ALL_FEATURES);
+  const applicant = mobileTabs(holding("developer"), copy, 0, ALL_MODULES);
   assert.deepEqual(applicant.map((item) => item.label), ["Home", "Community", "Apply", "History"]);
-  const off = mobileTabs(holding("developer"), copy, 0, { ...ALL_FEATURES, community: false });
+  const off = mobileTabs(holding("developer"), copy, 0, { ...ALL_MODULES, community: false });
   assert.deepEqual(off.map((item) => item.label), ["Home", "Apply", "History"]);
-  const approver = mobileTabs(holding("manager"), copy, 2, ALL_FEATURES);
+  const approver = mobileTabs(holding("manager"), copy, 2, ALL_MODULES);
   assert.deepEqual(approver.map((item) => item.label), ["Community", "To review", "List", "Home"]);
   assert.equal(approver[1]?.badge, 2);
-  assert.deepEqual(mobileTabs(holding("developer", "manager"), copy, 2, ALL_FEATURES), approver);
+  assert.deepEqual(mobileTabs(holding("developer", "manager"), copy, 2, ALL_MODULES), approver);
   const chrome = readFileSync("components/app-chrome.tsx", "utf8");
   assert.equal(chrome.includes("その他"), false);
   assert.equal(chrome.includes("nav-drawer"), true);

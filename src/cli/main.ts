@@ -4,12 +4,15 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { listDatabaseCopies, restoreDatabase } from "../server/backup";
 import { readAllConfig } from "../server/config-check";
+import { init } from "./init";
 import { closeDatabase, databasePath, readyDatabase } from "../server/db";
 
 const USAGE = `usage: ospo <command>
 
   start             update the database and run the server
   migrate           update the database and stop
+  init              write the files for your organization to a tar archive on standard output
+  check             check the files in OSPO_ORG_DIR
   version           print the version
   restore           list the copies of the database
   restore <copy>    put a copy in place of the database; stop the app and litestream first
@@ -26,6 +29,12 @@ async function run([command, ...args]: string[]): Promise<number> {
       return 0;
     case "migrate":
       await migrate();
+      return 0;
+    case "init":
+      return init(args);
+    case "check":
+      readAllConfig();
+      console.log("the settings are correct");
       return 0;
     case "version":
       console.log(process.env.OSPO_VERSION || "dev");

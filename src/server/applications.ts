@@ -11,6 +11,7 @@ import { can, requireCapability } from "./authorize";
 import { loadForm, loadWorkflow, parseWorkflow, type WorkflowFile } from "./config";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
+import { requireModule } from "./modules";
 import { isFiscalYearLocked } from "./fiscal";
 import { diffData, displayValue, normalizeFormData, titleFrom, validateForSubmit } from "./forms";
 import { assertManagerAvailable, chosenManager, listManagers, managerToStore, type ManagerOption } from "./managers";
@@ -155,6 +156,7 @@ export async function planApplicationDraft(input: {
   } else if (!canCreate(input.actor)) {
     throw new AppError("申請を作成する権限がありません", 403, "forbidden");
   } else if (input.type !== "contribution" && input.type !== "publication") {
+    requireModule("events");
     requireCapability(input.actor, "events.apply", "イベントの申請を作成する権限がありません");
   }
   if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");

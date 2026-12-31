@@ -7,7 +7,7 @@ import path from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { loadAuthFile, loadInquiryCategories, loadPluginsFile } from "../src/server/config";
 import { readAllConfig } from "../src/server/config-check";
-import { loadFeatureFlags } from "../src/server/features";
+import { loadModules } from "../src/server/modules";
 import { guidePages } from "../src/server/guide";
 import { accentCss, loadSite } from "../src/server/site";
 
@@ -29,13 +29,13 @@ after(() => {
 
 test("組織のファイルに書いた値だけが変わり、書いていない値は初期値のまま", () => {
   readAllConfig();
-  const before = { auth: loadAuthFile(), flags: loadFeatureFlags(), categories: loadInquiryCategories() };
+  const before = { auth: loadAuthFile(), flags: loadModules(), categories: loadInquiryCategories() };
   put("config/auth.yaml", "provider: oidc\noidc:\n  issuer: https://idp.example.com\n  clientId: portal\n  allowedDomains: [example.com]\n");
-  put("config/plugins.yaml", "features:\n  blog: false\n");
+  put("config/plugins.yaml", "modules:\n  articles: false\n");
   put("config/inquiry-categories.yaml", "categories:\n  - { id: other, label: { ja: その他, en: Other } }\n");
   readAllConfig();
   assert.deepEqual(loadAuthFile(), { provider: "oidc", oidc: { ...before.auth.oidc, issuer: "https://idp.example.com", clientId: "portal", allowedDomains: ["example.com"] } });
-  assert.deepEqual(loadFeatureFlags(), { ...before.flags, blog: false });
+  assert.deepEqual(loadModules(), { ...before.flags, articles: false });
   assert.equal(loadPluginsFile().notifier, "log");
   assert.deepEqual(loadInquiryCategories().map((item) => item.id), ["other"]);
   assert.ok(before.categories.length > 1);
@@ -58,7 +58,7 @@ test("読まれないファイルと、画面で変える設定のファイル�
   ] as const) {
     org = mkdtempSync(path.join(tmpdir(), "ospo-org-"));
     process.env.OSPO_ORG_DIR = org;
-    put(file, file.endsWith("site.yaml") ? "- a\n" : file.endsWith("plugins.yaml") ? "features: off\n" : "a: 1\n");
+    put(file, file.endsWith("site.yaml") ? "- a\n" : file.endsWith("plugins.yaml") ? "modules: off\n" : "a: 1\n");
     assert.throws(readAllConfig, message);
   }
 });
@@ -68,7 +68,7 @@ test("設定の値の書き間違いは、起動の前にエラーになる", ()
     ["auth", "provider: oidc", /auth\.yaml: oidc\.clientId is empty/],
     ["auth", "{ provider: oidc, oidc: { clientId: a, issuer: idp.example.com } }", /auth\.yaml: oidc\.issuer must be a URL/],
     ["auth", "oidc: { allowedDomains: example.com }", /auth\.yaml: oidc\.allowedDomains must be a list/],
-    ["plugins", "features: { community: flase }", /plugins\.yaml: features\.community must be true or false/],
+    ["plugins", "modules: { community: flase }", /plugins\.yaml: modules\.community must be true or false/],
     ["site", "accent:\n  light: #7a1fa2", /site\.yaml: accent\.light must be text in quotes/],
     ["project-insight", "cacheTtlHours: daily", /cacheTtlHours must be a number/],
     ["project-insight", "license: { detector: scancod }", /license\.detector must be/],
@@ -77,10 +77,13 @@ test("設定の値の書き間違いは、起動の前にエラーになる", ()
     ["workflows/contribution", "applicationType: publication", /files have applicationType contribution/],
     ["workflows/publication", "", /workflows\/publication\.yaml/],
     ["workflows/publication", "{ applicationType: publication, form: publication.json }", /publication has no transitions/],
+    ["plugins", "modules: { requests: false }", /the module events needs requests/],
+    ["plugins", "features: { blog: false }", /replace features with modules/],
+    ["plugins", "notifier: smtp", /under adapters/],
     ["auth", "provider: oicd", /auth\.yaml: provider must be oidc or dev/],
     ["auth", 'oidc: { allowedDomains: ["@example.com"] }', /auth\.yaml: allowedDomains/],
-    ["plugins", "notifier: smtpp", /plugins\.yaml: .*smtpp/],
-    ["plugins", "archive: azure_blob", /plugins\.yaml: .*azure_blob/],
+    ["plugins", "adapters: { notifier: smtpp }", /plugins\.yaml: .*smtpp/],
+    ["plugins", "adapters: { archive: azure_blob }", /plugins\.yaml: .*azure_blob/],
   ] as const) {
     org = mkdtempSync(path.join(tmpdir(), "ospo-org-"));
     process.env.OSPO_ORG_DIR = org;
@@ -113,9 +116,9 @@ test("読めない組織のフォルダーは、ないものとして扱わな�
 
 test("この版にないキーは警告だけにして、起動を止めない", (t) => {
   const warn = t.mock.method(console, "warn", () => {});
-  put("config/plugins.yaml", "features:\n  retired: true\n");
+  put("config/plugins.yaml", "modules:\n  retired: true\n");
   readAllConfig();
-  assert.match(String(warn.mock.calls[0]?.arguments[0]), /features\.retired is not in the defaults/);
+  assert.match(String(warn.mock.calls[0]?.arguments[0]), /modules\.retired is not in the defaults/);
 });
 
 test("名前と色を変えられ、読みにくい色は理由を示して拒む", () => {

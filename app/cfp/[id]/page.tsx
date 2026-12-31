@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ServerCfpWorkspace, type CfpModel } from "@/components/cfp-workspace";
 import { getCfpDraft, listShareCandidates } from "@/src/server/cfp";
 import { AppError } from "@/src/server/errors";
-import { featureEnabled } from "@/src/server/features";
+import { moduleEnabled } from "@/src/server/modules";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function CfpDraftPage({ params }: { params: Promise<{ id: string }> }) {
   const locale = await getLocale();
   return guardedPage(locale, async () => {
-    if (!featureEnabled("cfp")) notFound();
+    if (!moduleEnabled("events")) notFound();
     const actor = await requireActor();
     const { id } = await params;
     const draft = await getCfpDraft(actor, id).catch((error: unknown) => {

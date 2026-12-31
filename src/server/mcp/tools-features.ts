@@ -29,7 +29,7 @@ function articleTools(kind: ArticleKind): McpToolDefinition[] {
       },
       access: "read",
       needsAny: [`${kind}.read`],
-      feature: kind,
+      module: "articles",
       handler: async (args, ctx) => {
         const items = await listArticles(ctx.actor, {
           kind,
@@ -54,7 +54,7 @@ function articleTools(kind: ArticleKind): McpToolDefinition[] {
       },
       access: "read",
       needsAny: [`${kind}.read`],
-      feature: kind,
+      module: "articles",
       handler: async (args, ctx) => {
         const { bodyHtml: _bodyHtml, ...article } = await getArticleBySlug(ctx.actor, kind, requiredStr(args, "slug"));
         return { data: article, summary: "Article" };
@@ -79,7 +79,7 @@ function articleTools(kind: ArticleKind): McpToolDefinition[] {
       },
       access: "write",
       needsAny: [`${kind}.write`],
-      feature: kind,
+      module: "articles",
       handler: async (args, ctx) => {
         const created = await createArticleDraft({
           actor: ctx.actor,
@@ -115,7 +115,7 @@ export function featureTools(): McpToolDefinition[] {
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       access: "read",
       needsAny: ["cfp.write.own"],
-      feature: "cfp",
+      module: "events",
       handler: async (_args, ctx) => {
         const items = await listMyCfpDrafts(ctx.actor);
         return { data: { items }, summary: `${items.length} draft(s)` };
@@ -138,7 +138,7 @@ export function featureTools(): McpToolDefinition[] {
       },
       access: "write",
       needsAny: ["cfp.write.own"],
-      feature: "cfp",
+      module: "events",
       handler: async (args, ctx) => {
         const fields: Partial<CfpFields> = {};
         for (const key of CFP_FIELDS) {
@@ -163,7 +163,7 @@ export function featureTools(): McpToolDefinition[] {
       },
       access: "read",
       needsAny: ["community.read"],
-      feature: "community",
+      module: "community",
       handler: async (args, ctx) => {
         const { people: _people, ...timeline } = await listCommunityTimeline(ctx.actor, {
           q: str(args, "query"),
@@ -185,7 +185,7 @@ export function featureTools(): McpToolDefinition[] {
       },
       access: "read",
       needsAny: ["community.read"],
-      feature: "community",
+      module: "community",
       handler: async (args, ctx) => ({
         data: await getCommunityThread(ctx.actor, requiredStr(args, "id", 64), { markRead: false }),
         summary: "Thread",

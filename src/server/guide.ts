@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import type { ModuleId } from "../../modules/manifests";
 import { LOCALES, type Locale } from "../shared/locale";
 import { GUIDE_FILE, orgDirectory } from "./config-files";
+import { moduleEnabled } from "./modules";
+
+const PAGE_MODULE: Record<string, ModuleId> = { requests: "requests" };
 
 export type GuidePage = { slug: string; title: string; body: string; language: Locale };
 
@@ -29,7 +33,8 @@ export function guidePages(locale: Locale): GuidePage[] {
   const defaults = pagesIn(path.join(process.cwd(), "content"));
   const replacements = pagesIn(orgDirectory("content"));
   const sources = new Map([...defaults, ...replacements]);
-  return [...sources.values()].sort((a, b) => a.order.localeCompare(b.order, "en", { numeric: true })).flatMap((source) => read(source, locale) ?? []);
+  const shown = [...sources.values()].filter(({ slug }) => !(slug in PAGE_MODULE) || moduleEnabled(PAGE_MODULE[slug]));
+  return shown.sort((a, b) => a.order.localeCompare(b.order, "en", { numeric: true })).flatMap((source) => read(source, locale) ?? []);
 }
 
 function read({ slug, files }: Source, locale: Locale): GuidePage | null {

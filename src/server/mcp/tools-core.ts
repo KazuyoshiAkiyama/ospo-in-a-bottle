@@ -101,6 +101,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "read",
+      module: "requests",
       needsAny: ["application.read.own"],
       handler: async (args, ctx) => {
         const items = await listApplications(ctx.actor, {
@@ -120,6 +121,7 @@ export function coreTools(): McpToolDefinition[] {
       description: `Returns one application with its form data, fields, version history, and review history, if the current user may see it in the portal. ${DATA_NOTE}`,
       inputSchema: { type: "object", properties: idProp("application"), required: ["id"], additionalProperties: false },
       access: "read",
+      module: "requests",
       needsAny: ["application.read.own", "application.read.team", "application.read.all"],
       handler: async (args, ctx) => {
         const detail = await getApplication(ctx.actor, requiredStr(args, "id", 64));
@@ -137,6 +139,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "read",
+      module: "requests",
       needsAny: ["project.read"],
       handler: async (args, ctx) => {
         const query = str(args, "query");
@@ -154,6 +157,7 @@ export function coreTools(): McpToolDefinition[] {
       description: `Returns one project with its review result, conditions, and health insight, if the current user may see it. ${DATA_NOTE}`,
       inputSchema: { type: "object", properties: idProp("project"), required: ["id"], additionalProperties: false },
       access: "read",
+      module: "requests",
       needsAny: ["project.read"],
       handler: async (args, ctx) => ({ data: await getProject(ctx.actor, requiredStr(args, "id", 64)), summary: "Project" }),
     },
@@ -174,6 +178,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "read",
+      module: "events",
       needsAny: ["events.read"],
       handler: async (args, ctx) => {
         const catalog = await listEventCatalog(ctx.actor, {
@@ -193,6 +198,7 @@ export function coreTools(): McpToolDefinition[] {
       description: `Returns one event, if the current user may see it. ${DATA_NOTE}`,
       inputSchema: { type: "object", properties: idProp("event"), required: ["id"], additionalProperties: false },
       access: "read",
+      module: "events",
       needsAny: ["events.read"],
       handler: async (args, ctx) => ({ data: eventData(ctx.actor, await getEventCatalogEntry(ctx.actor, requiredStr(args, "id", 64))), summary: "Event" }),
     },
@@ -202,6 +208,7 @@ export function coreTools(): McpToolDefinition[] {
       description: "Returns the current user's own training records (course, completion date, expiry date).",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       access: "read",
+      module: "requests",
       needsAny: ["training.read.own"],
       handler: async (_args, ctx) => {
         const records = (await listTraining(ctx.actor)).filter((item) => item.userId === ctx.actor.id);
@@ -259,6 +266,7 @@ export function coreTools(): McpToolDefinition[] {
         additionalProperties: false,
       },
       access: "write",
+      module: "requests",
       needsAny: ["application.create"],
       handler: async (args, ctx) => {
         const type = requiredStr(args, "type", 40);

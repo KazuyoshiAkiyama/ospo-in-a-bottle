@@ -15,11 +15,39 @@ Data is stored in `./data` on the host. The SQLite file is `./data/ospo.sqlite`.
 
 Turn off demo mode in production. Set `OSPO_DEMO_MODE` and `OSPO_SEED_DEMO` to `false`.
 
-## Place the repository
+## Create the files of your organization
 
-1. Install Docker and Compose on the VM.
-2. Put the repository on the VM.
-3. Copy `.env.example` to `.env`.
+The `init` command of the image writes a compose file, the settings that differ from the defaults, and a README. Keep these files in a repository of your organization. You do not need a copy of the source code.
+
+1. Install Docker and Compose on the VM. Compose must be version 2.24 or later.
+2. Until the first version is published, build the image from this repository with `docker build -t ospo:local .`.
+3. Create the files in an empty folder.
+
+   ```bash
+   docker run --rm ospo:local init --preset intake --image ospo:local | tar -x
+   ```
+
+4. Follow the steps in the `README.md` that the command wrote.
+
+| Option | Meaning |
+| --- | --- |
+| `--preset intake` | The guide, inquiries, and the community |
+| `--preset requests` | `intake`, and requests, projects, qualifications, and training |
+| `--with`, `--without` | Turn more modules on or off, for example `--with events,articles` |
+| `--tls auto` | Caddy gets a certificate from a public authority. This is the default |
+| `--tls files` | Caddy uses `certs/cert.pem` and `certs/key.pem` |
+| `--tls proxy` | No Caddy. Your reverse proxy sends requests to `127.0.0.1:3000` |
+
+The app does not start until you set a destination for the database copy. `docker compose logs data-init` shows the reason.
+
+To check the files after a change, run `docker compose run --rm --no-deps app check`. It reads the settings in the same way as the start, and lists every mistake.
+
+## Run from the repository
+
+You can also run the app from a copy of this repository, for example to change the code.
+
+1. Put the repository on the VM.
+2. Copy `.env.example` to `.env`.
 
 Put only secret values in `.env`. Do not commit `.env` to the repository.
 
@@ -63,10 +91,10 @@ accent:
 
 ### Guide pages
 
-The guide tells employees when they need a request and what the company's policy is. The default text is general. Before you open the portal to employees, replace at least these parts.
+The guide tells employees when they need approval and what the company's policy is. The default text is general. Before you open the portal to employees, replace at least these parts.
 
 - `00-index.md`: who works in the OSPO and when they are available
-- `10-use.md` to `40-events.md`: when a request is needed and how many days it usually takes
+- `10-use.md` to `40-events.md`: when approval is needed and how many days it usually takes
 - `50-policy.md`: your company's open source policy
 - `70-cla.md`: the CLAs that the company has signed
 
@@ -124,27 +152,30 @@ For an empty database, set these values in `.env` before the first start. The ap
 
 If you use OIDC, set `OSPO_BOOTSTRAP_ADMIN_EMAIL` to the email address that the administrator uses at the identity provider.
 
-## Turn features on and off
+## Choose the modules
 
-Under `features` in `org/config/plugins.yaml`, set each feature to `true` or `false`.
+Under `modules` in `org/config/plugins.yaml`, set each module to `true` or `false`. A module that you do not write follows the default.
 
-| Name | Feature | When the key is missing |
+| Name | Content | Default |
 | --- | --- | --- |
-| `blog` | Blog and its email | On |
-| `library` | Library | On |
-| `cfp` | CFP drafts and deadline notices | On |
+| `requests` | Requests, projects, qualifications, and training | On |
+| `events` | Events, talks, sponsorship, and CFP drafts. Needs `requests` | On |
+| `articles` | Blog and its email, and the library | On |
 | `community` | Community | On |
+| `amounts` | Amounts | On |
 | `mcp` | MCP server | Off |
 
-A feature that is off disappears from the menu and the screens, and its API returns 404. Its stored data remains. Restart the app to apply a change.
+The guide, inquiries, accounts, and settings are always on.
 
-The `OSPO_FEATURES` environment variable overrides the file only in tests and development, for example `OSPO_FEATURES="mcp=on,blog=off"`. Production builds ignore it.
+A module that is off disappears from the menu and the screens. Its pages and API return 404, and its scheduled jobs and MCP tools stop. Its data and the permissions that you gave remain, and they work again when you turn the module on. Restart the app to apply a change.
+
+In tests and development, the `OSPO_MODULES` environment variable overrides the file, for example `OSPO_MODULES="mcp=on,articles=off"`. Production builds ignore it.
 
 ## SMTP email notifications
 
-Choose the notification implementation with `notifier` in `org/config/plugins.yaml`. `log` only stores in-app notices. `smtp` stores the notices and also sends email.
+Choose the notification implementation with `adapters.notifier` in `org/config/plugins.yaml`. `log` only stores in-app notices. `smtp` stores the notices and also sends email.
 
-1. Set `notifier` in `org/config/plugins.yaml` to `smtp`.
+1. Set `adapters.notifier` in `org/config/plugins.yaml` to `smtp`.
 2. Set the SMTP values in `.env`.
 3. Set `APP_BASE_URL`.
 
@@ -160,13 +191,13 @@ Choose the notification implementation with `notifier` in `org/config/plugins.ya
 
 `SMTP_PASS` never appears in logs or on screen. If SMTP is not configured, requests, approvals, and in-app notices still work.
 
-Blog email needs these settings too. The app sends it only when `notifier` is `smtp` and both `SMTP_HOST` and `SMTP_FROM` are set. The links to the post and to unsubscribe start with `APP_BASE_URL`, so set it to a public URL that users can open.
+Blog email needs these settings too. The app sends it only when `adapters.notifier` is `smtp` and both `SMTP_HOST` and `SMTP_FROM` are set. The links to the post and to unsubscribe start with `APP_BASE_URL`, so set it to a public URL that users can open.
 
 ## MCP server
 
 The MCP server runs inside the Next.js app at `/api/mcp`. It needs no separate service. It speaks MCP Streamable HTTP and answers both the 2026-07-28 revision and clients that use the 2025-era `initialize` handshake.
 
-1. Set `features.mcp` to `true` in `org/config/plugins.yaml`.
+1. Set `modules.mcp` to `true` in `org/config/plugins.yaml`.
 2. Set `APP_BASE_URL` to the portal's public URL. The client setup on the account page and the Origin check use it.
 3. Restart the app.
 

@@ -1,0 +1,115 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, test } from "node:test";
+import { parse } from "yaml";
+import { ALL_MODULES, manifests } from "../modules/manifests";
+import { loadRolesFile } from "../src/server/config";
+import { sql } from "../src/server/db";
+import { seedDemoIfEmpty } from "../src/server/demo-seed";
+import { listNotices } from "../src/server/notices";
+import { actorOf } from "../src/server/users";
+import { inDisabledModule, loadModules } from "../src/server/modules";
+import { defaultCapabilities } from "../src/shared/capabilities";
+import { resetDb } from "./helpers";
+import { mobileTabs, navigationFor } from "../src/shared/navigation";
+
+const bundle = path.resolve("dist", "ospo.mjs");
+const directory = mkdtempSync(path.join(tmpdir(), "ospo-modules-"));
+process.on("exit", () => rmSync(directory, { recursive: true, force: true }));
+
+afterEach(() => {
+  delete process.env.OSPO_MODULES;
+});
+
+function ospo(args: string[], env: Record<string, string> = {}) {
+  return spawnSync(process.execPath, [bundle, ...args], { env: { ...process.env, ...env }, maxBuffer: 1 << 24 });
+}
+
+function initialize(name: string, ...args: string[]): string {
+  const target = mkdtempSync(path.join(directory, name));
+  const result = ospo(["init", "--image", "example.com/ospo:1.2.3", ...args]);
+  assert.equal(result.status, 0, String(result.stderr));
+  assert.equal(spawnSync("tar", ["-x", "-C", target], { input: result.stdout }).status, 0);
+  return target;
+}
+
+test("初期値は、MCP 以外のモジュールが有効", () => {
+  assert.deepEqual(loadModules(), { ...ALL_MODULES, mcp: false });
+});
+
+test("無効なモジュールのページと API は閉じ、名前の似たパスは閉じない", () => {
+  process.env.OSPO_MODULES = "events=off";
+  for (const open of ["/", "/eventsx", "/api/eventsx", "/applications", "/api/tickets"]) assert.equal(inDisabledModule(open), false, open);
+  for (const closed of ["/events", "/events/1", "/events?tab=1", "/events#top", "/EVENTS/1", "/cfp/1", "/api/events", "/api/cfp/drafts"]) assert.equal(inDisabledModule(closed), true, closed);
+});
+
+test("すべてのページと API は、モジュールか本体のどちらかに属する", () => {
+  const core = ["/account", "/guide", "/licenses", "/login", "/settings", "/tickets", "/api/account", "/api/archives", "/api/auth", "/api/health", "/api/roles", "/api/settings", "/api/tickets", "/api/users"];
+  const folders = (at: string) => readdirSync(path.join("app", at), { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== "api").map(({ name }) => `${at}/${name}`);
+  const owned = manifests.flatMap(({ paths }) => [...paths]);
+  assert.deepEqual([...folders(""), ...folders("/api")].filter((route) => !owned.includes(route)).sort(), core.sort());
+  for (const route of owned) assert.ok(existsSync(path.join("app", route)), route);
+});
+
+test("無効なモジュールのページは、メニューに出ない", () => {
+  const copy = new Proxy({}, { get: (_, key) => String(key) }) as Parameters<typeof navigationFor>[1];
+  const held = defaultCapabilities(loadRolesFile(), ["admin", "developer"]);
+  for (const { id, paths } of manifests) {
+    const modules = { ...ALL_MODULES, [id]: false };
+    const links = [...navigationFor(held, copy, 0, modules).flatMap(({ items }) => items), ...mobileTabs(held, copy, 0, modules)];
+    assert.deepEqual(links.filter(({ href }) => paths.some((prefix) => href.startsWith(prefix))), [], id);
+  }
+});
+
+test("init の2つのプリセットは、選んだモジュールだけを有効にし、サインインの値を書けば check を通る", () => {
+  for (const [preset, on] of [["intake", ["community"]], ["requests", ["community", "requests"]]] as const) {
+    const target = initialize(preset, "--preset", preset);
+    const { modules } = parse(readFileSync(path.join(target, "org/config/plugins.yaml"), "utf8"));
+    assert.deepEqual(Object.keys(modules).filter((id) => modules[id]).sort(), [...on].sort());
+    assert.deepEqual(readdirSync(path.join(target, "org/config")).sort(), ["auth.yaml", "plugins.yaml", "site.yaml"]);
+    const env = { OSPO_ORG_DIR: path.join(target, "org") };
+    const unfinished = ospo(["check"], env);
+    assert.equal(unfinished.status, 1);
+    assert.match(String(unfinished.stderr), /auth\.yaml: oidc\.clientId is empty/);
+    writeFileSync(path.join(target, "org/config/auth.yaml"), 'provider: oidc\noidc: { issuer: "https://idp.example.com", clientId: "portal" }\n');
+    const finished = ospo(["check"], env);
+    assert.equal(finished.status, 0, String(finished.stderr));
+  }
+});
+
+test("check は、すべての誤りを一度に示す", () => {
+  const target = initialize("errors", "--preset", "intake");
+  writeFileSync(path.join(target, "org/config/plugins.yaml"), "modules: { requests: false }\n");
+  const { status, stderr } = ospo(["check"], { OSPO_ORG_DIR: path.join(target, "org") });
+  assert.equal(status, 1);
+  assert.match(String(stderr), /auth\.yaml[^]*events needs requests/);
+});
+
+test("モジュールを切っていても、デモのデータを入れられる", async () => {
+  process.env.OSPO_MODULES = manifests.map(({ id }) => `${id}=off`).join(",");
+  process.env.OSPO_SEED_DEMO = "true";
+  await resetDb();
+  await sql("pragma foreign_keys = OFF");
+  await sql("delete from users");
+  await sql("pragma foreign_keys = ON");
+  await seedDemoIfEmpty();
+  assert.ok(Number((await sql<{ n: number }>("select count(*) as n from users"))[0]!.n) > 0);
+  assert.equal(Number((await sql<{ n: number }>("select count(*) as n from events"))[0]!.n), 0);
+  const links = async () => (await listNotices(actorOf("tanaka"))).filter(({ href }) => href?.startsWith("/applications")).length;
+  assert.equal(await links(), 0);
+  delete process.env.OSPO_MODULES;
+  assert.ok((await links()) > 0);
+});
+
+test("init は、使えない指定を断り、何も出力しない", () => {
+  for (const args of [[], ["--preset", "all"], ["--preset", "intake", "--with", "events"], ["--preset", "intake", "--with", "evnets"], ["--preset", "intake", "--tls", "none"], ["--preset", "intake", "--image", "a\n b"]]) {
+    const { status, stdout } = ospo(["init", "--image", "ospo:1", ...args]);
+    assert.equal(status, 2, args.join(" "));
+    assert.equal(stdout.length, 0);
+  }
+});

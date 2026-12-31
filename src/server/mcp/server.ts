@@ -4,7 +4,7 @@ import { McpServer, fromJsonSchema } from "@modelcontextprotocol/server";
 import { appendAudit } from "../audit";
 import { can } from "../authorize";
 import { withTransaction } from "../db";
-import { loadFeatureFlags } from "../features";
+import { loadModules } from "../modules";
 import type { McpToolContext, McpToolDefinition } from "./registry";
 import { take, writeLimit } from "./rate-limit";
 import { coreTools, toToolError } from "./tools-core";
@@ -13,9 +13,9 @@ import { featureTools } from "./tools-features";
 export const MCP_SERVER_INFO = { name: "ospo-in-a-bottle", version: "1.0.0" };
 
 export function availableTools(ctx: McpToolContext): McpToolDefinition[] {
-  const flags = loadFeatureFlags();
+  const enabled = loadModules();
   return [...coreTools(), ...featureTools()].filter(
-    (tool) => (!tool.feature || flags[tool.feature]) && (tool.needsAny.length === 0 || tool.needsAny.some((id) => can(ctx.actor, id))),
+    (tool) => (!tool.module || enabled[tool.module]) && (tool.needsAny.length === 0 || tool.needsAny.some((id) => can(ctx.actor, id))),
   );
 }
 

@@ -7,7 +7,7 @@ The `Release` workflow builds the image and publishes it to the GitHub container
 
 ## Before the first release
 
-1. In the repository settings, create the environment `release`, and add yourself as a required reviewer. The workflow then waits for your approval before it publishes.
+1. In the repository settings, create the environment `release`, and add yourself as a required reviewer. The workflow then waits for your approval before it publishes. Without a reviewer, it stops. On a private repository, GitHub offers reviewers only with some plans.
 2. In **Settings** > **Advanced Security**, turn on private vulnerability reporting. `SECURITY.md` sends reporters there.
 
 ## Each release
@@ -16,11 +16,11 @@ The `Release` workflow builds the image and publishes it to the GitHub container
 2. Try the update from the previous version, and the way back:
    1. Start the previous image with a test database.
    2. Start the new image with the same database, and check that the data is there.
-   3. Stop the app, and run `ospo restore` with the copy that the update made.
+   3. Stop the app and Litestream, and run `ospo restore` with the copy that the update made.
    4. Start the previous image again.
 3. Merge the change to `main`, and wait until CI succeeds.
 4. Push the tag: `git tag v1.0.0 && git push origin v1.0.0`.
 5. Approve the `release` environment in the workflow run.
 6. After the first release, open the package on GitHub and make it public.
 
-Never move a published tag. If a release is wrong, publish a new version.
+Never move a published tag. If a release is wrong, publish a new version. If a step fails after the image was pushed, publish a new version too.

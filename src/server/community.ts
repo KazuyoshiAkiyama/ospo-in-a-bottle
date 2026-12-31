@@ -8,7 +8,7 @@ import { appendAudit } from "./audit";
 import { can, requireCapability } from "./authorize";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
-import { requireFeature } from "./features";
+import { requireModule } from "./modules";
 import { effectiveCapabilities } from "./roles";
 import type { Actor } from "./types";
 
@@ -102,7 +102,7 @@ const SELECT = `select p.id, p.thread_id, p.parent_id, p.reply_to_id, p.author_i
   left join users ru on ru.id = rp.author_id`;
 
 function requireCommunity(actor: Actor): void {
-  requireFeature("community");
+  requireModule("community");
   requireCapability(actor, "community.read", "コミュニティを見る権限がありません");
 }
 

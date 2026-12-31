@@ -3,7 +3,7 @@
 
 # Use open source
 
-## When you do not need a request
+## When you do not need approval
 
 - You try, study, or evaluate software inside the company.
 - You build it into a tool or service that only the company uses.

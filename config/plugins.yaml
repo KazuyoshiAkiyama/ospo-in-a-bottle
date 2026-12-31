@@ -1,18 +1,21 @@
 # SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 # SPDX-License-Identifier: Apache-2.0
-# 通知の実装。log はデータベースにお知らせを残します。
-# smtp にすると、お知らせを残したうえでメールも送ります。
-# SMTP_HOST、SMTP_PORT、SMTP_SECURE、SMTP_USER、SMTP_PASS、SMTP_FROM、APP_BASE_URL を使います。
-# Slack / Teams はここを差し替える前提で、本体には含めていません。
-notifier: log
-# 年度アーカイブと監査ダイジェストの保管先。local-dir / azure-blob / sharepoint。
-archive: local-dir
-# 機能の切り替え。false にした機能は、メニューから消え、画面と API と定期処理でも使えなくなります。
-# 書かれていない機能は有効です。mcp だけは外部からの新しい入口になるため、true と書いたときだけ有効です。
-# blog はブログ、library は読み物、cfp は CFP の下書き、community は交流の場、mcp は MCP サーバーです。
-features:
-  blog: true
-  library: true
-  cfp: true
+# 使うモジュールです。false にすると、メニュー、画面、API、定期処理、MCP のツールが止まります。データと権限は残ります。
+modules:
+  # 申請、プロジェクト、資格、研修
+  requests: true
+  # イベント、登壇、協賛、CFP の下書き。requests が必要です。
+  events: true
+  # ブログとライブラリ
+  articles: true
+  # 投稿、返信、リアクション
   community: true
+  # 協賛と出展の金額の登録と取り込み
+  amounts: true
+  # AI のクライアントから使う MCP サーバーと、そのトークン
   mcp: false
+adapters:
+  # log は画面のお知らせだけ、smtp はお知らせとメールです。
+  notifier: log
+  # 年度の写しと監査ダイジェストの保管先。local-dir、azure-blob、sharepoint のどれかです。
+  archive: local-dir

@@ -5,7 +5,7 @@ import { PasswordForm } from "@/components/password-form";
 import { PermissionList } from "@/components/permission-list";
 import { BlogSubscriptionToggle } from "@/components/content-actions";
 import { getBlogSubscription } from "@/src/server/blog-mail";
-import { featureEnabled, loadFeatureFlags } from "@/src/server/features";
+import { moduleEnabled, loadModules } from "@/src/server/modules";
 import { can } from "@/src/server/authorize";
 import { McpAccountSection } from "@/components/mcp-account-section";
 import { portalBaseUrl } from "@/src/server/mcp/base-url";
@@ -25,9 +25,9 @@ export default async function AccountPage() {
     const m = messages(locale);
     const state = await ownPasswordState(actor);
     const { permissions } = await userPermissions(actor, actor.id);
-    const subscription = featureEnabled("blog") && can(actor, "blog.subscribe") ? await getBlogSubscription(actor) : null;
-    const features = loadFeatureFlags();
-    const showsMcp = features.mcp && (can(actor, "mcp.token.create") || can(actor, "mcp.token.revoke.own"));
+    const subscription = moduleEnabled("articles") && can(actor, "blog.subscribe") ? await getBlogSubscription(actor) : null;
+    const modules = loadModules();
+    const showsMcp = modules.mcp && (can(actor, "mcp.token.create") || can(actor, "mcp.token.revoke.own"));
     return (
       <>
         <h1>{m.accountTitle}</h1>
@@ -51,7 +51,7 @@ export default async function AccountPage() {
             <McpAccountSection
               initialTokens={await listOwnTokens(actor)}
               baseUrl={await portalBaseUrl()}
-              areas={can(actor, "mcp.token.create") ? grantableAreas(actor.capabilities, features) : []}
+              areas={can(actor, "mcp.token.create") ? grantableAreas(actor.capabilities, modules) : []}
               canRevoke={can(actor, "mcp.token.revoke.own")}
             />
           </div>

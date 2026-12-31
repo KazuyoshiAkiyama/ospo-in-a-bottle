@@ -24,7 +24,7 @@ import { actorOf, resetDb } from "./helpers";
 
 beforeEach(resetDb);
 afterEach(() => {
-  delete process.env.OSPO_FEATURES;
+  delete process.env.OSPO_MODULES;
 });
 
 function without(key: Parameters<typeof actorOf>[0], ...removed: Capability[]): Actor {
@@ -135,14 +135,14 @@ test("コミュニティを読めない人には、自分が送った報告も�
   const { id } = await createCommunityPost(actorOf("tanaka"), { body: "本文" });
   const { ticketId } = await reportCommunityPost(actorOf("suzuki"), id, "理由");
   await assert.rejects(getTicket(only("suzuki", "ticket.read.own"), ticketId), { status: 404 });
-  process.env.OSPO_FEATURES = "community=off";
+  process.env.OSPO_MODULES = "community=off";
   await assert.rejects(getTicket(actorOf("suzuki"), ticketId), { status: 404 });
   assert.equal((await getTicket(actorOf("sato"), ticketId)).id, ticketId);
 });
 
 test("機能を切ると、すべての操作が 404 になる", async () => {
   const { id } = await createCommunityPost(actorOf("tanaka"), { body: "こんにちは" });
-  process.env.OSPO_FEATURES = "community=off";
+  process.env.OSPO_MODULES = "community=off";
   await assert.rejects(listCommunityTimeline(actorOf("sato")), { status: 404 });
   await assert.rejects(getCommunityThread(actorOf("sato"), id), { status: 404 });
   await assert.rejects(moderateCommunityPost(actorOf("sato"), id, "hide"), { status: 404 });

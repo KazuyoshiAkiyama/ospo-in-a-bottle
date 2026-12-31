@@ -17,8 +17,22 @@ jobs:
   checks:
     uses: ./.github/workflows/ci.yml
 
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      # GitHub creates a missing environment without any protection, and the image job would then publish at once.
+      - name: Require a reviewer on the release environment
+        run: |
+          rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length')
+          [ "$rules" -gt 0 ] || { echo "Add a required reviewer to the release environment. See RELEASING.md" >&2; exit 1; }
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   image:
-    needs: checks
+    needs: [gate, checks]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: release
@@ -43,6 +57,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - name: Refuse a version that is already published
+        run: |
+          if docker buildx imagetools inspect "$IMAGE" > /dev/null 2>&1; then echo "$IMAGE exists. Publish a new version" >&2; exit 1; fi
+        env:
+          IMAGE: ${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}
       - name: Build and push the image
         id: push
         uses: docker/build-push-action@v6

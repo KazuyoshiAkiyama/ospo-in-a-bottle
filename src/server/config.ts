@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { readMergedSettings, readReplaceableText } from "./config-files";
@@ -192,8 +192,10 @@ export function loadInquiryCategories(): CatalogItem[] {
 }
 
 export function loadPluginsFile(): { notifier: string; archive: string } {
-  const raw = readMergedSettings("plugins.yaml") as { notifier?: string; archive?: string };
-  return { notifier: String(raw.notifier ?? "log"), archive: String(raw.archive ?? "local-dir") };
+  const { adapters, ...raw } = readMergedSettings("plugins.yaml") as { adapters: { notifier: string; archive: string } };
+  if ("features" in raw) throw new AppError("replace features with modules. See CHANGELOG.md", 500, "config");
+  if ("notifier" in raw || "archive" in raw) throw new AppError("write notifier and archive under adapters", 500, "config");
+  return adapters;
 }
 
 function capabilityList(raw: unknown, owner: string): Capability[] {

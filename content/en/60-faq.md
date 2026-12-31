@@ -3,18 +3,14 @@
 
 # Frequently asked questions
 
-## Do I need a request to fix a typo?
+## Do I need approval to fix a typo?
 
-Yes, if you send it as part of your work. If you often contribute to the same project, a [qualification](/qualifications) reduces the steps.
-
-## My plan changed while the request was open
-
-You can edit a draft before you submit it. After you submit it, ask for it to be sent back, or tell the OSPO through an inquiry.
+Yes, if you send it as part of your work.
 
 ## Can I use my personal GitHub account?
 
-Yes. Register the account that you use for work when you apply for a qualification.
+Yes. Tell the OSPO which account you use for work.
 
-## I do not know which request to choose
+## I do not know what to ask
 
-Describe what you want to do in an inquiry. The OSPO will tell you which request you need.
+Describe what you want to do in an [inquiry](/tickets). The OSPO will tell you the next step.

@@ -9,7 +9,7 @@ It does not cover administrator-only operations. For settings and account manage
 
 ## Prerequisites
 
-You need a registered account. Depending on your organization's settings, you sign in with a password, OIDC, or hosted sign-in.
+You need a registered account. Depending on your organization's settings, you sign in with a password or OIDC.
 
 Switch the display language with `JA / EN` in the top right of the screen. The portal remembers your choice the next time you open it.
 
@@ -25,7 +25,7 @@ Disabled accounts cannot sign in. If you cannot sign in, ask an administrator.
 
 Only accounts that sign in with a password can change their own password. Open **Account** at the top of the screen. Enter your current password, the new password, and the confirmation. Press **Change password**.
 
-When the change succeeds, the screen shows that the password was changed. Accounts that sign in only with OIDC or hosted sign-in see a message that they do not use a password.
+When the change succeeds, the screen shows that the password was changed. Accounts that sign in only with OIDC see a message that they do not use a password.
 
 ## Check your own permissions
 

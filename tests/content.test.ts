@@ -51,7 +51,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   setBlogMailTransportForTests(null);
-  delete process.env.OSPO_FEATURES;
+  delete process.env.OSPO_MODULES;
 });
 
 function without(key: Parameters<typeof actorOf>[0], ...removed: Capability[]): Actor {
@@ -303,13 +303,13 @@ test("配信を受け取る権限が無い人は、設定できない", async ()
   assert.equal((await getBlogSubscription(actorOf("suzuki"))).optedIn, false);
 });
 
-test("切った機能の操作は 404 になり、もう一方は使える", async () => {
-  for (const [off, on] of [["blog", "library"], ["library", "blog"]] as const) {
-    delete process.env.OSPO_FEATURES;
+test("記事を切ると、ブログとライブラリの操作は 404 になる", async () => {
+  for (const off of KINDS) {
+    delete process.env.OSPO_MODULES;
     await resetDb();
     const { id, version } = await draft(off);
     await requestNow({ actor: actorOf("tanaka"), id });
-    process.env.OSPO_FEATURES = `${off}=off`;
+    process.env.OSPO_MODULES = "articles=off";
     const actor = actorOf("yamada");
     const calls: (() => Promise<unknown>)[] = [
       () => listArticles(actor, { kind: off }),
@@ -325,7 +325,6 @@ test("切った機能の操作は 404 になり、もう一方は使える", asy
     ];
     for (const call of calls) await assert.rejects(call(), hidden);
     assert.deepEqual(await listPublicationRequests(actor), []);
-    assert.equal((await draft(on, actor)).kind, on);
   }
 });
 
@@ -334,7 +333,7 @@ test("ブログを切ると、配信の依頼、設定、停止が使えず、�
   const { id } = await published();
   await queueBlogMailing({ actor: actorOf("sato"), id });
   const token = (await sql<{ token: string }>("select token from blog_subscriptions"))[0]!.token;
-  process.env.OSPO_FEATURES = "blog=off";
+  process.env.OSPO_MODULES = "articles=off";
   await assert.rejects(queueBlogMailing({ actor: actorOf("sato"), id }), hidden);
   await assert.rejects(setBlogSubscription(actorOf("suzuki"), false), hidden);
   assert.equal(await unsubscribeByToken(token), false);

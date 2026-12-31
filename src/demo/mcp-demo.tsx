@@ -4,7 +4,7 @@
 
 import { McpTokensPanel, type McpTokenItem } from "@/components/mcp-tokens-panel";
 import type { Capability } from "@/src/shared/capabilities";
-import { ALL_FEATURES } from "@/src/shared/features";
+import { ALL_MODULES } from "@/modules/manifests";
 import { grantableAreas, MCP_READ } from "@/src/shared/mcp-capabilities";
 import { useDemo } from "./store";
 
@@ -57,7 +57,7 @@ export function DemoMcpSection() {
     <McpTokensPanel
       key={actor.id}
       demo
-      areas={actor.capabilities.has("mcp.token.create") ? grantableAreas(actor.capabilities, ALL_FEATURES) : []}
+      areas={actor.capabilities.has("mcp.token.create") ? grantableAreas(actor.capabilities, ALL_MODULES) : []}
       canRevoke={actor.capabilities.has("mcp.token.revoke.own")}
       demoToken={FAKE_TOKEN}
       initialTokens={fakeTokens(actor.id, actor.capabilities, now)}

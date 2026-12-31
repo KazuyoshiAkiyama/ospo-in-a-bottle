@@ -6,7 +6,7 @@ import { can, requireCapability } from "./authorize";
 import { queueMailing } from "./blog-mail";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
-import { loadFeatureFlags, requireFeature } from "./features";
+import { moduleEnabled, requireModule } from "./modules";
 import { renderMarkdown } from "./markdown";
 import type { Actor } from "./types";
 import { safeNotify } from "../plugins";
@@ -231,7 +231,7 @@ async function rowById(id: string, tx?: Queryable): Promise<ArticleRow> {
   const rows = await q<ArticleRow>(`${SELECT} where a.id = $1`, [id]);
   const row = rows[0];
   if (!row) throw new AppError("記事が見つかりません", 404, "not_found");
-  requireFeature(row.kind);
+  requireModule("articles");
   return row;
 }
 
@@ -253,7 +253,7 @@ export async function listArticles(actor: Actor, filter: ArticleFilter): Promise
     where.push(clause(`$${params.length}`));
   };
   const { kind, scope = "published" } = filter;
-  requireFeature(kind);
+  requireModule("articles");
   add((m) => `a.kind = ${m}`, kind);
   if (scope === "published") {
     if (!can(actor, `${kind}.read`) && !seesAllDrafts(actor.capabilities, kind)) return [];
@@ -290,14 +290,14 @@ export async function getArticle(actor: Actor, id: string): Promise<ArticleDetai
 }
 
 export async function getArticleBySlug(actor: Actor, kind: ArticleKind, slug: string): Promise<ArticleDetail> {
-  requireFeature(kind);
+  requireModule("articles");
   const rows = await sql<ArticleRow>(`${SELECT} where a.kind = $1 and a.slug = $2`, [kind, slug]);
   return detailOf(actor, rows[0]);
 }
 
 export async function listPublicationRequests(actor: Actor): Promise<ArticleSummary[]> {
-  const flags = loadFeatureFlags();
-  const kinds = CONTENT_KINDS.filter((kind) => flags[kind] && can(actor, `${kind}.publish`));
+  if (!moduleEnabled("articles")) return [];
+  const kinds = CONTENT_KINDS.filter((kind) => can(actor, `${kind}.publish`));
   const rows = await sql<ArticleRow>(
     `${SELECT} where a.status = 'draft' and a.review_state = 'requested'
        and a.kind in (select value from json_each($1))
@@ -309,7 +309,7 @@ export async function listPublicationRequests(actor: Actor): Promise<ArticleSumm
 
 export async function createArticleDraft(input: { actor: Actor; article: ArticleInput & { example?: boolean } }): Promise<ArticleDetail> {
   const kind = cleanKind(input.article.kind);
-  requireFeature(kind);
+  requireModule("articles");
   requireCapability(input.actor, `${kind}.write`, "記事を書く権限がありません");
   const title = cleanTitle(input.article.title);
   const category = cleanCategory(kind, input.article.category);

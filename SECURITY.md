@@ -9,7 +9,7 @@ Do not open a public issue. On the repository page on GitHub, open **Security**,
 
 Include these points:
 
-- The version. To print it, run `docker compose exec app node dist/ospo.mjs version`.
+- The version. To print it, run `docker compose exec app node dist/ospo.mjs version`. If it prints `dev`, you built the image yourself. Then give the output of `git rev-parse HEAD`.
 - The steps that show the problem, and what an attacker gains.
 - The settings that matter, without secrets or personal data.
 

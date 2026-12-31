@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { asIso, sql } from "./db";
 import { ADDRESSED } from "./roles";
+import { inDisabledModule } from "./modules";
 import type { Actor } from "./types";
 
 export async function listNotices(actor: Actor): Promise<{ title: string; body: string; href: string | null; createdAt: string }[]> {
@@ -17,7 +18,7 @@ export async function listNotices(actor: Actor): Promise<{ title: string; body: 
   return rows.map((row) => ({
     title: row.title,
     body: row.body,
-    href: row.href,
+    href: row.href && !inDisabledModule(row.href) ? row.href : null,
     createdAt: asIso(row.created_at),
   }));
 }

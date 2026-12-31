@@ -1,18 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
+import type { ModuleId } from "@/modules/manifests";
 import { notFound } from "next/navigation";
 import { guidePages } from "@/src/server/guide";
 import { getLocale } from "@/src/server/locale";
 import { renderMarkdown } from "@/src/server/markdown";
+import { moduleEnabled } from "@/src/server/modules";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { messages, type Messages } from "@/src/shared/messages";
 
-const NEXT: Record<string, { href: string; label: (m: Messages) => string }> = {
-  contribute: { href: "/applications/new?type=contribution", label: (m) => m.guideContribute },
-  publish: { href: "/applications/new?type=publication", label: (m) => m.guidePublish },
-  events: { href: "/events", label: (m) => m.guideEvents },
+const NEXT: Record<string, { module: ModuleId; href: string; label: (m: Messages) => string }> = {
+  contribute: { module: "requests", href: "/applications/new?type=contribution", label: (m) => m.guideContribute },
+  publish: { module: "requests", href: "/applications/new?type=publication", label: (m) => m.guidePublish },
+  events: { module: "events", href: "/events", label: (m) => m.guideEvents },
 };
 
 export default async function GuidePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -23,7 +25,8 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
     const m = messages(locale);
     const page = guidePages(locale).find((item) => item.slug === slug);
     if (!page || slug === "index") notFound();
-    const next = NEXT[slug];
+    const step = NEXT[slug];
+    const next = step && moduleEnabled(step.module) ? step : null;
     return (
       <>
         <p className="eyebrow">

@@ -14,6 +14,7 @@ import {
 import { sql, withTransaction } from "./db";
 import { recordDomainEvent } from "./domain-events";
 import { AppError } from "./errors";
+import { moduleEnabled } from "./modules";
 import { enqueueJob, type JobView } from "./jobs";
 import type { Actor } from "./types";
 import { requireCapability } from "./authorize";
@@ -401,12 +402,14 @@ export async function enqueueDueInsights(now = new Date()): Promise<number> {
 }
 
 export async function ensureInsightSweep(now = new Date()): Promise<void> {
+  if (!moduleEnabled("requests")) return;
   const since = new Date(now.getTime() - loadProjectInsightConfig().scheduleHours * 3_600_000).toISOString();
   const recent = await sql("select 1 from jobs where kind = 'project-insight-sweep' and created_at > $1 limit 1", [since]);
   if (recent.length === 0) await enqueueJob("project-insight-sweep", { date: now.toISOString() });
 }
 
 export async function performInsightJob(job: JobView): Promise<{ deferUntil?: Date; error?: string }> {
+  if (!moduleEnabled("requests")) return {};
   if (job.kind === "project-insight-sweep") {
     await enqueueDueInsights();
     return {};

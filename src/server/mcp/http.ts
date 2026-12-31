@@ -3,7 +3,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { ensureBootstrapped } from "../bootstrap";
-import { featureEnabled } from "../features";
+import { moduleEnabled } from "../modules";
 import { authFailureLimit, peek, take, tokenLimit } from "./rate-limit";
 import { buildMcpServer } from "./server";
 import { bearerFrom, principalFromToken, type McpPrincipal } from "./tokens";
@@ -84,7 +84,7 @@ export function mcpNotFound(): Response {
 }
 
 export async function handleMcpRequest(request: Request): Promise<Response> {
-  if (!featureEnabled("mcp")) return mcpNotFound();
+  if (!moduleEnabled("mcp")) return mcpNotFound();
   const originDenied = checkOrigin(request);
   if (originDenied) return originDenied;
   if (request.method !== "POST") {

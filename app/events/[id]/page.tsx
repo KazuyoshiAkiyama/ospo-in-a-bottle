@@ -12,7 +12,7 @@ import { InfoTip } from "@/components/info-tip";
 import { can } from "@/src/server/authorize";
 import { AppError } from "@/src/server/errors";
 import { getEventCatalogEntry, getEventOrganizerView } from "@/src/server/event-board";
-import { featureEnabled } from "@/src/server/features";
+import { moduleEnabled } from "@/src/server/modules";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
@@ -49,7 +49,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
     if (!event) notFound();
     const manages = can(actor, "events.manage");
     const canApply = event.status === "published" && !event.past && can(actor, "events.apply");
-    const cfp = featureEnabled("cfp") && can(actor, "cfp.write.own");
+    const cfp = moduleEnabled("events") && can(actor, "cfp.write.own");
     const today = tokyoToday();
     const organizer = can(actor, "events.organizer.read") ? await getEventOrganizerView(actor, event.id) : null;
     const open = (type: string) => event.myApplications.find((app) => app.type === type && app.status !== "rejected")?.id ?? null;

@@ -6,7 +6,7 @@ import { EventRecommendForm } from "@/components/event-forms";
 import { can } from "@/src/server/authorize";
 import { listMyCfpDrafts } from "@/src/server/cfp";
 import { listEventCatalog, type CatalogEvent } from "@/src/server/event-board";
-import { featureEnabled } from "@/src/server/features";
+import { moduleEnabled } from "@/src/server/modules";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
@@ -23,7 +23,7 @@ export default async function EventsPage() {
     const em = eventMessages(locale);
     const catalog = await listEventCatalog(actor);
     const manages = can(actor, "events.manage");
-    const cfp = featureEnabled("cfp") && (can(actor, "cfp.write.own") || can(actor, "cfp.comment"));
+    const cfp = moduleEnabled("events") && (can(actor, "cfp.write.own") || can(actor, "cfp.comment"));
     const drafts = cfp ? await listMyCfpDrafts(actor) : [];
     const toBoard = (event: CatalogEvent): BoardEvent => ({
       id: event.id,

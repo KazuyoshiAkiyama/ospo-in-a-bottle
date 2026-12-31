@@ -19,7 +19,7 @@ import {
   WORKFLOW_TYPES,
 } from "./config";
 import { orgProblems, replaceableFile } from "./config-files";
-import { loadFeatureFlags } from "./features";
+import { checkDependencies, loadModules } from "./modules";
 import { compileForm } from "./forms";
 import { loadSite } from "./site";
 
@@ -27,7 +27,7 @@ const READERS: [string, () => unknown][] = [
   ["settings.yaml", loadSettingsFile],
   ["site.yaml", loadSite],
   ["auth.yaml", checkSignIn],
-  ["plugins.yaml", () => [getNotifier(), getArchiveTarget(), loadFeatureFlags()]],
+  ["plugins.yaml", () => [getNotifier(), getArchiveTarget(), checkDependencies(loadModules())]],
   ["roles.yaml", loadRolesFile],
   ["ticket-conversion.yaml", loadTicketConversion],
   ["qualification.yaml", loadQualificationCatalog],
@@ -72,12 +72,12 @@ function checkWorkflows(): void {
 export function readAllConfig(): void {
   const { errors, warnings } = orgProblems();
   for (const warning of warnings) console.warn(warning);
-  if (errors.length > 0) throw new Error(errors.join("\n"));
   for (const [name, read] of READERS) {
     try {
       read();
     } catch (error) {
-      throw new Error(`config/${name}: ${error instanceof Error ? error.message : String(error)}`);
+      errors.push(`config/${name}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
+  if (errors.length > 0) throw new Error([...new Set(errors)].join("\n"));
 }

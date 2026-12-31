@@ -5,7 +5,7 @@ import { appendAudit } from "../audit";
 import { can, requireCapability, requireDirectChange } from "../authorize";
 import { asIso, sql, withTransaction } from "../db";
 import { AppError } from "../errors";
-import { loadFeatureFlags } from "../features";
+import { loadModules } from "../modules";
 import { isCapability, type Capability } from "../../shared/capabilities";
 import { grantableAreas, MCP_READ, MCP_WRITE } from "../../shared/mcp-capabilities";
 import { actorFromRow, findUserById } from "../users";
@@ -85,7 +85,7 @@ export async function listOwnTokens(actor: Actor): Promise<McpTokenView[]> {
 }
 
 function chosenCapabilities(actor: Actor, input: unknown): Capability[] {
-  const areas = grantableAreas(actor.capabilities, loadFeatureFlags());
+  const areas = grantableAreas(actor.capabilities, loadModules());
   if (input === undefined) return areas.flatMap((area) => area.read);
   const allowed = areas.flatMap((area) => [...area.read, ...area.write]);
   if (!Array.isArray(input) || input.length === 0) throw new AppError("トークンの権限を1つ以上選んでください", 400, "validation");

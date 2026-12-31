@@ -7,6 +7,7 @@ import { can } from "@/src/server/authorize";
 import { loadInquiryCategories, loadTicketConversion } from "@/src/server/config";
 import { AppError } from "@/src/server/errors";
 import { getLocale } from "@/src/server/locale";
+import { inDisabledModule, moduleEnabled } from "@/src/server/modules";
 import { requireActor } from "@/src/server/page-actor";
 import { TICKET_TARGETS, getTicket } from "@/src/server/tickets";
 import { messages, ticketStatusLabel, ticketTargetLabel } from "@/src/shared/messages";
@@ -49,7 +50,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               <p>{ticket.answer}</p>
             </>
           ) : null}
-          {ticket.targetUrl ? (
+          {ticket.targetUrl && !inDisabledModule(ticket.targetUrl) ? (
             <p>
               <Link href={ticket.targetUrl}>{m.openDraft}</Link>
             </p>
@@ -57,7 +58,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         </section>
         {can(actor, "ticket.manage") && (!ticket.isReport || can(actor, "community.reports.read")) ? (
           <div style={{ marginTop: 16 }}>
-            <TicketActions ticketId={ticket.id} status={ticket.status} targets={can(actor, "application.create.on_behalf") && !ticket.isReport ? targets : []} />
+            <TicketActions ticketId={ticket.id} status={ticket.status} targets={moduleEnabled("requests") && can(actor, "application.create.on_behalf") && !ticket.isReport ? targets : []} />
           </div>
         ) : null}
       </>

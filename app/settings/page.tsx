@@ -19,6 +19,7 @@ import { databasePath, sql } from "@/src/server/db";
 import { listRoleOptions } from "@/src/server/roles";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
+import { loadModules } from "@/src/server/modules";
 import { getSettings } from "@/src/server/settings";
 import { getLocale } from "@/src/server/locale";
 import { messages } from "@/src/shared/messages";
@@ -55,7 +56,7 @@ export default async function SettingsPage() {
       <p className="muted">{m.fiscalYear(windowInfo.current)}</p>
       {can(actor, "settings.manage") ? (
         <div className="grid-2" style={{ marginTop: 16 }}>
-          <SettingsForm initial={settings} />
+          <SettingsForm initial={settings} modules={loadModules()} />
           <section className="card">
             <h2>{m.definitionFiles}</h2>
             <p>{m.definitionHelp}</p>

@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { getApplication } from "../src/server/applications";
 import {
@@ -22,14 +19,12 @@ import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
 import {
   createAttendanceDraft,
-  getEventCatalogEntry,
   createTalkDraft,
   getEventOrganizerView,
   listEventCatalog,
   updateEventCatalog,
 } from "../src/server/event-board";
 import { publishEvent, recommendEvent } from "../src/server/events";
-import { featureEnabled } from "../src/server/features";
 import { tokyoToday } from "../src/server/training";
 import { myEventState } from "../src/shared/event-catalog";
 import type { Actor } from "../src/server/types";
@@ -40,7 +35,7 @@ beforeEach(async () => {
   await resetDb();
 });
 afterEach(() => {
-  delete process.env.OSPO_FEATURES;
+  delete process.env.OSPO_MODULES;
 });
 
 function without(key: Parameters<typeof actorOf>[0], ...removed: Capability[]): Actor {
@@ -220,24 +215,6 @@ test("CFP 締切のお知らせは提出前の下書きに一度ずつ届く", a
   assert.equal(await runCfpReminderSweep(day(2)), 0);
 });
 
-test("features.cfp が false なら CFP は見つからない扱いになる", async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "ospo-features-"));
-  const previous = process.cwd();
-  try {
-    process.chdir(dir);
-    const { mkdirSync } = await import("node:fs");
-    mkdirSync(path.join(dir, "config"));
-    writeFileSync(path.join(dir, "config", "plugins.yaml"), "notifier: log\nfeatures:\n  cfp: false\n");
-    assert.equal(featureEnabled("cfp"), false);
-    writeFileSync(path.join(dir, "config", "plugins.yaml"), "features:\n  cfp: false\n broken: [\n");
-    assert.throws(() => featureEnabled("cfp"));
-    writeFileSync(path.join(dir, "config", "plugins.yaml"), "notifier: log\nfeatures: {}\n");
-    assert.equal(featureEnabled("cfp"), true);
-  } finally {
-    process.chdir(previous);
-  }
-});
-
 test("自分の状況は登壇予定、参加承認済み、申請中の順にまとめる", () => {
   assert.equal(myEventState([{ type: "event_talk", status: "approved" }]), "speaking");
   assert.equal(myEventState([{ type: "event_attendance", status: "completed" }]), "approved");
@@ -313,19 +290,16 @@ test("主催者ビューの CFP の下書きは、CFP を確認する権限の�
   assert.equal(await status(updateEventCatalog({ actor: only("suzuki", "events.read", "events.manage"), eventId, format: "online" })), 200);
 });
 
-test("CFP を切ると CFP の操作は 404 になり、主催者ビューに下書きは出ない", async () => {
+test("イベントを切ると、CFP の操作と参加の申請は 404 になり、締切も知らせない", async () => {
   const { eventId, draftId } = await sharedDraft();
-  await createAttendanceDraft({ actor: actorOf("tanaka"), eventId });
-  process.env.OSPO_FEATURES = "cfp=off";
+  process.env.OSPO_MODULES = "events=off";
   const owner = actorOf("tanaka");
   assert.equal(await status(getCfpDraft(owner, draftId)), 404);
   assert.equal(await status(openCfpDraft({ actor: owner, eventId })), 404);
   assert.equal(await status(listMyCfpDrafts(owner)), 404);
   assert.deepEqual(await cfpWrites(owner, draftId), [404, 404, 404, 404]);
   assert.equal(await runCfpReminderSweep(day(9)), 0);
-  const view = await getEventOrganizerView(actorOf("sato"), eventId);
-  assert.equal(view.attendance.length, 1);
-  assert.deepEqual(view.cfpDrafts, []);
+  assert.equal(await status(createAttendanceDraft({ actor: owner, eventId })), 404);
 });
 
 test("CFP から申請へ写すと申請の版が進み、参照のみの年度には書けない", async () => {
@@ -348,12 +322,4 @@ test("利用を止めた人には CFP 締切を知らせない", async () => {
   await upsertCfpDraft({ actor: actorOf("tanaka"), eventId, fields: { title: "T" } });
   await sql("update users set active = 0 where id = $1", [actorOf("tanaka").id]);
   assert.equal(await runCfpReminderSweep(day(0)), 0);
-});
-
-test("CFP を切ると、イベントから下書きへのリンクも消える", async () => {
-  const eventId = await published("Summit", day(30));
-  await upsertCfpDraft({ actor: actorOf("tanaka"), eventId, fields: { title: "T" } });
-  assert.ok((await getEventCatalogEntry(actorOf("tanaka"), eventId)).cfpDraftId);
-  process.env.OSPO_FEATURES = "cfp=off";
-  assert.equal((await getEventCatalogEntry(actorOf("tanaka"), eventId)).cfpDraftId, null);
 });

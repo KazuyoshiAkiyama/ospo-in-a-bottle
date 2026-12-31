@@ -10,7 +10,7 @@ import { can } from "@/src/server/authorize";
 import { listArticles, listPublicationRequests } from "@/src/server/articles";
 import { canCreate, listInbox, listInProgress, type ApplicationListItem } from "@/src/server/applications";
 import { sql } from "@/src/server/db";
-import { loadFeatureFlags } from "@/src/server/features";
+import { loadModules } from "@/src/server/modules";
 import { listInsightAlerts } from "@/src/server/insight";
 import { getLocale } from "@/src/server/locale";
 import { listNotices } from "@/src/server/notices";
@@ -51,20 +51,20 @@ export default async function HomePage() {
     const actor = await requireActor();
     const settings = await getSettings();
     const m = messages(locale);
-    const approver = reviewsApplications(actor.capabilities);
+    const modules = loadModules();
+    const approver = modules.requests && reviewsApplications(actor.capabilities);
     const seesTickets = can(actor, "ticket.manage");
-    const seesAlerts = can(actor, "insight.manage");
+    const seesAlerts = modules.requests && can(actor, "insight.manage");
     const [roleNames, inbox, progress, notices, alerts, tickets] = await Promise.all([
       listRoleNames({ query: sql }, locale),
-      listInbox(actor),
-      listInProgress(actor),
+      modules.requests ? listInbox(actor) : Promise.resolve([]),
+      modules.requests ? listInProgress(actor) : Promise.resolve([]),
       listNotices(actor),
       seesAlerts ? listInsightAlerts() : Promise.resolve([]),
       seesTickets ? listTickets(actor) : Promise.resolve([]),
     ]);
-    const features = loadFeatureFlags();
-    const blogOn = features.blog && can(actor, "blog.read");
-    const libraryOn = features.library && can(actor, "library.read");
+    const blogOn = modules.articles && can(actor, "blog.read");
+    const libraryOn = modules.articles && can(actor, "library.read");
     const [articleRequests, latestBlog, libraryPicks] = await Promise.all([
       listPublicationRequests(actor),
       blogOn ? listArticles(actor, { kind: "blog", limit: 3 }) : Promise.resolve([]),
@@ -76,7 +76,7 @@ export default async function HomePage() {
     const qualification = await getQualification(actor.id);
     const fastRoute = settings.prereview.fastRouteEnabled && qualification?.effectiveStatus === "qualified";
     let trainingDue = false;
-    if (!approver && trainingInUse(settings)) {
+    if (modules.requests && !approver && trainingInUse(settings)) {
       const training = (await trainingFor([actor.id])).get(actor.id);
       trainingDue = training?.state !== "satisfied";
     }
@@ -103,22 +103,28 @@ export default async function HomePage() {
           </section>
         ) : null}
 
-        {canCreate(actor) ? (
+        {canCreate(actor) || !modules.requests ? (
           <section className="launcher" aria-label={m.taskPrompt}>
             <h2>{m.taskPrompt}</h2>
             <div className="choices">
-              <Link className="choice" href="/applications/new?type=publication">
-                <Icon name="publish" />
-                <strong>{m.taskPublish}</strong>
-              </Link>
-              <Link className="choice" href={fastRoute ? "/contribution-notes" : "/applications/new?type=contribution"}>
-                <Icon name="contribute" />
-                <strong>{m.taskContribute}</strong>
-              </Link>
-              <Link className="choice" href="/events">
-                <Icon name="speak" />
-                <strong>{m.taskEvent}</strong>
-              </Link>
+              {modules.requests ? (
+                <>
+                  <Link className="choice" href="/applications/new?type=publication">
+                    <Icon name="publish" />
+                    <strong>{m.taskPublish}</strong>
+                  </Link>
+                  <Link className="choice" href={fastRoute ? "/contribution-notes" : "/applications/new?type=contribution"}>
+                    <Icon name="contribute" />
+                    <strong>{m.taskContribute}</strong>
+                  </Link>
+                </>
+              ) : null}
+              {modules.events ? (
+                <Link className="choice" href="/events">
+                  <Icon name="speak" />
+                  <strong>{m.taskEvent}</strong>
+                </Link>
+              ) : null}
               <Link className="choice" href="/tickets">
                 <Icon name="inbox" />
                 <strong>{m.taskAsk}</strong>
@@ -160,7 +166,7 @@ export default async function HomePage() {
           </div>
         ) : null}
 
-        {!approver || attention.length > 0 || progress.length > 0 ? (
+        {modules.requests && (!approver || attention.length > 0 || progress.length > 0) ? (
           <section className="stack" style={{ marginTop: 24 }}>
             <h2>{m.needsAttention}</h2>
             {attention.length === 0 && !trainingDue ? <p className="muted">{m.attentionEmpty}</p> : null}
@@ -245,7 +251,7 @@ export default async function HomePage() {
             ) : null}
           </div>
         ) : null}
-        {features.community && can(actor, "community.read") ? <CommunityHomeCard locale={locale} unread={await communityUnreadCount(actor)} /> : null}
+        {modules.community && can(actor, "community.read") ? <CommunityHomeCard locale={locale} unread={await communityUnreadCount(actor)} /> : null}
 
         <section className="card" style={{ marginTop: 24 }}>
           <h2>{m.notices}</h2>

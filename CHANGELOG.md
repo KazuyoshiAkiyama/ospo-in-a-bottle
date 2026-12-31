@@ -9,11 +9,14 @@ Each version lists what you must do before you update, and then what changed. Th
 
 ### Before you update
 
-1. If you changed files in `config/`, move only the values that you changed to `org/config/`. See [Change the settings and the guide](docs/en/setup-guide.md#change-the-settings-and-the-guide). Settings that you changed on the settings page stay in the database.
-2. If the database is on a disk without a second copy, set `LITESTREAM_BUCKET`, or set `OSPO_BACKUP_DIR` to a folder on another disk.
-3. If you use Microsoft Entra ID, add the optional claims `email` and `xms_edov` to the ID token. The app now refuses an email address that the provider did not verify.
-4. If you use Google, make sure that everyone signs in with a Google Workspace account. The app now refuses personal Google accounts.
-5. Remove `OSPO_ADMIN_EMAILS`, `OSPO_ADMIN_SUBS`, and `CURSOR_APP_ID`. The app no longer reads them. To make someone an administrator, use the settings page.
+1. If you changed `config/roles.yaml`, make the same changes on the settings page of the version that you run now, before you update. The update keeps a role that was changed there, and resets the others to the defaults. A change to `baseline` is not kept.
+2. If you changed other files in `config/`, move only the values that you changed to `org/config/`. See [Change the settings and the guide](docs/en/setup-guide.md#change-the-settings-and-the-guide). Do not move `settings.yaml` or `roles.yaml`. Settings that you changed on the settings page stay in the database.
+3. If the database is on a disk without a second copy, set `LITESTREAM_BUCKET`, or set `OSPO_BACKUP_DIR` to a folder on another disk.
+4. If you use Microsoft Entra ID, add the optional claims `email` and `xms_edov` to the ID token. The app now refuses an email address that the provider did not verify.
+5. If you use Google, make sure that everyone signs in with a Google Workspace account. The app now refuses personal Google accounts.
+6. If you use another OIDC provider, make sure that it sends `email_verified` as `true` in the ID token or from userinfo. Otherwise nobody can sign in, administrators included.
+7. In `plugins.yaml`, replace `features` with `modules`, and write `notifier` and `archive` under `adapters`. The switches `blog` and `library` are now `articles`, and `cfp` is now `events`. If you turned only one of them off, that choice is no longer available.
+8. Remove `OSPO_ADMIN_EMAILS`, `OSPO_ADMIN_SUBS`, and `CURSOR_APP_ID`. The app no longer reads them. To make someone an administrator, use the settings page.
 
 ### Added
 
@@ -22,7 +25,9 @@ Each version lists what you must do before you update, and then what changed. Th
 - The app copies the database before an update changes it. `ospo restore` puts a copy back.
 - The settings page shows where the database is copied, and warns when the copy is on the same disk.
 - An organization can change settings, the name, the colors, and the guide pages without a rebuild.
-- A guide tells employees when they need a request.
+- A guide tells employees when they need approval.
+- Every module has a switch. A module that is off also returns 404 for its pages.
+- `ospo init` writes the files for an organization, and `ospo check` checks them.
 
 ### Changed
 

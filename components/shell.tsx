@@ -9,12 +9,11 @@ import { RoleSwitch } from "@/components/role-switch";
 import { listInbox } from "@/src/server/applications";
 import { fiscalWindow } from "@/src/server/fiscal";
 import { communityUnreadCount } from "@/src/server/community";
-import { featureEnabled } from "@/src/server/features";
 import { getLocale } from "@/src/server/locale";
 import { getSettings } from "@/src/server/settings";
 import { loadSite } from "@/src/server/site";
 import { messages, roleLabel } from "@/src/shared/messages";
-import { loadFeatureFlags } from "@/src/server/features";
+import { loadModules } from "@/src/server/modules";
 import { mobileTabs, navigationFor, reviewCount, type NavCopy } from "@/src/shared/navigation";
 import type { Actor } from "@/src/server/types";
 import { DEMO_USERS, listActiveUsers } from "@/src/server/users";
@@ -74,9 +73,9 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   const windowInfo = fiscalWindow(settings);
   const pending = reviewCount(inbox);
   const copy = copyFrom(m);
-  const features = loadFeatureFlags();
-  const groups = navigationFor(actor.capabilities, copy, pending, features);
-  const tabs = mobileTabs(actor.capabilities, copy, pending, features);
+  const modules = loadModules();
+  const groups = navigationFor(actor.capabilities, copy, pending, modules);
+  const tabs = mobileTabs(actor.capabilities, copy, pending, modules);
   const unread = await communityUnreadCount(actor);
   for (const item of [...groups.flatMap((group) => group.items), ...tabs]) {
     if (item.href === "/community" && unread > 0) item.badge = unread;
