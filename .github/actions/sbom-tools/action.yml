@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 # SPDX-License-Identifier: Apache-2.0
 name: Install the SBOM tools
-description: Installs Trivy, bomsmith and spdx3tohtml, and fetches the SPDX context to the path in SPDX_CONTEXT
+description: Installs Trivy, bomsmith, reuse and spdx3tohtml, and fetches the SPDX context to the path in SPDX_CONTEXT
 runs:
   using: composite
   steps:
@@ -18,6 +18,7 @@ runs:
         mkdir -p ~/.cargo/bin
         tar -xzf trivy.tar.gz -C ~/.cargo/bin trivy
         cargo install --quiet --locked bomsmith@0.2.0
+        pipx install --quiet reuse==6.0.0
         npm install --global --ignore-scripts --no-audit --no-fund spdx3tohtml@0.17.0
         echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
         echo "SPDX_CONTEXT=$RUNNER_TEMP/spdx-context.jsonld" >> "$GITHUB_ENV"

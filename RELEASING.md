@@ -48,7 +48,7 @@ These parts need you:
 | The judgment that a vulnerability does not affect the app | The draft pull request from `triage/not-affected`. Set `approved` to `true` for each entry that you agree with, and merge. The judgment changes the SBOM. It does not let a release pass the scan |
 | Publishing the fix of a vulnerability | The waiting `Release` run. See [Automatic patch versions](#automatic-patch-versions) |
 | Publishing any other change | A new version, as in [Each release](#each-release) |
-| Newer versions of Trivy, bomsmith, and spdx3tohtml | `.github/actions/sbom-tools/action.yml` |
+| Newer versions of Trivy, bomsmith, reuse, and spdx3tohtml | `.github/actions/sbom-tools/action.yml` |
 
 ## Automatic patch versions
 

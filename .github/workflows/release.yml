@@ -113,7 +113,7 @@ jobs:
       # The approval can come days after the first scan.
       - name: Scan the image again, and stop on a high or critical vulnerability that has a fix
         run: |
-          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "$VERSION" package-lock.json sbom
+          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "$VERSION" HEAD sbom
           cat sbom/scan.md >> "$GITHUB_STEP_SUMMARY"
           jq -e '.blockers == []' sbom/scan.json > /dev/null
       - name: Push the image that was scanned

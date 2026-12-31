@@ -52,7 +52,7 @@ jobs:
         id: scan
         run: |
           echo "digest=$(jq -r '.manifests[0].digest' image/index.json)" >> "$GITHUB_OUTPUT"
-          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "$VERSION" package-lock.json sbom
+          node scripts/image-sbom.mjs "$SPDX_CONTEXT" image "$VERSION" HEAD sbom
           cat sbom/scan.md >> "$GITHUB_STEP_SUMMARY"
         env:
           VERSION: ${{ inputs.version || 'dev' }}
