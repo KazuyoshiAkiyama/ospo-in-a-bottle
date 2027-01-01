@@ -70,7 +70,7 @@ The workflow makes no version in these cases:
 - A version that is not published has steps under **Before you update**, or `CHANGELOG.md` prepares another version number. The run fails, and you release that version yourself.
 - The image of `main` still has a high or critical vulnerability that has a fix. The run fails.
 
-When a run on a schedule, or a run that another workflow started, fails or runs out of time, its last job mentions you in a comment. The comment is on the open update, or else on the commit. No workflow opens an issue.
+When a run on a schedule, or a run that another workflow started, fails or runs out of time, its last job mentions you in a comment. The comment is on the open update, or else on the commit. No workflow opens an issue. A release that you reject also ends as failed, so it can bring such a comment.
 
 To try the steps, start `Patch release` by hand. **rehearsal** is on by default. The run then pushes only a tag such as `rehearsal-v0.1.1`, and `main` stays as it is. A `Release` run on such a tag waits for the approval, but it has no job that publishes. Afterwards, cancel the run and delete the tag: `git push origin :refs/tags/rehearsal-v0.1.1`.
 
