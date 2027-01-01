@@ -5,23 +5,34 @@
 
 Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a change that needs action from you raises the second number, for example from 0.1.0 to 0.2.0. Every other change raises the third number.
 
-## 0.2.0 (not released)
+## 0.2.0 (2027-01-01)
 
 ### Before you update
 
-1. Tell the people who contribute to open source that they now need a blanket approval for each project. Until the OSPO approves it, each of their contributions goes to the normal approval. To get one, they submit **Blanket approval** in the request form. See [Get a blanket approval](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/blob/main/docs/en/user-guide.md#get-a-blanket-approval).
+1. Tell the people who contribute to open source that they now need a blanket approval for each project. Until the OSPO approves it, each of their contributions goes to the normal approval. To get one, they submit **Blanket approval** in the request form. See [Get a blanket approval](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/blob/v0.2.0/docs/en/user-guide.md#get-a-blanket-approval).
+2. If a script adds projects with `POST /api/projects`, run it as someone who has the permission `project.manage`. The permission `project.create` is no longer enough there. It now lets a person submit a project registration in the request form.
+
+### Not verified
+
+Nobody has signed in with a real Google or Microsoft Entra ID account in this version. The tests use a stand-in for the identity provider. They cover a verified and an unverified email address, the claims `hd` and `xms_edov`, allowed and other domains, and the automatic registration. Try the sign-in with a test user before you open the app to your organization.
+
+These parts were also tried only with a replacement: the database copy to Amazon S3, with another S3-compatible server, and the delivery of email, with a local mail server.
 
 ### Changed
 
 - A contribution completes as a notice only when the applicant has a blanket approval for that project.
 - Members register a project with a request in the shared form. The form on the project screen is now only for people who manage projects.
+- On GitHub, Codeberg, and Bitbucket, a project with the URL of an organization now includes every repository under it. Check the organizations that you already registered.
+- The app treats every spelling of a repository URL as one project, and refuses a second registration.
+- API and MCP clients can receive three new request types: `project_registration`, `blanket_contribution`, and `community_membership`. The amounts have the new category `membership`.
+- The dependencies are updated.
 - The SBOM lists every file that Git tracks in the source commit, with its hashes, and with its license if the license is known. The files belong to a source package with the name of the product, and the package view shows the two as one package. The SBOM shows which of these files the image has unchanged at the same path.
 
 ### Added
 
 - **Blanket approval.** A member can get approval for contributions to one registered project for one year. Registration, the blanket request, and its yearly renewal always need approval.
 - **Community membership.** A request covers the fee, the period, and the contract. After completion, the payment and the number from the accounting system are recorded with the amounts.
-- The database update makes the tables of requests and amounts again, and keeps every row.
+- The database update makes the tables of requests and amounts again, and keeps every row. Before that, the app copies the database to `backups/before-034_request_types.sqlite`.
 
 ## 0.1.0 (2026-12-31)
 

@@ -48,7 +48,7 @@ If your organization requires training for a request, you cannot submit the requ
 
 You can get approval for contributions in two ways.
 
-- **Approval for each contribution.** You submit a request for every contribution, and it is reviewed. You need no preparation.
+- **Approval for each contribution.** You submit a request for every contribution and wait for its approval. You can start at once.
 - **Blanket approval.** You get approval for your contributions to one project for one year. During that year, you only file a notice for each contribution, and you do not wait for approval.
 
 ### Get a blanket approval
@@ -67,7 +67,7 @@ A blanket approval is valid for one year. The approved request shows the last da
 A blanket approval has no effect in these cases, and each contribution needs approval again:
 
 - The year has ended.
-- The project approval has ended, or the project is under another review or prohibited.
+- The project approval has ended, or the project is prohibited or needs a new review.
 - Your contributor qualification has ended or is suspended.
 - The OSPO sent the blanket approval back.
 
@@ -141,7 +141,7 @@ You can fix and resubmit a request that was returned. A prohibited project shows
 
 To join a foundation or community as a member, request a community membership. Enter the fee, the membership period, and whether the company signs a contract. A free membership needs approval too. Unless you answer **No** for the contract, the legal team also reviews the request.
 
-Approval of a membership does not approve contributions. Get an approval for each contribution, or a blanket approval.
+Approval of a membership does not approve contributions. To contribute, you still need approval for each contribution or a blanket approval.
 
 ## Blog and library
 

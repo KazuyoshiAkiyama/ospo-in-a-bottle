@@ -206,12 +206,12 @@ A contribution request that meets the conditions completes as a notice, without 
 
 ## Handle blanket approvals
 
-You can approve one year of contributions for one member and one project. You decide two requests. In the standard flow, the manager decides first, then the OSPO.
+With a blanket approval, one member can contribute to one project for one year. It takes two requests, and you decide both. In the standard flow, the manager decides first, then the OSPO.
 
 1. **Project registration.** When the OSPO approves it, the project becomes approved. If the request limits the contributions, the project becomes conditionally approved. A registration does not change a project that you excluded, prohibited, or marked for individual review. Change it on the project screen.
 2. **Blanket approval.** For one year from the approval, the applicant only files a notice for each contribution to that project. Decide a renewal in the same way.
 
-To withdraw a blanket approval, open the completed request, write a reason, and send it back. With the standard roles, the OSPO and administrators can do this. If you prohibit a project, its blanket approvals also lose their effect.
+To withdraw a blanket approval, open the completed request, write a reason, and send it back. With the standard roles, the OSPO and administrators can do this. When you prohibit a project, its blanket approvals stop working too.
 
 After you update the portal, people who used notices before need approval for each contribution until they get a blanket approval.
 
