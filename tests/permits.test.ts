@@ -137,7 +137,7 @@ test("組織のURLの登録は配下のリポジトリに効き、個別に審�
   const { id } = await registerProject({ actor: actorOf("sato"), name: "queue-js", repoUrl: REPO });
   assert.deepEqual(await lacking(), []);
   await decideProjectTier({ actor: actorOf("sato"), projectId: id, tier: "individual" });
-  assert.deepEqual(await lacking(), ["project", "blanket"]);
+  assert.deepEqual(await lacking(), ["project"]);
   for (const url of ["https://github.com", "example", ""]) await assert.rejects(submit("project_registration", registration({ repositoryUrl: url })), AppError);
 });
 
@@ -249,4 +249,44 @@ test("一覧と書き出しは、新しい種類で絞り込める", async () =>
     assert.deepEqual((await listApplications(tanaka(), { type })).map((item) => item.type), [type]);
     assert.deepEqual((await loadExportRecords({ type })).map((item) => item.typeLabel), [TYPE_LABEL[type]]);
   }
+});
+
+test("組織への包括承認は、配下のリポジトリが個別に登録されても効き、組織の承認が切れると効かない", async () => {
+  await qualify();
+  await approveAll(await submit("project_registration", registration({ repositoryUrl: "https://github.com/example" })));
+  await grantBlanket(tanaka(), "https://github.com/example");
+  await approveAll(await submit("project_registration", registration()));
+  assert.deepEqual(await lacking(), []);
+  await sql("update projects set expires_at = '2020-01-01T00:00:00.000Z' where repo_url = 'https://github.com/example'");
+  assert.deepEqual(await lacking(), ["blanket"]);
+});
+
+test("同じリポジトリは表記が違っても1つで、以前からの重複は再登録でそろって更新される", async () => {
+  await approveAll(await submit("project_registration", registration()));
+  await assert.rejects(registerProject({ actor: actorOf("sato"), name: "x", repoUrl: `${REPO}.git` }), refuses(/登録済み/));
+  await sql("insert into projects (id, name, repo_url, tier, conditions, status) values ('dup', 'dup', $1, 'conditional', '', 'approved')", [`${REPO}.git`]);
+  await sql("update projects set expires_at = '2020-01-01T00:00:00.000Z'");
+  await approveAll(await submit("project_registration", registration({ projectName: "新しい名前" })));
+  assert.deepEqual((await listProjects(actorOf("sato"))).map((row) => [row.name, row.effectiveStatus]), [["新しい名前", "approved"], ["新しい名前", "approved"]]);
+  await qualify();
+  await sql("update projects set expires_at = '2020-01-01T00:00:00.000Z' where id = 'dup'");
+  await assert.rejects(grantBlanket(tanaka(), REPO), refuses(/登録と承認/));
+  await assert.rejects(submit("project_registration", registration({ repositoryUrl: "https://github.com/orgs/example" })), refuses(/組織のURL/));
+});
+
+test("金額の登録の権限だけでも支払いを記録でき、同時に送っても同じ番号は1件だけ残る", async () => {
+  const id = await submit("community_membership", membership());
+  await approveAll(id);
+  const sato = actorOf("sato");
+  const writer = { ...sato, capabilities: new Set([...sato.capabilities].filter((item) => item !== "amounts.read")) };
+  const pay = (referenceNo: string) => createManualAmount(writer, { fiscalYear: 2026, category: "membership", title: "会費", amountJpy: 80000, occurredOn: "2026-12-20", referenceNo, applicationId: id });
+  const results = await Promise.allSettled([pay("acc-1"), pay("ACC-1")]);
+  assert.deepEqual(results.map((item) => item.status).sort(), ["fulfilled", "rejected"]);
+});
+
+test("申請の画面は、見る権限のないプロジェクトを出さない", async () => {
+  const id = await submit("project_registration", registration());
+  await registerProject({ actor: actorOf("sato"), name: "秘密の候補", repoUrl: REPO });
+  assert.equal((await getApplication(tanaka(), id)).project, null);
+  assert.equal((await open(id)).project?.name, "秘密の候補");
 });

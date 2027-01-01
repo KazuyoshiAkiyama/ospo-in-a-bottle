@@ -100,6 +100,11 @@ export function urlWithin(registered: string, url: string): boolean {
   return nearestProjects([registered], (item) => item, url).length > 0;
 }
 
+export function registrable(url: string): boolean {
+  const key = repositoryKey(url);
+  return key.includes("/") && !/^github\.com\/(orgs|users)\//.test(key);
+}
+
 /** A registration must not replace these decisions. The OSPO changes them on the project screen. */
 export function registrationBlocked(project: { tier: string; status: string }): boolean {
   return project.status === "excluded" || project.tier === "individual" || project.tier === "prohibited";
@@ -170,7 +175,7 @@ const TEXT = {
     blocked: "いまは申請できません。",
     fixBlock: "先に必要な手続きを開く",
     target: "対象のプロジェクト",
-    notRegistered: "まだ登録されていません。",
+    notRegistered: "表示できる登録済みのプロジェクトはありません。",
     always: {
       project_registration: "貢献してよいプロジェクトかを、必ず人が確かめます。",
       blanket_contribution: "この人とプロジェクトの組み合わせを、必ず人が確かめます。1年ごとの更新も同じです。",
@@ -232,7 +237,7 @@ const TEXT = {
     blocked: "You cannot submit this request now.",
     fixBlock: "Open what you need to do first",
     target: "Project",
-    notRegistered: "Not registered yet.",
+    notRegistered: "No registered project that you can see.",
     always: {
       project_registration: "A person always checks that the project is suitable for contributions.",
       blanket_contribution: "A person always checks the applicant together with the project, also for the yearly renewal.",

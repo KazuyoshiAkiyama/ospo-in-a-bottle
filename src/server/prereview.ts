@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { repositoryKey } from "../shared/notice";
 import { seesAllQualifications } from "../shared/navigation";
 import { moduleEnabled } from "./modules";
 import { randomUUID } from "node:crypto";
@@ -366,6 +367,8 @@ export async function registerProject(input: {
   const id = randomUUID();
   try {
     await withTransaction(async (tx) => {
+      const taken = await tx.query<{ repo_url: string }>("select repo_url from projects");
+      if (taken.some((row) => repositoryKey(row.repo_url) === repositoryKey(repoUrl))) throw new AppError("同じリポジトリは登録済みです", 409, "conflict");
       await tx.query(
         `insert into projects (id, name, repo_url, tier, conditions, status, requested_by)
          values ($1, $2, $3, 'unset', $4, 'candidate', $5)`,

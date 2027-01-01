@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
 import type { AppType } from "../shared/app-types";
-import { nearestProjects, registrationBlocked, repositoryKey, urlWithin } from "../shared/notice";
+import { nearestProjects, registrable, registrationBlocked, repositoryKey, urlWithin } from "../shared/notice";
 import { safeHttpUrl } from "../shared/safe-url";
 import { appendAudit } from "./audit";
 import { sql, type Queryable } from "./db";
@@ -49,7 +49,7 @@ function unavailable(message: string, href: string): AppError {
 
 export async function assertPermitPossible(tx: Queryable, input: Pick<Request, "applicantId" | "type" | "data">): Promise<void> {
   const url = text(input.data, "repositoryUrl");
-  if (input.type === "project_registration" && (!safeHttpUrl(url) || !repositoryKey(url).includes("/"))) throw unavailable("リポジトリ、または組織のURLを入力してください", "");
+  if (input.type === "project_registration" && (!safeHttpUrl(url) || !registrable(url))) throw unavailable("リポジトリ、または組織のURLを入力してください", "");
   if (input.type === "project_registration" && (await sameProject(tx, url)).some((row) => row.status !== "candidate" && registrationBlocked(row))) {
     throw unavailable("このプロジェクトは、OSPOがすでに判断しています。変更は OSPO に相談してください", "/projects");
   }
@@ -81,41 +81,45 @@ export async function approveRegistration(tx: Queryable, input: Request & { acto
   await assertPermitPossible(tx, input);
   const url = text(input.data, "repositoryUrl");
   const known = await sameProject(tx, url);
-  const decided = known.find((row) => row.status !== "candidate");
-  const repoUrl = (decided ?? known[0])?.repo_url ?? normalizeRepoUrl(url);
-  const conditions = text(input.data, "scope") || (decided?.conditions ?? "");
-  const [row] = await tx.query<{ id: string }>(
-    `insert into projects (id, name, repo_url, tier, conditions, status, requested_by, decided_by, decided_at, expires_at)
-     values ($1, $2, $3, $4, $5, 'approved', $6, $7, now(), $8)
-     on conflict (repo_url) do update set tier = excluded.tier, conditions = excluded.conditions, prohibition_reason = '', status = 'approved',
-       decided_by = excluded.decided_by, decided_at = excluded.decided_at, expires_at = excluded.expires_at, rereview_reason = ''
-     returning id`,
-    [
-      randomUUID(),
-      text(input.data, "projectName"),
-      repoUrl,
-      conditions ? "conditional" : "preapproved",
-      conditions,
-      input.applicantId,
-      input.actorId,
-      `${addMonths(tokyoToday(), input.settings.prereview.projectValidityMonths)}T03:00:00.000Z`,
-    ],
-  );
-  await appendAudit(tx, { entityType: "project", entityId: row.id, actorUserId: input.actorId, action: "decide", toStatus: "approved", payload: { applicationId: input.applicationId, repoUrl, conditions } });
+  const decided = known.filter((row) => row.status !== "candidate");
+  const conditions = text(input.data, "scope") || (decided.find((row) => row.conditions)?.conditions ?? "");
+  const targets = decided.length > 0 ? decided : known.slice(0, 1);
+  for (const repoUrl of targets.length > 0 ? targets.map((row) => row.repo_url) : [normalizeRepoUrl(url)]) {
+    const [row] = await tx.query<{ id: string }>(
+      `insert into projects (id, name, repo_url, tier, conditions, status, requested_by, decided_by, decided_at, expires_at)
+       values ($1, $2, $3, $4, $5, 'approved', $6, $7, now(), $8)
+       on conflict (repo_url) do update set name = excluded.name, tier = excluded.tier, conditions = excluded.conditions, prohibition_reason = '', status = 'approved',
+         decided_by = excluded.decided_by, decided_at = excluded.decided_at, expires_at = excluded.expires_at, rereview_reason = ''
+       returning id`,
+      [
+        randomUUID(),
+        text(input.data, "projectName"),
+        repoUrl,
+        conditions ? "conditional" : "preapproved",
+        conditions,
+        input.applicantId,
+        input.actorId,
+        `${addMonths(tokyoToday(), input.settings.prereview.projectValidityMonths)}T03:00:00.000Z`,
+      ],
+    );
+    await appendAudit(tx, { entityType: "project", entityId: row.id, actorUserId: input.actorId, action: "decide", toStatus: "approved", payload: { applicationId: input.applicationId, repoUrl, conditions } });
+  }
 }
 
-export async function blanketScopes(tx: Queryable, applicantId: string, projects: ProjectRow[], url: string, today: string): Promise<string[]> {
+export async function blanketScopes(tx: Queryable, applicantId: string, url: string, today: string): Promise<string[]> {
   const rows = await tx.query<{ policy: Policy; data: Record<string, unknown> }>(
     `select a.policy, v.data from applications a join application_versions v on v.application_id = a.id and v.version_number = a.current_version
      where a.applicant_id = $1 and a.type = 'blanket_contribution' and a.status = 'completed'`,
     [applicantId],
   );
+  // The project condition reports a closed project at the URL itself, so only a closed organization above it counts here.
+  const all = await allProjects(tx);
+  const open = new Set([...projectsAt(all, url), ...all.filter((row) => openForContributions(row, today) && urlWithin(row.repo_url, url))].map((row) => row.id));
   return rows
     .filter(({ data }) => urlWithin(text(data, "repositoryUrl"), url))
-    .filter(({ policy }) => policy.grant && policy.grant.expiresOn >= today && projects.some((project) => project.id === policy.grant?.projectId))
+    .filter(({ policy }) => policy.grant && policy.grant.expiresOn >= today && open.has(policy.grant.projectId))
     .map(({ data }) => text(data, "scope"));
 }
-
 
 export async function projectFor(actor: Actor, url: string) {
   const today = tokyoToday();

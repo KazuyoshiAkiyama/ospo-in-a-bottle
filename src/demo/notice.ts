@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { isEventType } from "@/src/shared/app-types";
-import { agreementPolicy, nearestProjects, registrationBlocked, urlWithin, coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
+import { agreementPolicy, nearestProjects, registrable, registrationBlocked, urlWithin, coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
 import type { DemoApplication, DemoProject, DemoState } from "./seed";
 import { appHref } from "./store";
 import { demoTrained } from "./training";
@@ -37,11 +37,11 @@ export function projectAt(state: DemoState, url: string): DemoProject | undefine
 const openForContributions = (item: DemoProject | undefined) => item?.effectiveStatus === "approved" && (item.tier === "preapproved" || item.tier === "conditional");
 
 function blanketScopes(state: DemoState, applicantId: string, url: string): string[] | null {
-  const project = projectAt(state, url);
+  const open = state.projects.filter((item) => item === projectAt(state, url) || (openForContributions(item) && urlWithin(item.repoUrl, url))).map((item) => item.id);
   const scopes = state.applications
-    .filter((item) => item.type === "blanket_contribution" && item.status === "completed" && item.applicantId === applicantId && urlWithin(String(item.data.repositoryUrl ?? ""), url) && item.policy.grant?.projectId === project?.id && String(item.policy.grant?.expiresOn) >= today())
+    .filter((item) => item.type === "blanket_contribution" && item.status === "completed" && item.applicantId === applicantId && urlWithin(String(item.data.repositoryUrl ?? ""), url) && open.includes(item.policy.grant?.projectId ?? "") && String(item.policy.grant?.expiresOn) >= today())
     .map((item) => String(item.data.scope ?? ""));
-  return project && scopes.length > 0 ? scopes : null;
+  return scopes.length > 0 ? scopes : null;
 }
 
 const tokyoDay = (time: number) => new Date(time + 9 * 3_600_000).toISOString().slice(0, 10);
@@ -50,7 +50,11 @@ const qualified = (state: DemoState, userId: string) => state.qualifications.som
 
 export function permitProblem(state: DemoState, type: DemoApplication["type"], applicantId: string, data: Data): { message: string; href: string } | null {
   const url = String(data.repositoryUrl ?? "").trim();
-  if (type === "project_registration" && !repositoryKey(url).includes("/")) return { message: "リポジトリ、または組織のURLを入力してください", href: "" };
+  if (type === "project_registration" && !registrable(url)) return { message: "リポジトリ、または組織のURLを入力してください", href: "" };
+  if (type === "community_membership") {
+    if (!/^https?:\/\/[^/]+/.test(String(data.communityUrl ?? "").trim())) return { message: "コミュニティのURLを入力してください", href: "" };
+    return String(data.endsOn) < String(data.startsOn) ? { message: "会員期間の終了日は、開始日より後にしてください", href: "" } : null;
+  }
   const closed = state.projects.find((item) => item.tier === "prohibited" && reachesUrl(item.repoUrl, url));
   if (type !== "project_registration" && type !== "blanket_contribution") return null;
   if (closed) return { message: closed.prohibitionReason || "このプロジェクトへの貢献は禁止されています。", href: "" };
@@ -74,7 +78,7 @@ export function withPermit(state: DemoState, app: DemoApplication): DemoState {
   }
   if (app.type !== "project_registration") return state;
   const known = state.projects.find((item) => repositoryKey(item.repoUrl) === repositoryKey(url));
-  const conditions = String(app.data.scope ?? "").trim() || (known?.conditions ?? "");
+  const conditions = String(app.data.scope ?? "").trim() || (known && known.effectiveStatus !== "candidate" ? known.conditions : "");
   const project: DemoProject = {
     license: String(app.data.license ?? ""),
     scorecard: "—",
@@ -127,7 +131,7 @@ export function demoPreview(state: DemoState, actor: Applicant, type: DemoApplic
   const judgment = demoJudgment(state, actor, { type, status: "draft", applicantId: actor.id }, data);
   const urls = type === "contribution" || type === "project_registration" || type === "blanket_contribution" ? [data.repositoryUrl, data.pullRequestUrl].map((url) => String(url ?? "")) : [];
   const closed = state.projects.find((item) => item.tier === "prohibited" && urls.some((url) => reachesUrl(item.repoUrl, url)));
-  const problem = String(data.repositoryUrl ?? "").trim() ? permitProblem(state, type, actor.id, data) : null;
+  const problem = (type === "community_membership" ? ["communityUrl", "startsOn", "endsOn"] : ["repositoryUrl"]).every((key) => String(data[key] ?? "").trim()) ? permitProblem(state, type, actor.id, data) : null;
   return {
     type,
     policy: { ...agreementPolicy(type, demoPolicy(state, type), data), ...(judgment.allowed ? { notice: "filed" } : {}) },

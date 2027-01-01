@@ -47,9 +47,9 @@ export async function judgeNotice(
   const transition = workflow.transitions.find((item) => item.from === input.status && item.guard === "noticeAllowed");
   if (!transition) return NOT_OFFERED;
   const today = tokyoToday();
-  const { found, ...project } = matchProject(input.actor, await allProjects(tx), textAt(data, "repositoryUrl"), textAt(data, "pullRequestUrl"), today);
+  const project = matchProject(input.actor, await allProjects(tx), textAt(data, "repositoryUrl"), textAt(data, "pullRequestUrl"), today);
   const standing = (await requiredStanding(tx, [input.applicantId], today))?.get(input.applicantId);
-  const blanket = await blanketScopes(tx, input.applicantId, found, textAt(data, "repositoryUrl"), today);
+  const blanket = await blanketScopes(tx, input.applicantId, textAt(data, "repositoryUrl"), today);
   return judge({
     permitted: input.actor.id === input.applicantId && actorAllows(input.actor, { applicantId: input.applicantId, managerId: input.managerId }, transition),
     ...project,
@@ -94,7 +94,7 @@ async function openSendBack(tx: Queryable, input: { applicantId: string; applica
   return open ? `/applications/${open.id}` : null;
 }
 
-function matchProject(actor: Actor, all: ProjectRow[], url: string, pullRequest: string, today: string): { project: ProjectMatch; reviewedScope: string; found: ProjectRow[] } {
+function matchProject(actor: Actor, all: ProjectRow[], url: string, pullRequest: string, today: string): { project: ProjectMatch; reviewedScope: string } {
   const key = repositoryKey(url);
   const found = projectsAt(all, url);
   const visible = found.filter((row) => canSeeProject(actor, row, effectiveProjectStatus(row.status, row.expires_at, today)));
@@ -109,7 +109,7 @@ function matchProject(actor: Actor, all: ProjectRow[], url: string, pullRequest:
     return !pullRequest || coversUrl(url, pullRequest) ? "ok" : "other_pull_request";
   };
   const project = verdict();
-  return { project: project !== "ok" && project !== "no_url" && visible.length === 0 ? "not_listed" : project, reviewedScope, found };
+  return { project: project !== "ok" && project !== "no_url" && visible.length === 0 ? "not_listed" : project, reviewedScope };
 }
 
 export async function assertContributionAllowed(tx: Queryable, data: Record<string, unknown>): Promise<void> {
