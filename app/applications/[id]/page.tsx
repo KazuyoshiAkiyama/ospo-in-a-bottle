@@ -115,7 +115,7 @@ export default async function ApplicationPage({
           </p>
         ) : null}
         {detail.project !== undefined ? (
-          <p>
+          <p className="wrap-anywhere">
             {t.target}:{" "}
             {detail.project ? (
               <>

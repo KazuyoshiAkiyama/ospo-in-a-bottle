@@ -323,7 +323,7 @@ export function ApplicationDetailView({ id }: { id?: string }) {
       </div>
 
       {detail.type === "project_registration" || detail.type === "blanket_contribution" ? (
-        <p>
+        <p className="wrap-anywhere">
           {noticeText(locale).target}: {project ? <><Link href={"/projects/" + project.id}>{project.name}</Link> · {project.repoUrl} · {tierLabel(project.tier, locale)} · {projectStatusLabel(project.effectiveStatus, locale)}</> : noticeText(locale).notRegistered}
         </p>
       ) : null}

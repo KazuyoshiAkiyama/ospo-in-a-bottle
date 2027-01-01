@@ -582,7 +582,8 @@ td a.rowlink { text-decoration: none; font-weight: 650; }
 
 .facts { display: grid; grid-template-columns: 160px 1fr; gap: 8px 16px; margin: 0; }
 .facts dt { padding-top: 2px; }
-.facts dd { margin: 0; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.wrap-anywhere { overflow-wrap: anywhere; }
 .diff-row { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 8px; padding: 8px 0; border-top: 0.5px solid var(--separator); }
 .diff-row s { color: var(--label-secondary); }
 .versions { display: flex; gap: 8px; margin: 8px 0 16px; }
