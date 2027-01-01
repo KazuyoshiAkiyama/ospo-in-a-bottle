@@ -18,7 +18,7 @@ import talkForm from "@/config/forms/event_talk.json";
 import type { FormSnapshot } from "@/src/server/types";
 import { localizeFormUi } from "@/src/shared/form-ui";
 import { noticeText } from "@/src/shared/notice";
-import { demoPreview } from "./notice";
+import { demoPreview, permitProblem, projectAt, today } from "./notice";
 import { Badge } from "@/components/badge";
 import { ExternalLink } from "@/components/external-link";
 import { decisionLabels } from "@/components/decision-bar";
@@ -33,9 +33,12 @@ import {
   actionLabel,
   messages,
   noteStatusLabel,
+  projectStatusLabel,
   roleLabel,
   routeText,
   statusLabel,
+  tierLabel,
+  translateError,
   typeLabel,
 } from "@/src/shared/messages";
 import { reviewsApplications } from "@/src/shared/navigation";
@@ -275,7 +278,8 @@ export function ApplicationDetailView({ id }: { id?: string }) {
 
   const canSubmit = (detail.status === "draft" || detail.status === "returned") && (detail.applicantId === actor.id || actor.capabilities.has("application.transition.on_behalf"));
   const fields = localizeFormUi(FORMS[detail.type].ui as FormSnapshot["ui"], locale).fields;
-  const grantEnded = Boolean(detail.policy.grant && detail.policy.grant.expiresOn < new Date().toISOString().slice(0, 10));
+  const grantEnded = Boolean(detail.policy.grant && detail.policy.grant.expiresOn < today());
+  const project = projectAt(state, String(detail.data.repositoryUrl ?? ""));
   const payments = state.amounts.filter((item) => item.applicationId === detail.id);
   const decisions = decisionsFor(actor, detail);
   const reporting = decisions.includes("report");
@@ -284,6 +288,11 @@ export function ApplicationDetailView({ id }: { id?: string }) {
   function decide(action: DecisionAction) {
     if (action !== "approve" && action !== "to_legal" && !comment.trim()) {
       setError(m.commentNeeded);
+      return;
+    }
+    const problem = action === "approve" ? permitProblem(state, detail!.type, detail!.applicantId, detail!.data) : null;
+    if (problem) {
+      setError(translateError(problem.message, locale));
       return;
     }
     setError("");
@@ -313,6 +322,11 @@ export function ApplicationDetailView({ id }: { id?: string }) {
         <InfoTip text={routeText(detail.policy, locale)} />
       </div>
 
+      {detail.type === "project_registration" || detail.type === "blanket_contribution" ? (
+        <p>
+          {noticeText(locale).target}: {project ? <><Link href={"/projects/" + project.id}>{project.name}</Link> · {project.repoUrl} · {tierLabel(project.tier, locale)} · {projectStatusLabel(project.effectiveStatus, locale)}</> : noticeText(locale).notRegistered}
+        </p>
+      ) : null}
       {detail.status === "completed" && detail.policy.grant ? (
         <p className={grantEnded ? "banner" : "muted"}>{grantEnded ? noticeText(locale).grantEnded(detail.policy.grant.expiresOn) : noticeText(locale).grantUntil(detail.policy.grant.expiresOn)}</p>
       ) : null}
@@ -362,11 +376,16 @@ export function ApplicationDetailView({ id }: { id?: string }) {
             <button
               type="button"
               className="btn primary"
-              onClick={() => transitionApplication(detail.id, "submit")}
+              onClick={() => {
+                const problem = permitProblem(state, detail.type, detail.applicantId, detail.data);
+                setError(problem ? translateError(problem.message, locale) : "");
+                if (!problem) transitionApplication(detail.id, "submit");
+              }}
             >
               {detail.status === "returned" ? m.fixNow : m.submit}
             </button>
           </div>
+          {error ? <p className="error" role="alert">{error}</p> : null}
         </section>
       ) : null}
 

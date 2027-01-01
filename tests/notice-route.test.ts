@@ -427,7 +427,7 @@ test("デモでも、差し戻しが残る間は承認へ進む", () => {
   const preview = () => demoPreview(state, applicant, "contribution", data).judgment;
   assert.equal(demoPreview(state, applicant, "contribution", { ...data, repositoryUrl: `https://github.com/acme/${"a".repeat(2000)}` }).blocked?.message, "URLが長すぎます");
   const grant = { projectId: state.projects.find((item) => item.repoUrl === repositoryUrl)!.id, expiresOn: "2099-01-01" };
-  const blanket = { ...state.applications.find((item) => item.id === "app-blanket")!, applicantId: owner, policy: { managerRequired: false, legalRequired: false, grant } };
+  const blanket = { ...state.applications.find((item) => item.id === "app-blanket")!, applicantId: owner, data: { repositoryUrl }, policy: { managerRequired: false, legalRequired: false, grant } };
   state.applications = [blanket];
   assert.equal(preview().allowed, true);
   const sent = { ...createInitialDemoState().applications.find((item) => item.type === "contribution")!, id: "back", applicantId: owner, status: "ospo_review" as const, data: { repositoryUrl } };

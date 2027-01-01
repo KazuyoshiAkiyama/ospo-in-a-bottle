@@ -15,7 +15,7 @@ import { loadForm, loadWorkflow, parseWorkflow, type WorkflowFile } from "./conf
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { requireModule } from "./modules";
-import { isFiscalYearLocked } from "./fiscal";
+import { currentFiscalYear, isFiscalYearLocked } from "./fiscal";
 import { diffData, displayValue, normalizeFormData, titleFrom, validateForSubmit } from "./forms";
 import { assertManagerAvailable, chosenManager, listManagers, managerToStore, type ManagerOption } from "./managers";
 import { getSettings, policyFor } from "./settings";
@@ -75,6 +75,7 @@ export type ApplicationListItem = {
 };
 
 export type ApplicationDetail = {
+  project?: Awaited<ReturnType<typeof import("./permits").projectFor>>;
   id: string;
   type: AppType;
   typeLabel: string;
@@ -267,7 +268,9 @@ export async function previewRoute(input: {
   const judgment = await judgeNotice(db, { ...target, applicationId: input.applicationId ?? "", actor, applicantId: actor.id, managerId: actor.managerId ?? "", data, settings });
   const stop = await (async () => {
     if (usesProject(target.type)) await assertContributionAllowed(db, data);
-    if (usesProject(target.type) && String(data.repositoryUrl ?? "").trim()) await assertPermitPossible(db, { applicantId: actor.id, type: target.type, data });
+    if (target.type === "project_registration") requireTypeCapability(actor, target.type);
+    const typed = target.type === "community_membership" ? ["communityUrl", "startsOn", "endsOn"] : ["repositoryUrl"];
+    if (typed.every((key) => String(data[key] ?? "").trim())) await assertPermitPossible(db, { applicantId: actor.id, type: target.type, data });
     await assertTrainingAllowsSubmit(db, { userId: actor.id, applicationId: input.applicationId ?? "", type: target.type, renewedFrom: target.renewedFrom, settings });
     return null;
   })().catch((error: unknown) => {
@@ -280,6 +283,11 @@ export async function previewRoute(input: {
     judgment,
     blocked: stop ? { message: stop.message, href: String(stop.details?.courseHref ?? stop.details?.href ?? "") } : null,
   };
+}
+
+// A blanket approval can outlast its fiscal year, and the OSPO must still be able to withdraw it.
+function givesGrant(row: AppRow): boolean {
+  return row.status === "completed" && Boolean(parseJson<Policy>(row.policy).grant);
 }
 
 function usesProject(type: AppType): boolean {
@@ -477,7 +485,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
   const locked = isFiscalYearLocked(Number(row.fiscal_year), settings);
   const onCurrent = viewing === Number(row.current_version);
   const canEdit = onCurrent && !locked && row.applicant_id === actor.id && (row.status === "draft" || row.status === "returned");
-  const actions = !onCurrent || locked
+  const actions = !onCurrent || (locked && !givesGrant(row))
     ? []
     : availableTransitions(workflow, row.status, policy)
         .filter((item) => actorAllows(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item))
@@ -511,6 +519,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
       : null,
     managers: canEdit && policy.managerRequired ? await listManagers({ query: sql }, row.applicant_id, "application.approve.manager") : [],
     policy,
+    project: row.type === "project_registration" || row.type === "blanket_contribution" ? await (await import("./permits")).projectFor(actor, String(data.repositoryUrl ?? "")) : undefined,
     route: routeSummary(policy),
     steps: routeSteps(row.status, policy),
     form,
@@ -564,7 +573,7 @@ export async function renewApplication(input: { actor: Actor; applicationId: str
   const created = await createApplication({
     actor: input.actor,
     type: source.type,
-    fiscalYear: source.fiscalYear,
+    fiscalYear: source.policy.grant ? currentFiscalYear(new Date(), (await getSettings()).fiscalYearStartMonth) : source.fiscalYear,
     data: source.data,
     submit: false,
     renewedFrom: source.id,
@@ -585,7 +594,7 @@ async function transitionInTx(
 ): Promise<{ notice: NotifyEvent | null; status: AppStatus; warning: string | null }> {
   const row = await lockRow(tx, input.applicationId);
   if (Number(row.lock_version) !== input.lockVersion) conflict();
-  assertYearOpen(Number(row.fiscal_year), input.settings);
+  if (!(input.action === "send_back" && givesGrant(row))) assertYearOpen(Number(row.fiscal_year), input.settings);
   const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
   const form = parseJson<FormSnapshot>(row.form_snapshot);
   const data = await versionData(tx, row.id, Number(row.current_version));
@@ -608,6 +617,7 @@ async function transitionInTx(
   }
   if (comment.length > 1000) throw new AppError("コメントが長すぎます", 400, "validation");
   if (input.action === "submit") {
+    if (row.type === "project_registration" && input.actor.id === row.applicant_id) requireTypeCapability(input.actor, row.type);
     validateForSubmit(form, data);
     if (policy.managerRequired && !judgment?.allowed) {
       await assertManagerAvailable(tx, row.applicant_id, row.manager_id, "application.approve.manager");
@@ -640,8 +650,8 @@ async function transitionInTx(
       : input.action === "to_legal"
         ? { ...stored, legalRequired: true }
         : stored;
-  if (transition.to === "completed" && input.action === "approve") {
-    if (usesProject(row.type)) await assertContributionAllowed(tx, data);
+  if (transition.to === "completed" && (row.type === "project_registration" || row.type === "blanket_contribution")) {
+    await assertContributionAllowed(tx, data);
     const request = { actorId: input.actor.id, applicantId: row.applicant_id, applicationId: row.id, type: row.type, data, settings: input.settings };
     if (row.type === "project_registration") await approveRegistration(tx, request);
     if (row.type === "blanket_contribution") nextPolicy.grant = await grantBlanket(tx, request);

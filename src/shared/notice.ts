@@ -96,6 +96,15 @@ export function nearestProjects<T>(projects: T[], urlOf: (project: T) => string,
   return keyed.filter(({ key }) => key.length === nearest).map(({ project }) => project);
 }
 
+export function urlWithin(registered: string, url: string): boolean {
+  return nearestProjects([registered], (item) => item, url).length > 0;
+}
+
+/** A registration must not replace these decisions. The OSPO changes them on the project screen. */
+export function registrationBlocked(project: { tier: string; status: string }): boolean {
+  return project.status === "excluded" || project.tier === "individual" || project.tier === "prohibited";
+}
+
 export function agreementPolicy<P extends { legalRequired: boolean }>(type: AppType, policy: P, data: Record<string, unknown>): P {
   return type === "community_membership" ? { ...policy, legalRequired: data.companyAgreement !== "no" } : policy;
 }
@@ -160,6 +169,8 @@ const TEXT = {
     sentBack: "差し戻された申請、OSPO が通常の申請に切り替えた申請、またはその更新です。条件がそろっても承認へ進みます。",
     blocked: "いまは申請できません。",
     fixBlock: "先に必要な手続きを開く",
+    target: "対象のプロジェクト",
+    notRegistered: "まだ登録されていません。",
     always: {
       project_registration: "貢献してよいプロジェクトかを、必ず人が確かめます。",
       blanket_contribution: "この人とプロジェクトの組み合わせを、必ず人が確かめます。1年ごとの更新も同じです。",
@@ -220,6 +231,8 @@ const TEXT = {
     sentBack: "This request was sent back, the OSPO changed it to a full request, or it renews such a request. It goes to approval even when the conditions are met.",
     blocked: "You cannot submit this request now.",
     fixBlock: "Open what you need to do first",
+    target: "Project",
+    notRegistered: "Not registered yet.",
     always: {
       project_registration: "A person always checks that the project is suitable for contributions.",
       blanket_contribution: "A person always checks the applicant together with the project, also for the yearly renewal.",

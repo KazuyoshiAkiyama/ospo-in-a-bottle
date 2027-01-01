@@ -49,7 +49,7 @@ export async function judgeNotice(
   const today = tokyoToday();
   const { found, ...project } = matchProject(input.actor, await allProjects(tx), textAt(data, "repositoryUrl"), textAt(data, "pullRequestUrl"), today);
   const standing = (await requiredStanding(tx, [input.applicantId], today))?.get(input.applicantId);
-  const blanket = await blanketScopes(tx, input.applicantId, found, today);
+  const blanket = await blanketScopes(tx, input.applicantId, found, textAt(data, "repositoryUrl"), today);
   return judge({
     permitted: input.actor.id === input.applicantId && actorAllows(input.actor, { applicantId: input.applicantId, managerId: input.managerId }, transition),
     ...project,

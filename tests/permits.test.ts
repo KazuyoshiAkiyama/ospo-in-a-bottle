@@ -5,13 +5,15 @@ import { beforeEach, test } from "node:test";
 import { demoPreview, withPermit } from "../src/demo/notice";
 import { createInitialDemoState } from "../src/demo/seed";
 import { createManualAmount, listAmounts } from "../src/server/amounts";
-import { createApplication, getApplication, previewRoute, renewApplication, transitionApplication } from "../src/server/applications";
+import { createApplication, getApplication, listApplications, previewRoute, renewApplication, transitionApplication } from "../src/server/applications";
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
+import { loadExportRecords } from "../src/server/export";
 import { applyQualification, decideProjectTier, listProjects, registerProject, transitionQualification } from "../src/server/prereview";
 import { addMonths, tokyoToday } from "../src/server/training";
 import type { AppType } from "../src/shared/app-types";
-import { actorOf, approveAll, contribution, fiscalYearNow, grantBlanket, resetDb } from "./helpers";
+import { TYPE_LABEL } from "../src/shared/labels";
+import { actorOf, approveAll, contribution, fiscalYearNow, grantBlanket, publication, resetDb } from "./helpers";
 
 const REPO = "https://github.com/example/queue-js";
 const tanaka = () => actorOf("tanaka");
@@ -48,7 +50,7 @@ test("登録、包括申請、貢献の順に進むと、貢献だけが承認�
   assert.equal((await open(request)).status, "manager_review");
   assert.deepEqual(await lacking(), ["blanket"]);
   await approveAll(request);
-  assert.deepEqual((await open(request)).policy.grant, { projectId: row.id, expiresOn: addMonths(tokyoToday(), 12) });
+  assert.deepEqual((await open(request)).policy.grant, { projectId: row.id, expiresOn: new Date(Date.parse(addMonths(tokyoToday(), 12)) - 86_400_000).toISOString().slice(0, 10) });
   for (let i = 0; i < 2; i += 1) {
     const done = await contribute();
     assert.deepEqual([done.status, done.policy.notice], ["completed", "filed"]);
@@ -168,6 +170,13 @@ test("支払いは完了した入会だけに、会計システムの番号を�
   await assert.rejects(pay({}, "tanaka"), (error: unknown) => error instanceof AppError && error.status === 403);
   await pay();
   const { items } = await listAmounts(actorOf("sato"), { applicationId: id });
+  await assert.rejects(pay(), refuses(/記録済み/));
+  await pay({ referenceNo: "ACC-2" });
+  const other = await submit("publication", publication());
+  await approveAll(other);
+  await assert.rejects(pay({ applicationId: other }), refuses(/完了した入会/));
+  assert.equal((await listAmounts(actorOf("sato"), { category: "membership" })).items.length, 2);
+  assert.equal((await listAmounts(actorOf("sato"), { category: "sponsor" })).items.length, 0);
   assert.deepEqual(items.map((item) => [item.category, item.referenceNo, item.amountJpy, item.applicationId]), [["membership", "ACC-1", 80000, id]]);
 });
 
@@ -186,4 +195,58 @@ test("デモでも、登録と包括申請の承認の後にだけ届け出で�
   const granted = { ...state.applications.find((item) => item.id === "app-blanket")!, id: "new", data: { repositoryUrl: "https://github.com/example-labs", scope: "文書" } };
   state = withPermit({ ...state, applications: [granted, ...state.applications] }, granted);
   assert.deepEqual(unmet(url), []);
+});
+
+test("組織の登録の下で1つのリポジトリに受けた包括承認は、組織のほかのリポジトリに効かない", async () => {
+  await qualify();
+  await approveAll(await submit("project_registration", registration({ repositoryUrl: "https://github.com/example" })));
+  const id = await grantBlanket(tanaka(), REPO);
+  assert.equal((await open(id)).project?.repoUrl, "https://github.com/example");
+  assert.deepEqual(await lacking(), []);
+  assert.deepEqual(await lacking("https://github.com/example/other"), ["blanket"]);
+});
+
+test("登録の申請は、OSPOの厳しい判断を置き換えず、審査中の判断にも負ける", async () => {
+  const decide = (projectId: string, tier: "individual" | "conditional") => decideProjectTier({ actor: actorOf("sato"), projectId, tier, conditions: "文書だけ" });
+  const waiting = await submit("project_registration", registration({ scope: "" }));
+  const { id } = await registerProject({ actor: actorOf("sato"), name: "queue-js", repoUrl: REPO });
+  await decide(id, "individual");
+  await assert.rejects(approveAll(waiting), refuses(/すでに判断/));
+  await assert.rejects(submit("project_registration", registration()), refuses(/すでに判断/));
+  await decide(id, "conditional");
+  await approveAll(waiting);
+  const [row] = await listProjects(actorOf("sato"));
+  assert.deepEqual([row.tier, row.conditions], ["conditional", "文書だけ"]);
+  await sql("update projects set status = 'excluded'");
+  await assert.rejects(submit("project_registration", registration()), refuses(/すでに判断/));
+});
+
+test("年度が参照のみになっても包括承認を差し戻せ、更新は今の年度で作る", async () => {
+  await qualify();
+  await approveAll(await submit("project_registration", registration()));
+  const id = await grantBlanket(tanaka(), REPO);
+  const year = await fiscalYearNow();
+  await sql("update applications set fiscal_year = 2000 where id = $1", [id]);
+  const renewed = await renewApplication({ actor: tanaka(), applicationId: id });
+  assert.equal((await open(renewed.id)).fiscalYear, year);
+  const seen = await getApplication(actorOf("sato"), id);
+  assert.deepEqual(seen.actions.map((item) => item.action), ["send_back"]);
+  await transitionApplication({ actor: actorOf("sato"), applicationId: id, action: "send_back", comment: "異動", lockVersion: seen.lockVersion });
+  assert.deepEqual(await lacking(), ["blanket"]);
+});
+
+test("入力の途中でも、入会の誤りと登録の権限の不足を示す", async () => {
+  const blocked = async (type: AppType, data: unknown, actor = tanaka()) => (await previewRoute({ actor, type, data })).blocked?.message ?? "";
+  assert.match(await blocked("community_membership", membership({ communityUrl: "x" })), /URL/);
+  const without = { ...tanaka(), capabilities: new Set([...tanaka().capabilities].filter((item) => item !== "project.create")) };
+  assert.match(await blocked("project_registration", registration(), without), /権限/);
+});
+
+test("一覧と書き出しは、新しい種類で絞り込める", async () => {
+  await submit("community_membership", membership());
+  await submit("project_registration", registration());
+  for (const type of ["community_membership", "project_registration"]) {
+    assert.deepEqual((await listApplications(tanaka(), { type })).map((item) => item.type), [type]);
+    assert.deepEqual((await loadExportRecords({ type })).map((item) => item.typeLabel), [TYPE_LABEL[type]]);
+  }
 });

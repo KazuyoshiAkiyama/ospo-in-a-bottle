@@ -498,6 +498,8 @@ test("全ロールが同じ画面を使い、権限があるときだけ要素�
       }
       const approve = await post(jar, `/api/applications/${waiting.id}/transition`, { action: "approve", lockVersion });
       const record = await post(jar, "/api/training", { userIds: [], completedOn: "2026-04-01" });
+      const direct = await post(jar, "/api/projects", { name: "direct", repoUrl: `https://github.com/direct/${user}` });
+      assert.equal(direct.status, ["sato", "yamada"].includes(user) ? 200 : 403, `${user} POST /api/projects`);
       return { ...shown, approve: approve.status, record: record.status };
     };
     const jar: Jar = new Map();

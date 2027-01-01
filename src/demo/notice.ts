@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { isEventType } from "@/src/shared/app-types";
-import { agreementPolicy, nearestProjects, coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
+import { agreementPolicy, nearestProjects, registrationBlocked, urlWithin, coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
 import type { DemoApplication, DemoProject, DemoState } from "./seed";
 import { appHref } from "./store";
 import { demoTrained } from "./training";
@@ -30,7 +30,7 @@ export function demoPolicy(state: DemoState, type: DemoApplication["type"]): Dem
   return { managerRequired: state.settings.managerApproval, legalRequired: type === "publication" && state.settings.legalPublication, ...(isEventType(type) ? { closesByReport: true } : {}) };
 }
 
-function projectAt(state: DemoState, url: string): DemoProject | undefined {
+export function projectAt(state: DemoState, url: string): DemoProject | undefined {
   return nearestProjects(state.projects.filter((item) => item.effectiveStatus !== "candidate"), (item) => item.repoUrl, url)[0] ?? nearestProjects(state.projects, (item) => item.repoUrl, url)[0];
 }
 
@@ -39,18 +39,25 @@ const openForContributions = (item: DemoProject | undefined) => item?.effectiveS
 function blanketScopes(state: DemoState, applicantId: string, url: string): string[] | null {
   const project = projectAt(state, url);
   const scopes = state.applications
-    .filter((item) => item.type === "blanket_contribution" && item.status === "completed" && item.applicantId === applicantId && item.policy.grant?.projectId === project?.id && String(item.policy.grant?.expiresOn) >= today())
+    .filter((item) => item.type === "blanket_contribution" && item.status === "completed" && item.applicantId === applicantId && urlWithin(String(item.data.repositoryUrl ?? ""), url) && item.policy.grant?.projectId === project?.id && String(item.policy.grant?.expiresOn) >= today())
     .map((item) => String(item.data.scope ?? ""));
   return project && scopes.length > 0 ? scopes : null;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const tokyoDay = (time: number) => new Date(time + 9 * 3_600_000).toISOString().slice(0, 10);
+export const today = () => tokyoDay(Date.now());
 const qualified = (state: DemoState, userId: string) => state.qualifications.some((item) => item.userId === userId && item.effectiveStatus === "qualified");
 
 export function permitProblem(state: DemoState, type: DemoApplication["type"], applicantId: string, data: Data): { message: string; href: string } | null {
   const url = String(data.repositoryUrl ?? "").trim();
   if (type === "project_registration" && !repositoryKey(url).includes("/")) return { message: "リポジトリ、または組織のURLを入力してください", href: "" };
-  if (type !== "blanket_contribution") return null;
+  const closed = state.projects.find((item) => item.tier === "prohibited" && reachesUrl(item.repoUrl, url));
+  if (type !== "project_registration" && type !== "blanket_contribution") return null;
+  if (closed) return { message: closed.prohibitionReason || "このプロジェクトへの貢献は禁止されています。", href: "" };
+  if (type === "project_registration") {
+    const decided = state.projects.some((item) => repositoryKey(item.repoUrl) === repositoryKey(url) && item.effectiveStatus !== "candidate" && registrationBlocked({ tier: item.tier, status: item.effectiveStatus }));
+    return decided ? { message: "このプロジェクトは、OSPOがすでに判断しています。変更は OSPO に相談してください", href: "/projects" } : null;
+  }
   if (!openForContributions(projectAt(state, url))) return { message: "登録と承認が済んだプロジェクトだけ申請できます。先に参加プロジェクトの登録を申請してください", href: "/applications/new?type=project_registration" };
   return qualified(state, applicantId) ? null : { message: "包括申請には、有効な貢献者資格が必要です", href: "/account" };
 }
@@ -58,16 +65,16 @@ export function permitProblem(state: DemoState, type: DemoApplication["type"], a
 export function withPermit(state: DemoState, app: DemoApplication): DemoState {
   if (app.status !== "completed") return state;
   const url = String(app.data.repositoryUrl ?? "");
-  const day = new Date();
-  day.setFullYear(day.getFullYear() + 1);
-  const expiresOn = day.toISOString().slice(0, 10);
+  const nextYear = new Date();
+  nextYear.setFullYear(nextYear.getFullYear() + 1);
+  const expiresOn = tokyoDay(nextYear.getTime() - 86_400_000);
   if (app.type === "blanket_contribution") {
     const grant = { projectId: projectAt(state, url)?.id ?? "", expiresOn };
     return { ...state, applications: state.applications.map((item) => (item.id === app.id ? { ...item, policy: { ...item.policy, grant } } : item)) };
   }
   if (app.type !== "project_registration") return state;
-  const conditions = String(app.data.scope ?? "").trim();
   const known = state.projects.find((item) => repositoryKey(item.repoUrl) === repositoryKey(url));
+  const conditions = String(app.data.scope ?? "").trim() || (known?.conditions ?? "");
   const project: DemoProject = {
     license: String(app.data.license ?? ""),
     scorecard: "—",

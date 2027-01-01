@@ -25,7 +25,7 @@ import { getSettings } from "@/src/server/settings";
 import { tokyoToday } from "@/src/server/training";
 import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
 import { formatDate, formatDateTime, formatYen } from "@/src/shared/format";
-import { actionLabel, messages, ospoCheckText, routeText, statusLabel, stepLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
+import { actionLabel, messages, ospoCheckText, projectStatusLabel, routeText, statusLabel, stepLabel, tierLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
 import { nextReviewId, REVIEW_STATUSES } from "@/src/shared/navigation";
 import { noticeText } from "@/src/shared/notice";
 import { textOf } from "@/src/shared/text";
@@ -112,6 +112,17 @@ export default async function ApplicationPage({
         {detail.renewedFrom ? (
           <p className="muted">
             {m.renewedFrom}: <Link href={`/applications/${detail.renewedFrom}`}>{m.originalApplication}</Link>
+          </p>
+        ) : null}
+        {detail.project !== undefined ? (
+          <p>
+            {t.target}:{" "}
+            {detail.project ? (
+              <>
+                <Link href={`/projects/${detail.project.id}`}>{detail.project.name}</Link> · {detail.project.repoUrl} · {tierLabel(detail.project.tier, locale)} · {projectStatusLabel(detail.project.status, locale)}
+                {detail.project.conditions ? ` · ${t.scopeNote(detail.project.conditions)}` : ""}
+              </>
+            ) : t.notRegistered}
           </p>
         ) : null}
         {detail.status === "completed" && detail.policy.grant ? (

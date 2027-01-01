@@ -1631,6 +1631,8 @@ export function typeLabel(type: string, locale: Locale): string {
 }
 
 const ERROR_EN: Record<string, string> = {
+  "このプロジェクトは、OSPOがすでに判断しています。変更は OSPO に相談してください": "The OSPO already decided on this project. Ask the OSPO about changes",
+  "同じ番号の支払いは記録済みです": "A payment with this number is already recorded",
   "プロジェクトの登録は「新しい申請」から申請してください": "Request a project registration from New request",
   "リポジトリ、または組織のURLを入力してください": "Enter the URL of a repository or an organization",
   "登録と承認が済んだプロジェクトだけ申請できます。先に参加プロジェクトの登録を申請してください": "Only registered and approved projects can be used. Request a project registration first",

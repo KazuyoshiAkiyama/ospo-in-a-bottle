@@ -192,8 +192,10 @@ test("034 は、申請とつながる記録を変えずに種類を増やす", a
     insert("a1", "contribution", null);
     insert("a2", "contribution", "a1");
     db.exec("insert into application_versions (id, application_id, version_number, data, created_by, reason) values ('v1', 'a2', 1, '{}', 'u1', 'initial')");
+    db.exec("insert into amounts (id, fiscal_year, category, title, amount_jpy, occurred_on, source_kind, source_label, imported_at, created_by) values ('m1', 2026, 'sponsor', '協賛', 5, '2026-05-01', 'manual', '手入力', 'x', 'u1')");
     const state = () => [
       db.prepare("select * from applications order by id").all(),
+      db.prepare("select id, category, title, amount_jpy, created_at from amounts").all(),
       db.prepare("select * from application_versions").all(),
       db.prepare("select name from sqlite_master where type = 'index' and tbl_name = 'applications' and name <> 'applications_renewed_idx' order by name").all(),
     ];
@@ -202,7 +204,7 @@ test("034 は、申請とつながる記録を変えずに種類を増やす", a
     assert.deepEqual(state(), before);
     assert.deepEqual(db.prepare("pragma foreign_key_check").all(), []);
     assert.throws(() => db.exec("delete from applications where id = 'a2'"), /FOREIGN KEY/);
-    insert("a3", "community_membership", null);
+    for (const type of ["project_registration", "blanket_contribution", "community_membership"]) insert(type, type, null);
     assert.throws(() => insert("a4", "unknown", null), /CHECK/);
   } finally {
     db.close();

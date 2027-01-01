@@ -58,7 +58,7 @@ You can get approval for contributions in two ways.
 3. If the project is not in the list, press **Request a project registration** and submit the request. The OSPO checks that the project is suitable for contributions.
 4. In a new request, select **Blanket approval**. Enter the project URL, the scope of your contributions, and the purpose.
 
-A project registration and a blanket approval always need approval. On GitHub, Codeberg, and Bitbucket, the URL of an organization includes every repository under it.
+A project registration and a blanket approval always need approval. On GitHub, Codeberg, and Bitbucket, the URL of an organization includes every repository under it. A blanket approval covers only the URL in its request. To get approval for the whole organization, enter the URL of the organization.
 
 ### Renew a blanket approval
 

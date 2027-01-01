@@ -139,6 +139,8 @@ export async function createManualAmount(actor: Actor, input: {
     const source = await getApplication(actor, applicationId);
     if (source.type !== "community_membership" || source.status !== "completed") throw new AppError("完了した入会の申請だけ、支払いを記録できます", 409, "validation");
     if (!row.referenceNo) throw new AppError("会計システムの番号を入力してください", 400, "validation");
+    const recorded = (await listAmounts(actor, { applicationId })).items;
+    if (recorded.some((item) => item.referenceNo === row.referenceNo)) throw new AppError("同じ番号の支払いは記録済みです", 409, "conflict");
   }
   const id = randomUUID();
   const importedAt = new Date().toISOString();
