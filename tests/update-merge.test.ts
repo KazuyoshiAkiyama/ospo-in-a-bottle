@@ -208,3 +208,22 @@ test("no workflow opens an issue", () => {
     assert.doesNotMatch(readFileSync(file, "utf8"), /issues: *write|write-all|gh issue|\/issues\b|issues\.create/, file);
   }
 });
+
+test("the daily update uses the right npm, starts Claude Haiku only for open vulnerabilities, and merges without waiting for it", () => {
+  const { jobs } = parse(readFileSync(".github/workflows/dependency-update.yml", "utf8"));
+  const steps: { run?: string; with?: Record<string, string> }[] = jobs.plan.steps;
+  const nodeAt = (command: string) => steps.slice(0, steps.findIndex(({ run }) => run?.includes(command))).findLast((step) => step.with?.["node-version"])!.with!["node-version"];
+  assert.deepEqual([nodeAt("dependency-update.mjs"), nodeAt("licenses:generate")], ["24", "22"]);
+  const withKey = Object.keys(jobs).filter((name) => JSON.stringify(jobs[name]).includes("ANTHROPIC_API_KEY"));
+  assert.deepEqual(withKey, ["triage"]);
+  for (const name of ["triage", "waiting"]) assert.equal(jobs[name].if, "${{ !cancelled() && needs.propose.outputs.open > 0 }}");
+  assert.equal(jobs.propose.outputs.open, "${{ steps.check.outputs.open }}");
+  assert.equal(jobs.propose.if, "${{ !cancelled() && needs.plan.result == 'success' }}");
+  const merge = jobs.propose.steps.find(({ run }: { run?: string }) => run?.includes("merge-update.sh"));
+  assert.equal(merge.env.PASSED, "${{ needs.checks.result == 'success' && needs.image.result == 'success' && steps.check.outputs.unfixed == '0' }}");
+  assert.match(jobs.waiting.steps.at(-1).run, /^exit 1$/m);
+  const before = (name: string): string[] => [jobs[name].needs ?? []].flat().flatMap((need: string) => [need, ...before(need)]);
+  assert.ok(JSON.stringify(jobs.propose).includes("merge-update.sh"));
+  assert.ok(JSON.stringify(jobs.propose).includes("patch-release.yml"));
+  assert.ok(!before("propose").includes("triage"));
+});

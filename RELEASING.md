@@ -34,16 +34,17 @@ Never move a published tag. If a release is wrong, publish a new version. If a s
 Two workflows run every day. GitHub stops scheduled workflows after 60 days without activity in the repository. Turn them on again under **Actions**.
 
 - `Deploy documentation` scans the latest published image again, and updates the SBOM pages.
-- `Dependency update` updates the npm packages within the ranges of `package.json`, the base image, and spdx3tohtml, which makes the SBOM pages. It uses npm packages that are at least 3 days old, unless a younger one fixes a vulnerability. It takes the spdx3tohtml that npm marks as `latest` at once, also a new major version. It opens a pull request, or renews the open one. When CI and the image scan pass, it merges without your approval. If `main` moved during the test, a new run tests the update again on the new `main`. Do not push to the branch of the update, because the next run replaces it. Without an update, it scans `main`. When you start it by hand, it only tests the updates, unless you turn off **dry-run**.
+- `Dependency update` updates the npm packages within the ranges of `package.json`, the base image, and spdx3tohtml, which makes the SBOM pages. It uses npm packages that are at least 3 days old, unless a younger one fixes a vulnerability. It takes the spdx3tohtml that npm marks as `latest` at once, also a new major version. It opens a pull request, or renews the open one. It counts a vulnerability as fixed only after a new scan of the lock file, which includes development packages. When CI and the image scan pass, and the image scan does not find it again, it merges without your approval. If `main` moved during the test, a new run tests the update again on the new `main`. Do not push to the branch of the update, because the next run replaces it. Without an update, it scans `main`. When you start it by hand, it only tests the updates, unless you turn off **dry-run**.
 
-Claude Haiku writes a draft for each vulnerability and for each new major version of the npm packages in `package.json`. The drafts are in the pull request and in the summary of the run.
+No step up to the tag of a patch version uses Claude Haiku. The workflow asks it only about vulnerabilities that no update fixed, after the merge. Its drafts say whether the app reaches them, and are in the summary of the run. Such a run ends as failed in the job "Vulnerabilities wait for you", every day until an update fixes them or `security/not-affected.json` on `main` has an entry for each.
 
 These parts need you:
 
 | Task | Where |
 | --- | --- |
 | An update whose CI or scan failed | The open pull request. Its title starts with "Action needed" |
-| A new major version of a package | Change `package.json` |
+| A vulnerability that no update fixed | The summary of the failed run |
+| A new major version of a package. The summary of the run lists it | Change `package.json` |
 | A new major version of Node.js. No workflow reports it | Change the `Dockerfile` |
 | The judgment that a vulnerability does not affect the app | The draft pull request from `triage/not-affected`. Set `approved` to `true` for each entry that you agree with, and merge. The judgment changes the SBOM. It does not let a release pass the scan |
 | Publishing the fix of a vulnerability | The waiting `Release` run. See [Automatic patch versions](#automatic-patch-versions) |
@@ -79,4 +80,4 @@ To try the steps, start `Patch release` by hand. **rehearsal** is on by default.
 The `Dependency update` workflow needs two settings:
 
 1. In **Settings** > **Actions** > **General**, turn on **Allow GitHub Actions to create and approve pull requests**. Without it, the workflow leaves the update on a branch and fails.
-2. Create the environment `triage`, limit it to the `main` branch, and add the secret `ANTHROPIC_API_KEY`. Without it, updates still go in, but each run with something to draft fails.
+2. Create the environment `triage`, limit it to the `main` branch, and add the secret `ANTHROPIC_API_KEY`. Without it, updates still go in, but vulnerabilities that wait for you have no drafts.

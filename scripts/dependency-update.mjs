@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findingsOf } from "./image-scan.mjs";
+import { findingsOf, fixedBetween } from "./image-scan.mjs";
 
 const LOCK = "package-lock.json";
 const MANIFEST = "package.json";
@@ -130,6 +130,7 @@ function updateLock(limit) {
   npmUpdate(undefined, limit);
   const names = new Set([...known.map(({ name }) => name), ...changesOf(first, readFileSync(LOCK, "utf8")).filter(({ from, to }) => from && to).map(({ name }) => name)]);
   writeFileSync(LOCK, first);
+  const found = known;
   const held = [];
   for (const name of names) {
     let reasons = [];
@@ -140,18 +141,19 @@ function updateLock(limit) {
       reasons = result.failure ? [...reasons, result.failure] : (result.reasons ?? reasons);
       if (!known.some((finding) => finding.name === name)) break;
     }
+    if (reasons.length === 0 && known.some((finding) => finding.name === name)) reasons = ["no version that the rules allow fixes its remaining vulnerabilities"];
     if (reasons.length > 0) held.push({ name, reasons });
   }
-  return { updates: changesOf(first, readFileSync(LOCK, "utf8")), held, findings: known };
+  return { updates: changesOf(first, readFileSync(LOCK, "utf8")), held, findings: known, fixed: fixedBetween(found, known) };
 }
 
 function outsideRange(limit) {
   const { dependencies, devDependencies } = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const locked = JSON.parse(readFileSync(LOCK, "utf8")).packages;
-  return Object.entries({ ...dependencies, ...devDependencies }).flatMap(([name, range]) => {
+  return Object.entries({ ...dependencies, ...devDependencies }).flatMap(([name]) => {
     const from = locked[`node_modules/${name}`].version;
     const to = run("npm", ["view", name, "version"]).trim();
-    return kindOf(from, to) === "major" && releasedAt(name, to) <= limit ? [{ name, range, from, to }] : [];
+    return kindOf(from, to) === "major" && releasedAt(name, to) <= limit ? [{ name, from, to }] : [];
   });
 }
 

@@ -39,12 +39,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          # npm 10 of Node.js 22 left a vulnerable brace-expansion as it was, without an error.
+          node-version: "24"
       - uses: ./.github/actions/sbom-tools
-      - id: plan
-        run: |
+      - run: |
           mkdir "$RUNNER_TEMP/plan"
           node scripts/dependency-update.mjs "$RUNNER_TEMP/plan/plan.json"
+      # npm 11 installs fewer optional packages, and their licence notices would go away.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - id: plan
+        run: |
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if git diff --quiet; then echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"; exit 0; fi
           npm ci --ignore-scripts --no-audit --no-fund
@@ -70,10 +76,61 @@ jobs:
     with:
       ref: ${{ needs.plan.outputs.commit }}
 
+  # This job must not need triage, so that a fix goes in also when Claude Haiku cannot answer.
+  propose:
+    needs: [plan, checks, image]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+      statuses: write
+    outputs:
+      open: ${{ steps.check.outputs.open }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: ${{ needs.plan.outputs.base }}
+      BRANCH: ${{ needs.plan.outputs.branch }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      DRY_RUN: ${{ inputs.dry-run || false }}
+      CI_RESULT: ${{ needs.checks.result }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{plan,sbom}"
+          merge-multiple: true
+          path: ${{ runner.temp }}/results
+      - name: Check in the scan that the update fixed what it should fix
+        id: check
+        run: node scripts/vulnerability-triage.mjs check "$RUNNER_TEMP/results" >> "$GITHUB_OUTPUT"
+      - name: Write the report
+        run: |
+          node scripts/vulnerability-triage.mjs report "$RUNNER_TEMP/results" > "$RUNNER_TEMP/report.md"
+          echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Open the pull request, and merge it when CI and the scan passed
+        run: scripts/merge-update.sh "$RUNNER_TEMP/report.md"
+        env:
+          SCAN_RESULT: ${{ needs.image.result == 'success' && steps.check.outputs.unfixed != '0' && 'a vulnerability is still there' || needs.image.result }}
+          PASSED: ${{ needs.checks.result == 'success' && needs.image.result == 'success' && steps.check.outputs.unfixed == '0' }}
+      - name: Prepare a patch version, when main fixes the published image
+        if: always() && env.DRY_RUN != 'true'
+        run: gh workflow run patch-release.yml --ref main -f rehearsal=false
+
+  # Claude Haiku is asked only about vulnerabilities that no update fixed.
   # This job has the API key and reads text from strangers, so it can write nothing to the repository.
   triage:
-    needs: [plan, image]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    needs: [plan, propose]
+    if: ${{ !cancelled() && needs.propose.outputs.open > 0 }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: triage
@@ -99,30 +156,21 @@ jobs:
           name: answer
           path: results/answer.json
 
-  propose:
-    needs: [plan, checks, image, triage]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+  waiting:
+    name: Vulnerabilities wait for you
+    needs: [plan, propose, triage]
+    if: ${{ !cancelled() && needs.propose.outputs.open > 0 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
-      actions: write
       contents: write
       pull-requests: write
-      statuses: write
     env:
       GH_TOKEN: ${{ github.token }}
-      BASE: ${{ needs.plan.outputs.base }}
-      BRANCH: ${{ needs.plan.outputs.branch }}
-      COMMIT: ${{ needs.plan.outputs.commit }}
-      DRY_RUN: ${{ inputs.dry-run || false }}
-      CI_RESULT: ${{ needs.checks.result }}
-      SCAN_RESULT: ${{ needs.image.result }}
-      PASSED: ${{ needs.checks.result == 'success' && needs.image.result == 'success' }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.plan.outputs.base }}
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -131,22 +179,19 @@ jobs:
           pattern: "{plan,sbom,answer}"
           merge-multiple: true
           path: ${{ runner.temp }}/results
-      - name: Write the report
-        run: |
-          node scripts/vulnerability-triage.mjs report "$RUNNER_TEMP/results" > "$RUNNER_TEMP/report.md"
-          echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$RUNNER_TEMP/report.md"
-          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
-      - name: Open the pull request, and merge it when CI and the scan passed
-        run: scripts/merge-update.sh "$RUNNER_TEMP/report.md"
+      - run: node scripts/vulnerability-triage.mjs waiting "$RUNNER_TEMP/results" >> "$GITHUB_STEP_SUMMARY"
       - name: Propose the drafts of "not affected" to the owner
-        if: always() && env.DRY_RUN != 'true'
+        if: ${{ !inputs.dry-run }}
         run: scripts/propose-drafts.sh "$RUNNER_TEMP/results"
-      - name: Prepare a patch version, when main fixes the published image
-        if: always() && env.DRY_RUN != 'true'
-        run: gh workflow run patch-release.yml --ref main -f rehearsal=false
+      - name: End as failed, so that the owner is told
+        run: |
+          echo "::error title=Vulnerabilities wait for you::No update fixed $OPEN of them. See the summary of this run"
+          exit 1
+        env:
+          OPEN: ${{ needs.propose.outputs.open }}
 
   alert:
-    needs: [plan, checks, image, triage, propose]
+    needs: [plan, checks, image, propose, triage, waiting]
     if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     permissions:
       actions: read
