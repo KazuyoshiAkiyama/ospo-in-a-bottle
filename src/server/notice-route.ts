@@ -15,8 +15,8 @@ import { actorAllows } from "./workflow";
 
 /** The types that can complete as a notice, with the form fields that the judgment reads. */
 export const NOTICE_TYPES = {
-  contribution: { addresses: ["repositoryUrl", "pullRequestUrl"], fields: ["repositoryUrl", "withinScope", "claDcoConfirmed", "confidentialClear"] },
-  community_membership: { addresses: ["communityUrl"], fields: ["communityUrl", "noFee", "noCompanyAgreement", "personalCapacity", "confidentialClear"] },
+  contribution: ["repositoryUrl", "withinScope", "claDcoConfirmed", "confidentialClear"],
+  community_membership: ["communityUrl", "noFee", "noCompanyAgreement", "personalCapacity", "confidentialClear"],
 };
 
 function isNoticeType(type: string): type is keyof typeof NOTICE_TYPES {
@@ -24,7 +24,7 @@ function isNoticeType(type: string): type is keyof typeof NOTICE_TYPES {
 }
 
 export function addressesOf(type: AppType, data: Record<string, unknown>): string[] {
-  return isNoticeType(type) ? NOTICE_TYPES[type].addresses.map((key) => data[key]).filter((url) => typeof url === "string") : [];
+  return type === "contribution" ? [data.repositoryUrl, data.pullRequestUrl].filter((url) => typeof url === "string") : [];
 }
 
 type ProjectRow = { requested_by: string | null; repo_url: string; tier: string; status: string; expires_at: unknown; conditions: string; prohibition_reason: string };
@@ -33,7 +33,7 @@ export function noticeGaps(workflow: WorkflowFile, form: FormSnapshot): string[]
   const type = workflow.applicationType;
   if (!isNoticeType(type)) return ["a judgment for this type"];
   const gaps = ["noticeAllowed", "noticeFiled"].filter((guard) => !workflow.transitions.some((item) => item.guard === guard)).map((guard) => `a transition with guard: ${guard}`);
-  return [...gaps, ...NOTICE_TYPES[type].fields.filter((key) => !form.schema.properties[key] || !form.ui.order.includes(key)).map((key) => `the form field ${key}`)];
+  return [...gaps, ...NOTICE_TYPES[type].filter((key) => !form.schema.properties[key] || !form.ui.order.includes(key)).map((key) => `the form field ${key}`)];
 }
 
 export function assertAddressLength(data: Record<string, unknown>): void {
@@ -65,7 +65,7 @@ export async function judgeNotice(
   const type = workflow.applicationType as keyof typeof NOTICE_TYPES;
   const common = {
     permitted: input.actor.id === input.applicantId && actorAllows(input.actor, { applicantId: input.applicantId, managerId: input.managerId }, transition),
-    sentBackHref: await openSendBack(tx, { type, applicantId: input.applicantId, applicationId: input.applicationId, url: textAt(data, NOTICE_TYPES[type].addresses[0]), settings: input.settings }),
+    sentBackHref: await openSendBack(tx, { type, applicantId: input.applicantId, applicationId: input.applicationId, url: textAt(data, "repositoryUrl"), settings: input.settings }),
   };
   if (type === "community_membership") return judgeMembership(data, common);
   const today = tokyoToday();
@@ -108,7 +108,9 @@ async function openSendBack(tx: Queryable, input: { type: keyof typeof NOTICE_TY
     [input.applicantId, input.applicationId, input.type],
   );
   const open = rows.find(
-    (row) => !isFiscalYearLocked(Number(row.fiscal_year), input.settings) && mentionsUrl(input.url, [...addressesOf(input.type, row.data), ...row.sent]),
+    (row) =>
+      !isFiscalYearLocked(Number(row.fiscal_year), input.settings) &&
+      (input.type === "community_membership" || mentionsUrl(input.url, [...addressesOf(input.type, row.data), ...row.sent])),
   );
   return open ? `/applications/${open.id}` : null;
 }

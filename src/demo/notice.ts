@@ -10,7 +10,7 @@ type Applicant = { id: string; capabilities: ReadonlySet<string> };
 type Data = Record<string, unknown>;
 
 export function addressesOf(app: Pick<DemoApplication, "data">): string[] {
-  return [app.data.repositoryUrl, app.data.pullRequestUrl, app.data.communityUrl].filter((url) => typeof url === "string");
+  return [app.data.repositoryUrl, app.data.pullRequestUrl].filter((url) => typeof url === "string");
 }
 
 function openSendBack(state: DemoState, app: Pick<DemoApplication, "type" | "applicantId"> & { id?: string }, url: string): string | null {
@@ -21,7 +21,7 @@ function openSendBack(state: DemoState, app: Pick<DemoApplication, "type" | "app
       item.type === app.type &&
       ["returned", "manager_review", "ospo_review", "legal_review"].includes(item.status) &&
       item.history.some((entry) => entry.action === "send_back") &&
-      mentionsUrl(url, [...(item.sentBackUrls ?? []), ...addressesOf(item)]),
+      (app.type === "community_membership" || mentionsUrl(url, [...(item.sentBackUrls ?? []), ...addressesOf(item)])),
   );
   return open ? appHref(open.id) : null;
 }
@@ -46,7 +46,7 @@ export function demoJudgment(state: DemoState, actor: Applicant, app: Pick<DemoA
   if (app.status === "returned") return { ...NOT_OFFERED, sentBack: true };
   const common = {
     permitted: actor.id === app.applicantId && actor.capabilities.has("note.create"),
-    sentBackHref: openSendBack(state, app, String(data.repositoryUrl ?? data.communityUrl ?? "")),
+    sentBackHref: openSendBack(state, app, String(data.repositoryUrl ?? "")),
   };
   if (app.type === "community_membership") return judgeMembership(data, common);
   return judge({

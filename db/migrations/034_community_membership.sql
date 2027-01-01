@@ -4,6 +4,9 @@
 -- The foreign keys that point here are checked at the commit, when all rows are back.
 pragma defer_foreign_keys = on;
 
+-- Without this index, each row that is dropped or added scans the whole table for its renewals.
+create index applications_renewed_idx on applications (renewed_from);
+
 create temp table applications_copy as select * from applications;
 
 drop table applications;
@@ -29,6 +32,8 @@ create table applications (
   source_ticket_id text references tickets (id),
   event_id text references events (id)
 );
+
+create index applications_renewed_idx on applications (renewed_from);
 
 insert into applications (
   id, type, title, applicant_id, manager_id, fiscal_year, status, current_version, lock_version, policy,

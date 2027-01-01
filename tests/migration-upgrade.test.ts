@@ -195,7 +195,7 @@ test("034 は、申請とつながる記録を変えずに種類を増やす", a
     const state = () => [
       db.prepare("select * from applications order by id").all(),
       db.prepare("select * from application_versions").all(),
-      db.prepare("select name from sqlite_master where type = 'index' and tbl_name = 'applications' order by name").all(),
+      db.prepare("select name from sqlite_master where type = 'index' and tbl_name = 'applications' and name <> 'applications_renewed_idx' order by name").all(),
     ];
     const before = state();
     await apply(db, files.filter((file) => file >= "034"));

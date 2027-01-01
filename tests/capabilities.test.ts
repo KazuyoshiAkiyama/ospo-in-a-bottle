@@ -225,7 +225,7 @@ const STAGES: Record<string, string[]> = {
   legal_review: ["legal", "admin"],
 };
 
-test("6つのワークフローの全段階で、許す人と拒む人が決まっている。ロール名の旧い定義でも同じ", () => {
+test("7つのワークフローの全段階で、許す人と拒む人が決まっている。ロール名の旧い定義でも同じ", () => {
   const people: Record<string, Actor> = {
     applicant: actorOf("tanaka"),
     otherApplicant: { ...actorOf("tanaka"), id: "99999999-9999-4999-8999-999999999991" },
