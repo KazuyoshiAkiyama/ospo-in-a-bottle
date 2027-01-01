@@ -76,20 +76,16 @@ test("基になるイメージはすべてダイジェストで固定し、ま�
   assert.equal(withDigest(dockerfile, digest).split(`@${digest}`).length - 1, images);
 });
 
-test("ビューアーの新しい版は、パッチなら固定を書き換え、範囲外なら知らせる", () => {
+test("ビューアーはメジャー更新もすぐ取り込み、版でない答えは取り込まない", () => {
   const tools = readFileSync(".github/actions/sbom-tools/action.yml", "utf8");
   const updated = withViewer(tools, "9.8.7");
   assert.equal(viewerIn(updated), "9.8.7");
   assert.equal(updated.replace("9.8.7", viewerIn(tools)), tools);
-  const [old, young, limit] = ["2027-01-01", "2027-01-09", "2027-01-05"];
-  const partOf = (releases: Record<string, string>) => {
-    const { updates, held, outside } = viewerPart("0.17.9", { "0.16.0": old, "0.17.9": old, "0.18.0-beta.1": old, ...releases }, limit);
-    return [updates[0]?.to, held[0]?.reasons[0], outside[0]?.to];
-  };
-  assert.deepEqual(partOf({}), [undefined, undefined, undefined]);
-  assert.deepEqual(partOf({ "0.17.10": old }), ["0.17.10", undefined, undefined]);
-  assert.deepEqual(partOf({ "0.17.10": old, "0.17.11": young }), ["0.17.10", "0.17.11 is younger than 3 days", undefined]);
-  assert.deepEqual(partOf({ "0.17.10": old, "0.18.0": young }), ["0.17.10", undefined, "0.18.0"]);
+  assert.deepEqual(["0.17.0", "0.17.1", "0.18.0", "1.0.0"].map((to) => viewerPart("0.17.0", to).updates[0]?.to), [undefined, "0.17.1", "0.18.0", "1.0.0"]);
+  for (const answer of ["", "1.0.0-rc.1", "1.0.0; id"]) {
+    const { updates, held } = viewerPart("0.17.0", answer);
+    assert.deepEqual([updates.length, held.length], [0, 1]);
+  }
 });
 
 test("Haiku の答えは下書きにとどまり、検出にないものと理由のないものは捨てる", () => {

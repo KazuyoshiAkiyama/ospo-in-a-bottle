@@ -174,7 +174,13 @@ function main([context, layout, version, ref, outDir]) {
         en: `SBOM of OSPO in a Bottle ${version}, ${image.platform}, known vulnerabilities on ${day}: ${count}`,
         ja: `OSPO in a Bottle ${version}（${image.platform}）の SBOM、${day} 時点の既知の脆弱性: ${count} 件`,
       };
-      for (const [lang, title] of Object.entries(titles)) run("spdx3tohtml", [file, "--lang", lang, "--title", title, "-o", path.join(outDir, `${image.id}.${lang}.html`)]);
+      for (const [lang, title] of Object.entries(titles)) {
+        const page = path.join(outDir, `${image.id}.${lang}.html`);
+        rmSync(page, { force: true });
+        run("spdx3tohtml", [file, "--lang", lang, "--title", title, "-o", page]);
+        // A new viewer merges by itself, so its exit code alone is not enough.
+        if (!existsSync(page) || !readFileSync(page, "utf8").includes(`<title>${title}</title>`)) throw new Error(`spdx3tohtml wrote no page of the SBOM to ${page}`);
+      }
     }
     const all = { ...common, image: digest, findings: findingsOf([...images.map((image) => image.report), npm.report]) };
     writeFileSync(path.join(outDir, "scan.json"), `${JSON.stringify({ ...all, blockers: blockers(all.findings) }, null, 1)}\n`);
