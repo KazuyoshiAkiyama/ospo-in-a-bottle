@@ -31,6 +31,10 @@ if ! git merge-base --is-ancestor "$COMMIT" FETCH_HEAD; then
   gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f context="Dependency update" \
     -f state="$([ "$PASSED" = true ] && echo success || echo failure)" -f description="CI and the image scan" \
     -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+  # GitHub would end that waiting run as failed when the pull request closes.
+  gh run list --workflow ci.yml --branch "$BRANCH" --event pull_request --status action_required --json databaseId --jq '.[].databaseId' | while read -r run; do
+    gh run delete "$run" || echo "::warning::The waiting CI run $run could not be deleted"
+  done
   if [ "$PASSED" != true ]; then
     echo "::error title=The update waits for you::CI: $CI_RESULT, image scan: $SCAN_RESULT. See the pull request of $BRANCH"
     exit 1
