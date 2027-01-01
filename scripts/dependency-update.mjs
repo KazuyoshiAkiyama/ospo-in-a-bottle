@@ -48,19 +48,9 @@ export const withDigest = (dockerfile, digest) => dockerfile.replace(/(node:[\w.
 
 const PINNED_VIEWER = /(?<=spdx3tohtml@)\S+/;
 export const viewerIn = (tools) => PINNED_VIEWER.exec(tools)[0];
-export const withViewer = (tools, version) => tools.replace(PINNED_VIEWER, version);
-
-export function viewerPart(from, releases, limit) {
-  const newer = Object.keys(releases).filter((version) => /^\d+\.\d+\.\d+$/.test(version) && !["same", "older"].includes(kindOf(from, version)));
-  const newest = (versions) => versions.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1);
-  const to = newest(newer.filter((version) => !whyHeld({ from, to: version }, { isFix: false, isOldEnough: releases[version] <= limit })));
-  const last = newest(newer);
-  const isMajor = last !== undefined && kindOf(from, last) === "major";
-  return {
-    updates: to ? [{ name: VIEWER, from, to }] : [],
-    held: last !== to && !isMajor ? [{ name: VIEWER, reasons: [`${last} is younger than ${DAYS_BEFORE_USE} days`] }] : [],
-    outside: isMajor ? [{ name: VIEWER, from, to: last }] : [],
-  };
+export function withViewer(tools, version) {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`npm gave "${version}" as the newest ${VIEWER}`);
+  return tools.replace(PINNED_VIEWER, version);
 }
 
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
@@ -181,10 +171,12 @@ async function main(output) {
     plan.updates.push({ name: `the image ${tag}`, from, to: digest });
   }
   const tools = readFileSync(TOOLS, "utf8");
-  const { versions, time } = JSON.parse(run("npm", ["view", VIEWER, "versions", "time", "--json"]));
-  const viewer = viewerPart(viewerIn(tools), Object.fromEntries(versions.map((version) => [version, time[version]])), limit);
-  for (const { to } of viewer.updates) writeFileSync(TOOLS, withViewer(tools, to));
-  for (const part of ["updates", "held", "outside"]) plan[part].push(...viewer[part]);
+  const [pinned, latest] = [viewerIn(tools), run("npm", ["view", VIEWER, "version"]).trim()];
+  // The owner wants the newest viewer at once, so it skips whyHeld.
+  if (latest !== pinned) {
+    writeFileSync(TOOLS, withViewer(tools, latest));
+    plan.updates.push({ name: VIEWER, from: pinned, to: latest });
+  }
   writeFileSync(output, `${JSON.stringify(plan, null, 1)}\n`);
   console.log(`${plan.updates.length} updates, ${plan.held.length} held, ${plan.outside.length} outside the range, ${plan.findings.length} vulnerabilities left in ${LOCK}`);
 }
