@@ -22,7 +22,7 @@ import {
   WORKFLOW_TYPES,
 } from "./config";
 import { orgProblems, readMergedSettings, readOrgSettings, replaceableFile } from "./config-files";
-import { noticeGaps } from "./notice-route";
+import { NOTICE_TYPES, noticeGaps } from "./notice-route";
 import { checkDependencies, loadModules } from "./modules";
 import { compileForm } from "./forms";
 import { loadSite } from "./site";
@@ -102,9 +102,11 @@ function checkWorkflows(): void {
 
 function noticeWarnings(): string[] {
   if (!loadSettingsFile().prereview.fastRouteEnabled) return [];
-  const workflow = loadWorkflow("contribution");
-  const gaps = noticeGaps(workflow, loadForm(workflow.form));
-  return gaps.length > 0 ? [`contribution requests always need approval, because your workflow or form lacks ${gaps.join(", ")}`] : [];
+  return (Object.keys(NOTICE_TYPES) as (keyof typeof NOTICE_TYPES)[]).flatMap((type) => {
+    const workflow = loadWorkflow(type);
+    const gaps = noticeGaps(workflow, loadForm(workflow.form));
+    return gaps.length > 0 ? [`${type} requests always need approval, because your workflow or form lacks ${gaps.join(", ")}`] : [];
+  });
 }
 
 function baseUrlProblem(): string[] {

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { isEventType } from "../shared/app-types";
 import { sql } from "./db";
 import { AppError } from "./errors";
 import { educationFrom, eventsFrom, loadSettingsFile, prereviewFrom, resolveDemoMode, validateSettings } from "./config";
@@ -97,7 +98,7 @@ export async function updateSettings(next: StoredSettings): Promise<StoredSettin
 }
 
 export function policyFor(type: AppType, settings: StoredSettings): Policy {
-  if (type === "event_attendance" || type === "event_talk" || type === "sponsorship") {
+  if (isEventType(type)) {
     return {
       managerRequired: settings.events.managerApproval,
       legalRequired: settings.events.legalDefault || (type === "sponsorship" && settings.events.requireLegalForSponsorship),
@@ -106,6 +107,6 @@ export function policyFor(type: AppType, settings: StoredSettings): Policy {
   }
   return {
     managerRequired: settings.requireManagerApproval,
-    legalRequired: type === "publication" ? settings.requireLegalForPublication : !settings.contributionSimpleRoute,
+    legalRequired: type === "publication" ? settings.requireLegalForPublication : type === "contribution" && !settings.contributionSimpleRoute,
   };
 }

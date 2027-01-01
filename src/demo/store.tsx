@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
-import { demoJudgment, demoPolicy, repositoryUrls } from "./notice";
+import { addressesOf, demoJudgment, demoPolicy } from "./notice";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import defaultRoles from "@/src/generated/default-roles.json";
 import { defaultCapabilities, permissionOrigins, type Capability, type HeldPermission, type RoleDefaults } from "@/src/shared/capabilities";
 import type { DecisionAction, WorkflowAction } from "@/src/shared/workflow-actions";
 import type { Locale } from "@/src/shared/locale";
+import { isEventType } from "@/src/shared/app-types";
+import { agreementPolicy } from "@/src/shared/notice";
 import {
   createInitialDemoState,
   INITIAL_DEMO_USERS,
@@ -92,12 +94,14 @@ export function demoQualified(state: DemoState): ReadonlySet<string> {
 
 function submitted(state: DemoState, actor: DemoActor, app: DemoApplication): DemoApplication {
   const judgment = demoJudgment(state, actor, app, app.data);
-  if (judgment.allowed) return { ...app, status: "completed", policy: { ...app.policy, notice: "filed" }, conditions: judgment.conditions };
-  return { ...app, status: app.policy.managerRequired ? "manager_review" : "ospo_review" };
+  const policy = agreementPolicy(app.type, app.policy, app.data);
+  if (judgment.allowed) return { ...app, status: "completed", policy: { ...policy, notice: "filed" }, conditions: judgment.conditions };
+  return { ...app, policy, status: app.policy.managerRequired ? "manager_review" : "ospo_review" };
 }
 
 export function transitioned(state: DemoState, actor: DemoActor, item: DemoApplication, action: Parameters<DemoContextValue["transitionApplication"]>[1], comment: string | undefined, now: string): DemoApplication {
   let status = item.status;
+  const accepted = isEventType(item.type) ? "approved" : "completed";
   let policy = item.policy;
   let conditions = item.conditions;
   let sentBackUrls = item.sentBackUrls;
@@ -112,13 +116,13 @@ export function transitioned(state: DemoState, actor: DemoActor, item: DemoAppli
     status = "returned";
     policy = { ...policy, notice: undefined };
     conditions = undefined;
-    sentBackUrls = [...(item.sentBackUrls ?? []), ...repositoryUrls(item)];
+    sentBackUrls = [...(item.sentBackUrls ?? []), ...addressesOf(item)];
   } else if (action === "reject") {
     status = "rejected";
   } else if (action === "approve") {
     if (item.status === "manager_review") status = "ospo_review";
-    else if (item.status === "ospo_review") status = item.policy.legalRequired ? "legal_review" : "approved";
-    else if (item.status === "legal_review") status = "approved";
+    else if (item.status === "ospo_review") status = item.policy.legalRequired ? "legal_review" : accepted;
+    else if (item.status === "legal_review") status = accepted;
   }
   return {
     ...item,
@@ -132,7 +136,7 @@ export function transitioned(state: DemoState, actor: DemoActor, item: DemoAppli
 }
 
 export function decisionsFor(actor: DemoActor, app: DemoApplication): DecisionAction[] {
-  const event = app.type !== "contribution" && app.type !== "publication";
+  const event = isEventType(app.type);
   if (canDecide(actor, app)) return ["approve", ...(event && app.status === "ospo_review" ? (["to_legal"] as const) : []), "send_back", "reject"];
   const reports = (app.applicantId === actor.id && actor.capabilities.has("application.report")) || actor.capabilities.has("application.transition.on_behalf");
   if (app.policy.notice && app.status === "completed" && actor.capabilities.has("note.manage") && app.applicantId !== actor.id) return ["send_back"];

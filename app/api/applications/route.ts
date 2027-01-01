@@ -3,7 +3,7 @@
 import { createApplication } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
 import { json, withActor } from "@/src/server/http";
-import type { AppType } from "@/src/server/types";
+import { isAppType } from "@/src/shared/app-types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,15 +18,7 @@ export async function POST(request: Request) {
       eventId?: string;
       managerId?: string | null;
     } | null;
-    if (
-      body?.type !== "contribution" &&
-      body?.type !== "publication" &&
-      body?.type !== "event_attendance" &&
-      body?.type !== "event_talk" &&
-      body?.type !== "sponsorship"
-    ) {
-      throw new AppError("申請種別が不正です", 400, "validation");
-    }
+    if (!body || !isAppType(body.type)) throw new AppError("申請種別が不正です", 400, "validation");
     if ((body.type === "event_attendance" || body.type === "event_talk") && body.eventId) {
       const { findOpenEventApplication } = await import("@/src/server/event-board");
       const open = await findOpenEventApplication(actor, body.eventId, body.type);
@@ -34,7 +26,7 @@ export async function POST(request: Request) {
     }
     const created = await createApplication({
       actor,
-      type: body.type as AppType,
+      type: body.type,
       fiscalYear: Number(body.fiscalYear),
       data: body.data,
       submit: body.submit === true,

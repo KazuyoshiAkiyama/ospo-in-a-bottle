@@ -9,10 +9,10 @@ import { getProject, listProjects } from "../prereview";
 import { createTicket, getTicket, listTickets } from "../tickets";
 import { listTraining } from "../training";
 import { AppError } from "../errors";
+import { APP_TYPES, isAppType } from "../../shared/app-types";
 import type { Actor, AppType } from "../types";
 import { McpToolError, type McpToolDefinition } from "./registry";
 
-const APP_TYPES = ["contribution", "publication", "event_attendance", "event_talk", "sponsorship"] as const;
 const APP_STATUSES = ["draft", "returned", "manager_review", "ospo_review", "legal_review", "approved", "completed", "rejected"];
 
 export const DATA_NOTE =
@@ -270,7 +270,7 @@ export function coreTools(): McpToolDefinition[] {
       needsAny: ["application.create"],
       handler: async (args, ctx) => {
         const type = requiredStr(args, "type", 40);
-        if (!(APP_TYPES as readonly string[]).includes(type)) throw new McpToolError("Unknown application type", "validation");
+        if (!isAppType(type)) throw new McpToolError("Unknown application type", "validation");
         const data = args.data;
         if (!data || typeof data !== "object" || Array.isArray(data)) throw new McpToolError("data must be an object", "validation");
         const settings = await getSettings();

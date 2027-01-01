@@ -7,6 +7,10 @@ Each version lists what you must do before you update, and then what changed. Th
 
 ## 0.1.1 (not released)
 
+### Added
+
+- A new request type covers joining a community or foundation outside your organization. It uses the same form and approvals as the other types. Without a fee, a company contract, an office, or confidential information, it completes at once as a notice. The update makes the table of requests again in the database, and keeps every request.
+
 ### Changed
 
 - The SBOM lists every file that Git tracks in the source commit, with its hashes, and with its license if the license is known. The files belong to a source package with the name of the product, and the package view shows the two as one package. The SBOM shows which of these files the image has unchanged at the same path.

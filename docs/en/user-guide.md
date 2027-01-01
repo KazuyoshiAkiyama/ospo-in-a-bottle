@@ -101,7 +101,7 @@ The author of a draft that is not yet submitted receives a notice 7 days, 3 days
 
 ## Requests and inquiries
 
-Open **New request**. Under **Type**, select a contribution, a publication, event attendance, a talk, or a sponsorship. Approvers can create their own requests too. Save the request as a draft or submit it. Send an inquiry from **Inquiries**.
+Open **New request**. Under **Type**, select a contribution, a publication, an external community membership, event attendance, a talk, or a sponsorship. Approvers can create their own requests too. Save the request as a draft or submit it. Send an inquiry from **Inquiries**.
 
 While you type, **Is approval needed?** shows whether the request needs approval, and why. A contribution request completes at once as a notice, without approval, when it meets all of these conditions:
 
@@ -111,7 +111,16 @@ While you type, **Is approval needed?** shows whether the request needs approval
 - You completed every required course.
 - You confirmed that you checked the CLA or DCO, and that the change contains no confidential information.
 
-If a condition is missing, you can still submit from the same form, and the request goes to the normal approval. A request that was sent back also goes to approval, even when it meets the conditions. Until the review of that request ends, your new contribution requests for the same repository go to approval too. Your organization can also require approval for every request.
+Request an external community membership before you join a community or foundation outside your organization, or take an office in it. You do not need it to post in **Community**. The request also completes at once as a notice when all of these conditions are met:
+
+- There is no fee or other cost.
+- The company signs or agrees to nothing.
+- You take no office and do not represent the company.
+- You share no confidential information.
+
+If the company signs or agrees to something, the legal team reviews the request too.
+
+If a condition is missing, you can still submit from the same form, and the request goes to the normal approval. A request that was sent back also goes to approval, even when it meets the conditions. Until the review of that request ends, your new requests for the same repository or community go to approval too. Your organization can also require approval for every request.
 
 You can fix and resubmit a request that was returned. A prohibited project shows the reason and blocks submission.
 

@@ -237,7 +237,7 @@ test("6つのワークフローの全段階で、許す人と拒む人が決ま�
   };
   const ref = { applicantId: people.applicant.id, managerId: people.manager.id };
   const workflows = loadAllWorkflows();
-  assert.equal(workflows.length, 6);
+  assert.equal(workflows.length, 7);
   for (const workflow of workflows) {
     const legacy = parseWorkflow({
       ...workflow,

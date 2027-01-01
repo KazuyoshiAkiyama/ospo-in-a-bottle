@@ -175,6 +175,40 @@ test("017 の既存DBは、複数ロール・ロール行なし・無効な利�
   }
 });
 
+test("034 は、申請とつながる記録を変えずに種類を増やす", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.function("now", () => new Date().toISOString());
+  db.function("ago", (spec) => String(spec));
+  db.function("ahead", (spec) => String(spec));
+  db.exec("pragma foreign_keys = ON");
+  try {
+    const files = await migrationFiles();
+    await apply(db, files.filter((file) => file < "034"));
+    const insert = (id: string, type: string, renewed: string | null) =>
+      db.prepare(
+        "insert into applications (id, type, title, applicant_id, manager_id, fiscal_year, status, current_version, lock_version, policy, workflow_snapshot, form_snapshot, renewed_from) values (?, ?, 't', 'u1', 'u1', 2026, 'draft', 1, 1, '{}', '{}', '{}', ?)",
+      ).run(id, type, renewed);
+    db.exec("insert into users (id, email, name, role) values ('u1', 'a@example.com', 'A', 'developer')");
+    insert("a1", "contribution", null);
+    insert("a2", "contribution", "a1");
+    db.exec("insert into application_versions (id, application_id, version_number, data, created_by, reason) values ('v1', 'a2', 1, '{}', 'u1', 'initial')");
+    const state = () => [
+      db.prepare("select * from applications order by id").all(),
+      db.prepare("select * from application_versions").all(),
+      db.prepare("select name from sqlite_master where type = 'index' and tbl_name = 'applications' order by name").all(),
+    ];
+    const before = state();
+    await apply(db, files.filter((file) => file >= "034"));
+    assert.deepEqual(state(), before);
+    assert.deepEqual(db.prepare("pragma foreign_key_check").all(), []);
+    assert.throws(() => db.exec("delete from applications where id = 'a2'"), /FOREIGN KEY/);
+    insert("a3", "community_membership", null);
+    assert.throws(() => insert("a4", "unknown", null), /CHECK/);
+  } finally {
+    db.close();
+  }
+});
+
 test("028 は、すべての問い合わせに対応できるロールと利用者に、見る権限を同じ期限で引き継ぐ", async () => {
   const db = new DatabaseSync(":memory:");
   db.function("now", () => new Date().toISOString());

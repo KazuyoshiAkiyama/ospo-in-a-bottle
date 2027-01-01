@@ -196,11 +196,11 @@ Users who have permission to act as demo users can switch from the top of the sc
 
 ## Check notices
 
-A contribution request that meets the conditions completes as a notice, without approval. The app notifies the users who have permission to process notices. With the standard roles, these are the OSPO and administrators. To send every request to approval, clear **Complete contribution requests that meet the conditions as notices, without approval** in the settings.
+A contribution or community membership request that meets the conditions completes as a notice, without approval. The app notifies the users who have permission to process notices. With the standard roles, these are the OSPO and administrators. To send every request to approval, clear **Complete contribution and community membership requests that meet the conditions as notices, without approval** in the settings.
 
 - **List.** In the request list, set **Status** to **Completed as a notice**. The app selects a share of the notices, which you set in the settings, and marks them **Selected for a spot check**.
 - **Reasons.** Open a request to see the conditions that it met. The audit log also records the conditions that a request did not meet.
-- **Send back.** If a notice needs another review, write a reason and send it back. When the applicant submits it again, it goes to the normal approval. Until that review ends with a completion or a rejection, new contribution requests from the same person for the same repository also go to approval.
+- **Send back.** If a notice needs another review, write a reason and send it back. When the applicant submits it again, it goes to the normal approval. Until that review ends with a completion or a rejection, new requests from the same person for the same repository or community also go to approval.
 - **Earlier notices.** To open the notices that were recorded separately from requests, select **See earlier notices** in the request list.
 
 ## Manage training

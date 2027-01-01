@@ -9,7 +9,7 @@ import { DynamicForm, defaultValues, toPayload, type FormView } from "@/componen
 import { useLocale, useMessages } from "@/components/locale";
 import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
 import { RouteCheck, RouteLine, useRoutePreview, type LoadPreview } from "@/components/route-check";
-import type { AppType } from "@/src/server/types";
+import { isEventType, type AppType } from "@/src/shared/app-types";
 import { translateError, translateFieldErrors } from "@/src/shared/messages";
 import { noticeText } from "@/src/shared/notice";
 
@@ -23,10 +23,6 @@ type SendResult = { id?: string; error?: string; fields?: Record<string, string>
 async function postRequest(body: RequestBody): Promise<SendResult> {
   const response = await fetch("/api/applications", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   return ((await response?.json().catch(() => null)) ?? {}) as SendResult;
-}
-
-function isEventType(type: AppType): boolean {
-  return type !== "contribution" && type !== "publication";
 }
 
 function keepMatchingValues(ui: FormView, values: Values): Values {
@@ -148,9 +144,11 @@ export function NewApplicationForm({
           </div>
         ) : (
           <>
-            <Callout icon="shield" title={m.criticalChecks}>
-              {type === "publication" ? `${m.confidentialCheck} · ${m.copyrightCheck} · ${m.patentCheck}` : `${m.confidentialCheck} · ${m.claDco}`}
-            </Callout>
+            {type === "community_membership" ? null : (
+              <Callout icon="shield" title={m.criticalChecks}>
+                {type === "publication" ? `${m.confidentialCheck} · ${m.copyrightCheck} · ${m.patentCheck}` : `${m.confidentialCheck} · ${m.claDco}`}
+              </Callout>
+            )}
             <div className="field">
               <label htmlFor="fiscalYear">{m.year}</label>
               <select id="fiscalYear" value={fiscalYear} onChange={(change) => setFiscalYear(Number(change.target.value))}>

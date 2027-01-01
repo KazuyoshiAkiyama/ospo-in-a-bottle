@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import type { AppType } from "./app-types";
 import type { Locale } from "./locale";
 
 export type ProjectMatch = "ok" | "no_url" | "not_listed" | "rereview" | "not_reviewed" | "individual" | "other_pull_request";
@@ -17,7 +18,7 @@ type NoticeFacts = {
 };
 
 export type NoticeCondition = {
-  key: "permission" | "project" | "scope" | "qualification" | "training" | "cla" | "confidential" | "returned";
+  key: "permission" | "project" | "scope" | "qualification" | "training" | "cla" | "confidential" | "returned" | "fee" | "agreement" | "position";
   ok: boolean;
   match?: ProjectMatch;
   scope?: string;
@@ -42,10 +43,34 @@ export function judge(facts: NoticeFacts): NoticeJudgment {
     ...(facts.training ? [{ key: "training" as const, ok: facts.training.completed, href: facts.training.href }] : []),
     { key: "cla", ok: facts.cla },
     { key: "confidential", ok: facts.confidential },
+  ];
+  return judged(conditions, facts);
+}
+
+function judged(conditions: NoticeCondition[], facts: Pick<NoticeFacts, "permitted" | "sentBackHref">): NoticeJudgment {
+  const all: NoticeCondition[] = [
+    ...conditions,
     ...(facts.sentBackHref ? [{ key: "returned" as const, ok: false, href: facts.sentBackHref }] : []),
     ...(facts.permitted ? [] : [{ key: "permission" as const, ok: false }]),
   ];
-  return { offered: true, allowed: conditions.every((item) => item.ok), sentBack: false, conditions };
+  return { offered: true, allowed: all.every((item) => item.ok), sentBack: false, conditions: all };
+}
+
+export function judgeMembership(data: Record<string, unknown>, facts: Pick<NoticeFacts, "permitted" | "sentBackHref">): NoticeJudgment {
+  return judged(
+    [
+      { key: "fee", ok: data.noFee === true },
+      { key: "agreement", ok: data.noCompanyAgreement === true },
+      { key: "position", ok: data.personalCapacity === true },
+      { key: "confidential", ok: data.confidentialClear === true },
+    ],
+    facts,
+  );
+}
+
+/** The legal team also reviews a membership for which the company signs or agrees to something. */
+export function agreementPolicy<P extends { legalRequired: boolean }>(type: AppType, policy: P, data: Record<string, unknown>): P {
+  return type === "community_membership" ? { ...policy, legalRequired: data.noCompanyAgreement !== true } : policy;
 }
 
 export function repositoryKey(raw: string): string {
@@ -108,8 +133,11 @@ const TEXT = {
     qualification: "有効な貢献者資格",
     training: "必須の研修",
     cla: "CLA・DCO の確認",
-    confidential: "社外秘の情報を含まないことの確認",
-    returned: "同じリポジトリに、差し戻しの続いている申請がないこと",
+    confidential: "社外秘の情報を出さないことの確認",
+    fee: "費用がかからないことの確認",
+    agreement: "会社としての契約や署名がないことの確認",
+    position: "役職や会社の代表としての参加ではないことの確認",
+    returned: "同じリポジトリやコミュニティに、差し戻しの続いている申請がないこと",
     permission: "申請者本人による提出と、届け出の権限",
     match: {
       ok: "",
@@ -126,7 +154,10 @@ const TEXT = {
       training: "受講すると満たせます。",
       cla: "確認したら、フォームでチェックしてください。",
       confidential: "確認したら、フォームでチェックしてください。",
-      returned: "差し戻された申請の審査が終わるまで、このリポジトリへの新しい申請は承認へ進みます。",
+      fee: "費用がなければ、フォームでチェックしてください。",
+      agreement: "契約や署名がなければ、フォームでチェックしてください。チェックがなければ、法務も確認します。",
+      position: "あてはまれば、フォームでチェックしてください。",
+      returned: "差し戻された申請の審査が終わるまで、同じ宛先への新しい申請は承認へ進みます。",
       permission: "この条件は OSPO に確認してください。",
     },
     open: { project: "プロジェクトを見る", qualification: "資格を申請する", training: "研修を見る", returned: "差し戻された申請を見る" },
@@ -160,7 +191,10 @@ const TEXT = {
     training: "Required training",
     cla: "The CLA or DCO is checked",
     confidential: "No confidential information is confirmed",
-    returned: "No open request for this repository that was sent back",
+    fee: "No fee is confirmed",
+    agreement: "No company contract or signature is confirmed",
+    position: "No office and no role as a company representative are confirmed",
+    returned: "No open request for the same repository or community that was sent back",
     permission: "Submitted by the applicant, who may file notices",
     match: {
       ok: "",
@@ -177,7 +211,10 @@ const TEXT = {
       training: "Take the training to meet this condition.",
       cla: "After you check it, select the box in the form.",
       confidential: "After you check it, select the box in the form.",
-      returned: "Until the review of the request that was sent back ends, new requests for this repository go to approval.",
+      fee: "If there is no cost, select the box in the form.",
+      agreement: "If the company signs nothing, select the box in the form. Otherwise, the legal team reviews the request too.",
+      position: "If this applies to you, select the box in the form.",
+      returned: "Until the review of the request that was sent back ends, new requests for the same address go to approval.",
       permission: "Ask the OSPO about this condition.",
     },
     open: { project: "See projects", qualification: "Apply for a qualification", training: "See training", returned: "See the request that was sent back" },
@@ -212,5 +249,5 @@ export function noticeText(locale: Locale) {
 }
 
 export function hasLongAddress(data: Record<string, unknown>): boolean {
-  return [data.repositoryUrl, data.pullRequestUrl].some((url) => String(url ?? "").length > 2000);
+  return [data.repositoryUrl, data.pullRequestUrl, data.communityUrl].some((url) => String(url ?? "").length > 2000);
 }

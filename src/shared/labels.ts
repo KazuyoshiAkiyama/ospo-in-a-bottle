@@ -22,6 +22,7 @@ export const STATUS_LABEL: Record<string, string> = {
 export const TYPE_LABEL: Record<string, string> = {
   contribution: "貢献申請",
   publication: "公開申請",
+  community_membership: "外部コミュニティへの参加",
   event_attendance: "参加申請",
   event_talk: "登壇申請",
   sponsorship: "スポンサー・展示",

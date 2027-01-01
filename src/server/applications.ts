@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
+import { isAppType, isEventType } from "../shared/app-types";
+import { agreementPolicy } from "../shared/notice";
 import { ACTION_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
 import { REVIEW_STATUSES } from "../shared/navigation";
 import type { NoticeCondition, NoticeJudgment, RoutePreview } from "../shared/notice";
@@ -135,15 +137,7 @@ export async function planApplicationDraft(input: {
   eventId?: string | null;
   withoutNotice?: boolean;
 }): Promise<{ id: string; settings: StoredSettings; write: (tx: Queryable) => Promise<void> }> {
-  if (
-    input.type !== "contribution" &&
-    input.type !== "publication" &&
-    input.type !== "event_attendance" &&
-    input.type !== "event_talk" &&
-    input.type !== "sponsorship"
-  ) {
-    throw new AppError("申請種別が不正です", 400, "validation");
-  }
+  if (!isAppType(input.type)) throw new AppError("申請種別が不正です", 400, "validation");
   if (input.eventId) {
     const linked = await sql<{ status: string; fiscal_year: number }>(
       "select status, fiscal_year from events where id = $1",
@@ -153,7 +147,7 @@ export async function planApplicationDraft(input: {
     if (!event || event.status !== "published") throw new AppError("登録済みのイベントだけ申請できます", 400, "validation");
     if (Number(event.fiscal_year) !== input.fiscalYear) throw new AppError("イベントの年度と申請の年度が違います", 400, "validation");
   }
-  if (input.type !== "contribution" && input.type !== "publication") requireModule("events");
+  if (isEventType(input.type)) requireModule("events");
   const applicant = input.applicant ?? input.actor;
   const onBehalf = applicant.id !== input.actor.id;
   if (onBehalf) {
@@ -162,7 +156,7 @@ export async function planApplicationDraft(input: {
     }
   } else if (!canCreate(input.actor)) {
     throw new AppError("申請を作成する権限がありません", 403, "forbidden");
-  } else if (input.type !== "contribution" && input.type !== "publication") {
+  } else if (isEventType(input.type)) {
     requireCapability(input.actor, "events.apply", "イベントの申請を作成する権限がありません");
   }
   if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");
@@ -279,16 +273,16 @@ export async function previewRoute(input: {
     throw error;
   });
   return {
-    policy: { ...target.policy, ...(judgment.allowed ? { notice: "filed" } : {}) },
+    policy: { ...agreementPolicy(target.type, target.policy, data), ...(judgment.allowed ? { notice: "filed" } : {}) },
     judgment,
     blocked: stop ? { message: stop.message, href: String(stop.details?.courseHref ?? "") } : null,
   };
 }
 
 function newRequest(actor: Actor, type: AppType | undefined, settings: StoredSettings) {
-  if (!type || !Object.hasOwn(TYPE_LABEL, type)) throw new AppError("申請種別が不正です", 400, "validation");
+  if (!isAppType(type)) throw new AppError("申請種別が不正です", 400, "validation");
   if (!canCreate(actor)) throw new AppError("申請を作成する権限がありません", 403, "forbidden");
-  if (type !== "contribution" && type !== "publication") requireModule("events");
+  if (isEventType(type)) requireModule("events");
   const workflow = loadWorkflow(type);
   return { type, workflow, form: loadForm(workflow.form), policy: policyFor(type, settings), status: "draft", renewedFrom: null };
 }
@@ -383,13 +377,7 @@ export async function listApplications(actor: Actor, filters: Filters = {}): Pro
     params.push(filters.status);
     where.push(`a.status = $${params.length}`);
   }
-  if (
-    filters.type === "contribution" ||
-    filters.type === "publication" ||
-    filters.type === "event_attendance" ||
-    filters.type === "event_talk" ||
-    filters.type === "sponsorship"
-  ) {
+  if (isAppType(filters.type)) {
     params.push(filters.type);
     where.push(`a.type = $${params.length}`);
   }
@@ -585,11 +573,12 @@ async function transitionInTx(
   const row = await lockRow(tx, input.applicationId);
   if (Number(row.lock_version) !== input.lockVersion) conflict();
   assertYearOpen(Number(row.fiscal_year), input.settings);
-  const stored = parseJson<Policy>(row.policy);
   const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
   const form = parseJson<FormSnapshot>(row.form_snapshot);
   const data = await versionData(tx, row.id, Number(row.current_version));
-  const { assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
+  const saved = parseJson<Policy>(row.policy);
+  const stored = input.action === "submit" ? agreementPolicy(row.type, saved, data) : saved;
+  const { addressesOf, assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
   const judgment = input.action === "submit"
     ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, applicationId: row.id, renewedFrom: row.renewed_from, workflow, form, policy: stored, data, settings: input.settings })
     : null;
@@ -652,7 +641,7 @@ async function transitionInTx(
     fromStatus: row.status,
     toStatus: transition.to,
     comment,
-    payload: { version: nextVersion, selfApproval: duty, ...(input.action === "send_back" && row.type === "contribution" ? { addresses: [data.repositoryUrl, data.pullRequestUrl].filter((url) => typeof url === "string") } : {}), ...(judgment?.offered ? { notice: { ...judgment, spotCheck: nextPolicy.spotCheck ?? false } } : {}) },
+    payload: { version: nextVersion, selfApproval: duty, ...(input.action === "send_back" && addressesOf(row.type, data).length > 0 ? { addresses: addressesOf(row.type, data) } : {}), ...(judgment?.offered ? { notice: { ...judgment, spotCheck: nextPolicy.spotCheck ?? false } } : {}) },
   });
   return {
     status: transition.to as AppStatus,

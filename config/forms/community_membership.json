@@ -1,0 +1,150 @@
+{
+  "id": "community_membership",
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "title",
+      "communityName",
+      "communityUrl",
+      "purpose",
+      "noFee",
+      "noCompanyAgreement",
+      "personalCapacity",
+      "confidentialClear"
+    ],
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "communityName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "communityUrl": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "purpose": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "noFee": {
+        "type": "boolean"
+      },
+      "noCompanyAgreement": {
+        "type": "boolean"
+      },
+      "personalCapacity": {
+        "type": "boolean"
+      },
+      "confidentialClear": {
+        "type": "boolean"
+      }
+    }
+  },
+  "ui": {
+    "order": [
+      "title",
+      "communityName",
+      "communityUrl",
+      "purpose",
+      "noFee",
+      "noCompanyAgreement",
+      "personalCapacity",
+      "confidentialClear"
+    ],
+    "fields": {
+      "title": {
+        "label": {
+          "ja": "件名",
+          "en": "Title"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "例: Example Foundation に個人会員として入る",
+          "en": "Example: join the Example Foundation as an individual member"
+        }
+      },
+      "communityName": {
+        "label": {
+          "ja": "コミュニティ・団体の名前",
+          "en": "Community or organization"
+        },
+        "widget": "text"
+      },
+      "communityUrl": {
+        "label": {
+          "ja": "コミュニティのURL",
+          "en": "Community URL"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "https://",
+          "en": "https://"
+        },
+        "help": {
+          "ja": "参加方法や規約が載っている公式のページです。",
+          "en": "The official page with the terms or the way to join."
+        }
+      },
+      "purpose": {
+        "label": {
+          "ja": "目的と、参加して行うこと",
+          "en": "Purpose, and what you will do there"
+        },
+        "widget": "textarea"
+      },
+      "noFee": {
+        "label": {
+          "ja": "会費などの費用がかからない",
+          "en": "There is no fee"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "費用がかかるときはチェックせず、金額を目的に書いてください。",
+          "en": "If there is a cost, leave this clear and write the amount under the purpose."
+        }
+      },
+      "noCompanyAgreement": {
+        "label": {
+          "ja": "会社としての契約や署名がない",
+          "en": "The company signs or agrees to nothing"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "会社が契約や規約に同意するときはチェックしないでください。法務も確認します。",
+          "en": "Leave this clear if the company signs a contract or accepts terms. The legal team then reviews the request too."
+        }
+      },
+      "personalCapacity": {
+        "label": {
+          "ja": "役職に就かず、会社の代表としても参加しない",
+          "en": "You take no office and do not represent the company"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "理事、委員、メンテナーなどの役職に就くときはチェックしないでください。",
+          "en": "Leave this clear if you become a board member, a committee member, a maintainer, or similar."
+        }
+      },
+      "confidentialClear": {
+        "label": {
+          "ja": "社外秘の情報を共有しない",
+          "en": "You share no confidential information"
+        },
+        "widget": "checkbox",
+        "help": {
+          "ja": "会合、メーリングリスト、チャットでの発言も含みます。",
+          "en": "This includes what you say in meetings, mailing lists, and chats."
+        }
+      }
+    }
+  }
+}

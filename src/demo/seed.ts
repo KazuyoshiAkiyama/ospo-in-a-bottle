@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
+import type { AppType } from "@/src/shared/app-types";
 import type { NoticeCondition } from "@/src/shared/notice";
 import { initialTraining, type DemoCourse, type DemoSignup, type DemoTrainingRecord } from "./training";
 
@@ -24,7 +25,7 @@ export type DemoHistoryEntry = {
 
 export type DemoApplication = {
   id: string;
-  type: "contribution" | "publication" | "event_attendance" | "event_talk" | "sponsorship";
+  type: AppType;
   status: "draft" | "returned" | "manager_review" | "ospo_review" | "legal_review" | "approved" | "completed" | "rejected";
   fiscalYear: number;
   title: string;
@@ -278,6 +279,32 @@ export function createInitialDemoState(): DemoState {
         history: [
           { at: "2026-12-19T03:50:00Z", actorName: "Misaki Tanaka", action: "create" },
           { at: "2026-12-19T04:00:00Z", actorName: "Misaki Tanaka", action: "submit" },
+        ],
+      },
+      {
+        id: "app-community",
+        type: "community_membership",
+        status: "legal_review",
+        fiscalYear: 2026,
+        title: "Join the Example Foundation as a company member",
+        applicantId: INITIAL_DEMO_USERS[0].id,
+        applicantName: "Misaki Tanaka",
+        managerName: "Sho Suzuki",
+        updatedAt: "2026-12-19T05:00:00Z",
+        policy: { managerRequired: true, legalRequired: true },
+        data: {
+          communityName: "Example Foundation (fictional)",
+          communityUrl: "https://example.org/join",
+          purpose: "Vote on the roadmap of queue-js. The annual fee is 500 USD.",
+          noFee: false,
+          noCompanyAgreement: false,
+          personalCapacity: true,
+          confidentialClear: true,
+        },
+        history: [
+          { at: "2026-12-18T05:00:00Z", actorName: "Misaki Tanaka", action: "submit" },
+          { at: "2026-12-18T08:00:00Z", actorName: "Sho Suzuki", action: "approve" },
+          { at: "2026-12-19T05:00:00Z", actorName: "Ren Sato", action: "approve" },
         ],
       },
       {

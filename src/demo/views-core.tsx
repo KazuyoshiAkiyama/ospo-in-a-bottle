@@ -10,6 +10,7 @@ import { NoticeConditions } from "@/components/route-check";
 import attendanceForm from "@/config/forms/event_attendance.json";
 import contributionForm from "@/config/forms/contribution.json";
 import publicationForm from "@/config/forms/publication.json";
+import membershipForm from "@/config/forms/community_membership.json";
 import sponsorshipForm from "@/config/forms/sponsorship.json";
 import talkForm from "@/config/forms/event_talk.json";
 import type { FormSnapshot } from "@/src/server/types";
@@ -206,7 +207,7 @@ export function ApplicationsView() {
   );
 }
 
-const FORMS = { contribution: contributionForm, publication: publicationForm, event_attendance: attendanceForm, event_talk: talkForm, sponsorship: sponsorshipForm };
+const FORMS = { contribution: contributionForm, publication: publicationForm, community_membership: membershipForm, event_attendance: attendanceForm, event_talk: talkForm, sponsorship: sponsorshipForm };
 
 export function NewApplicationView() {
   const { state, actor, locale, createApplication } = useDemo();

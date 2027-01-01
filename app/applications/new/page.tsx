@@ -15,12 +15,10 @@ import { moduleEnabled } from "@/src/server/modules";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getSettings, policyFor } from "@/src/server/settings";
-import type { AppType } from "@/src/server/types";
+import { APP_TYPES, isEventType } from "@/src/shared/app-types";
 import { localizeFormUi } from "@/src/shared/form-ui";
 import { messages, typeLabel } from "@/src/shared/messages";
 import { textOf } from "@/src/shared/text";
-
-const EVENT_TYPES: AppType[] = ["event_attendance", "event_talk", "sponsorship"];
 
 export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ type?: string; eventId?: string }> }) {
   const locale = await getLocale();
@@ -34,7 +32,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     const { current } = fiscalWindow(settings);
     const withEvents = moduleEnabled("events") && can(actor, "events.apply");
     const events = withEvents ? (await listEvents(actor)).filter((event) => event.status === "published" && years.includes(event.fiscalYear)) : [];
-    const types: AppType[] = ["contribution", "publication", ...(withEvents ? EVENT_TYPES : [])];
+    const types = APP_TYPES.filter((value) => withEvents || !isEventType(value));
     const kinds = types.map((value) => {
       const workflow = loadWorkflow(value);
       return {
