@@ -50,12 +50,17 @@ const PINNED_VIEWER = /(?<=spdx3tohtml@)\S+/;
 export const viewerIn = (tools) => PINNED_VIEWER.exec(tools)[0];
 export const withViewer = (tools, version) => tools.replace(PINNED_VIEWER, version);
 
-/** The part of the plan that a newer viewer goes to. */
-export function viewerPart(from, to, isOldEnough) {
-  if (from === to) return {};
-  if (kindOf(from, to) === "major") return { outside: [{ name: VIEWER, from, to }] };
-  const reason = whyHeld({ from, to }, { isFix: false, isOldEnough });
-  return reason ? { held: [{ name: VIEWER, reasons: [`${from} to ${to} ${reason}`] }] } : { updates: [{ name: VIEWER, from, to }] };
+export function viewerPart(from, releases, limit) {
+  const newer = Object.keys(releases).filter((version) => /^\d+\.\d+\.\d+$/.test(version) && !["same", "older"].includes(kindOf(from, version)));
+  const newest = (versions) => versions.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1);
+  const to = newest(newer.filter((version) => !whyHeld({ from, to: version }, { isFix: false, isOldEnough: releases[version] <= limit })));
+  const last = newest(newer);
+  const isMajor = last !== undefined && kindOf(from, last) === "major";
+  return {
+    updates: to ? [{ name: VIEWER, from, to }] : [],
+    held: last !== to && !isMajor ? [{ name: VIEWER, reasons: [`${last} is younger than ${DAYS_BEFORE_USE} days`] }] : [],
+    outside: isMajor ? [{ name: VIEWER, from, to: last }] : [],
+  };
 }
 
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
@@ -75,8 +80,6 @@ function releasedAt(name, version) {
   if (!released.has(name)) released.set(name, JSON.parse(run("npm", ["view", name, "time", "--json"])));
   return released.get(name)[version];
 }
-
-const latestOf = (name) => run("npm", ["view", name, "version"]).trim();
 
 function npmUpdate(name, limit) {
   run("npm", ["update", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", ...(limit ? [`--before=${limit}`] : []), ...(name ? [name] : [])]);
@@ -154,7 +157,7 @@ function outsideRange(limit) {
   const locked = JSON.parse(readFileSync(LOCK, "utf8")).packages;
   return Object.entries({ ...dependencies, ...devDependencies }).flatMap(([name, range]) => {
     const from = locked[`node_modules/${name}`].version;
-    const to = latestOf(name);
+    const to = run("npm", ["view", name, "version"]).trim();
     return kindOf(from, to) === "major" && releasedAt(name, to) <= limit ? [{ name, range, from, to }] : [];
   });
 }
@@ -178,12 +181,10 @@ async function main(output) {
     plan.updates.push({ name: `the image ${tag}`, from, to: digest });
   }
   const tools = readFileSync(TOOLS, "utf8");
-  const viewer = latestOf(VIEWER);
-  const { updates = [], held = [], outside = [] } = viewerPart(viewerIn(tools), viewer, releasedAt(VIEWER, viewer) <= limit);
-  if (updates.length > 0) writeFileSync(TOOLS, withViewer(tools, viewer));
-  plan.updates.push(...updates);
-  plan.held.push(...held);
-  plan.outside.push(...outside);
+  const { versions, time } = JSON.parse(run("npm", ["view", VIEWER, "versions", "time", "--json"]));
+  const viewer = viewerPart(viewerIn(tools), Object.fromEntries(versions.map((version) => [version, time[version]])), limit);
+  for (const { to } of viewer.updates) writeFileSync(TOOLS, withViewer(tools, to));
+  for (const part of ["updates", "held", "outside"]) plan[part].push(...viewer[part]);
   writeFileSync(output, `${JSON.stringify(plan, null, 1)}\n`);
   console.log(`${plan.updates.length} updates, ${plan.held.length} held, ${plan.outside.length} outside the range, ${plan.findings.length} vulnerabilities left in ${LOCK}`);
 }

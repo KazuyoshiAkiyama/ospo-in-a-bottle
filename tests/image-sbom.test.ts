@@ -81,8 +81,15 @@ test("ビューアーの新しい版は、パッチなら固定を書き換え�
   const updated = withViewer(tools, "9.8.7");
   assert.equal(viewerIn(updated), "9.8.7");
   assert.equal(updated.replace("9.8.7", viewerIn(tools)), tools);
-  const where = (to: string, isOldEnough = true) => Object.keys(viewerPart("0.17.0", to, isOldEnough));
-  assert.deepEqual([where("0.17.0"), where("0.17.1"), where("0.17.1", false), where("0.18.0", false)], [[], ["updates"], ["held"], ["outside"]]);
+  const [old, young, limit] = ["2027-01-01", "2027-01-09", "2027-01-05"];
+  const partOf = (releases: Record<string, string>) => {
+    const { updates, held, outside } = viewerPart("0.17.9", { "0.16.0": old, "0.17.9": old, "0.18.0-beta.1": old, ...releases }, limit);
+    return [updates[0]?.to, held[0]?.reasons[0], outside[0]?.to];
+  };
+  assert.deepEqual(partOf({}), [undefined, undefined, undefined]);
+  assert.deepEqual(partOf({ "0.17.10": old }), ["0.17.10", undefined, undefined]);
+  assert.deepEqual(partOf({ "0.17.10": old, "0.17.11": young }), ["0.17.10", "0.17.11 is younger than 3 days", undefined]);
+  assert.deepEqual(partOf({ "0.17.10": old, "0.18.0": young }), ["0.17.10", undefined, "0.18.0"]);
 });
 
 test("Haiku の答えは下書きにとどまり、検出にないものと理由のないものは捨てる", () => {
