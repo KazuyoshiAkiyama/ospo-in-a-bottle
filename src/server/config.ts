@@ -5,6 +5,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { readMergedSettings, readReplaceableText } from "./config-files";
 import { AppError } from "./errors";
+import { APP_TYPES } from "../shared/app-types";
 import { BUILTIN_ROLES, isCapability, type Capability, type RoleDefaults } from "../shared/capabilities";
 import { safeHttpUrl } from "../shared/safe-url";
 import { WORKFLOW_ACTIONS } from "../shared/workflow-actions";
@@ -249,7 +250,7 @@ export function loadExportTemplate(): ExportTemplate {
 }
 
 const ACTIONS = new Set<string>(WORKFLOW_ACTIONS);
-export const WORKFLOW_TYPES = new Set(["contribution", "publication", "qualification", "event_attendance", "event_talk", "sponsorship"]);
+export const WORKFLOW_TYPES = new Set<string>([...APP_TYPES, "qualification"]);
 const GUARDS = new Set([
   "always",
   "managerRequired",

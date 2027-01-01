@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import type { AppType } from "./app-types";
 import type { Locale } from "./locale";
 
 export type ProjectMatch = "ok" | "no_url" | "not_listed" | "rereview" | "not_reviewed" | "individual" | "other_pull_request";
@@ -10,6 +11,7 @@ type NoticeFacts = {
   reviewedScope: string;
   withinScope: boolean;
   qualified: boolean;
+  blanket: string[] | null;
   training: { completed: boolean; href: string } | null;
   cla: boolean;
   confidential: boolean;
@@ -17,7 +19,7 @@ type NoticeFacts = {
 };
 
 export type NoticeCondition = {
-  key: "permission" | "project" | "scope" | "qualification" | "training" | "cla" | "confidential" | "returned";
+  key: "permission" | "project" | "scope" | "qualification" | "blanket" | "training" | "cla" | "confidential" | "returned";
   ok: boolean;
   match?: ProjectMatch;
   scope?: string;
@@ -29,6 +31,7 @@ export type NoticeJudgment = { offered: boolean; allowed: boolean; sentBack: boo
 export const NOT_OFFERED: NoticeJudgment = { offered: false, allowed: false, sentBack: false, conditions: [] };
 
 export type RoutePreview = {
+  type: AppType;
   policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: string };
   judgment: NoticeJudgment;
   blocked: { message: string; href: string } | null;
@@ -39,6 +42,7 @@ export function judge(facts: NoticeFacts): NoticeJudgment {
     { key: "project", ok: facts.project === "ok", match: facts.project, href: "/projects" },
     { key: "scope", ok: facts.withinScope, scope: facts.reviewedScope },
     { key: "qualification", ok: facts.qualified, href: "/account" },
+    { key: "blanket", ok: facts.blanket !== null, scope: facts.blanket?.join(" / "), href: "/applications/new?type=blanket_contribution" },
     ...(facts.training ? [{ key: "training" as const, ok: facts.training.completed, href: facts.training.href }] : []),
     { key: "cla", ok: facts.cla },
     { key: "confidential", ok: facts.confidential },
@@ -82,6 +86,34 @@ function covers(base: string, url: string): boolean {
   return base !== "" && (target === base || target.startsWith(`${base}/`));
 }
 
+const ORGANIZATION = /^(?:github\.com|codeberg\.org|bitbucket\.org)\/[^/]+$/;
+
+export function nearestProjects<T>(projects: T[], urlOf: (project: T) => string, url: string): T[] {
+  const target = repositoryKey(url);
+  if (!target) return [];
+  const keyed = projects.map((project) => ({ project, key: repositoryKey(urlOf(project)) })).filter(({ key }) => key === target || (ORGANIZATION.test(key) && target.startsWith(`${key}/`)));
+  const nearest = Math.max(...keyed.map(({ key }) => key.length));
+  return keyed.filter(({ key }) => key.length === nearest).map(({ project }) => project);
+}
+
+export function urlWithin(registered: string, url: string): boolean {
+  return nearestProjects([registered], (item) => item, url).length > 0;
+}
+
+export function registrable(url: string): boolean {
+  const key = repositoryKey(url);
+  return key.includes("/") && !/^github\.com\/(orgs|users)\//.test(key);
+}
+
+/** A registration must not replace these decisions. The OSPO changes them on the project screen. */
+export function registrationBlocked(project: { tier: string; status: string }): boolean {
+  return project.status === "excluded" || project.tier === "individual" || project.tier === "prohibited";
+}
+
+export function agreementPolicy<P extends { legalRequired: boolean }>(type: AppType, policy: P, data: Record<string, unknown>): P {
+  return type === "community_membership" ? { ...policy, legalRequired: data.companyAgreement !== "no" } : policy;
+}
+
 export function coversUrl(repository: string, url: string): boolean {
   return covers(repositoryKey(repository), url);
 }
@@ -106,6 +138,7 @@ const TEXT = {
     project: "事前承認されたプロジェクト",
     scope: "承認された範囲内の変更",
     qualification: "有効な貢献者資格",
+    blanket: "このプロジェクトの有効な包括承認",
     training: "必須の研修",
     cla: "CLA・DCO の確認",
     confidential: "社外秘の情報を含まないことの確認",
@@ -123,13 +156,14 @@ const TEXT = {
     lack: {
       scope: "範囲内なら、フォームの「承認された範囲内の変更である」にチェックしてください。",
       qualification: "アカウントの画面から資格を申請できます。",
+      blanket: "包括承認がないか、1年の期限が切れています。承認を受けると、次から届け出で済みます。",
       training: "受講すると満たせます。",
       cla: "確認したら、フォームでチェックしてください。",
       confidential: "確認したら、フォームでチェックしてください。",
       returned: "差し戻された申請の審査が終わるまで、このリポジトリへの新しい申請は承認へ進みます。",
       permission: "この条件は OSPO に確認してください。",
     },
-    open: { project: "プロジェクトを見る", qualification: "資格を申請する", training: "研修を見る", returned: "差し戻された申請を見る" },
+    open: { project: "プロジェクトを見る", qualification: "資格を申請する", blanket: "包括申請をする", training: "研修を見る", returned: "差し戻された申請を見る" },
     met: "満たしている",
     unmet: "不足",
     scopeNote: (text: string) => `範囲: ${text}`,
@@ -139,7 +173,16 @@ const TEXT = {
     canSimplify: "次の条件がすべてそろうと、承認なしで成立します。いまのままでも申請できます。",
     sentBack: "差し戻された申請、OSPO が通常の申請に切り替えた申請、またはその更新です。条件がそろっても承認へ進みます。",
     blocked: "いまは申請できません。",
-    takeTraining: "研修を受ける",
+    fixBlock: "先に必要な手続きを開く",
+    target: "対象のプロジェクト",
+    notRegistered: "表示できる登録済みのプロジェクトはありません。",
+    always: {
+      project_registration: "貢献してよいプロジェクトかを、必ず人が確かめます。",
+      blanket_contribution: "この人とプロジェクトの組み合わせを、必ず人が確かめます。1年ごとの更新も同じです。",
+      community_membership: "会費、契約、立場を、必ず人が確かめます。",
+    } as Partial<Record<AppType, string>>,
+    grantUntil: (day: string) => `包括承認の期限: ${day}`,
+    grantEnded: (day: string) => `包括承認は ${day} に期限が切れました。貢献は都度承認に戻っています。再申請して更新してください。`,
     checking: "確かめています…",
     failed: "承認の要否を確かめられませんでした。このまま申請できます。",
     filed: "届け出として成立",
@@ -157,6 +200,7 @@ const TEXT = {
     project: "A pre-approved project",
     scope: "A change within the approved scope",
     qualification: "A valid contributor qualification",
+    blanket: "A valid blanket approval for this project",
     training: "Required training",
     cla: "The CLA or DCO is checked",
     confidential: "No confidential information is confirmed",
@@ -174,13 +218,14 @@ const TEXT = {
     lack: {
       scope: "If the change is within the scope, select “The change is within the approved scope” in the form.",
       qualification: "You can apply for a qualification on the account screen.",
+      blanket: "You have no blanket approval, or its one year has ended. After you get one, a notice is enough.",
       training: "Take the training to meet this condition.",
       cla: "After you check it, select the box in the form.",
       confidential: "After you check it, select the box in the form.",
       returned: "Until the review of the request that was sent back ends, new requests for this repository go to approval.",
       permission: "Ask the OSPO about this condition.",
     },
-    open: { project: "See projects", qualification: "Apply for a qualification", training: "See training", returned: "See the request that was sent back" },
+    open: { project: "See projects", qualification: "Apply for a qualification", blanket: "Request a blanket approval", training: "See training", returned: "See the request that was sent back" },
     met: "Met",
     unmet: "Missing",
     scopeNote: (text: string) => `Scope: ${text}`,
@@ -190,7 +235,16 @@ const TEXT = {
     canSimplify: "The request completes without approval when all of these conditions are met. You can also submit it as it is.",
     sentBack: "This request was sent back, the OSPO changed it to a full request, or it renews such a request. It goes to approval even when the conditions are met.",
     blocked: "You cannot submit this request now.",
-    takeTraining: "Take the training",
+    fixBlock: "Open what you need to do first",
+    target: "Project",
+    notRegistered: "No registered project that you can see.",
+    always: {
+      project_registration: "A person always checks that the project is suitable for contributions.",
+      blanket_contribution: "A person always checks the applicant together with the project, also for the yearly renewal.",
+      community_membership: "A person always checks the fee, the contract, and the role.",
+    } as Partial<Record<AppType, string>>,
+    grantUntil: (day: string) => `The blanket approval is valid until ${day}`,
+    grantEnded: (day: string) => `The blanket approval ended on ${day}. Contributions need approval each time again. Renew this request.`,
     checking: "Checking…",
     failed: "The check did not work. You can still submit the request.",
     filed: "Completed as a notice",
@@ -212,5 +266,5 @@ export function noticeText(locale: Locale) {
 }
 
 export function hasLongAddress(data: Record<string, unknown>): boolean {
-  return [data.repositoryUrl, data.pullRequestUrl].some((url) => String(url ?? "").length > 2000);
+  return [data.repositoryUrl, data.pullRequestUrl, data.communityUrl].some((url) => String(url ?? "").length > 2000);
 }

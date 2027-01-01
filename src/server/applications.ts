@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
+import { isAppType, isEventType } from "../shared/app-types";
+import { agreementPolicy } from "../shared/notice";
 import { ACTION_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
 import { REVIEW_STATUSES } from "../shared/navigation";
 import type { NoticeCondition, NoticeJudgment, RoutePreview } from "../shared/notice";
@@ -13,7 +15,7 @@ import { loadForm, loadWorkflow, parseWorkflow, type WorkflowFile } from "./conf
 import { asIso, sql, withTransaction, type Queryable } from "./db";
 import { AppError } from "./errors";
 import { requireModule } from "./modules";
-import { isFiscalYearLocked } from "./fiscal";
+import { currentFiscalYear, isFiscalYearLocked } from "./fiscal";
 import { diffData, displayValue, normalizeFormData, titleFrom, validateForSubmit } from "./forms";
 import { assertManagerAvailable, chosenManager, listManagers, managerToStore, type ManagerOption } from "./managers";
 import { getSettings, policyFor } from "./settings";
@@ -73,6 +75,7 @@ export type ApplicationListItem = {
 };
 
 export type ApplicationDetail = {
+  project?: Awaited<ReturnType<typeof import("./permits").projectFor>>;
   id: string;
   type: AppType;
   typeLabel: string;
@@ -135,15 +138,7 @@ export async function planApplicationDraft(input: {
   eventId?: string | null;
   withoutNotice?: boolean;
 }): Promise<{ id: string; settings: StoredSettings; write: (tx: Queryable) => Promise<void> }> {
-  if (
-    input.type !== "contribution" &&
-    input.type !== "publication" &&
-    input.type !== "event_attendance" &&
-    input.type !== "event_talk" &&
-    input.type !== "sponsorship"
-  ) {
-    throw new AppError("申請種別が不正です", 400, "validation");
-  }
+  if (!isAppType(input.type)) throw new AppError("申請種別が不正です", 400, "validation");
   if (input.eventId) {
     const linked = await sql<{ status: string; fiscal_year: number }>(
       "select status, fiscal_year from events where id = $1",
@@ -153,7 +148,7 @@ export async function planApplicationDraft(input: {
     if (!event || event.status !== "published") throw new AppError("登録済みのイベントだけ申請できます", 400, "validation");
     if (Number(event.fiscal_year) !== input.fiscalYear) throw new AppError("イベントの年度と申請の年度が違います", 400, "validation");
   }
-  if (input.type !== "contribution" && input.type !== "publication") requireModule("events");
+  if (isEventType(input.type)) requireModule("events");
   const applicant = input.applicant ?? input.actor;
   const onBehalf = applicant.id !== input.actor.id;
   if (onBehalf) {
@@ -162,8 +157,8 @@ export async function planApplicationDraft(input: {
     }
   } else if (!canCreate(input.actor)) {
     throw new AppError("申請を作成する権限がありません", 403, "forbidden");
-  } else if (input.type !== "contribution" && input.type !== "publication") {
-    requireCapability(input.actor, "events.apply", "イベントの申請を作成する権限がありません");
+  } else {
+    requireTypeCapability(input.actor, input.type);
   }
   if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");
   const settings = await getSettings();
@@ -268,10 +263,14 @@ export async function previewRoute(input: {
   const target = input.applicationId ? await ownDraft(actor, input.applicationId) : newRequest(actor, input.type, settings);
   const data = normalizeFormData(target.form, input.data);
   const { assertAddressLength, assertContributionAllowed, judgeNotice } = await import("./notice-route");
+  const { assertPermitPossible } = await import("./permits");
   assertAddressLength(data);
   const judgment = await judgeNotice(db, { ...target, applicationId: input.applicationId ?? "", actor, applicantId: actor.id, managerId: actor.managerId ?? "", data, settings });
   const stop = await (async () => {
-    if (target.type === "contribution") await assertContributionAllowed(db, data);
+    if (usesProject(target.type)) await assertContributionAllowed(db, data);
+    if (target.type === "project_registration") requireTypeCapability(actor, target.type);
+    const typed = target.type === "community_membership" ? ["communityUrl", "startsOn", "endsOn"] : ["repositoryUrl"];
+    if (typed.every((key) => String(data[key] ?? "").trim())) await assertPermitPossible(db, { applicantId: actor.id, type: target.type, data });
     await assertTrainingAllowsSubmit(db, { userId: actor.id, applicationId: input.applicationId ?? "", type: target.type, renewedFrom: target.renewedFrom, settings });
     return null;
   })().catch((error: unknown) => {
@@ -279,16 +278,31 @@ export async function previewRoute(input: {
     throw error;
   });
   return {
-    policy: { ...target.policy, ...(judgment.allowed ? { notice: "filed" } : {}) },
+    type: target.type,
+    policy: { ...agreementPolicy(target.type, target.policy, data), ...(judgment.allowed ? { notice: "filed" } : {}) },
     judgment,
-    blocked: stop ? { message: stop.message, href: String(stop.details?.courseHref ?? "") } : null,
+    blocked: stop ? { message: stop.message, href: String(stop.details?.courseHref ?? stop.details?.href ?? "") } : null,
   };
 }
 
+// A blanket approval can outlast its fiscal year, and the OSPO must still be able to withdraw it.
+function givesGrant(row: AppRow): boolean {
+  return row.status === "completed" && Boolean(parseJson<Policy>(row.policy).grant);
+}
+
+function usesProject(type: AppType): boolean {
+  return type === "contribution" || type === "project_registration" || type === "blanket_contribution";
+}
+
+function requireTypeCapability(actor: Actor, type: AppType): void {
+  if (isEventType(type)) requireCapability(actor, "events.apply", "イベントの申請を作成する権限がありません");
+  if (type === "project_registration") requireCapability(actor, "project.create", "プロジェクトの登録を申請する権限がありません");
+}
+
 function newRequest(actor: Actor, type: AppType | undefined, settings: StoredSettings) {
-  if (!type || !Object.hasOwn(TYPE_LABEL, type)) throw new AppError("申請種別が不正です", 400, "validation");
+  if (!isAppType(type)) throw new AppError("申請種別が不正です", 400, "validation");
   if (!canCreate(actor)) throw new AppError("申請を作成する権限がありません", 403, "forbidden");
-  if (type !== "contribution" && type !== "publication") requireModule("events");
+  if (isEventType(type)) requireModule("events");
   const workflow = loadWorkflow(type);
   return { type, workflow, form: loadForm(workflow.form), policy: policyFor(type, settings), status: "draft", renewedFrom: null };
 }
@@ -383,13 +397,7 @@ export async function listApplications(actor: Actor, filters: Filters = {}): Pro
     params.push(filters.status);
     where.push(`a.status = $${params.length}`);
   }
-  if (
-    filters.type === "contribution" ||
-    filters.type === "publication" ||
-    filters.type === "event_attendance" ||
-    filters.type === "event_talk" ||
-    filters.type === "sponsorship"
-  ) {
+  if (isAppType(filters.type)) {
     params.push(filters.type);
     where.push(`a.type = $${params.length}`);
   }
@@ -460,7 +468,6 @@ export async function getApplication(actor: Actor, id: string, version?: number)
   if (!canView(actor, row)) throw new AppError("この申請を見る権限がありません", 403, "forbidden");
   const settings = await getSettings();
   const form = parseJson<FormSnapshot>(row.form_snapshot);
-  const policy = parseJson<Policy>(row.policy);
   const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
   const versions = await sql<{ version_number: number; data: unknown; reason: string; comment: string; created_at: unknown }>(
     `select version_number, data, reason, comment, created_at
@@ -471,12 +478,14 @@ export async function getApplication(actor: Actor, id: string, version?: number)
   const current = versions.find((item) => Number(item.version_number) === viewing);
   if (!current) throw new AppError("申請が見つかりません", 404, "not_found");
   const data = parseJson<Record<string, unknown>>(current.data);
+  const saved = parseJson<Policy>(row.policy);
+  const policy = row.status === "draft" || row.status === "returned" ? agreementPolicy(row.type, saved, data) : saved;
   const previous = versions.find((item) => Number(item.version_number) === viewing - 1);
   const diff = previous ? diffData(form, parseJson<Record<string, unknown>>(previous.data), data) : [];
   const locked = isFiscalYearLocked(Number(row.fiscal_year), settings);
   const onCurrent = viewing === Number(row.current_version);
   const canEdit = onCurrent && !locked && row.applicant_id === actor.id && (row.status === "draft" || row.status === "returned");
-  const actions = !onCurrent || locked
+  const actions = !onCurrent || (locked && !givesGrant(row))
     ? []
     : availableTransitions(workflow, row.status, policy)
         .filter((item) => actorAllows(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item))
@@ -510,6 +519,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
       : null,
     managers: canEdit && policy.managerRequired ? await listManagers({ query: sql }, row.applicant_id, "application.approve.manager") : [],
     policy,
+    project: row.type === "project_registration" || row.type === "blanket_contribution" ? await (await import("./permits")).projectFor(actor, String(data.repositoryUrl ?? "")) : undefined,
     route: routeSummary(policy),
     steps: routeSteps(row.status, policy),
     form,
@@ -563,7 +573,7 @@ export async function renewApplication(input: { actor: Actor; applicationId: str
   const created = await createApplication({
     actor: input.actor,
     type: source.type,
-    fiscalYear: source.fiscalYear,
+    fiscalYear: source.policy.grant ? currentFiscalYear(new Date(), (await getSettings()).fiscalYearStartMonth) : source.fiscalYear,
     data: source.data,
     submit: false,
     renewedFrom: source.id,
@@ -584,12 +594,14 @@ async function transitionInTx(
 ): Promise<{ notice: NotifyEvent | null; status: AppStatus; warning: string | null }> {
   const row = await lockRow(tx, input.applicationId);
   if (Number(row.lock_version) !== input.lockVersion) conflict();
-  assertYearOpen(Number(row.fiscal_year), input.settings);
-  const stored = parseJson<Policy>(row.policy);
+  if (!(input.action === "send_back" && givesGrant(row))) assertYearOpen(Number(row.fiscal_year), input.settings);
   const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
   const form = parseJson<FormSnapshot>(row.form_snapshot);
   const data = await versionData(tx, row.id, Number(row.current_version));
+  const saved = parseJson<Policy>(row.policy);
+  const stored = input.action === "submit" ? agreementPolicy(row.type, saved, data) : saved;
   const { assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
+  const { approveRegistration, assertPermitPossible, grantBlanket } = await import("./permits");
   const judgment = input.action === "submit"
     ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, applicationId: row.id, renewedFrom: row.renewed_from, workflow, form, policy: stored, data, settings: input.settings })
     : null;
@@ -605,6 +617,7 @@ async function transitionInTx(
   }
   if (comment.length > 1000) throw new AppError("コメントが長すぎます", 400, "validation");
   if (input.action === "submit") {
+    if (row.type === "project_registration" && input.actor.id === row.applicant_id) requireTypeCapability(input.actor, row.type);
     validateForSubmit(form, data);
     if (policy.managerRequired && !judgment?.allowed) {
       await assertManagerAvailable(tx, row.applicant_id, row.manager_id, "application.approve.manager");
@@ -616,7 +629,8 @@ async function transitionInTx(
       renewedFrom: row.renewed_from,
       settings: input.settings,
     });
-    if (row.type === "contribution") await assertContributionAllowed(tx, data);
+    if (usesProject(row.type)) await assertContributionAllowed(tx, data);
+    await assertPermitPossible(tx, { applicantId: row.applicant_id, type: row.type, data });
   }
   let nextVersion = Number(row.current_version);
   if (transition.newVersion) {
@@ -636,6 +650,12 @@ async function transitionInTx(
       : input.action === "to_legal"
         ? { ...stored, legalRequired: true }
         : stored;
+  if (transition.to === "completed" && (row.type === "project_registration" || row.type === "blanket_contribution")) {
+    await assertContributionAllowed(tx, data);
+    const request = { actorId: input.actor.id, applicantId: row.applicant_id, applicationId: row.id, type: row.type, data, settings: input.settings };
+    if (row.type === "project_registration") await approveRegistration(tx, request);
+    if (row.type === "blanket_contribution") nextPolicy.grant = await grantBlanket(tx, request);
+  }
   const updated = await tx.query<{ status: AppStatus }>(
     `update applications
      set status = $1, current_version = $2, lock_version = lock_version + 1, updated_at = now(), policy = $6::jsonb

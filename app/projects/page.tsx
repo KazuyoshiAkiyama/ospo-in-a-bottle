@@ -25,8 +25,14 @@ export default async function ProjectsPage() {
       </div>
       {canRegister ? (
         <div style={{ marginTop: 16 }}>
-          <ProjectForm />
+          <Link className="btn primary" href="/applications/new?type=project_registration">{m.requestProject}</Link>
         </div>
+      ) : null}
+      {can(actor, "project.manage") ? (
+        <details style={{ marginTop: 16 }}>
+          <summary>{m.addProjectDirectly}</summary>
+          <ProjectForm />
+        </details>
       ) : null}
       <section className="card" style={{ marginTop: 16 }}>
         <h2>{m.list}</h2>

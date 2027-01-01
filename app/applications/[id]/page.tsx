@@ -13,6 +13,7 @@ import { DecisionBar } from "@/components/decision-bar";
 import { ExportLinks } from "@/components/export-links";
 import { NoticeConditions } from "@/components/route-check";
 import { RenewButton } from "@/components/renew-button";
+import { canViewAmounts, canWriteAmounts, listAmounts } from "@/src/server/amounts";
 import { can } from "@/src/server/authorize";
 import { getApplication, listInbox } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
@@ -21,9 +22,10 @@ import { getLocale } from "@/src/server/locale";
 import { moduleEnabled } from "@/src/server/modules";
 import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
+import { tokyoToday } from "@/src/server/training";
 import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
-import { formatDateTime } from "@/src/shared/format";
-import { actionLabel, messages, routeText, statusLabel, stepLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
+import { formatDate, formatDateTime, formatYen } from "@/src/shared/format";
+import { actionLabel, messages, ospoCheckText, projectStatusLabel, routeText, statusLabel, stepLabel, tierLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
 import { nextReviewId, REVIEW_STATUSES } from "@/src/shared/navigation";
 import { noticeText } from "@/src/shared/notice";
 import { textOf } from "@/src/shared/text";
@@ -46,6 +48,9 @@ export default async function ApplicationPage({
     const settings = await getSettings();
     const years = yearChoices(settings, "edit");
     const nextId = nextReviewId(await listInbox(actor), detail.id);
+    const t = noticeText(locale);
+    const grantEnded = Boolean(detail.policy.grant && detail.policy.grant.expiresOn < tokyoToday());
+    const payments = detail.type === "community_membership" && canViewAmounts(actor) ? (await listAmounts(actor, { applicationId: detail.id })).items : [];
     const review = detail.actions.flatMap(({ action, comment }) => (action === "submit" ? [] : [{ action, comment }]));
     const judging = (REVIEW_STATUSES as readonly string[]).includes(detail.status) && review.some((item) => item.action !== "report");
     const canSubmit = detail.actions.some((item) => item.action === "submit");
@@ -109,7 +114,33 @@ export default async function ApplicationPage({
             {m.renewedFrom}: <Link href={`/applications/${detail.renewedFrom}`}>{m.originalApplication}</Link>
           </p>
         ) : null}
+        {detail.project !== undefined ? (
+          <p className="wrap-anywhere">
+            {t.target}:{" "}
+            {detail.project ? (
+              <>
+                <Link href={`/projects/${detail.project.id}`}>{detail.project.name}</Link> · {detail.project.repoUrl} · {tierLabel(detail.project.tier, locale)} · {projectStatusLabel(detail.project.status, locale)}
+                {detail.project.conditions ? ` · ${t.scopeNote(detail.project.conditions)}` : ""}
+              </>
+            ) : t.notRegistered}
+          </p>
+        ) : null}
+        {detail.status === "completed" && detail.policy.grant ? (
+          <p className={grantEnded ? "banner" : "muted"}>{grantEnded ? t.grantEnded(detail.policy.grant.expiresOn) : t.grantUntil(detail.policy.grant.expiresOn)}</p>
+        ) : null}
         {detail.status === "completed" && actor.id === detail.applicant.id ? <RenewButton id={detail.id} /> : null}
+        {detail.status === "completed" && detail.type === "community_membership" && canViewAmounts(actor) ? (
+          <section className="card">
+            <h2>{m.paymentsTitle}</h2>
+            {payments.length === 0 ? <p className="muted">{m.noPayment}</p> : null}
+            {payments.map((item) => (
+              <p key={item.id}>
+                {formatDate(item.occurredOn)} · {formatYen(item.amountJpy)} · {m.referenceNo} {item.referenceNo}
+              </p>
+            ))}
+            {canWriteAmounts(actor) ? <Link className="btn" href={`/amounts/new?application=${detail.id}`}>{m.recordPayment}</Link> : null}
+          </section>
+        ) : null}
         <ol className="steps">
           {detail.steps.map((step) => (
             <li key={step.key} className={step.state}>
@@ -143,11 +174,11 @@ export default async function ApplicationPage({
           <section className="card">
             <div className="heading-row">
               <h2>{detail.status === "legal_review" ? m.reviewLegal : detail.status === "ospo_review" ? m.reviewOspo : m.reviewManager}</h2>
-              <InfoTip text={detail.status === "legal_review" ? m.checkLegal : detail.status === "ospo_review" ? m.checkOspo : m.checkManager} />
+              <InfoTip text={detail.status === "legal_review" ? m.checkLegal : detail.status === "ospo_review" ? ospoCheckText(detail.type, locale) : m.checkManager} />
             </div>
             <p className="account-row">
               <Icon name="check" />
-              {detail.status === "legal_review" ? m.checkLegal : detail.status === "ospo_review" ? m.checkOspo : m.checkManager}
+              {detail.status === "legal_review" ? m.checkLegal : detail.status === "ospo_review" ? ospoCheckText(detail.type, locale) : m.checkManager}
             </p>
           </section>
         ) : null}

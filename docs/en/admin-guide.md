@@ -200,8 +200,30 @@ A contribution request that meets the conditions completes as a notice, without 
 
 - **List.** In the request list, set **Status** to **Completed as a notice**. The app selects a share of the notices, which you set in the settings, and marks them **Selected for a spot check**.
 - **Reasons.** Open a request to see the conditions that it met. The audit log also records the conditions that a request did not meet.
+- **Blanket approval.** A notice completes only if the applicant has a valid blanket approval for the project.
 - **Send back.** If a notice needs another review, write a reason and send it back. When the applicant submits it again, it goes to the normal approval. Until that review ends with a completion or a rejection, new contribution requests from the same person for the same repository also go to approval.
 - **Earlier notices.** To open the notices that were recorded separately from requests, select **See earlier notices** in the request list.
+
+## Handle blanket approvals
+
+You can approve one year of contributions for one member and one project. You decide two requests. In the standard flow, the manager decides first, then the OSPO.
+
+1. **Project registration.** When the OSPO approves it, the project becomes approved. If the request limits the contributions, the project becomes conditionally approved. A registration does not change a project that you excluded, prohibited, or marked for individual review. Change it on the project screen.
+2. **Blanket approval.** For one year from the approval, the applicant only files a notice for each contribution to that project. Decide a renewal in the same way.
+
+To withdraw a blanket approval, open the completed request, write a reason, and send it back. With the standard roles, the OSPO and administrators can do this. If you prohibit a project, its blanket approvals also lose their effect.
+
+After you update the portal, people who used notices before need approval for each contribution until they get a blanket approval.
+
+## Record a membership payment
+
+After a community membership is completed, pay in your accounting system and record the result in the portal. The portal makes no payments.
+
+1. Open the completed membership request and press **Record the payment**.
+2. Enter the amount, the payment date, and the number from the accounting system.
+3. Press **Record**.
+
+The payment appears under **Amounts** as **Membership fee**. With the standard roles, the OSPO and administrators can record payments.
 
 ## Manage training
 

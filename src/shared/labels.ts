@@ -22,6 +22,9 @@ export const STATUS_LABEL: Record<string, string> = {
 export const TYPE_LABEL: Record<string, string> = {
   contribution: "貢献申請",
   publication: "公開申請",
+  project_registration: "参加プロジェクトの登録",
+  blanket_contribution: "包括申請",
+  community_membership: "会員としての入会",
   event_attendance: "参加申請",
   event_talk: "登壇申請",
   sponsorship: "スポンサー・展示",
@@ -44,6 +47,7 @@ export const ACTION_LABEL: Record<string, string> = {
 export const CATEGORY_LABEL: Record<string, string> = {
   sponsor: "協賛",
   exhibit: "展示",
+  membership: "会費",
 };
 
 export const STEP_LABEL = ["申請", "上長", "OSPO", "法務", "完了"] as const;

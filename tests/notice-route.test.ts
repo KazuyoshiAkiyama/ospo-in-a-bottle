@@ -24,7 +24,7 @@ import { DEMO_USERS } from "../src/server/users";
 import { findTransition, routeSummary } from "../src/server/workflow";
 import { coversUrl, reachesUrl, repositoryKey } from "../src/shared/notice";
 import type { Actor, Policy } from "../src/server/types";
-import { actorOf, contribution, fiscalYearNow, resetDb } from "./helpers";
+import { actorOf, contribution, fiscalYearNow, grantBlanket, resetDb } from "./helpers";
 
 const REPO = "https://example.com/queue-js";
 const tanaka = () => actorOf("tanaka");
@@ -39,6 +39,7 @@ beforeEach(async () => {
   const applied = await applyQualification({ actor: tanaka() });
   const consented = await transitionQualification({ actor: actorOf("suzuki"), qualificationId: applied.id, action: "approve", lockVersion: applied.lockVersion });
   await transitionQualification({ actor: actorOf("sato"), qualificationId: applied.id, action: "approve", lockVersion: consented.lockVersion });
+  await grantBlanket(tanaka(), REPO);
 });
 
 async function project(repoUrl: string, tier: ProjectTier): Promise<string> {
@@ -53,7 +54,8 @@ async function submit(data: Record<string, unknown> = ready(), actor: Actor = ta
 }
 
 async function lacking(data: Record<string, unknown>, actor: Actor = tanaka()): Promise<string[]> {
-  return (await previewRoute({ actor, type: "contribution", data })).judgment.conditions.filter((item) => !item.ok).map((item) => item.key);
+  const keys = (await previewRoute({ actor, type: "contribution", data })).judgment.conditions.filter((item) => !item.ok).map((item) => item.key);
+  return keys.includes("project") ? keys.filter((key) => key !== "blanket") : keys;
 }
 
 test("条件がそろうと承認なしで成立し、OSPOへ通知し、満たした条件を監査に残す", async () => {
@@ -67,7 +69,7 @@ test("条件がそろうと承認なしで成立し、OSPOへ通知し、満た�
   assert.equal((await sql("select 1 from notifications where title like '届け出が成立しました%' and capability = 'note.manage'")).length, 1);
   const [event] = await sql<{ payload: { notice: { allowed: boolean; conditions: { key: string }[] } } }>("select payload from audit_events where entity_id = $1 and action = 'submit'", [done.id]);
   assert.equal(event.payload.notice.allowed, true);
-  assert.deepEqual(event.payload.notice.conditions.map((item) => item.key), ["project", "scope", "qualification", "training", "cla", "confidential"]);
+  assert.deepEqual(event.payload.notice.conditions.map((item) => item.key), ["project", "scope", "qualification", "blanket", "training", "cla", "confidential"]);
   assert.equal((await verifyAuditChain()).ok, true);
 });
 
@@ -256,6 +258,7 @@ const OTHERS = [
 test("別のリポジトリを開くURLは、承認済みのリポジトリとして扱わない", async () => {
   const approved = "https://github.com/acme/lib";
   await project(approved, "preapproved");
+  await grantBlanket(tanaka(), approved);
   assert.deepEqual(await lacking(ready({ repositoryUrl: approved })), []);
   for (const url of OTHERS) {
     assert.deepEqual(await lacking(ready({ repositoryUrl: url })), ["project"], url);
@@ -263,6 +266,7 @@ test("別のリポジトリを開くURLは、承認済みのリポジトリと�
     assert.notEqual((await submit(ready({ repositoryUrl: url }))).status, "completed", url);
   }
   await project("https://git.example.org/?p=public.git", "preapproved");
+  await grantBlanket(tanaka(), "https://git.example.org/?p=public.git");
   assert.deepEqual(await lacking(ready({ repositoryUrl: "https://git.example.org/?p=public.git" })), []);
   assert.deepEqual(await lacking(ready({ repositoryUrl: "https://git.example.org/?p=secret.git" })), ["project"]);
 });
@@ -282,6 +286,7 @@ test("禁止したリポジトリは、どの書き方でも見つける", () =>
 
 test("条件付き承認のプロジェクトも成立する", async () => {
   await project("https://example.com/conditional", "conditional");
+  await grantBlanket(tanaka(), "https://example.com/conditional");
   assert.equal((await submit(ready({ repositoryUrl: "https://example.com/conditional" }))).status, "completed");
 });
 
@@ -330,11 +335,13 @@ test("却下で審査が終わったときも、差し戻しは残らない", as
 
 test("別のリポジトリと別の申請者は止めない", async () => {
   await project("https://example.com/other", "preapproved");
+  await grantBlanket(tanaka(), "https://example.com/other");
   const back = await submit();
   await act("sato", back.id, "send_back");
   assert.equal((await submit(ready({ repositoryUrl: "https://example.com/other" }))).status, "completed");
   await sql("insert into qualifications (id, developer_id, status, manager_id, expires_at) values ('q-yamada', $1, 'qualified', $2, '2099-01-01')", [DEMO_USERS.yamada.id, DEMO_USERS.suzuki.id]);
   await sql("insert into training_records (id, user_id, course_id, completed_on, expires_on, recorded_by, note) select 't-yamada', $1, code, '2026-04-01', '2099-01-01', $1, '' from training_courses where required = 1", [DEMO_USERS.yamada.id]);
+  await grantBlanket(actorOf("yamada"), REPO);
   assert.equal((await submit(ready(), actorOf("yamada"))).status, "completed");
 });
 
@@ -419,15 +426,17 @@ test("デモでも、差し戻しが残る間は承認へ進む", () => {
   const data = ready({ repositoryUrl });
   const preview = () => demoPreview(state, applicant, "contribution", data).judgment;
   assert.equal(demoPreview(state, applicant, "contribution", { ...data, repositoryUrl: `https://github.com/acme/${"a".repeat(2000)}` }).blocked?.message, "URLが長すぎます");
-  state.applications = state.applications.filter((item) => item.applicantId !== owner);
+  const grant = { projectId: state.projects.find((item) => item.repoUrl === repositoryUrl)!.id, expiresOn: "2099-01-01" };
+  const blanket = { ...state.applications.find((item) => item.id === "app-blanket")!, applicantId: owner, data: { repositoryUrl }, policy: { managerRequired: false, legalRequired: false, grant } };
+  state.applications = [blanket];
   assert.equal(preview().allowed, true);
   const sent = { ...createInitialDemoState().applications.find((item) => item.type === "contribution")!, id: "back", applicantId: owner, status: "ospo_review" as const, data: { repositoryUrl } };
   const back = { ...transitioned(state, { ...state.users[0], capabilities: new Set() }, sent, "send_back", "理由", ""), data: { repositoryUrl: "https://example.com/moved" } };
   state.applications.push(back);
   assert.deepEqual([preview().allowed, preview().conditions.find((item) => !item.ok)?.key], [false, "returned"]);
-  state.applications = [{ ...back, applicantId: "someone" }];
+  state.applications = [blanket, { ...back, applicantId: "someone" }];
   assert.equal(preview().allowed, true);
-  state.applications = [{ ...back, status: "completed" }];
+  state.applications = [blanket, { ...back, status: "completed" }];
   assert.equal(preview().allowed, true);
 });
 

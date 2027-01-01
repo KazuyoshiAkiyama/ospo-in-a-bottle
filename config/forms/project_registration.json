@@ -1,0 +1,120 @@
+{
+  "id": "project_registration",
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "title",
+      "projectName",
+      "repositoryUrl",
+      "license",
+      "purpose"
+    ],
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "projectName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "repositoryUrl": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "license": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "purpose": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "scope": {
+        "type": "string",
+        "maxLength": 1000
+      }
+    }
+  },
+  "ui": {
+    "order": [
+      "title",
+      "projectName",
+      "repositoryUrl",
+      "license",
+      "purpose",
+      "scope"
+    ],
+    "fields": {
+      "title": {
+        "label": {
+          "ja": "件名",
+          "en": "Title"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "例: queue-js への参加を登録する",
+          "en": "Example: register queue-js"
+        }
+      },
+      "projectName": {
+        "label": {
+          "ja": "プロジェクトまたはコミュニティの名前",
+          "en": "Project or community"
+        },
+        "widget": "text"
+      },
+      "repositoryUrl": {
+        "label": {
+          "ja": "リポジトリまたは組織のURL",
+          "en": "Repository or organization URL"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "https://",
+          "en": "https://"
+        },
+        "help": {
+          "ja": "GitHub、Codeberg、Bitbucket では、組織のURLを登録すると、その配下のリポジトリすべてが対象になります。",
+          "en": "On GitHub, Codeberg, and Bitbucket, the URL of an organization includes every repository under it."
+        }
+      },
+      "license": {
+        "label": {
+          "ja": "ライセンス",
+          "en": "License"
+        },
+        "widget": "text",
+        "help": {
+          "ja": "プロジェクトが使うライセンスです。例: Apache-2.0",
+          "en": "The license that the project uses. Example: Apache-2.0"
+        }
+      },
+      "purpose": {
+        "label": {
+          "ja": "参加の目的",
+          "en": "Purpose"
+        },
+        "widget": "textarea"
+      },
+      "scope": {
+        "label": {
+          "ja": "貢献してよい範囲",
+          "en": "Allowed contributions"
+        },
+        "widget": "textarea",
+        "help": {
+          "ja": "例: 文書と不具合の修正だけ。空欄なら範囲を限りません。",
+          "en": "Example: only documentation and bug fixes. If you leave this empty, there is no limit."
+        }
+      }
+    }
+  }
+}

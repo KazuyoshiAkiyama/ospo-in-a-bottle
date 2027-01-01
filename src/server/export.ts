@@ -14,6 +14,7 @@ import { AppError } from "./errors";
 import { displayValue } from "./forms";
 import { textOf } from "../shared/text";
 import { formatDateTime, fiscalYearLabel } from "../shared/format";
+import { isAppType } from "../shared/app-types";
 import { ACTION_LABEL, ROLE_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
 import type { Actor, FormSnapshot, Policy } from "./types";
 import { chosenManager } from "./managers";
@@ -112,13 +113,7 @@ export async function loadExportRecords(filters: ExportFilters, withHistory = fa
     params.push(filters.status);
     where.push(`a.status = $${params.length}`);
   }
-  if (
-    filters.type === "contribution" ||
-    filters.type === "publication" ||
-    filters.type === "event_attendance" ||
-    filters.type === "event_talk" ||
-    filters.type === "sponsorship"
-  ) {
+  if (isAppType(filters.type)) {
     params.push(filters.type);
     where.push(`a.type = $${params.length}`);
   }

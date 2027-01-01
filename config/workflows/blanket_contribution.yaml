@@ -1,0 +1,118 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+id: blanket_contribution
+version: 1
+applicationType: blanket_contribution
+label:
+  ja: 包括申請
+  en: Blanket contribution approval
+form: blanket_contribution.json
+transitions:
+  - from: draft
+    action: submit
+    to: manager_review
+    anyOf:
+      - { capability: application.submit, relation: applicant }
+      - { capability: application.transition.on_behalf }
+    guard: managerRequired
+    comment: optional
+  - from: draft
+    action: submit
+    to: ospo_review
+    anyOf:
+      - { capability: application.submit, relation: applicant }
+      - { capability: application.transition.on_behalf }
+    guard: managerSkipped
+    comment: optional
+  - from: returned
+    action: submit
+    to: manager_review
+    anyOf:
+      - { capability: application.submit, relation: applicant }
+      - { capability: application.transition.on_behalf }
+    guard: managerRequired
+    comment: optional
+  - from: returned
+    action: submit
+    to: ospo_review
+    anyOf:
+      - { capability: application.submit, relation: applicant }
+      - { capability: application.transition.on_behalf }
+    guard: managerSkipped
+    comment: optional
+  - from: manager_review
+    action: approve
+    to: ospo_review
+    anyOf:
+      - { capability: application.approve.manager, relation: assigned_manager }
+      - { capability: application.approve.manager.any }
+    guard: always
+    comment: optional
+  - from: manager_review
+    action: send_back
+    to: returned
+    anyOf:
+      - { capability: application.approve.manager, relation: assigned_manager }
+      - { capability: application.approve.manager.any }
+    guard: always
+    comment: required
+    newVersion: true
+  - from: manager_review
+    action: reject
+    to: rejected
+    anyOf:
+      - { capability: application.approve.manager, relation: assigned_manager }
+      - { capability: application.approve.manager.any }
+    guard: always
+    comment: required
+  - from: ospo_review
+    action: approve
+    to: legal_review
+    capabilities: [application.approve.ospo]
+    guard: legalRequired
+    comment: optional
+  - from: ospo_review
+    action: approve
+    to: completed
+    capabilities: [application.approve.ospo]
+    guard: legalSkipped
+    comment: optional
+  - from: ospo_review
+    action: send_back
+    to: returned
+    capabilities: [application.approve.ospo]
+    guard: always
+    comment: required
+    newVersion: true
+  - from: ospo_review
+    action: reject
+    to: rejected
+    capabilities: [application.approve.ospo]
+    guard: always
+    comment: required
+  - from: legal_review
+    action: approve
+    to: completed
+    capabilities: [application.approve.legal]
+    guard: always
+    comment: optional
+  - from: legal_review
+    action: send_back
+    to: returned
+    capabilities: [application.approve.legal]
+    guard: always
+    comment: required
+    newVersion: true
+  - from: legal_review
+    action: reject
+    to: rejected
+    capabilities: [application.approve.legal]
+    guard: always
+    comment: required
+  - from: completed
+    action: send_back
+    to: returned
+    capabilities: [application.approve.ospo]
+    guard: always
+    comment: required
+    newVersion: true

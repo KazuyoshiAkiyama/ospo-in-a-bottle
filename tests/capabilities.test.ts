@@ -225,7 +225,7 @@ const STAGES: Record<string, string[]> = {
   legal_review: ["legal", "admin"],
 };
 
-test("6つのワークフローの全段階で、許す人と拒む人が決まっている。ロール名の旧い定義でも同じ", () => {
+test("9つのワークフローの全段階で、許す人と拒む人が決まっている。ロール名の旧い定義でも同じ", () => {
   const people: Record<string, Actor> = {
     applicant: actorOf("tanaka"),
     otherApplicant: { ...actorOf("tanaka"), id: "99999999-9999-4999-8999-999999999991" },
@@ -237,17 +237,17 @@ test("6つのワークフローの全段階で、許す人と拒む人が決ま�
   };
   const ref = { applicantId: people.applicant.id, managerId: people.manager.id };
   const workflows = loadAllWorkflows();
-  assert.equal(workflows.length, 6);
+  assert.equal(workflows.length, 9);
   for (const workflow of workflows) {
     const legacy = parseWorkflow({
       ...workflow,
-      transitions: workflow.transitions.filter((item) => !item.guard.startsWith("notice")).map((item) => ({ ...item, anyOf: undefined, roles: STAGES[item.from] })),
+      transitions: workflow.transitions.filter((item) => item.from !== "completed" && !item.guard.startsWith("notice")).map((item) => ({ ...item, anyOf: undefined, roles: STAGES[item.from] })),
     });
     for (const [name, file] of [["current", workflow], ["legacy", legacy]] as const) {
       for (const transition of file.transitions) {
         const allowed = Object.keys(people).filter((key) => actorAllows(people[key], ref, transition));
         const at = `${workflow.id} ${name} ${transition.from} ${transition.action}`;
-        const expected = transition.guard === "noticeAllowed" ? ["applicant"] : transition.guard === "noticeFiled" ? ["ospo", "admin"] : STAGES[transition.from];
+        const expected = transition.guard === "noticeAllowed" ? ["applicant"] : transition.from === "completed" ? ["ospo", "admin"] : STAGES[transition.from];
         assert.deepEqual(allowed, expected, at);
       }
     }

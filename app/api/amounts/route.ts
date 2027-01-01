@@ -19,6 +19,7 @@ export async function POST(request: Request) {
       occurredOn?: string;
       referenceNo?: string;
       note?: string;
+      applicationId?: string;
     } | null;
     const created = await createManualAmount(actor, {
       fiscalYear: Number(body?.fiscalYear),
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
       occurredOn: String(body?.occurredOn ?? ""),
       referenceNo: body?.referenceNo,
       note: body?.note,
+      applicationId: body?.applicationId,
     });
     return json(created);
   });

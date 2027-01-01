@@ -5,7 +5,7 @@ import type { WorkflowAction } from "../shared/workflow-actions";
 
 export type { WorkflowAction };
 
-export type AppType = "contribution" | "publication" | "event_attendance" | "event_talk" | "sponsorship";
+export type { AppType } from "../shared/app-types";
 export type AppStatus =
   | "draft"
   | "returned"
@@ -51,6 +51,7 @@ export type Policy = {
   closesByReport?: boolean;
   notice?: "allowed" | "filed" | "withheld";
   spotCheck?: boolean;
+  grant?: { projectId: string; expiresOn: string };
 };
 
 export type FieldWidget = "text" | "textarea" | "number" | "select" | "date" | "checkbox";
