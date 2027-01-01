@@ -45,7 +45,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | @codemirror/search | 6.7.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | app |
 | @codemirror/state | 6.7.6 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | app |
 | @codemirror/streamparser | 6.0.0 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | app |
-| @codemirror/view | 6.44.3 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | app |
+| @codemirror/view | 6.44.5 | MIT | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | app |
 | @emnapi/runtime | 1.11.3 | MIT | Copyright (c) 2021-present Toyobayashi | app |
 | @esbuild/linux-x64 | 0.28.2 | MIT | Copyright (c) 2020 Evan Wallace | dev |
 | @fast-csv/format | 4.3.5 | MIT | Copyright (c) 2011-2019 C2FO | app |
@@ -102,7 +102,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | @lezer/xml | 1.0.7 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | app |
 | @lezer/yaml | 1.1.0 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijnh@gmail.com> and others | app |
 | @marijn/find-cluster-break | 1.0.4 | MIT | Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> | app |
-| @mdxeditor/editor | 4.6.5 | MIT | Copyright (c) 2023 Petyo Ivanov | app |
+| @mdxeditor/editor | 4.6.8 | MIT | Copyright (c) 2023 Petyo Ivanov | app |
 | @mdxeditor/gurx | 1.2.4 | MIT | Copyright (c) 2024 Petyo Ivanov | app |
 | @modelcontextprotocol/client | 2.6.0 | Apache-2.0 | copyright notice that is included in or attached to the work; copyright license to reproduce, prepare Derivative Works of,; (c) You must retain, in the Source form of any Derivative Works; Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC. | dev |
 | @modelcontextprotocol/core | 2.6.0 | Apache-2.0 | copyright notice that is included in or attached to the work; copyright license to reproduce, prepare Derivative Works of,; (c) You must retain, in the Source form of any Derivative Works; Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC. | app |
@@ -113,38 +113,38 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | @opentelemetry/api | 1.9.1 | Apache-2.0 | copyright notice that is included in or attached to the work; copyright license to reproduce, prepare Derivative Works of,; (c) You must retain, in the Source form of any Derivative Works; Copyright [yyyy] [name of copyright owner] | app |
 | @preact/signals-core | 1.15.0 | MIT | Copyright (c) 2022-present Preact Team | app |
 | @radix-ui/colors | 3.0.0 | MIT | Copyright (c) 2021 Radix | app |
-| @radix-ui/react-arrow | 1.1.21 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-collection | 1.2.4 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-arrow | 1.1.23 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-collection | 1.2.6 | MIT | Copyright (c) 2022 WorkOS | app |
 | @radix-ui/react-compose-refs | 1.1.7 | MIT | Copyright (c) 2022 WorkOS | app |
 | @radix-ui/react-context | 1.3.2 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-dialog | 1.3.6 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-dialog | 1.3.8 | MIT | Copyright (c) 2022 WorkOS | app |
 | @radix-ui/react-direction | 1.2.2 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-dismissable-layer | 1.2.5 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-focus-guards | 1.2.2 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-focus-scope | 1.3.5 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-dismissable-layer | 1.3.1 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-focus-guards | 1.2.4 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-focus-scope | 1.4.1 | MIT | Copyright (c) 2022 WorkOS | app |
 | @radix-ui/react-icons | 1.3.2 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-id | 1.1.7 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-popover | 1.4.1 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-popper | 1.5.1 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-portal | 1.3.1 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-presence | 1.1.15 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-primitive | 2.2.4 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-roving-focus | 1.2.6 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-select | 2.5.1 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-separator | 1.2.4 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-slot | 1.5.4 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-toggle | 1.2.5 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-toggle-group | 1.2.6 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-toolbar | 1.2.6 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-tooltip | 1.5.1 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-use-callback-ref | 1.1.7 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-use-controllable-state | 1.3.4 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-use-effect-event | 0.0.7 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-id | 1.1.9 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-popover | 1.5.1 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-popper | 1.5.3 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-portal | 1.3.3 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-presence | 1.1.17 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-primitive | 2.2.6 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-roving-focus | 1.3.1 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-select | 2.5.3 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-separator | 1.2.6 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-slot | 1.5.6 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-toggle | 1.2.7 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-toggle-group | 1.2.8 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-toolbar | 1.2.8 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-tooltip | 1.5.3 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-use-callback-ref | 1.1.9 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-use-controllable-state | 1.3.6 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-use-effect-event | 0.0.9 | MIT | Copyright (c) 2022 WorkOS | app |
 | @radix-ui/react-use-is-hydrated | 0.1.5 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-use-layout-effect | 1.1.6 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-use-size | 1.1.8 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/react-visually-hidden | 1.2.17 | MIT | Copyright (c) 2022 WorkOS | app |
-| @radix-ui/utils | 0.0.6 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-use-layout-effect | 1.1.8 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-use-size | 1.1.10 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/react-visually-hidden | 1.2.19 | MIT | Copyright (c) 2022 WorkOS | app |
+| @radix-ui/utils | 0.0.8 | MIT | Copyright (c) 2022 WorkOS | app |
 | @swc/helpers | 0.5.15 | Apache-2.0 | copyright notice that is included in or attached to the work; copyright license to reproduce, prepare Derivative Works of,; (c) You must retain, in the Source form of any Derivative Works; Copyright 2024 SWC contributors. | app |
 | @types/debug | 4.1.13 | MIT | Copyright (c) Microsoft Corporation. | app |
 | @types/estree | 1.0.11 | MIT | Copyright (c) Microsoft Corporation. | app |
@@ -164,7 +164,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | @xmldom/xmldom | 0.9.12 | MIT | Copyright 2019 - present Christopher J. Brody and other contributors, as listed in: https://github.com/xmldom/xmldom/graphs/contributors; Copyright 2012 - 2017 @jindw <jindw@xidea.org> and other contributors, as listed in: https://github.com/jindw/xmldom/graphs/contributors | app |
 | acorn | 8.19.2 | MIT | Copyright (C) 2012-2022 by various contributors (see AUTHORS) | app |
 | acorn-jsx | 5.3.2 | MIT | Copyright (C) 2012-2017 by Ingvar Stepanyan | app |
-| ajv | 8.20.0 | MIT | Copyright (c) 2015-2021 Evgeny Poberezkin | app |
+| ajv | 8.21.0 | MIT | Copyright (c) 2015-2021 Evgeny Poberezkin | app |
 | archiver | 5.3.2 | MIT | Copyright (c) 2012-2014 Chris Talkington, contributors. | app |
 | archiver-utils | 2.1.0 | MIT | Copyright (c) 2015 Chris Talkington. | app |
 | archiver-utils | 3.0.4 | MIT | Copyright (c) 2015 Chris Talkington. | app |
@@ -178,7 +178,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | brace-expansion | 2.1.8 | MIT | Copyright (c) 2013 Julian Gruber <julian@juliangruber.com> | app |
 | buffer | 5.7.1 | MIT | Copyright (c) Feross Aboukhadijeh, and other contributors. | app |
 | buffer-crc32 | 0.2.13 | MIT | Copyright (c) 2013 Brian J. Brennan | app |
-| caniuse-lite | 1.0.30001834 | CC-BY-4.0 | copyright and certain other rights. Our licenses are; copyright--then that use is not regulated by the license. Our | app |
+| caniuse-lite | 1.0.30001835 | CC-BY-4.0 | copyright and certain other rights. Our licenses are; copyright--then that use is not regulated by the license. Our | app |
 | ccount | 2.0.1 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | app |
 | character-entities | 2.0.2 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | app |
 | character-entities-html4 | 2.1.0 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | app |
@@ -205,7 +205,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | detect-node-es | 1.1.0 | MIT | Copyright (c) 2017 Ilya Kantor | app |
 | devlop | 1.1.0 | MIT | Copyright (c) 2023 Titus Wormer <tituswormer@gmail.com> | app |
 | diff | 5.2.2 | BSD-3-Clause | Copyright (c) 2009-2015, Kevin Decker <kpdecker@gmail.com> | app |
-| docxtemplater | 3.71.3 | MIT | Copyright (c) Edgar HIPP; Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>; copyright on the Program, and are irrevocable provided the stated; copyright holder, and you cure the violation prior to 30 days after | app |
+| docxtemplater | 3.72.0 | MIT | Copyright (c) Edgar HIPP; Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>; copyright on the Program, and are irrevocable provided the stated; copyright holder, and you cure the violation prior to 30 days after | app |
 | dom-serializer | 3.2.0 | MIT | Copyright © 2022 The Cheerio contributors | app |
 | domelementtype | 3.0.0 | BSD-2-Clause | Copyright (c) Felix Böhm | app |
 | domhandler | 6.0.1 | BSD-2-Clause | Copyright (c) Felix Böhm | app |
@@ -224,7 +224,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | eventsource-parser | 3.1.2 | MIT | Copyright (c) 2026 Espen Hovlandsdal <espen@hovlandsdal.com> | dev |
 | exceljs | 4.4.0 | MIT | Copyright (c) 2014-2019 Guyon Roche | app |
 | fast-csv | 4.3.6 | MIT | Copyright (c) 2011-2019 C2FO | app |
-| fast-deep-equal | 3.1.3 | MIT | Copyright (c) 2017 Evgeny Poberezkin | app |
+| fast-deep-equal | 3.1.5 | MIT | Copyright (c) 2017 Evgeny Poberezkin | app |
 | fast-uri | 3.1.9 | BSD-3-Clause | Copyright (c) 2011-2021, Gary Court until https://github.com/garycourt/uri-js/commit/a1acf730b4bba3f1097c9f52e7d9d3aba8cdcaae; Copyright (c) 2021-present The Fastify team <https://github.com/fastify/fastify#team> | app |
 | fault | 2.0.1 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | app |
 | format | 0.2.2 | MIT | Sami Samhuri <sami@samhuri.net> | app |
@@ -275,7 +275,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | longest-streak | 3.1.0 | MIT | Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com> | app |
 | loose-envify | 1.4.0 | MIT | Copyright (c) 2015 Andres Suarez <zertosh@gmail.com> | app |
 | markdown-table | 3.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> | app |
-| marked | 18.4.2 | MIT | Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/); Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/); Copyright © 2004, John Gruber | app |
+| marked | 18.4.4 | MIT | Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/); Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/); Copyright © 2004, John Gruber | app |
 | mdast-util-directive | 3.2.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> | app |
 | mdast-util-from-markdown | 2.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> | app |
 | mdast-util-frontmatter | 2.0.1 | MIT | Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com> | app |
@@ -332,7 +332,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | nanoid | 3.3.20 | MIT | Copyright 2017 Andrey Sitnik <andrey@sitnik.ru>; COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER | app |
 | next | 15.5.31 | MIT | Copyright (c) 2025 Vercel, Inc. | app |
 | node-int64 | 0.4.0 | MIT | Copyright (c) 2014 Robert Kieffer | app |
-| nodemailer | 10.6.10 | MIT-0 | Copyright (c) 2011-2023 Andris Reinman | app |
+| nodemailer | 10.6.11 | MIT-0 | Copyright (c) 2011-2023 Andris Reinman | app |
 | normalize-path | 3.0.0 | MIT | Copyright (c) 2014-2018, Jon Schlinkert. | app |
 | object-assign | 4.1.1 | MIT | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com) | app |
 | once | 1.4.0 | ISC | Copyright (c) Isaac Z. Schlueter and Contributors | app |
@@ -1369,7 +1369,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/view 6.44.3
+## @codemirror/view 6.44.5
 
 License: MIT
 
@@ -3985,7 +3985,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @mdxeditor/editor 4.6.5
+## @mdxeditor/editor 4.6.8
 
 License: MIT
 
@@ -5080,7 +5080,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-arrow 1.1.21
+## @radix-ui/react-arrow 1.1.23
 
 License: MIT
 
@@ -5110,7 +5110,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-collection 1.2.4
+## @radix-ui/react-collection 1.2.6
 
 License: MIT
 
@@ -5200,7 +5200,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-dialog 1.3.6
+## @radix-ui/react-dialog 1.3.8
 
 License: MIT
 
@@ -5260,7 +5260,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-dismissable-layer 1.2.5
+## @radix-ui/react-dismissable-layer 1.3.1
 
 License: MIT
 
@@ -5290,7 +5290,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-focus-guards 1.2.2
+## @radix-ui/react-focus-guards 1.2.4
 
 License: MIT
 
@@ -5320,7 +5320,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-focus-scope 1.3.5
+## @radix-ui/react-focus-scope 1.4.1
 
 License: MIT
 
@@ -5380,7 +5380,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-id 1.1.7
+## @radix-ui/react-id 1.1.9
 
 License: MIT
 
@@ -5410,7 +5410,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-popover 1.4.1
+## @radix-ui/react-popover 1.5.1
 
 License: MIT
 
@@ -5440,7 +5440,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-popper 1.5.1
+## @radix-ui/react-popper 1.5.3
 
 License: MIT
 
@@ -5470,7 +5470,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-portal 1.3.1
+## @radix-ui/react-portal 1.3.3
 
 License: MIT
 
@@ -5500,7 +5500,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-presence 1.1.15
+## @radix-ui/react-presence 1.1.17
 
 License: MIT
 
@@ -5530,7 +5530,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-primitive 2.2.4
+## @radix-ui/react-primitive 2.2.6
 
 License: MIT
 
@@ -5560,7 +5560,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-roving-focus 1.2.6
+## @radix-ui/react-roving-focus 1.3.1
 
 License: MIT
 
@@ -5590,7 +5590,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-select 2.5.1
+## @radix-ui/react-select 2.5.3
 
 License: MIT
 
@@ -5620,7 +5620,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-separator 1.2.4
+## @radix-ui/react-separator 1.2.6
 
 License: MIT
 
@@ -5650,7 +5650,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-slot 1.5.4
+## @radix-ui/react-slot 1.5.6
 
 License: MIT
 
@@ -5680,7 +5680,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-toggle 1.2.5
+## @radix-ui/react-toggle 1.2.7
 
 License: MIT
 
@@ -5710,7 +5710,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-toggle-group 1.2.6
+## @radix-ui/react-toggle-group 1.2.8
 
 License: MIT
 
@@ -5740,7 +5740,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-toolbar 1.2.6
+## @radix-ui/react-toolbar 1.2.8
 
 License: MIT
 
@@ -5770,7 +5770,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-tooltip 1.5.1
+## @radix-ui/react-tooltip 1.5.3
 
 License: MIT
 
@@ -5800,7 +5800,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-use-callback-ref 1.1.7
+## @radix-ui/react-use-callback-ref 1.1.9
 
 License: MIT
 
@@ -5830,7 +5830,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-use-controllable-state 1.3.4
+## @radix-ui/react-use-controllable-state 1.3.6
 
 License: MIT
 
@@ -5860,7 +5860,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-use-effect-event 0.0.7
+## @radix-ui/react-use-effect-event 0.0.9
 
 License: MIT
 
@@ -5920,7 +5920,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-use-layout-effect 1.1.6
+## @radix-ui/react-use-layout-effect 1.1.8
 
 License: MIT
 
@@ -5950,7 +5950,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-use-size 1.1.8
+## @radix-ui/react-use-size 1.1.10
 
 License: MIT
 
@@ -5980,7 +5980,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/react-visually-hidden 1.2.17
+## @radix-ui/react-visually-hidden 1.2.19
 
 License: MIT
 
@@ -6010,7 +6010,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @radix-ui/utils 0.0.6
+## @radix-ui/utils 0.0.8
 
 License: MIT
 
@@ -6775,7 +6775,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## ajv 8.20.0
+## ajv 8.21.0
 
 License: MIT
 
@@ -7419,7 +7419,7 @@ FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TOR
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## caniuse-lite 1.0.30001834
+## caniuse-lite 1.0.30001835
 
 License: CC-BY-4.0
 
@@ -8969,7 +8969,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## docxtemplater 3.71.3
+## docxtemplater 3.72.0
 
 License: MIT
 
@@ -10088,7 +10088,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## fast-deep-equal 3.1.3
+## fast-deep-equal 3.1.5
 
 License: MIT
 
@@ -12512,7 +12512,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## marked 18.4.2
+## marked 18.4.4
 
 License: MIT
 
@@ -14278,7 +14278,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## nodemailer 10.6.10
+## nodemailer 10.6.11
 
 License: MIT-0
 
