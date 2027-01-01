@@ -114,7 +114,9 @@ export async function blanketScopes(tx: Queryable, applicantId: string, url: str
   );
   // The project condition reports a closed project at the URL itself, so only a closed organization above it counts here.
   const all = await allProjects(tx);
-  const open = new Set([...projectsAt(all, url), ...all.filter((row) => openForContributions(row, today) && urlWithin(row.repo_url, url))].map((row) => row.id));
+  const above = all.filter((row) => row.status !== "candidate" && urlWithin(row.repo_url, url));
+  const closed = new Set(above.filter((row) => !openForContributions(row, today)).map((row) => repositoryKey(row.repo_url)));
+  const open = new Set([...projectsAt(all, url), ...above.filter((row) => !closed.has(repositoryKey(row.repo_url)))].map((row) => row.id));
   return rows
     .filter(({ data }) => urlWithin(text(data, "repositoryUrl"), url))
     .filter(({ policy }) => policy.grant && policy.grant.expiresOn >= today && open.has(policy.grant.projectId))

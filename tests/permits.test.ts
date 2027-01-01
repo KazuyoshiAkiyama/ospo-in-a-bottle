@@ -257,6 +257,10 @@ test("組織への包括承認は、配下のリポジトリが個別に登録�
   await grantBlanket(tanaka(), "https://github.com/example");
   await approveAll(await submit("project_registration", registration()));
   assert.deepEqual(await lacking(), []);
+  await sql("insert into projects (id, name, repo_url, tier, conditions, status) values ('dup', 'dup', 'https://www.github.com/example', 'individual', '', 'approved')");
+  assert.deepEqual(await lacking(), ["blanket"]);
+  await sql("delete from projects where id = 'dup'");
+  assert.deepEqual(await lacking(), []);
   await sql("update projects set expires_at = '2020-01-01T00:00:00.000Z' where repo_url = 'https://github.com/example'");
   assert.deepEqual(await lacking(), ["blanket"]);
 });
