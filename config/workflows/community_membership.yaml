@@ -4,17 +4,10 @@ id: community_membership
 version: 1
 applicationType: community_membership
 label:
-  ja: 外部コミュニティへの参加
-  en: External community membership
+  ja: 会員としての入会
+  en: Community membership
 form: community_membership.json
 transitions:
-  - from: draft
-    action: submit
-    to: completed
-    anyOf:
-      - { capability: note.create, relation: applicant }
-    guard: noticeAllowed
-    comment: optional
   - from: draft
     action: submit
     to: manager_review
@@ -116,10 +109,3 @@ transitions:
     capabilities: [application.approve.legal]
     guard: always
     comment: required
-  - from: completed
-    action: send_back
-    to: returned
-    capabilities: [note.manage]
-    guard: noticeFiled
-    comment: required
-    newVersion: true

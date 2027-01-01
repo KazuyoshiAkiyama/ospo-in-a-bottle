@@ -28,8 +28,8 @@ import {
   trainingLabel,
   warningText,
 } from "@/src/shared/messages";
-import type { DemoQualification, DemoProject, DemoTicket } from "./seed";
-import { DEMO_ROLES, demoPermissions, demoQualified, ticketHref, useDemo, visibleTo } from "./store";
+import type { DemoAmount, DemoQualification, DemoProject, DemoTicket } from "./seed";
+import { appHref, DEMO_ROLES, demoPermissions, demoQualified, ticketHref, useDemo, visibleTo } from "./store";
 import { demoMustRetrain } from "./training";
 import { DemoBlogSubscription } from "./views-content";
 
@@ -38,7 +38,6 @@ const COPYRIGHT = "Copyright 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto
 export function ProjectsView() {
   const { state, actor, locale, createProject } = useDemo();
   const m = messages(locale);
-  const canRegister = actor.capabilities.has("project.create");
   const [name, setName] = useState("");
   const [repoUrl, setRepoUrl] = useState("https://github.com/example/");
   const [tier, setTier] = useState<DemoProject["tier"]>("preapproved");
@@ -58,8 +57,15 @@ export function ProjectsView() {
         <h1>{m.projects}</h1>
         <InfoTip text={m.projectsLede} />
       </div>
-      {canRegister ? (
-        <form className="card stack" style={{ marginTop: 16, maxWidth: 640 }} onSubmit={onSubmit}>
+      {actor.capabilities.has("project.create") ? (
+        <p style={{ marginTop: 16 }}>
+          <Link className="btn primary" href="/applications/new?type=project_registration">{m.requestProject}</Link>
+        </p>
+      ) : null}
+      {actor.capabilities.has("project.manage") ? (
+        <details style={{ marginTop: 16, maxWidth: 640 }}>
+        <summary>{m.addProjectDirectly}</summary>
+        <form className="card stack" onSubmit={onSubmit}>
           <div className="field">
             <label htmlFor="proj-name">{m.name}</label>
             <input id="proj-name" required value={name} onChange={(e) => setName(e.target.value)} />
@@ -87,6 +93,7 @@ export function ProjectsView() {
             </button>
           </div>
         </form>
+        </details>
       ) : null}
       <section className="card" style={{ marginTop: 16 }}>
         <h2>{m.list}</h2>
@@ -576,13 +583,16 @@ export function AmountsView() {
 }
 
 export function NewAmountView() {
-  const { actor, locale, createAmount } = useDemo();
+  const { state, actor, locale, createAmount } = useDemo();
+  const applicationId = useSearchParams().get("application");
+  const source = state.applications.find((item) => item.id === applicationId && item.type === "community_membership" && item.status === "completed");
+  const [referenceNo, setReferenceNo] = useState("");
   const m = messages(locale);
   const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [counterparty, setCounterparty] = useState("");
-  const [amountJpy, setAmountJpy] = useState("50000");
-  const [category, setCategory] = useState<"sponsor" | "exhibit">("sponsor");
+  const [title, setTitle] = useState(source?.title ?? "");
+  const [counterparty, setCounterparty] = useState(String(source?.data.communityName ?? ""));
+  const [amountJpy, setAmountJpy] = useState(String(source?.data.feeJpy ?? "50000"));
+  const [category, setCategory] = useState<DemoAmount["category"]>(source ? "membership" : "sponsor");
 
   if (!actor.capabilities.has("amounts.manage")) {
     return (
@@ -612,10 +622,11 @@ export function NewAmountView() {
             counterparty: counterparty.trim() || "Partner",
             amountJpy: Number(amountJpy) || 0,
             occurredOn: new Date().toISOString().slice(0, 10),
-            referenceNo: "DEMO-" + Date.now(),
+            referenceNo,
             note: "",
+            applicationId: source?.id,
           });
-          router.push("/amounts");
+          router.push(source ? appHref(source.id) : "/amounts");
         }}
       >
         <div className="field">
@@ -624,7 +635,8 @@ export function NewAmountView() {
         </div>
         <div className="field">
           <label htmlFor="ma-cat">{m.type}</label>
-          <select id="ma-cat" value={category} onChange={(e) => setCategory(e.target.value as "sponsor" | "exhibit")}>
+          <select id="ma-cat" value={category} disabled={Boolean(source)} onChange={(e) => setCategory(e.target.value as DemoAmount["category"])}>
+            {source ? <option value="membership">{categoryLabel("membership", locale)}</option> : null}
             <option value="sponsor">{categoryLabel("sponsor", locale)}</option>
             <option value="exhibit">{categoryLabel("exhibit", locale)}</option>
           </select>
@@ -636,6 +648,10 @@ export function NewAmountView() {
         <div className="field">
           <label htmlFor="ma-jpy">JPY</label>
           <input id="ma-jpy" type="number" min={0} value={amountJpy} onChange={(e) => setAmountJpy(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="ma-ref">{m.referenceNo}</label>
+          <input id="ma-ref" required={Boolean(source)} value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} />
         </div>
         <div className="form-actions">
           <button type="submit" className="btn primary">

@@ -1042,10 +1042,23 @@ export async function seedDemoPrereview(): Promise<void> {
     lockVersion: consented.lockVersion,
     comment: "",
   });
+  const fiscalYear = currentFiscalYear(new Date(), (await getSettings()).fiscalYearStartMonth);
+  const blanket = await createApplication({
+    actor: tanaka,
+    type: "blanket_contribution",
+    fiscalYear,
+    submit: true,
+    data: { title: "queue-js への貢献の包括申請", repositoryUrl: "https://example.com/queue-js", scope: "文書と不具合の修正", purpose: "夜間バッチで使う修正を上流に保つためです。" },
+  });
+  const { getApplication, transitionApplication } = await import("./applications");
+  for (const actor of [suzuki, sato]) {
+    const { status, lockVersion } = await getApplication(sato, blanket.id);
+    if (status === (actor === suzuki ? "manager_review" : "ospo_review")) await transitionApplication({ actor, applicationId: blanket.id, action: "approve", lockVersion });
+  }
   await createApplication({
     actor: tanaka,
     type: "contribution",
-    fiscalYear: currentFiscalYear(new Date(), (await getSettings()).fiscalYearStartMonth),
+    fiscalYear,
     submit: true,
     data: {
       title: "queue-js に再試行のパッチを出しました",

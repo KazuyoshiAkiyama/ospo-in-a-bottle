@@ -11,10 +11,18 @@ import { getSettings } from "./settings";
 import type { Actor } from "./types";
 import { can } from "./authorize";
 
+export const AMOUNT_CATEGORIES = ["sponsor", "exhibit", "membership"] as const;
+export type AmountCategory = (typeof AMOUNT_CATEGORIES)[number];
+
+function isAmountCategory(value: unknown): value is AmountCategory {
+  return (AMOUNT_CATEGORIES as readonly unknown[]).includes(value);
+}
+
 export type AmountItem = {
   id: string;
   fiscalYear: number;
-  category: "sponsor" | "exhibit";
+  category: AmountCategory;
+  applicationId: string | null;
   title: string;
   counterparty: string;
   amountJpy: number;
@@ -55,7 +63,7 @@ function assertAmountsAccess(actor: Actor): void {
 
 export async function listAmounts(
   actor: Actor,
-  filters: { fiscalYear?: number; category?: string; q?: string },
+  filters: { fiscalYear?: number; category?: string; q?: string; applicationId?: string },
 ): Promise<{ items: AmountItem[]; totalJpy: number }> {
   assertAmountsAccess(actor);
   const params: unknown[] = [];
@@ -64,7 +72,11 @@ export async function listAmounts(
     params.push(filters.fiscalYear);
     where.push(`fiscal_year = $${params.length}`);
   }
-  if (filters.category === "sponsor" || filters.category === "exhibit") {
+  if (filters.applicationId) {
+    params.push(filters.applicationId);
+    where.push(`application_id = $${params.length}`);
+  }
+  if (isAmountCategory(filters.category)) {
     params.push(filters.category);
     where.push(`category = $${params.length}`);
   }
@@ -76,7 +88,7 @@ export async function listAmounts(
   }
   const rows = await sql<Record<string, unknown>>(
     `select id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on::text as occurred_on,
-            reference_no, note, source_kind, source_label, imported_at
+            reference_no, note, source_kind, source_label, imported_at, application_id
      from amounts
      where ${where.join(" and ")}
      order by occurred_on desc, created_at desc
@@ -115,26 +127,35 @@ export async function createManualAmount(actor: Actor, input: {
   occurredOn: string;
   referenceNo?: string;
   note?: string;
+  applicationId?: string | null;
 }): Promise<{ id: string }> {
   if (!canWriteAmounts(actor)) throw new AppError("金額を登録する権限がありません", 403, "forbidden");
   const settings = await getSettings();
   const row = normalizeManual(input, settings);
+  const applicationId = input.applicationId || null;
+  if ((row.category === "membership") !== Boolean(applicationId)) throw new AppError("完了した入会の申請だけ、支払いを記録できます", 400, "validation");
+  if (applicationId) {
+    const { getApplication } = await import("./applications");
+    const source = await getApplication(actor, applicationId);
+    if (source.type !== "community_membership" || source.status !== "completed") throw new AppError("完了した入会の申請だけ、支払いを記録できます", 409, "validation");
+    if (!row.referenceNo) throw new AppError("会計システムの番号を入力してください", 400, "validation");
+  }
   const id = randomUUID();
   const importedAt = new Date().toISOString();
   await withTransaction(async (tx) => {
     await tx.query(
       `insert into amounts (
         id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on, reference_no, note,
-        source_kind, source_label, imported_at, created_by
-      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'manual','手入力',$10,$11)`,
-      [id, row.fiscalYear, row.category, row.title, row.counterparty, row.amountJpy, row.occurredOn, row.referenceNo, row.note, importedAt, actor.id],
+        source_kind, source_label, imported_at, created_by, application_id
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'manual','手入力',$10,$11,$12)`,
+      [id, row.fiscalYear, row.category, row.title, row.counterparty, row.amountJpy, row.occurredOn, row.referenceNo, row.note, importedAt, actor.id, applicationId],
     );
     await appendAudit(tx, {
       entityType: "amount",
       entityId: id,
       actorUserId: actor.id,
       action: "manual_amount",
-      payload: { fiscalYear: row.fiscalYear, amountJpy: row.amountJpy, title: row.title },
+      payload: { fiscalYear: row.fiscalYear, amountJpy: row.amountJpy, title: row.title, ...(applicationId ? { applicationId, referenceNo: row.referenceNo } : {}) },
     });
   });
   return { id };
@@ -259,7 +280,7 @@ function normalizeManual(
   if (isFiscalYearLocked(input.fiscalYear, settings)) {
     throw new AppError(`${input.fiscalYear}年度は参照のみです`, 403, "fiscal_year_locked");
   }
-  if (input.category !== "sponsor" && input.category !== "exhibit") throw new AppError("区分を選んでください", 400, "validation");
+  if (!isAmountCategory(input.category)) throw new AppError("区分を選んでください", 400, "validation");
   const title = input.title.trim();
   if (!title || title.length > 200) throw new AppError("件名を入力してください", 400, "validation");
   if (!Number.isSafeInteger(input.amountJpy) || input.amountJpy < 0) throw new AppError("金額が不正です", 400, "validation");
@@ -281,7 +302,8 @@ function mapAmount(row: Record<string, unknown>): AmountItem {
   return {
     id: String(row.id),
     fiscalYear: Number(row.fiscal_year),
-    category: row.category === "exhibit" ? "exhibit" : "sponsor",
+    category: isAmountCategory(row.category) ? row.category : "sponsor",
+    applicationId: row.application_id == null ? null : String(row.application_id),
     title: String(row.title),
     counterparty: String(row.counterparty ?? ""),
     amountJpy: asNumber(row.amount_jpy),

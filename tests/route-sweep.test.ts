@@ -130,6 +130,8 @@ const PAGES = [
   "/applications/new",
   "/applications/new?type=contribution",
   "/applications/new?type=publication",
+  "/applications/new?type=project_registration",
+  "/applications/new?type=blanket_contribution",
   "/applications/new?type=community_membership",
   "/applications/new?type=sponsorship",
   "/applications?status=notice",

@@ -1,27 +1,27 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { isEventType } from "@/src/shared/app-types";
-import { agreementPolicy, coversUrl, hasLongAddress, judge, judgeMembership, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
-import type { DemoApplication, DemoState } from "./seed";
+import { agreementPolicy, nearestProjects, coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
+import type { DemoApplication, DemoProject, DemoState } from "./seed";
 import { appHref } from "./store";
 import { demoTrained } from "./training";
 
 type Applicant = { id: string; capabilities: ReadonlySet<string> };
 type Data = Record<string, unknown>;
 
-export function addressesOf(app: Pick<DemoApplication, "data">): string[] {
+export function repositoryUrls(app: Pick<DemoApplication, "data">): string[] {
   return [app.data.repositoryUrl, app.data.pullRequestUrl].filter((url) => typeof url === "string");
 }
 
-function openSendBack(state: DemoState, app: Pick<DemoApplication, "type" | "applicantId"> & { id?: string }, url: string): string | null {
+function openSendBack(state: DemoState, app: { id?: string; applicantId: string }, url: string): string | null {
   const open = state.applications.find(
     (item) =>
       item.id !== app.id &&
       item.applicantId === app.applicantId &&
-      item.type === app.type &&
+      item.type === "contribution" &&
       ["returned", "manager_review", "ospo_review", "legal_review"].includes(item.status) &&
       item.history.some((entry) => entry.action === "send_back") &&
-      (app.type === "community_membership" || mentionsUrl(url, [...(item.sentBackUrls ?? []), ...addressesOf(item)])),
+      mentionsUrl(url, [...(item.sentBackUrls ?? []), ...repositoryUrls(item)]),
   );
   return open ? appHref(open.id) : null;
 }
@@ -30,9 +30,68 @@ export function demoPolicy(state: DemoState, type: DemoApplication["type"]): Dem
   return { managerRequired: state.settings.managerApproval, legalRequired: type === "publication" && state.settings.legalPublication, ...(isEventType(type) ? { closesByReport: true } : {}) };
 }
 
+function projectAt(state: DemoState, url: string): DemoProject | undefined {
+  return nearestProjects(state.projects.filter((item) => item.effectiveStatus !== "candidate"), (item) => item.repoUrl, url)[0] ?? nearestProjects(state.projects, (item) => item.repoUrl, url)[0];
+}
+
+const openForContributions = (item: DemoProject | undefined) => item?.effectiveStatus === "approved" && (item.tier === "preapproved" || item.tier === "conditional");
+
+function blanketScopes(state: DemoState, applicantId: string, url: string): string[] | null {
+  const project = projectAt(state, url);
+  const scopes = state.applications
+    .filter((item) => item.type === "blanket_contribution" && item.status === "completed" && item.applicantId === applicantId && item.policy.grant?.projectId === project?.id && String(item.policy.grant?.expiresOn) >= today())
+    .map((item) => String(item.data.scope ?? ""));
+  return project && scopes.length > 0 ? scopes : null;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+const qualified = (state: DemoState, userId: string) => state.qualifications.some((item) => item.userId === userId && item.effectiveStatus === "qualified");
+
+export function permitProblem(state: DemoState, type: DemoApplication["type"], applicantId: string, data: Data): { message: string; href: string } | null {
+  const url = String(data.repositoryUrl ?? "").trim();
+  if (type === "project_registration" && !repositoryKey(url).includes("/")) return { message: "リポジトリ、または組織のURLを入力してください", href: "" };
+  if (type !== "blanket_contribution") return null;
+  if (!openForContributions(projectAt(state, url))) return { message: "登録と承認が済んだプロジェクトだけ申請できます。先に参加プロジェクトの登録を申請してください", href: "/applications/new?type=project_registration" };
+  return qualified(state, applicantId) ? null : { message: "包括申請には、有効な貢献者資格が必要です", href: "/account" };
+}
+
+/** What an approved registration or blanket request changes, as in the portal. */
+export function withPermit(state: DemoState, app: DemoApplication): DemoState {
+  if (app.status !== "completed") return state;
+  const url = String(app.data.repositoryUrl ?? "");
+  const day = new Date();
+  day.setFullYear(day.getFullYear() + 1);
+  const expiresOn = day.toISOString().slice(0, 10);
+  if (app.type === "blanket_contribution") {
+    const grant = { projectId: projectAt(state, url)?.id ?? "", expiresOn };
+    return { ...state, applications: state.applications.map((item) => (item.id === app.id ? { ...item, policy: { ...item.policy, grant } } : item)) };
+  }
+  if (app.type !== "project_registration") return state;
+  const conditions = String(app.data.scope ?? "").trim();
+  const known = state.projects.find((item) => repositoryKey(item.repoUrl) === repositoryKey(url));
+  const project: DemoProject = {
+    license: String(app.data.license ?? ""),
+    scorecard: "—",
+    lastActivityDays: 0,
+    vulnerabilities: 0,
+    warnings: [],
+    ...known,
+    id: known?.id ?? `proj-${app.id}`,
+    name: String(app.data.projectName ?? ""),
+    repoUrl: url,
+    tier: conditions ? "conditional" : "preapproved",
+    effectiveStatus: "approved",
+    expiresOn,
+    conditions,
+    prohibitionReason: "",
+    rereviewReason: "",
+  };
+  return { ...state, projects: [project, ...state.projects.filter((item) => item !== known)] };
+}
+
 function matchProject(state: DemoState, url: string, pullRequest: string): { project: ProjectMatch; reviewedScope: string } {
   if (!repositoryKey(url)) return { project: "no_url", reviewedScope: "" };
-  const found = state.projects.find((item) => repositoryKey(item.repoUrl) === repositoryKey(url));
+  const found = projectAt(state, url);
   if (!found) return { project: "not_listed", reviewedScope: "" };
   const at = (project: ProjectMatch) => ({ project, reviewedScope: found.conditions });
   if (found.effectiveStatus === "rereview") return at("rereview");
@@ -42,32 +101,31 @@ function matchProject(state: DemoState, url: string, pullRequest: string): { pro
 }
 
 export function demoJudgment(state: DemoState, actor: Applicant, app: Pick<DemoApplication, "type" | "status" | "applicantId"> & { id?: string }, data: Data): NoticeJudgment {
-  if ((app.type !== "contribution" && app.type !== "community_membership") || !state.settings.fastRouteEnabled) return NOT_OFFERED;
+  if (app.type !== "contribution" || !state.settings.fastRouteEnabled) return NOT_OFFERED;
   if (app.status === "returned") return { ...NOT_OFFERED, sentBack: true };
-  const common = {
-    permitted: actor.id === app.applicantId && actor.capabilities.has("note.create"),
-    sentBackHref: openSendBack(state, app, String(data.repositoryUrl ?? "")),
-  };
-  if (app.type === "community_membership") return judgeMembership(data, common);
   return judge({
-    ...common,
+    permitted: actor.id === app.applicantId && actor.capabilities.has("note.create"),
     ...matchProject(state, String(data.repositoryUrl ?? ""), String(data.pullRequestUrl ?? "")),
     withinScope: data.withinScope === true,
-    qualified: state.qualifications.some((item) => item.userId === app.applicantId && item.effectiveStatus === "qualified"),
+    qualified: qualified(state, app.applicantId),
+    blanket: blanketScopes(state, app.applicantId, String(data.repositoryUrl ?? "")),
     training: state.courses.some((course) => course.required && course.status === "published") ? { completed: demoTrained(state, app.applicantId), href: "/training" } : null,
     cla: data.claDcoConfirmed === true,
     confidential: data.confidentialClear === true,
+    sentBackHref: openSendBack(state, app, String(data.repositoryUrl ?? "")),
   });
 }
 
 export function demoPreview(state: DemoState, actor: Applicant, type: DemoApplication["type"], data: Data): RoutePreview {
-  if (hasLongAddress(data)) return { policy: demoPolicy(state, type), judgment: NOT_OFFERED, blocked: { message: "URLが長すぎます", href: "" } };
+  if (hasLongAddress(data)) return { type, policy: demoPolicy(state, type), judgment: NOT_OFFERED, blocked: { message: "URLが長すぎます", href: "" } };
   const judgment = demoJudgment(state, actor, { type, status: "draft", applicantId: actor.id }, data);
-  const urls = type === "contribution" ? [data.repositoryUrl, data.pullRequestUrl].map((url) => String(url ?? "")) : [];
+  const urls = type === "contribution" || type === "project_registration" || type === "blanket_contribution" ? [data.repositoryUrl, data.pullRequestUrl].map((url) => String(url ?? "")) : [];
   const closed = state.projects.find((item) => item.tier === "prohibited" && urls.some((url) => reachesUrl(item.repoUrl, url)));
+  const problem = String(data.repositoryUrl ?? "").trim() ? permitProblem(state, type, actor.id, data) : null;
   return {
+    type,
     policy: { ...agreementPolicy(type, demoPolicy(state, type), data), ...(judgment.allowed ? { notice: "filed" } : {}) },
     judgment,
-    blocked: closed ? { message: closed.prohibitionReason || "このプロジェクトへの貢献は禁止されています。", href: "" } : null,
+    blocked: closed ? { message: closed.prohibitionReason || "このプロジェクトへの貢献は禁止されています。", href: "" } : problem,
   };
 }

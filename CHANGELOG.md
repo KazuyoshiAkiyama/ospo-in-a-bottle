@@ -7,9 +7,16 @@ Each version lists what you must do before you update, and then what changed. Th
 
 ## 0.1.1 (not released)
 
+### Changed
+
+- A contribution completes as a notice only when the applicant has a blanket approval for that project. After the update, people who used notices before need one approval for each project. Until then, their contributions go to the normal approval.
+- Members register a project with a request in the shared form. The form on the project screen is now only for people who manage projects.
+
 ### Added
 
-- A new request type covers joining a community or foundation outside your organization. It uses the same form and approvals as the other types. Without a fee, a company contract, an office, or confidential information, it completes at once as a notice. The update makes the table of requests again in the database, and keeps every request.
+- **Blanket approval.** A member can get approval for contributions to one registered project for one year. Registration, the blanket request, and its yearly renewal always need approval.
+- **Community membership.** A request covers the fee, the period, and the contract. After completion, the payment and the number from the accounting system are recorded with the amounts.
+- The database update makes the tables of requests and amounts again, and keeps every row.
 
 ### Changed
 

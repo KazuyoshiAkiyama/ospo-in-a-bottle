@@ -144,7 +144,7 @@ export function NewApplicationForm({
           </div>
         ) : (
           <>
-            {type === "community_membership" ? null : (
+            {type !== "contribution" && type !== "publication" ? null : (
               <Callout icon="shield" title={m.criticalChecks}>
                 {type === "publication" ? `${m.confidentialCheck} · ${m.copyrightCheck} · ${m.patentCheck}` : `${m.confidentialCheck} · ${m.claDco}`}
               </Callout>

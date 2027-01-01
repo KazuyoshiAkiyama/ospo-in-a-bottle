@@ -80,7 +80,7 @@ export function RouteCheck({ preview, failed, locale }: RouteCheckState & { loca
         {preview?.blocked ? (
           <p>
             <strong>{t.blocked}</strong> {translateError(preview.blocked.message, locale)}{" "}
-            {preview.blocked.href ? <Link href={preview.blocked.href} target="_blank">{t.takeTraining}</Link> : null}
+            {preview.blocked.href ? <Link href={preview.blocked.href} target="_blank">{t.fixBlock}</Link> : null}
           </p>
         ) : null}
         {preview && !preview.blocked ? <p><strong>{judgment?.allowed ? t.allowed : t.needed}</strong></p> : null}
@@ -88,6 +88,7 @@ export function RouteCheck({ preview, failed, locale }: RouteCheckState & { loca
       {preview && !preview.blocked ? (
         <>
           <p className="muted">{routeText(preview.policy, locale)}</p>
+          {t.always[preview.type] ? <p className="muted">{t.always[preview.type]}</p> : null}
           {judgment?.sentBack ? <p className="muted">{t.sentBack}</p> : null}
           {judgment?.offered && !judgment.allowed ? <p className="muted">{t.canSimplify}</p> : null}
           {judgment?.offered ? <NoticeConditions conditions={judgment.conditions} locale={locale} /> : null}

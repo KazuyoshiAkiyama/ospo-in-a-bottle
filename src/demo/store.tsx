@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
-import { addressesOf, demoJudgment, demoPolicy } from "./notice";
+import { demoJudgment, demoPolicy, repositoryUrls, withPermit } from "./notice";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import defaultRoles from "@/src/generated/default-roles.json";
 import { defaultCapabilities, permissionOrigins, type Capability, type HeldPermission, type RoleDefaults } from "@/src/shared/capabilities";
@@ -116,7 +116,7 @@ export function transitioned(state: DemoState, actor: DemoActor, item: DemoAppli
     status = "returned";
     policy = { ...policy, notice: undefined };
     conditions = undefined;
-    sentBackUrls = [...(item.sentBackUrls ?? []), ...addressesOf(item)];
+    sentBackUrls = [...(item.sentBackUrls ?? []), ...repositoryUrls(item)];
   } else if (action === "reject") {
     status = "rejected";
   } else if (action === "approve") {
@@ -139,6 +139,7 @@ export function decisionsFor(actor: DemoActor, app: DemoApplication): DecisionAc
   const event = isEventType(app.type);
   if (canDecide(actor, app)) return ["approve", ...(event && app.status === "ospo_review" ? (["to_legal"] as const) : []), "send_back", "reject"];
   const reports = (app.applicantId === actor.id && actor.capabilities.has("application.report")) || actor.capabilities.has("application.transition.on_behalf");
+  if (app.type === "blanket_contribution" && app.status === "completed" && actor.capabilities.has("application.approve.ospo")) return ["send_back"];
   if (app.policy.notice && app.status === "completed" && actor.capabilities.has("note.manage") && app.applicantId !== actor.id) return ["send_back"];
   return event && app.status === "approved" && reports ? ["report"] : [];
 }
@@ -308,12 +309,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const transitionApplication = useCallback<DemoContextValue["transitionApplication"]>(
     (id, action, comment) => {
       const now = new Date().toISOString();
-      setState((prev) => ({
-        ...prev,
-        applications: prev.applications.map((item) => {
-          return item.id === id ? transitioned(prev, actor, item, action, comment, now) : item;
-        }),
-      }));
+      setState((prev) => {
+        const source = prev.applications.find((item) => item.id === id);
+        if (!source) return prev;
+        const next = transitioned(prev, actor, source, action, comment, now);
+        return withPermit({ ...prev, applications: prev.applications.map((item) => (item.id === id ? next : item)) }, next);
+      });
     },
     [actor],
   );

@@ -1,0 +1,90 @@
+{
+  "id": "blanket_contribution",
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "title",
+      "repositoryUrl",
+      "scope",
+      "purpose"
+    ],
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "repositoryUrl": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "scope": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      },
+      "purpose": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      }
+    }
+  },
+  "ui": {
+    "order": [
+      "title",
+      "repositoryUrl",
+      "scope",
+      "purpose"
+    ],
+    "fields": {
+      "title": {
+        "label": {
+          "ja": "件名",
+          "en": "Title"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "例: queue-js への貢献の包括申請",
+          "en": "Example: blanket approval for queue-js"
+        }
+      },
+      "repositoryUrl": {
+        "label": {
+          "ja": "登録済みプロジェクトのURL",
+          "en": "URL of the registered project"
+        },
+        "widget": "text",
+        "placeholder": {
+          "ja": "https://",
+          "en": "https://"
+        },
+        "help": {
+          "ja": "「プロジェクト」で承認済みになっているものだけ申請できます。",
+          "en": "Only projects that are approved under Projects can be used."
+        }
+      },
+      "scope": {
+        "label": {
+          "ja": "自分が行う貢献の範囲",
+          "en": "What you will contribute"
+        },
+        "widget": "textarea",
+        "help": {
+          "ja": "承認されると、この範囲の貢献は1年間、承認なしの届け出で済みます。",
+          "en": "After approval, contributions within this scope need only a notice for one year."
+        }
+      },
+      "purpose": {
+        "label": {
+          "ja": "業務上の目的",
+          "en": "Business purpose"
+        },
+        "widget": "textarea"
+      }
+    }
+  }
+}

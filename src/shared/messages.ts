@@ -93,7 +93,7 @@ const ja = {
   exportJson: "JSON",
   exportWord: "Word",
   projects: "プロジェクト",
-  projectsLede: "貢献先の審査状況です。事前承認なら、条件を満たす貢献申請は承認なしで成立します。",
+  projectsLede: "貢献先の審査状況です。承認済みのプロジェクトに包括承認を受けた人は、貢献を届け出だけで済ませられます。",
   list: "一覧",
   name: "名前",
   tier: "ティア",
@@ -158,7 +158,9 @@ const ja = {
   typePublication: "公開申請",
   typeAttendance: "参加申請",
   typeTalk: "登壇申請",
-  typeCommunityMembership: "外部コミュニティへの参加",
+  typeProjectRegistration: "参加プロジェクトの登録",
+  typeBlanketContribution: "包括申請（1年間の貢献をまとめて承認）",
+  typeCommunityMembership: "会員としての入会（会費・契約）",
   typeSponsorship: "スポンサー・展示",
   back: "戻る",
   history: "履歴",
@@ -262,7 +264,7 @@ const ja = {
   managerUnset: "上長を選んでください",
   managerNone: "上長として承認できる人が登録されていません。OSPO に連絡してください。",
   requireTrainingRenewal: "再申請にも必須研修を求める",
-  fastRoute: "条件を満たす貢献と外部コミュニティへの参加の申請は、承認なしで届け出として成立させる",
+  fastRoute: "条件を満たす貢献申請は、承認なしで届け出として成立させる",
   qualificationConsent: "資格の取得に上長の同意を求める",
   projectValidity: "プロジェクト審査の有効月数",
   qualificationValidity: "資格の有効月数",
@@ -407,6 +409,15 @@ const ja = {
   category: "区分",
   sponsor: "協賛",
   exhibit: "展示",
+  membership: "会費",
+  recordPayment: "支払いを記録",
+  paymentsTitle: "支払いの記録",
+  noPayment: "支払いはまだ記録されていません。",
+  requestProject: "参加プロジェクトの登録を申請",
+  addProjectDirectly: "申請を通さずに候補へ加える",
+  checkOspoProject: "ライセンス、保守の状況、貢献してよい範囲を確認します。承認すると、このプロジェクトは承認済みになります。",
+  checkOspoBlanket: "この人に、このプロジェクトへの貢献を1年間任せてよいかを確認します。",
+  checkOspoMembership: "会費、会員期間、役職、社外秘の扱いを確認します。",
   amountKeyword: "件名、相手先、伝票番号",
   counterparty: "相手先",
   amount: "金額",
@@ -857,7 +868,7 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   exportJson: "JSON",
   exportWord: "Word",
   projects: "Projects",
-  projectsLede: "Review status for contribution targets. A contribution to a pre-approved project needs no approval when it meets the conditions.",
+  projectsLede: "Review status for contribution targets. People with a blanket approval for an approved project only file a notice for each contribution.",
   list: "List",
   name: "Name",
   tier: "Tier",
@@ -922,7 +933,9 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   typePublication: "Publication",
   typeAttendance: "Attendance",
   typeTalk: "Talk",
-  typeCommunityMembership: "External community membership",
+  typeProjectRegistration: "Project registration",
+  typeBlanketContribution: "Blanket approval (contributions for one year)",
+  typeCommunityMembership: "Community membership (fee or contract)",
   typeSponsorship: "Sponsorship or booth",
   back: "Back",
   history: "History",
@@ -1026,7 +1039,7 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   managerUnset: "Choose a manager",
   managerNone: "Nobody can approve as a manager yet. Ask the OSPO.",
   requireTrainingRenewal: "Require training for a renewal",
-  fastRoute: "Complete contribution and community membership requests that meet the conditions as notices, without approval",
+  fastRoute: "Complete contribution requests that meet the conditions as notices, without approval",
   qualificationConsent: "Require manager consent for a qualification",
   projectValidity: "Project review validity in months",
   qualificationValidity: "Qualification validity in months",
@@ -1171,6 +1184,15 @@ const en: { [K in keyof typeof ja]: (typeof ja)[K] extends (...args: infer A) =>
   category: "Category",
   sponsor: "Sponsorship",
   exhibit: "Booth",
+  membership: "Membership fee",
+  recordPayment: "Record the payment",
+  paymentsTitle: "Payments",
+  noPayment: "No payment is recorded yet.",
+  requestProject: "Request a project registration",
+  addProjectDirectly: "Add a candidate without a request",
+  checkOspoProject: "Check the license, the maintenance, and the allowed contributions. Your approval makes this project approved.",
+  checkOspoBlanket: "Check whether this person may contribute to this project for one year.",
+  checkOspoMembership: "Check the fee, the membership period, the office, and confidential information.",
   amountKeyword: "Title, counterparty, or reference",
   counterparty: "Counterparty",
   amount: "Amount",
@@ -1598,6 +1620,8 @@ export function typeLabel(type: string, locale: Locale): string {
   const map: Record<string, string> = {
     contribution: m.typeContribution,
     publication: m.typePublication,
+    project_registration: m.typeProjectRegistration,
+    blanket_contribution: m.typeBlanketContribution,
     community_membership: m.typeCommunityMembership,
     event_attendance: m.typeAttendance,
     event_talk: m.typeTalk,
@@ -1607,6 +1631,14 @@ export function typeLabel(type: string, locale: Locale): string {
 }
 
 const ERROR_EN: Record<string, string> = {
+  "プロジェクトの登録は「新しい申請」から申請してください": "Request a project registration from New request",
+  "リポジトリ、または組織のURLを入力してください": "Enter the URL of a repository or an organization",
+  "登録と承認が済んだプロジェクトだけ申請できます。先に参加プロジェクトの登録を申請してください": "Only registered and approved projects can be used. Request a project registration first",
+  "包括申請には、有効な貢献者資格が必要です": "A blanket approval needs a valid contributor qualification",
+  "コミュニティのURLを入力してください": "Enter the URL of the community",
+  "会員期間の終了日は、開始日より後にしてください": "The last day of membership must come after the first day",
+  "完了した入会の申請だけ、支払いを記録できます": "You can record a payment only for a completed membership request",
+  "会計システムの番号を入力してください": "Enter the number from the accounting system",
   "画面を開いた後に記事が変わりました。再読み込みして内容を確認してください": "This post changed after you opened the page. Reload the page and check the content",
   "公開依頼の後に記事が変わりました。内容を確認してから公開してください": "This post changed after publication was requested. Check the content, then publish it",
   "メール配信の記録がある記事は削除できません": "A post with an email delivery record cannot be deleted",
@@ -1791,6 +1823,13 @@ export function translateError(message: string, locale: Locale): string {
   return message;
 }
 
+export function ospoCheckText(type: string, locale: Locale): string {
+  const m = messages(locale);
+  if (type === "project_registration") return m.checkOspoProject;
+  if (type === "blanket_contribution") return m.checkOspoBlanket;
+  return type === "community_membership" ? m.checkOspoMembership : m.checkOspo;
+}
+
 export function routeText(policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: string }, locale: Locale): string {
   const m = messages(locale);
   if (policy.notice === "filed") return `${m.stepStart} → ${m.statusCompleted}`;
@@ -1886,6 +1925,7 @@ export function categoryLabel(category: string, locale: Locale): string {
   const m = messages(locale);
   if (category === "sponsor") return m.sponsor;
   if (category === "exhibit") return m.exhibit;
+  if (category === "membership") return m.membership;
   return category;
 }
 

@@ -10,6 +10,8 @@ import { NoticeConditions } from "@/components/route-check";
 import attendanceForm from "@/config/forms/event_attendance.json";
 import contributionForm from "@/config/forms/contribution.json";
 import publicationForm from "@/config/forms/publication.json";
+import registrationForm from "@/config/forms/project_registration.json";
+import blanketForm from "@/config/forms/blanket_contribution.json";
 import membershipForm from "@/config/forms/community_membership.json";
 import sponsorshipForm from "@/config/forms/sponsorship.json";
 import talkForm from "@/config/forms/event_talk.json";
@@ -25,7 +27,7 @@ import { PersonName } from "@/components/person-name";
 import { HomeView } from "@/components/home-view";
 import { QueueSwitch } from "@/components/queue-switch";
 import { InfoTip } from "@/components/info-tip";
-import { formatDateTime } from "@/src/shared/format";
+import { formatDateTime, formatYen } from "@/src/shared/format";
 import { STATUS_LABEL, TYPE_LABEL } from "@/src/shared/labels";
 import {
   actionLabel,
@@ -207,7 +209,7 @@ export function ApplicationsView() {
   );
 }
 
-const FORMS = { contribution: contributionForm, publication: publicationForm, community_membership: membershipForm, event_attendance: attendanceForm, event_talk: talkForm, sponsorship: sponsorshipForm };
+const FORMS = { contribution: contributionForm, publication: publicationForm, project_registration: registrationForm, blanket_contribution: blanketForm, community_membership: membershipForm, event_attendance: attendanceForm, event_talk: talkForm, sponsorship: sponsorshipForm };
 
 export function NewApplicationView() {
   const { state, actor, locale, createApplication } = useDemo();
@@ -271,6 +273,9 @@ export function ApplicationDetailView({ id }: { id?: string }) {
   }
 
   const canSubmit = (detail.status === "draft" || detail.status === "returned") && (detail.applicantId === actor.id || actor.capabilities.has("application.transition.on_behalf"));
+  const fields = localizeFormUi(FORMS[detail.type].ui as FormSnapshot["ui"], locale).fields;
+  const grantEnded = Boolean(detail.policy.grant && detail.policy.grant.expiresOn < new Date().toISOString().slice(0, 10));
+  const payments = state.amounts.filter((item) => item.applicationId === detail.id);
   const decisions = decisionsFor(actor, detail);
   const reporting = decisions.includes("report");
   const labels = decisionLabels(m);
@@ -307,6 +312,22 @@ export function ApplicationDetailView({ id }: { id?: string }) {
         <InfoTip text={routeText(detail.policy, locale)} />
       </div>
 
+      {detail.status === "completed" && detail.policy.grant ? (
+        <p className={grantEnded ? "banner" : "muted"}>{grantEnded ? noticeText(locale).grantEnded(detail.policy.grant.expiresOn) : noticeText(locale).grantUntil(detail.policy.grant.expiresOn)}</p>
+      ) : null}
+      {detail.status === "completed" && detail.type === "community_membership" && actor.capabilities.has("amounts.read") ? (
+        <section className="card" style={{ marginTop: 16 }}>
+          <h2>{m.paymentsTitle}</h2>
+          {payments.length === 0 ? <p className="muted">{m.noPayment}</p> : null}
+          {payments.map((item) => (
+            <p key={item.id}>
+              {item.occurredOn} · {formatYen(item.amountJpy)} · {m.referenceNo} {item.referenceNo}
+            </p>
+          ))}
+          {actor.capabilities.has("amounts.manage") ? <Link className="btn" href={"/amounts/new?application=" + detail.id}>{m.recordPayment}</Link> : null}
+        </section>
+      ) : null}
+
       {detail.conditions ? (
         <section className="card" style={{ marginTop: 16 }}>
           <h2>{noticeText(locale).filed}</h2>
@@ -320,8 +341,8 @@ export function ApplicationDetailView({ id }: { id?: string }) {
         <dl className="facts">
           {Object.entries(detail.data).map(([key, value]) => (
             <div key={key} style={{ display: "contents" }}>
-              <dt>{key}</dt>
-              <dd>{typeof value === "boolean" ? (value ? m.on : m.off) : String(value)}</dd>
+              <dt>{fields[key]?.label ?? key}</dt>
+              <dd>{typeof value === "boolean" ? (value ? m.yesNo : m.noNo) : (fields[key]?.options?.find((item) => item.value === value)?.label ?? String(value))}</dd>
             </div>
           ))}
         </dl>

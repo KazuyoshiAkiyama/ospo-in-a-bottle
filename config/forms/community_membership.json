@@ -9,10 +9,10 @@
       "communityName",
       "communityUrl",
       "purpose",
-      "noFee",
-      "noCompanyAgreement",
-      "personalCapacity",
-      "confidentialClear"
+      "feeJpy",
+      "startsOn",
+      "endsOn",
+      "companyAgreement"
     ],
     "properties": {
       "title": {
@@ -35,16 +35,33 @@
         "minLength": 1,
         "maxLength": 4000
       },
-      "noFee": {
+      "feeJpy": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000
+      },
+      "startsOn": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 10
+      },
+      "endsOn": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 10
+      },
+      "companyAgreement": {
+        "type": "string",
+        "enum": [
+          "unsure",
+          "yes",
+          "no"
+        ]
+      },
+      "takesOffice": {
         "type": "boolean"
       },
-      "noCompanyAgreement": {
-        "type": "boolean"
-      },
-      "personalCapacity": {
-        "type": "boolean"
-      },
-      "confidentialClear": {
+      "sharesConfidential": {
         "type": "boolean"
       }
     }
@@ -55,10 +72,12 @@
       "communityName",
       "communityUrl",
       "purpose",
-      "noFee",
-      "noCompanyAgreement",
-      "personalCapacity",
-      "confidentialClear"
+      "feeJpy",
+      "startsOn",
+      "endsOn",
+      "companyAgreement",
+      "takesOffice",
+      "sharesConfidential"
     ],
     "fields": {
       "title": {
@@ -68,8 +87,8 @@
         },
         "widget": "text",
         "placeholder": {
-          "ja": "例: Example Foundation に個人会員として入る",
-          "en": "Example: join the Example Foundation as an individual member"
+          "ja": "例: Example Foundation に会員として入る",
+          "en": "Example: join the Example Foundation"
         }
       },
       "communityName": {
@@ -90,60 +109,93 @@
           "en": "https://"
         },
         "help": {
-          "ja": "参加方法や規約が載っている公式のページです。",
-          "en": "The official page with the terms or the way to join."
+          "ja": "会費や規約が載っている公式のページです。",
+          "en": "The official page with the fee or the terms."
         }
       },
       "purpose": {
         "label": {
-          "ja": "目的と、参加して行うこと",
-          "en": "Purpose, and what you will do there"
+          "ja": "入会の目的",
+          "en": "Purpose"
         },
         "widget": "textarea"
       },
-      "noFee": {
+      "feeJpy": {
         "label": {
-          "ja": "会費などの費用がかからない",
-          "en": "There is no fee"
+          "ja": "会費（円）",
+          "en": "Membership fee (JPY)"
         },
-        "widget": "checkbox",
+        "widget": "number",
+        "placeholder": {
+          "ja": "0",
+          "en": "0"
+        },
         "help": {
-          "ja": "費用がかかるときはチェックせず、金額を目的に書いてください。",
-          "en": "If there is a cost, leave this clear and write the amount under the purpose."
+          "ja": "期間全体の金額です。無料なら0を入力してください。",
+          "en": "The total for the period. Enter 0 if it is free."
         }
       },
-      "noCompanyAgreement": {
+      "startsOn": {
         "label": {
-          "ja": "会社としての契約や署名がない",
-          "en": "The company signs or agrees to nothing"
+          "ja": "会員期間の開始日",
+          "en": "First day of membership"
         },
-        "widget": "checkbox",
-        "help": {
-          "ja": "会社が契約や規約に同意するときはチェックしないでください。法務も確認します。",
-          "en": "Leave this clear if the company signs a contract or accepts terms. The legal team then reviews the request too."
-        }
+        "widget": "date"
       },
-      "personalCapacity": {
+      "endsOn": {
         "label": {
-          "ja": "役職に就かず、会社の代表としても参加しない",
-          "en": "You take no office and do not represent the company"
+          "ja": "会員期間の終了日",
+          "en": "Last day of membership"
         },
-        "widget": "checkbox",
-        "help": {
-          "ja": "理事、委員、メンテナーなどの役職に就くときはチェックしないでください。",
-          "en": "Leave this clear if you become a board member, a committee member, a maintainer, or similar."
-        }
+        "widget": "date"
       },
-      "confidentialClear": {
+      "companyAgreement": {
         "label": {
-          "ja": "社外秘の情報を共有しない",
-          "en": "You share no confidential information"
+          "ja": "会社として契約や規約に同意する",
+          "en": "The company signs a contract or accepts terms"
         },
-        "widget": "checkbox",
+        "widget": "select",
         "help": {
-          "ja": "会合、メーリングリスト、チャットでの発言も含みます。",
-          "en": "This includes what you say in meetings, mailing lists, and chats."
-        }
+          "ja": "「ない」以外を選ぶと、法務も確認します。",
+          "en": "Unless you select No, the legal team reviews the request too."
+        },
+        "options": [
+          {
+            "value": "unsure",
+            "label": {
+              "ja": "まだわからない",
+              "en": "Not sure yet"
+            }
+          },
+          {
+            "value": "yes",
+            "label": {
+              "ja": "ある",
+              "en": "Yes"
+            }
+          },
+          {
+            "value": "no",
+            "label": {
+              "ja": "ない",
+              "en": "No"
+            }
+          }
+        ]
+      },
+      "takesOffice": {
+        "label": {
+          "ja": "役職に就く、または会社の代表として参加する",
+          "en": "Take an office, or represent the company"
+        },
+        "widget": "checkbox"
+      },
+      "sharesConfidential": {
+        "label": {
+          "ja": "社外秘の情報を共有する予定がある",
+          "en": "Plan to share confidential information"
+        },
+        "widget": "checkbox"
       }
     }
   }

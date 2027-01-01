@@ -44,11 +44,32 @@ If your organization requires training for a request, you cannot submit the requ
 
 **Training history** shows your past records. People with permission to manage training also see **Manage training** and **Everyone's training** below it. The [admin guide](admin-guide.md#manage-training) explains them.
 
-## Request project registration
+## Get approval to contribute
 
-Open **Projects** in the menu. Review the projects that have been reviewed. Enter a name and a repository URL. Register the project as a candidate.
+You can get approval for contributions in two ways.
 
-Requested projects are saved as candidates. Candidates you requested appear on your own screen. The OSPO and administrators decide whether a project is allowed, conditionally allowed, or prohibited.
+- **Approval for each contribution.** You submit a request for every contribution, and it is reviewed. You need no preparation.
+- **Blanket approval.** You get approval for your contributions to one project for one year. During that year, you only file a notice for each contribution, and you do not wait for approval.
+
+### Get a blanket approval
+
+1. Open **Account** and apply for a contributor qualification. Skip this step if you have a valid one.
+2. Open **Projects** in the menu and check whether the project is approved.
+3. If the project is not in the list, press **Request a project registration** and submit the request. The OSPO checks that the project is suitable for contributions.
+4. In a new request, select **Blanket approval**. Enter the project URL, the scope of your contributions, and the purpose.
+
+A project registration and a blanket approval always need approval. On GitHub, Codeberg, and Bitbucket, the URL of an organization includes every repository under it.
+
+### Renew a blanket approval
+
+A blanket approval is valid for one year. The approved request shows the last day. To renew it, submit it again from that screen. The renewal needs approval too.
+
+A blanket approval has no effect in these cases, and each contribution needs approval again:
+
+- The year has ended.
+- The project approval has ended, or the project is under another review or prohibited.
+- Your contributor qualification has ended or is suspended.
+- The OSPO sent the blanket approval back.
 
 ## Apply for a qualification
 
@@ -101,29 +122,26 @@ The author of a draft that is not yet submitted receives a notice 7 days, 3 days
 
 ## Requests and inquiries
 
-Open **New request**. Under **Type**, select a contribution, a publication, an external community membership, event attendance, a talk, or a sponsorship. Approvers can create their own requests too. Save the request as a draft or submit it. Send an inquiry from **Inquiries**.
+Open **New request**. Under **Type**, select a contribution, a publication, a project registration, a blanket approval, a community membership, event attendance, a talk, or a sponsorship. Approvers can create their own requests too. Save the request as a draft or submit it. Send an inquiry from **Inquiries**.
 
 While you type, **Is approval needed?** shows whether the request needs approval, and why. A contribution request completes at once as a notice, without approval, when it meets all of these conditions:
 
 - The upstream repository is registered as a pre-approved or conditionally approved project.
 - The change is within the approved scope.
 - You have a valid contributor qualification.
+- You have a valid blanket approval for the project.
 - You completed every required course.
 - You confirmed that you checked the CLA or DCO, and that the change contains no confidential information.
 
-Request an external community membership before you join a community or foundation outside your organization, or take an office in it. You do not need it to post in **Community**. The request also completes at once as a notice when all of these conditions are met:
-
-- You entered the URL of the community.
-- There is no fee or other cost.
-- The company signs or agrees to nothing.
-- You take no office and do not represent the company.
-- You share no confidential information.
-
-If the company signs or agrees to something, the legal team reviews the request too.
-
-If a condition is missing, you can still submit from the same form, and the request goes to the normal approval. A request that was sent back also goes to approval, even when it meets the conditions. Until the review of that request ends, your new requests of the same type go to approval too. For contributions, only requests for the same repository do. Your organization can also require approval for every request.
+If a condition is missing, you can still submit from the same form, and the request goes to the normal approval. A request that was sent back also goes to approval, even when it meets the conditions. Until the review of that request ends, your new contribution requests for the same repository go to approval too. Your organization can also require approval for every request.
 
 You can fix and resubmit a request that was returned. A prohibited project shows the reason and blocks submission.
+
+### Community membership
+
+To join a foundation or community as a member, request a community membership. Enter the fee, the membership period, and whether the company signs a contract. A free membership needs approval too. Unless you answer **No** for the contract, the legal team also reviews the request.
+
+Approval of a membership does not approve contributions. Get an approval for each contribution, or a blanket approval.
 
 ## Blog and library
 

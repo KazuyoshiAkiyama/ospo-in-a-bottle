@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import type { Actor } from "../src/server/types";
+import { createApplication, getApplication, transitionApplication } from "../src/server/applications";
 import { loadSettingsFile } from "../src/server/config";
 import { readyDatabase, sql } from "../src/server/db";
 import { showEveryStage } from "../src/server/demo-seed";
@@ -7,7 +9,7 @@ import { currentFiscalYear } from "../src/server/fiscal";
 import { syncRoles } from "../src/server/roles";
 import { ensureDefaultSettings, getSettings, updateSettings } from "../src/server/settings";
 import { seedDemoTraining } from "../src/server/training";
-import { actorOf, insertDemoUsers } from "../src/server/users";
+import { actorOf, DEMO_USERS, insertDemoUsers } from "../src/server/users";
 
 export { actorOf };
 
@@ -118,4 +120,20 @@ export function contribution(overrides: Record<string, unknown> = {}) {
     confidentialClear: true,
     ...overrides,
   };
+}
+
+export async function approveAll(applicationId: string): Promise<void> {
+  const approvers = { manager_review: "suzuki", ospo_review: "sato", legal_review: "takahashi" } as const;
+  for (;;) {
+    const { status, lockVersion } = await getApplication(actorOf("yamada"), applicationId);
+    if (!(status in approvers)) return;
+    await transitionApplication({ actor: actorOf(approvers[status as keyof typeof approvers]), applicationId, action: "approve", lockVersion });
+  }
+}
+
+export async function grantBlanket(actor: Actor, repositoryUrl: string): Promise<string> {
+  const data = { title: "包括申請", repositoryUrl, scope: "不具合の修正", purpose: "業務で使うためです。" };
+  const { id } = await createApplication({ actor, type: "blanket_contribution", fiscalYear: await fiscalYearNow(), submit: true, data, managerId: DEMO_USERS.suzuki.id });
+  await approveAll(id);
+  return id;
 }

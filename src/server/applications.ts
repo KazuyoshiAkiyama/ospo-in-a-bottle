@@ -156,8 +156,8 @@ export async function planApplicationDraft(input: {
     }
   } else if (!canCreate(input.actor)) {
     throw new AppError("申請を作成する権限がありません", 403, "forbidden");
-  } else if (isEventType(input.type)) {
-    requireCapability(input.actor, "events.apply", "イベントの申請を作成する権限がありません");
+  } else {
+    requireTypeCapability(input.actor, input.type);
   }
   if (!Number.isInteger(input.fiscalYear)) throw new AppError("年度が不正です", 400, "validation");
   const settings = await getSettings();
@@ -262,10 +262,12 @@ export async function previewRoute(input: {
   const target = input.applicationId ? await ownDraft(actor, input.applicationId) : newRequest(actor, input.type, settings);
   const data = normalizeFormData(target.form, input.data);
   const { assertAddressLength, assertContributionAllowed, judgeNotice } = await import("./notice-route");
+  const { assertPermitPossible } = await import("./permits");
   assertAddressLength(data);
   const judgment = await judgeNotice(db, { ...target, applicationId: input.applicationId ?? "", actor, applicantId: actor.id, managerId: actor.managerId ?? "", data, settings });
   const stop = await (async () => {
-    if (target.type === "contribution") await assertContributionAllowed(db, data);
+    if (usesProject(target.type)) await assertContributionAllowed(db, data);
+    if (usesProject(target.type) && String(data.repositoryUrl ?? "").trim()) await assertPermitPossible(db, { applicantId: actor.id, type: target.type, data });
     await assertTrainingAllowsSubmit(db, { userId: actor.id, applicationId: input.applicationId ?? "", type: target.type, renewedFrom: target.renewedFrom, settings });
     return null;
   })().catch((error: unknown) => {
@@ -273,10 +275,20 @@ export async function previewRoute(input: {
     throw error;
   });
   return {
+    type: target.type,
     policy: { ...agreementPolicy(target.type, target.policy, data), ...(judgment.allowed ? { notice: "filed" } : {}) },
     judgment,
-    blocked: stop ? { message: stop.message, href: String(stop.details?.courseHref ?? "") } : null,
+    blocked: stop ? { message: stop.message, href: String(stop.details?.courseHref ?? stop.details?.href ?? "") } : null,
   };
+}
+
+function usesProject(type: AppType): boolean {
+  return type === "contribution" || type === "project_registration" || type === "blanket_contribution";
+}
+
+function requireTypeCapability(actor: Actor, type: AppType): void {
+  if (isEventType(type)) requireCapability(actor, "events.apply", "イベントの申請を作成する権限がありません");
+  if (type === "project_registration") requireCapability(actor, "project.create", "プロジェクトの登録を申請する権限がありません");
 }
 
 function newRequest(actor: Actor, type: AppType | undefined, settings: StoredSettings) {
@@ -448,7 +460,6 @@ export async function getApplication(actor: Actor, id: string, version?: number)
   if (!canView(actor, row)) throw new AppError("この申請を見る権限がありません", 403, "forbidden");
   const settings = await getSettings();
   const form = parseJson<FormSnapshot>(row.form_snapshot);
-  const policy = parseJson<Policy>(row.policy);
   const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
   const versions = await sql<{ version_number: number; data: unknown; reason: string; comment: string; created_at: unknown }>(
     `select version_number, data, reason, comment, created_at
@@ -459,6 +470,8 @@ export async function getApplication(actor: Actor, id: string, version?: number)
   const current = versions.find((item) => Number(item.version_number) === viewing);
   if (!current) throw new AppError("申請が見つかりません", 404, "not_found");
   const data = parseJson<Record<string, unknown>>(current.data);
+  const saved = parseJson<Policy>(row.policy);
+  const policy = row.status === "draft" || row.status === "returned" ? agreementPolicy(row.type, saved, data) : saved;
   const previous = versions.find((item) => Number(item.version_number) === viewing - 1);
   const diff = previous ? diffData(form, parseJson<Record<string, unknown>>(previous.data), data) : [];
   const locked = isFiscalYearLocked(Number(row.fiscal_year), settings);
@@ -578,7 +591,8 @@ async function transitionInTx(
   const data = await versionData(tx, row.id, Number(row.current_version));
   const saved = parseJson<Policy>(row.policy);
   const stored = input.action === "submit" ? agreementPolicy(row.type, saved, data) : saved;
-  const { addressesOf, assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
+  const { assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
+  const { applyPermit, assertPermitPossible } = await import("./permits");
   const judgment = input.action === "submit"
     ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, applicationId: row.id, renewedFrom: row.renewed_from, workflow, form, policy: stored, data, settings: input.settings })
     : null;
@@ -605,7 +619,8 @@ async function transitionInTx(
       renewedFrom: row.renewed_from,
       settings: input.settings,
     });
-    if (row.type === "contribution") await assertContributionAllowed(tx, data);
+    if (usesProject(row.type)) await assertContributionAllowed(tx, data);
+    await assertPermitPossible(tx, { applicantId: row.applicant_id, type: row.type, data });
   }
   let nextVersion = Number(row.current_version);
   if (transition.newVersion) {
@@ -625,6 +640,10 @@ async function transitionInTx(
       : input.action === "to_legal"
         ? { ...stored, legalRequired: true }
         : stored;
+  if (transition.to === "completed" && input.action === "approve") {
+    if (usesProject(row.type)) await assertContributionAllowed(tx, data);
+    Object.assign(nextPolicy, await applyPermit(tx, { actorId: input.actor.id, applicantId: row.applicant_id, applicationId: row.id, type: row.type, data, settings: input.settings }));
+  }
   const updated = await tx.query<{ status: AppStatus }>(
     `update applications
      set status = $1, current_version = $2, lock_version = lock_version + 1, updated_at = now(), policy = $6::jsonb
@@ -641,7 +660,7 @@ async function transitionInTx(
     fromStatus: row.status,
     toStatus: transition.to,
     comment,
-    payload: { version: nextVersion, selfApproval: duty, ...(input.action === "send_back" && addressesOf(row.type, data).length > 0 ? { addresses: addressesOf(row.type, data) } : {}), ...(judgment?.offered ? { notice: { ...judgment, spotCheck: nextPolicy.spotCheck ?? false } } : {}) },
+    payload: { version: nextVersion, selfApproval: duty, ...(input.action === "send_back" && row.type === "contribution" ? { addresses: [data.repositoryUrl, data.pullRequestUrl].filter((url) => typeof url === "string") } : {}), ...(judgment?.offered ? { notice: { ...judgment, spotCheck: nextPolicy.spotCheck ?? false } } : {}) },
   });
   return {
     status: transition.to as AppStatus,

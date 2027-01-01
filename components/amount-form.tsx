@@ -7,15 +7,18 @@ import { useRouter } from "next/navigation";
 import { useLocale, useMessages } from "@/components/locale";
 import { translateError } from "@/src/shared/messages";
 
-export function AmountForm({ years, defaultYear }: { years: number[]; defaultYear: number }) {
+type Membership = { applicationId: string; title: string; counterparty: string; amount: string };
+
+/** With a membership, the form records the payment for that completed request. */
+export function AmountForm({ years, defaultYear, membership }: { years: number[]; defaultYear: number; membership?: Membership }) {
   const router = useRouter();
   const m = useMessages();
   const locale = useLocale();
   const [fiscalYear, setFiscalYear] = useState(defaultYear);
-  const [category, setCategory] = useState("sponsor");
-  const [title, setTitle] = useState("");
-  const [counterparty, setCounterparty] = useState("");
-  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState(membership ? "membership" : "sponsor");
+  const [title, setTitle] = useState(membership?.title ?? "");
+  const [counterparty, setCounterparty] = useState(membership?.counterparty ?? "");
+  const [amount, setAmount] = useState(membership?.amount ?? "");
   const [occurredOn, setOccurredOn] = useState("");
   const [referenceNo, setReferenceNo] = useState("");
   const [note, setNote] = useState("");
@@ -38,6 +41,7 @@ export function AmountForm({ years, defaultYear }: { years: number[]; defaultYea
         occurredOn,
         referenceNo,
         note,
+        applicationId: membership?.applicationId,
       }),
     });
     const body = (await response.json().catch(() => ({}))) as { error?: string };
@@ -46,7 +50,7 @@ export function AmountForm({ years, defaultYear }: { years: number[]; defaultYea
       setMessage(translateError(body.error ?? m.registerFailed, locale));
       return;
     }
-    router.push("/amounts");
+    router.push(membership ? `/applications/${membership.applicationId}` : "/amounts");
     router.refresh();
   }
 
@@ -64,7 +68,8 @@ export function AmountForm({ years, defaultYear }: { years: number[]; defaultYea
       </div>
       <div className="field">
         <label htmlFor="category">{m.category}</label>
-        <select id="category" value={category} onChange={(event) => setCategory(event.target.value)}>
+        <select id="category" value={category} disabled={Boolean(membership)} onChange={(event) => setCategory(event.target.value)}>
+          {membership ? <option value="membership">{m.membership}</option> : null}
           <option value="sponsor">{m.sponsor}</option>
           <option value="exhibit">{m.exhibit}</option>
         </select>
@@ -87,7 +92,7 @@ export function AmountForm({ years, defaultYear }: { years: number[]; defaultYea
       </div>
       <div className="field">
         <label htmlFor="referenceNo">{m.referenceNo}</label>
-        <input id="referenceNo" value={referenceNo} maxLength={80} onChange={(event) => setReferenceNo(event.target.value)} />
+        <input id="referenceNo" value={referenceNo} required={Boolean(membership)} maxLength={80} onChange={(event) => setReferenceNo(event.target.value)} />
       </div>
       <div className="field">
         <label htmlFor="note">{m.remarks}</label>

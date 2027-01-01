@@ -70,6 +70,7 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
             <option value="">{m.all}</option>
             <option value="sponsor">{m.sponsor}</option>
             <option value="exhibit">{m.exhibit}</option>
+            <option value="membership">{m.membership}</option>
           </select>
         </div>
         <div className="field grow">
@@ -106,7 +107,7 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
                     <td className="nowrap" data-label={m.category}>
                       {categoryLabel(item.category, locale)}
                     </td>
-                    <td data-label={m.title}>{item.title}</td>
+                    <td data-label={m.title}>{item.applicationId ? <Link href={`/applications/${item.applicationId}`}>{item.title}</Link> : item.title}</td>
                     <td data-label={m.counterparty}>{item.counterparty || m.dash}</td>
                     <td className="num nowrap" data-label={m.amount}>
                       {formatYen(item.amountJpy)}

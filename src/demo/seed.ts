@@ -33,7 +33,7 @@ export type DemoApplication = {
   applicantName: string;
   managerName: string;
   updatedAt: string;
-  policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: "filed" };
+  policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: "filed"; grant?: { projectId: string; expiresOn: string } };
   conditions?: NoticeCondition[];
   sentBackUrls?: string[];
   data: Record<string, string | number | boolean>;
@@ -111,7 +111,8 @@ export type DemoNote = {
 export type DemoAmount = {
   id: string;
   fiscalYear: number;
-  category: "sponsor" | "exhibit";
+  category: "sponsor" | "exhibit" | "membership";
+  applicationId?: string;
   title: string;
   counterparty: string;
   amountJpy: number;
@@ -221,6 +222,10 @@ export const INITIAL_DEMO_USERS: DemoUser[] = [
   },
 ];
 
+function inDays(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 export function createInitialDemoState(): DemoState {
   return {
     actorId: INITIAL_DEMO_USERS[0].id,
@@ -282,25 +287,69 @@ export function createInitialDemoState(): DemoState {
         ],
       },
       {
-        id: "app-community",
-        type: "community_membership",
-        status: "legal_review",
+        id: "app-blanket",
+        type: "blanket_contribution",
+        status: "completed",
         fiscalYear: 2026,
-        title: "Join the Example Foundation as a company member",
+        title: "Blanket approval for queue-js",
+        applicantId: INITIAL_DEMO_USERS[0].id,
+        applicantName: "Misaki Tanaka",
+        managerName: "Sho Suzuki",
+        updatedAt: "2026-12-10T05:00:00Z",
+        policy: { managerRequired: true, legalRequired: false, grant: { projectId: "proj-2", expiresOn: inDays(330) } },
+        data: { repositoryUrl: "https://github.com/example/queue-js", scope: "Documentation and bug fixes", purpose: "Keep the fixes for our batch jobs upstream." },
+        history: [
+          { at: "2026-12-09T05:00:00Z", actorName: "Misaki Tanaka", action: "submit" },
+          { at: "2026-12-09T08:00:00Z", actorName: "Sho Suzuki", action: "approve" },
+          { at: "2026-12-10T05:00:00Z", actorName: "Ren Sato", action: "approve" },
+        ],
+      },
+      {
+        id: "app-blanket-ended",
+        type: "blanket_contribution",
+        status: "completed",
+        fiscalYear: 2025,
+        title: "Blanket approval for example-cli",
+        applicantId: INITIAL_DEMO_USERS[0].id,
+        applicantName: "Misaki Tanaka",
+        managerName: "Sho Suzuki",
+        updatedAt: "2025-11-10T05:00:00Z",
+        policy: { managerRequired: true, legalRequired: false, grant: { projectId: "proj-1", expiresOn: "2026-11-10" } },
+        data: { repositoryUrl: "https://github.com/example/example-cli", scope: "Documentation", purpose: "Correct the setup guide that our teams use." },
+        history: [
+          { at: "2025-11-08T05:00:00Z", actorName: "Misaki Tanaka", action: "submit" },
+          { at: "2025-11-10T05:00:00Z", actorName: "Ren Sato", action: "approve" },
+        ],
+      },
+      {
+        id: "app-project",
+        type: "project_registration",
+        status: "ospo_review",
+        fiscalYear: 2026,
+        title: "Register the example-labs organization",
+        applicantId: INITIAL_DEMO_USERS[0].id,
+        applicantName: "Misaki Tanaka",
+        managerName: "Sho Suzuki",
+        updatedAt: "2026-12-20T05:00:00Z",
+        policy: { managerRequired: true, legalRequired: false },
+        data: { projectName: "example-labs (fictional)", repositoryUrl: "https://github.com/example-labs", license: "Apache-2.0", purpose: "We use two of its libraries.", scope: "Documentation and bug fixes" },
+        history: [
+          { at: "2026-12-19T05:00:00Z", actorName: "Misaki Tanaka", action: "submit" },
+          { at: "2026-12-20T05:00:00Z", actorName: "Sho Suzuki", action: "approve" },
+        ],
+      },
+      {
+        id: "app-membership",
+        type: "community_membership",
+        status: "completed",
+        fiscalYear: 2026,
+        title: "Join the Example Foundation",
         applicantId: INITIAL_DEMO_USERS[0].id,
         applicantName: "Misaki Tanaka",
         managerName: "Sho Suzuki",
         updatedAt: "2026-12-19T05:00:00Z",
         policy: { managerRequired: true, legalRequired: true },
-        data: {
-          communityName: "Example Foundation (fictional)",
-          communityUrl: "https://example.org/join",
-          purpose: "Vote on the roadmap of queue-js. The annual fee is 500 USD.",
-          noFee: false,
-          noCompanyAgreement: false,
-          personalCapacity: true,
-          confidentialClear: true,
-        },
+        data: { communityName: "Example Foundation (fictional)", communityUrl: "https://example.org/join", purpose: "Vote on the roadmap of queue-js.", feeJpy: 80000, startsOn: "2027-01-01", endsOn: "2027-12-31", companyAgreement: "yes", takesOffice: false, sharesConfidential: false },
         history: [
           { at: "2026-12-18T05:00:00Z", actorName: "Misaki Tanaka", action: "submit" },
           { at: "2026-12-18T08:00:00Z", actorName: "Sho Suzuki", action: "approve" },
