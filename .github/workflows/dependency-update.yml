@@ -39,13 +39,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          # npm 10 of Node.js 22 silently updates no package that only another package needs.
+          # npm 10 of Node.js 22 left a vulnerable brace-expansion as it was, without an error.
           node-version: "24"
       - uses: ./.github/actions/sbom-tools
-      - id: plan
-        run: |
+      - run: |
           mkdir "$RUNNER_TEMP/plan"
           node scripts/dependency-update.mjs "$RUNNER_TEMP/plan/plan.json"
+      # npm 11 installs fewer optional packages, and their licence notices would go away.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - id: plan
+        run: |
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if git diff --quiet; then echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"; exit 0; fi
           npm ci --ignore-scripts --no-audit --no-fund
