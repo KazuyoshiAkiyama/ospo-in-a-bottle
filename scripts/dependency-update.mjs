@@ -141,6 +141,7 @@ function updateLock(limit) {
       reasons = result.failure ? [...reasons, result.failure] : (result.reasons ?? reasons);
       if (!known.some((finding) => finding.name === name)) break;
     }
+    if (reasons.length === 0 && known.some((finding) => finding.name === name)) reasons = ["no version that the rules allow fixes its vulnerabilities"];
     if (reasons.length > 0) held.push({ name, reasons });
   }
   return { updates: changesOf(first, readFileSync(LOCK, "utf8")), held, findings: known, fixed: fixedBetween(found, known) };
