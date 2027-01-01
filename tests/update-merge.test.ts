@@ -28,6 +28,7 @@ echo "$*" >> "${log}"
 case "$*" in
   "pr list --state open"*) for query; do :; done; jq -r "$query" "${pulls}" ;;
   "pr list --state merged"*) echo true ;;
+  "run list"*"--status action_required"*) echo 5 ;;
 esac
 `);
   chmodSync(join(dir, "bin/gh"), 0o755);
@@ -90,6 +91,7 @@ test("a tested update goes into main as the commit that was tested", (t) => {
   assert.equal(main(), update.COMMIT);
   assert.match(log, /pr create/);
   assert.match(log, /state=success/);
+  assert.match(log, /run delete 5/);
   assert.match(log, /workflow run pages\.yml/);
   assert.equal(git("ls-remote", "origin", `refs/heads/${update.BRANCH}`), "");
 });
