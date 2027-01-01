@@ -22,6 +22,9 @@ These parts were also tried only with a replacement: the database copy to Amazon
 
 - A contribution completes as a notice only when the applicant has a blanket approval for that project.
 - Members register a project with a request in the shared form. The form on the project screen is now only for people who manage projects.
+- On GitHub, Codeberg, and Bitbucket, a project with the URL of an organization now includes every repository under it. Check the organizations that you already registered.
+- The app treats every spelling of a repository URL as one project, and refuses a second registration.
+- API and MCP clients can receive three new request types: `project_registration`, `blanket_contribution`, and `community_membership`. The amounts have the new category `membership`.
 - The dependencies are updated.
 - The SBOM lists every file that Git tracks in the source commit, with its hashes, and with its license if the license is known. The files belong to a source package with the name of the product, and the package view shows the two as one package. The SBOM shows which of these files the image has unchanged at the same path.
 
