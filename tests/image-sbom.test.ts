@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { kindOf, overridesFor, whyHeld, withDigest } from "../scripts/dependency-update.mjs";
+import { kindOf, overridesFor, viewerIn, viewerPart, whyHeld, withDigest, withViewer } from "../scripts/dependency-update.mjs";
 import { addScan, blockers, findingsOf, summaryOf } from "../scripts/image-scan.mjs";
 import { licensesOf, sourcePart } from "../scripts/image-sbom.mjs";
 import { answerOf, draftsOf, reportOf, requestOf } from "../scripts/vulnerability-triage.mjs";
@@ -74,6 +74,22 @@ test("基になるイメージはすべてダイジェストで固定し、ま�
   const digest = `sha256:${"0".repeat(64)}`;
   const images = [...dockerfile.matchAll(/^FROM (?:--\S+ )?(\S+)/gm)].length;
   assert.equal(withDigest(dockerfile, digest).split(`@${digest}`).length - 1, images);
+});
+
+test("ビューアーの新しい版は、パッチなら固定を書き換え、範囲外なら知らせる", () => {
+  const tools = readFileSync(".github/actions/sbom-tools/action.yml", "utf8");
+  const updated = withViewer(tools, "9.8.7");
+  assert.equal(viewerIn(updated), "9.8.7");
+  assert.equal(updated.replace("9.8.7", viewerIn(tools)), tools);
+  const [old, young, limit] = ["2027-01-01", "2027-01-09", "2027-01-05"];
+  const partOf = (releases: Record<string, string>) => {
+    const { updates, held, outside } = viewerPart("0.17.9", { "0.16.0": old, "0.17.9": old, "0.18.0-beta.1": old, ...releases }, limit);
+    return [updates[0]?.to, held[0]?.reasons[0], outside[0]?.to];
+  };
+  assert.deepEqual(partOf({}), [undefined, undefined, undefined]);
+  assert.deepEqual(partOf({ "0.17.10": old }), ["0.17.10", undefined, undefined]);
+  assert.deepEqual(partOf({ "0.17.10": old, "0.17.11": young }), ["0.17.10", "0.17.11 is younger than 3 days", undefined]);
+  assert.deepEqual(partOf({ "0.17.10": old, "0.18.0": young }), ["0.17.10", undefined, "0.18.0"]);
 });
 
 test("Haiku の答えは下書きにとどまり、検出にないものと理由のないものは捨てる", () => {

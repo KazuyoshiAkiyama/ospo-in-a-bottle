@@ -34,9 +34,9 @@ Never move a published tag. If a release is wrong, publish a new version. If a s
 Two workflows run every day. GitHub stops scheduled workflows after 60 days without activity in the repository. Turn them on again under **Actions**.
 
 - `Deploy documentation` scans the latest published image again, and updates the SBOM pages.
-- `Dependency update` updates the npm packages within the ranges of `package.json`, and the base image. It uses npm packages that are at least 3 days old, unless a younger one fixes a vulnerability. It opens a pull request, and merges it when CI and the image scan pass and `main` did not move during the test. Without an update, it scans `main`. When you start it by hand, it only tests the updates, unless you turn off **dry-run**.
+- `Dependency update` updates the npm packages within the ranges of `package.json`, the base image, and spdx3tohtml, which makes the SBOM pages. It uses npm packages that are at least 3 days old, unless a younger one fixes a vulnerability. The exception does not cover spdx3tohtml. It opens a pull request, and merges it when CI and the image scan pass and `main` did not move during the test. Without an update, it scans `main`. When you start it by hand, it only tests the updates, unless you turn off **dry-run**.
 
-Claude Haiku writes a draft for each vulnerability and for each new major version of the npm packages in `package.json`. The drafts are in the pull request and in the summary of the run.
+Claude Haiku writes a draft for each vulnerability and for each new major version of spdx3tohtml and of the npm packages in `package.json`. A step from 0.1 to 0.2 counts as a major version. The drafts are in the pull request and in the summary of the run.
 
 These parts need you:
 
@@ -48,7 +48,8 @@ These parts need you:
 | The judgment that a vulnerability does not affect the app | The draft pull request from `triage/not-affected`. Set `approved` to `true` for each entry that you agree with, and merge. The judgment changes the SBOM. It does not let a release pass the scan |
 | Publishing the fix of a vulnerability | The waiting `Release` run. See [Automatic patch versions](#automatic-patch-versions) |
 | Publishing any other change | A new version, as in [Each release](#each-release) |
-| Newer versions of Trivy, bomsmith, reuse, and spdx3tohtml | `.github/actions/sbom-tools/action.yml` |
+| A new major version of spdx3tohtml | Change `.github/actions/sbom-tools/action.yml` |
+| Newer versions of Trivy, bomsmith, and reuse. No workflow reports them | Change `.github/actions/sbom-tools/action.yml` |
 
 ## Automatic patch versions
 
