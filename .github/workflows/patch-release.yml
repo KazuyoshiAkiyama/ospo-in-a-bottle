@@ -99,3 +99,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ needs.check.outputs.base }}
           VERSION: ${{ needs.check.outputs.version }}
+
+  alert:
+    needs: [check, image, tag]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/alert.yml

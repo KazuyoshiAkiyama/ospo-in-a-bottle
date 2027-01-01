@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+name: Alert
+
+# A workflow_run trigger would not do, because it ignores the runs that another workflow started.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  owner:
+    # GitHub itself sends an email to a person who started a run.
+    if: github.event_name == 'schedule' || github.triggering_actor == 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tell the owner which jobs failed
+        run: scripts/alert-owner.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
