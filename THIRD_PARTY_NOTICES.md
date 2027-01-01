@@ -275,7 +275,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | longest-streak | 3.1.0 | MIT | Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com> | app |
 | loose-envify | 1.4.0 | MIT | Copyright (c) 2015 Andres Suarez <zertosh@gmail.com> | app |
 | markdown-table | 3.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> | app |
-| marked | 18.4.4 | MIT | Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/); Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/); Copyright © 2004, John Gruber | app |
+| marked | 18.4.5 | MIT | Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/); Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/); Copyright © 2004, John Gruber | app |
 | mdast-util-directive | 3.2.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> | app |
 | mdast-util-from-markdown | 2.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> | app |
 | mdast-util-frontmatter | 2.0.1 | MIT | Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com> | app |
@@ -12512,7 +12512,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## marked 18.4.4
+## marked 18.4.5
 
 License: MIT
 
