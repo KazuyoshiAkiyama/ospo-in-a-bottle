@@ -45,32 +45,34 @@ function unavailable(message: string, href: string): AppError {
   return new AppError(message, 400, "permit_unavailable", { href });
 }
 
-/** The checks before the submission of a registration, a blanket request or a membership, and again before its approval takes effect. */
-export async function assertPermitPossible(tx: Queryable, input: Pick<Request, "applicantId" | "type" | "data">): Promise<ProjectRow | null> {
+export async function assertPermitPossible(tx: Queryable, input: Pick<Request, "applicantId" | "type" | "data">): Promise<void> {
   const url = text(input.data, "repositoryUrl");
-  if (input.type === "project_registration") {
-    if (!safeHttpUrl(url) || !repositoryKey(url).includes("/")) throw unavailable("リポジトリ、または組織のURLを入力してください", "");
-    return null;
-  }
+  if (input.type === "project_registration" && (!safeHttpUrl(url) || !repositoryKey(url).includes("/"))) throw unavailable("リポジトリ、または組織のURLを入力してください", "");
   if (input.type === "community_membership") {
     if (!safeHttpUrl(text(input.data, "communityUrl"))) throw unavailable("コミュニティのURLを入力してください", "");
     if (text(input.data, "endsOn") < text(input.data, "startsOn")) throw unavailable("会員期間の終了日は、開始日より後にしてください", "");
   }
-  if (input.type !== "blanket_contribution") return null;
+  if (input.type === "blanket_contribution") await blanketProject(tx, input.applicantId, url);
+}
+
+async function blanketProject(tx: Queryable, applicantId: string, url: string): Promise<ProjectRow> {
   const today = tokyoToday();
   const project = projectsAt(await allProjects(tx), url).find((row) => openForContributions(row, today));
   if (!project) throw unavailable("登録と承認が済んだプロジェクトだけ申請できます。先に参加プロジェクトの登録を申請してください", "/applications/new?type=project_registration");
-  if (!(await validQualification(tx, input.applicantId, today))) throw unavailable("包括申請には、有効な貢献者資格が必要です", "/account");
+  if (!(await validQualification(tx, applicantId, today))) throw unavailable("包括申請には、有効な貢献者資格が必要です", "/account");
   return project;
 }
 
-/** Makes an approved registration or blanket request take effect. Returns what the request must keep. */
-export async function applyPermit(tx: Queryable, input: Request & { actorId: string }): Promise<Pick<Policy, "grant">> {
-  const project = await assertPermitPossible(tx, input);
-  const today = tokyoToday();
-  if (project) return { grant: { projectId: project.id, expiresOn: addMonths(today, BLANKET_MONTHS) } };
-  if (input.type !== "project_registration") return {};
-  const repoUrl = normalizeRepoUrl(text(input.data, "repositoryUrl"));
+export async function grantBlanket(tx: Queryable, input: Pick<Request, "applicantId" | "data">): Promise<NonNullable<Policy["grant"]>> {
+  const project = await blanketProject(tx, input.applicantId, text(input.data, "repositoryUrl"));
+  return { projectId: project.id, expiresOn: addMonths(tokyoToday(), BLANKET_MONTHS) };
+}
+
+export async function approveRegistration(tx: Queryable, input: Request & { actorId: string }): Promise<void> {
+  await assertPermitPossible(tx, input);
+  const url = text(input.data, "repositoryUrl");
+  const known = (await allProjects(tx)).filter((row) => repositoryKey(row.repo_url) === repositoryKey(url));
+  const repoUrl = (known.find((row) => row.status !== "candidate") ?? known[0])?.repo_url ?? normalizeRepoUrl(url);
   const conditions = text(input.data, "scope");
   const [row] = await tx.query<{ id: string }>(
     `insert into projects (id, name, repo_url, tier, conditions, status, requested_by, decided_by, decided_at, expires_at)
@@ -86,14 +88,12 @@ export async function applyPermit(tx: Queryable, input: Request & { actorId: str
       conditions,
       input.applicantId,
       input.actorId,
-      `${addMonths(today, input.settings.prereview.projectValidityMonths)}T03:00:00.000Z`,
+      `${addMonths(tokyoToday(), input.settings.prereview.projectValidityMonths)}T03:00:00.000Z`,
     ],
   );
   await appendAudit(tx, { entityType: "project", entityId: row.id, actorUserId: input.actorId, action: "decide", toStatus: "approved", payload: { applicationId: input.applicationId, repoUrl, conditions } });
-  return {};
 }
 
-/** The scopes of the blanket approvals in force that this person has for one of the projects. */
 export async function blanketScopes(tx: Queryable, applicantId: string, projects: ProjectRow[], today: string): Promise<string[]> {
   const rows = await tx.query<{ policy: Policy; data: Record<string, unknown> }>(
     `select a.policy, v.data from applications a join application_versions v on v.application_id = a.id and v.version_number = a.current_version

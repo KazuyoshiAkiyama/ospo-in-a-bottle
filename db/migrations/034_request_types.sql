@@ -1,6 +1,6 @@
 -- SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 -- SPDX-License-Identifier: Apache-2.0
--- SQLite cannot change a check, so this makes the table again with the new types.
+-- SQLite cannot change an unnamed check, so the table is made again.
 -- The foreign keys that point here are checked at the commit, when all rows are back.
 pragma defer_foreign_keys = on;
 
@@ -52,7 +52,6 @@ create index applications_manager_idx on applications (manager_id);
 create index applications_fiscal_idx on applications (fiscal_year);
 create index applications_type_idx on applications (type);
 
--- A payment for a membership is recorded with the other amounts, and points to the request that approved it.
 create temp table amounts_copy as select * from amounts;
 
 drop table amounts;

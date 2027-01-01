@@ -592,7 +592,7 @@ async function transitionInTx(
   const saved = parseJson<Policy>(row.policy);
   const stored = input.action === "submit" ? agreementPolicy(row.type, saved, data) : saved;
   const { assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
-  const { applyPermit, assertPermitPossible } = await import("./permits");
+  const { approveRegistration, assertPermitPossible, grantBlanket } = await import("./permits");
   const judgment = input.action === "submit"
     ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, applicationId: row.id, renewedFrom: row.renewed_from, workflow, form, policy: stored, data, settings: input.settings })
     : null;
@@ -642,7 +642,9 @@ async function transitionInTx(
         : stored;
   if (transition.to === "completed" && input.action === "approve") {
     if (usesProject(row.type)) await assertContributionAllowed(tx, data);
-    Object.assign(nextPolicy, await applyPermit(tx, { actorId: input.actor.id, applicantId: row.applicant_id, applicationId: row.id, type: row.type, data, settings: input.settings }));
+    const request = { actorId: input.actor.id, applicantId: row.applicant_id, applicationId: row.id, type: row.type, data, settings: input.settings };
+    if (row.type === "project_registration") await approveRegistration(tx, request);
+    if (row.type === "blanket_contribution") nextPolicy.grant = await grantBlanket(tx, request);
   }
   const updated = await tx.query<{ status: AppStatus }>(
     `update applications

@@ -9,7 +9,6 @@ import { translateError } from "@/src/shared/messages";
 
 type Membership = { applicationId: string; title: string; counterparty: string; amount: string };
 
-/** With a membership, the form records the payment for that completed request. */
 export function AmountForm({ years, defaultYear, membership }: { years: number[]; defaultYear: number; membership?: Membership }) {
   const router = useRouter();
   const m = useMessages();

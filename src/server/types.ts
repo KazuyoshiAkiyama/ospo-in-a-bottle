@@ -51,7 +51,6 @@ export type Policy = {
   closesByReport?: boolean;
   notice?: "allowed" | "filed" | "withheld";
   spotCheck?: boolean;
-  /** The blanket approval that a completed blanket request gives. */
   grant?: { projectId: string; expiresOn: string };
 };
 

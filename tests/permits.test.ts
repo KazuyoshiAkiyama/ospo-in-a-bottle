@@ -99,7 +99,8 @@ test("プロジェクトの期限切れと禁止、資格の停止、包括承�
   const id = await grantBlanket(tanaka(), REPO);
   await sql("update projects set expires_at = '2020-01-01T03:00:00.000Z'");
   assert.deepEqual(await lacking(), ["project"]);
-  await approveAll(await submit("project_registration", registration()));
+  await approveAll(await submit("project_registration", registration({ repositoryUrl: `${REPO}.git` })));
+  assert.equal((await listProjects(tanaka())).length, 1);
   assert.deepEqual(await lacking(), []);
   await sql("update qualifications set expires_at = '2020-01-01T03:00:00.000Z'");
   assert.deepEqual(await lacking(), ["qualification"]);

@@ -88,7 +88,6 @@ function covers(base: string, url: string): boolean {
 
 const ORGANIZATION = /^(?:github\.com|codeberg\.org|bitbucket\.org)\/[^/]+$/;
 
-/** The registered projects for an address: the repository itself, or else its organization on a host with known paths. */
 export function nearestProjects<T>(projects: T[], urlOf: (project: T) => string, url: string): T[] {
   const target = repositoryKey(url);
   if (!target) return [];
@@ -97,7 +96,6 @@ export function nearestProjects<T>(projects: T[], urlOf: (project: T) => string,
   return keyed.filter(({ key }) => key.length === nearest).map(({ project }) => project);
 }
 
-/** The legal team also reviews a membership unless the applicant says that the company agrees to nothing. */
 export function agreementPolicy<P extends { legalRequired: boolean }>(type: AppType, policy: P, data: Record<string, unknown>): P {
   return type === "community_membership" ? { ...policy, legalRequired: data.companyAgreement !== "no" } : policy;
 }

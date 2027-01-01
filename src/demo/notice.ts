@@ -55,7 +55,6 @@ export function permitProblem(state: DemoState, type: DemoApplication["type"], a
   return qualified(state, applicantId) ? null : { message: "包括申請には、有効な貢献者資格が必要です", href: "/account" };
 }
 
-/** What an approved registration or blanket request changes, as in the portal. */
 export function withPermit(state: DemoState, app: DemoApplication): DemoState {
   if (app.status !== "completed") return state;
   const url = String(app.data.repositoryUrl ?? "");

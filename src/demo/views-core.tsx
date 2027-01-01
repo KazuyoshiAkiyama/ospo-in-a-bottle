@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { NewApplicationForm } from "@/components/new-application-form";
 import { NoticeConditions } from "@/components/route-check";
@@ -253,7 +253,8 @@ export function NewApplicationView() {
 }
 
 export function ApplicationDetailView({ id }: { id?: string }) {
-  const { state, actor, locale, transitionApplication } = useDemo();
+  const { state, actor, locale, transitionApplication, createApplication } = useDemo();
+  const router = useRouter();
   const m = messages(locale);
   const search = useSearchParams();
   const resolvedId = id ?? search.get("id") ?? "";
@@ -314,6 +315,13 @@ export function ApplicationDetailView({ id }: { id?: string }) {
 
       {detail.status === "completed" && detail.policy.grant ? (
         <p className={grantEnded ? "banner" : "muted"}>{grantEnded ? noticeText(locale).grantEnded(detail.policy.grant.expiresOn) : noticeText(locale).grantUntil(detail.policy.grant.expiresOn)}</p>
+      ) : null}
+      {detail.status === "completed" && detail.applicantId === actor.id ? (
+        <p>
+          <button type="button" className="btn" onClick={() => router.push(appHref(createApplication({ type: detail.type, title: detail.title, fiscalYear: detail.fiscalYear, submit: false, data: detail.data })))}>
+            {m.renew}
+          </button>
+        </p>
       ) : null}
       {detail.status === "completed" && detail.type === "community_membership" && actor.capabilities.has("amounts.read") ? (
         <section className="card" style={{ marginTop: 16 }}>
