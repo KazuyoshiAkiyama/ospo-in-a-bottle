@@ -34,7 +34,7 @@ Never move a published tag. If a release is wrong, publish a new version. If a s
 Two workflows run every day. GitHub stops scheduled workflows after 60 days without activity in the repository. Turn them on again under **Actions**.
 
 - `Deploy documentation` scans the latest published image again, and updates the SBOM pages.
-- `Dependency update` updates the npm packages within the ranges of `package.json`, the base image, and spdx3tohtml, which makes the SBOM pages. It uses npm packages that are at least 3 days old, unless a younger one fixes a vulnerability. It takes the newest spdx3tohtml at once, also a new major version. It opens a pull request, and merges it when CI and the image scan pass and `main` did not move during the test. Without an update, it scans `main`. When you start it by hand, it only tests the updates, unless you turn off **dry-run**.
+- `Dependency update` updates the npm packages within the ranges of `package.json`, the base image, and spdx3tohtml, which makes the SBOM pages. It uses npm packages that are at least 3 days old, unless a younger one fixes a vulnerability. It takes the spdx3tohtml that npm marks as `latest` at once, also a new major version. It opens a pull request, and merges it when CI and the image scan pass and `main` did not move during the test. Without an update, it scans `main`. When you start it by hand, it only tests the updates, unless you turn off **dry-run**.
 
 Claude Haiku writes a draft for each vulnerability and for each new major version of the npm packages in `package.json`. The drafts are in the pull request and in the summary of the run.
 

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { kindOf, overridesFor, viewerIn, whyHeld, withDigest, withViewer } from "../scripts/dependency-update.mjs";
+import { kindOf, overridesFor, viewerIn, viewerPart, whyHeld, withDigest, withViewer } from "../scripts/dependency-update.mjs";
 import { addScan, blockers, findingsOf, summaryOf } from "../scripts/image-scan.mjs";
 import { licensesOf, sourcePart } from "../scripts/image-sbom.mjs";
 import { answerOf, draftsOf, reportOf, requestOf } from "../scripts/vulnerability-triage.mjs";
@@ -76,12 +76,16 @@ test("基になるイメージはすべてダイジェストで固定し、ま�
   assert.equal(withDigest(dockerfile, digest).split(`@${digest}`).length - 1, images);
 });
 
-test("ビューアーの固定だけを書き換え、版でない答えは書き込まない", () => {
+test("ビューアーはメジャー更新もすぐ取り込み、版でない答えは取り込まない", () => {
   const tools = readFileSync(".github/actions/sbom-tools/action.yml", "utf8");
   const updated = withViewer(tools, "9.8.7");
   assert.equal(viewerIn(updated), "9.8.7");
   assert.equal(updated.replace("9.8.7", viewerIn(tools)), tools);
-  for (const answer of ["", "1.0.0-rc.1", "1.0.0; id"]) assert.throws(() => withViewer(tools, answer), /newest spdx3tohtml/);
+  assert.deepEqual(["0.17.0", "0.17.1", "0.18.0", "1.0.0"].map((to) => viewerPart("0.17.0", to).updates[0]?.to), [undefined, "0.17.1", "0.18.0", "1.0.0"]);
+  for (const answer of ["", "1.0.0-rc.1", "1.0.0; id"]) {
+    const { updates, held } = viewerPart("0.17.0", answer);
+    assert.deepEqual([updates.length, held.length], [0, 1]);
+  }
 });
 
 test("Haiku の答えは下書きにとどまり、検出にないものと理由のないものは捨てる", () => {
