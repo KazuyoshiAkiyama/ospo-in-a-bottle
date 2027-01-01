@@ -27,12 +27,18 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DRY_RUN: ${{ inputs.dry-run || false }}
     outputs:
       base: ${{ steps.plan.outputs.base }}
       branch: ${{ steps.plan.outputs.branch }}
       commit: ${{ steps.plan.outputs.commit }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -45,15 +51,7 @@ jobs:
           if git diff --quiet; then echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"; exit 0; fi
           npm ci --ignore-scripts --no-audit --no-fund
           npm run licenses:generate
-          branch="update/dependencies-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch --create "$branch"
-          git add package.json package-lock.json Dockerfile .github/actions/sbom-tools/action.yml THIRD_PARTY_NOTICES.md src/generated/third-party-notices.json
-          git diff --quiet || { echo "An update must not change other files" >&2; git diff --stat >&2; exit 1; }
-          git commit --quiet --message "Update the dependencies"
-          git push --quiet origin "$branch"
-          { echo "branch=$branch"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+          scripts/push-update.sh
       - uses: actions/upload-artifact@v4
         with:
           name: plan
@@ -111,6 +109,7 @@ jobs:
       actions: write
       contents: write
       pull-requests: write
+      statuses: write
     env:
       GH_TOKEN: ${{ github.token }}
       BASE: ${{ needs.plan.outputs.base }}
@@ -137,7 +136,6 @@ jobs:
           echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Open the pull request, and merge it when CI and the scan passed
-        if: env.BRANCH != ''
         run: scripts/merge-update.sh "$RUNNER_TEMP/report.md"
       - name: Propose the drafts of "not affected" to the owner
         if: always() && env.DRY_RUN != 'true'

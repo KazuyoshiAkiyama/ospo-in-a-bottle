@@ -1,0 +1,141 @@
+// SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+// SPDX-License-Identifier: Apache-2.0
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
+const FILES = ["package.json", "package-lock.json", "Dockerfile", ".github/actions/sbom-tools/action.yml", "THIRD_PARTY_NOTICES.md", "src/generated/third-party-notices.json"];
+
+/** A repository with its origin, and a gh that logs its calls and answers from `pulls.txt`. */
+function setUp(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), "ospo-update-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = join(dir, "repo");
+  const log = join(dir, "gh.log");
+  const output = join(dir, "output");
+  const pulls = join(dir, "pulls.txt");
+  for (const file of [log, output, pulls]) writeFileSync(file, "");
+  mkdirSync(join(dir, "bin"));
+  writeFileSync(join(dir, "bin/gh"), `#!/bin/sh
+echo "$*" >> "${log}"
+case "$*" in
+  "pr list --state open"*) cat "${pulls}" ;;
+  "pr list --state merged"*) echo 1 ;;
+esac
+`);
+  chmodSync(join(dir, "bin/gh"), 0o755);
+  const env = {
+    PATH: `${join(dir, "bin")}:${process.env.PATH}`, HOME: dir, GITHUB_OUTPUT: output, GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "1",
+    GITHUB_REPOSITORY: "o/r", GITHUB_SERVER_URL: "https://github.com", DRY_RUN: "false", NODE_ENV: "test" as const,
+  };
+  const run = (command: string, args: string[], extra = {}) => execFileSync(command, args, { cwd: repo, env: { ...env, ...extra }, encoding: "utf8", stdio: "pipe" }).trim();
+  const git = (...args: string[]) => run("git", args);
+  const main = () => git("ls-remote", "origin", "refs/heads/main").split("\t")[0];
+  const write = (content: string) => { for (const file of FILES) writeFileSync(join(repo, file), content); };
+  const commitToMain = (file: string) => {
+    writeFileSync(join(repo, file), file);
+    git("add", file);
+    git("commit", "-qm", file);
+    git("push", "-q", "origin", "HEAD:main");
+  };
+  const push = (content: string, extra = {}) => {
+    const BASE = git("rev-parse", "HEAD");
+    write(content);
+    writeFileSync(output, "");
+    run("scripts/push-update.sh", [], extra);
+    git("reset", "-q", "--hard");
+    const { branch, commit } = Object.fromEntries(readFileSync(output, "utf8").trim().split("\n").map((line) => line.split("=")));
+    return { BASE, BRANCH: branch, COMMIT: commit };
+  };
+  const merge = (update: object, extra = {}) => {
+    writeFileSync(log, "");
+    run("scripts/merge-update.sh", ["report.md"], { PASSED: "true", ...update, ...extra });
+    return readFileSync(log, "utf8");
+  };
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", join(dir, "origin")]);
+  execFileSync("git", ["clone", "-q", join(dir, "origin"), repo], { stdio: "pipe" });
+  git("config", "user.name", "t");
+  git("config", "user.email", "t@example.com");
+  for (const path of [".github/actions/sbom-tools", "src/generated"]) mkdirSync(join(repo, path), { recursive: true });
+  cpSync("scripts", join(repo, "scripts"), { recursive: true });
+  writeFileSync(join(repo, "report.md"), "report");
+  write("old");
+  git("add", ".");
+  git("commit", "-qm", "start");
+  git("push", "-q", "origin", "HEAD:main");
+  return { git, main, push, merge, commitToMain, pulls: (text: string) => writeFileSync(pulls, text) };
+}
+
+test("a tested update goes into main as the commit that was tested", (t) => {
+  const { main, push, merge, git } = setUp(t);
+  const update = push("new");
+  const log = merge(update);
+  assert.equal(main(), update.COMMIT);
+  assert.match(log, /pr create/);
+  assert.match(log, /state=success/);
+  assert.match(log, /workflow run pages\.yml/);
+  assert.equal(git("ls-remote", "origin", `refs/heads/${update.BRANCH}`), "");
+});
+
+test("an update whose tests failed waits in its pull request", (t) => {
+  const { main, push, merge } = setUp(t);
+  const update = push("new");
+  const log = merge(update, { PASSED: "false" });
+  assert.equal(main(), update.BASE);
+  assert.match(log, /pr create/);
+  assert.match(log, /state=failure/);
+  assert.doesNotMatch(log, /workflow run/);
+});
+
+test("when main moved, the update is tested again in the same pull request before it goes in", (t) => {
+  const { main, push, merge, commitToMain, pulls, git } = setUp(t);
+  const first = push("new");
+  commitToMain("other.txt");
+  const moved = main();
+  assert.match(merge(first), /workflow run dependency-update\.yml --ref main -f dry-run=false/);
+  assert.equal(main(), moved);
+
+  pulls(`1 ${first.BRANCH}\n`);
+  const second = push("newer");
+  assert.equal(second.BRANCH, first.BRANCH);
+  const log = merge(second);
+  assert.equal(main(), second.COMMIT);
+  assert.doesNotMatch(log, /pr create|pr close/);
+  assert.equal(git("show", `${second.COMMIT}:package.json`), "newer");
+  assert.equal(git("show", `${second.COMMIT}:other.txt`), "other.txt");
+  git("merge-base", "--is-ancestor", first.COMMIT, second.COMMIT);
+});
+
+test("a push that fails on an unchanged main fails the run, and starts no new one", (t) => {
+  const { push, merge, git } = setUp(t);
+  const update = push("new");
+  git("config", "remote.origin.pushurl", "/nowhere");
+  assert.throws(() => merge(update));
+});
+
+test("a dry run leaves an open update alone, and no update closes it", (t) => {
+  const { push, merge, pulls, git } = setUp(t);
+  const open = push("new");
+  pulls(`1 ${open.BRANCH}\n`);
+  const trial = push("new", { DRY_RUN: "true", GITHUB_RUN_ID: "8" });
+  assert.notEqual(trial.BRANCH, open.BRANCH);
+  assert.equal(merge(trial, { DRY_RUN: "true" }), "");
+  assert.notEqual(git("ls-remote", "origin", `refs/heads/${open.BRANCH}`), "");
+  assert.match(merge({ BASE: open.BASE, BRANCH: "", COMMIT: open.BASE }), /pr close 1/);
+});
+
+test("an update that changes another file is refused", (t) => {
+  const { push, git } = setUp(t);
+  writeFileSync(join(git("rev-parse", "--show-toplevel"), "report.md"), "changed");
+  assert.throws(() => push("new"), /must not change other files/);
+});
+
+test("no workflow opens an issue", () => {
+  const files = [".github/workflows", ".github/actions", "scripts"].flatMap((dir) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((file) => join(dir, file)));
+  for (const file of files.filter((name) => existsSync(name) && /\.(yml|sh|mjs)$/.test(name))) {
+    assert.doesNotMatch(readFileSync(file, "utf8"), /issues: *write|write-all|gh issue|\/issues\b|issues\.create/, file);
+  }
+});
