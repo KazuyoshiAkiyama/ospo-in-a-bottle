@@ -37,8 +37,6 @@ jobs:
       commit: ${{ steps.plan.outputs.commit }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -96,6 +94,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: answer
           path: results/answer.json
@@ -116,6 +115,8 @@ jobs:
       BRANCH: ${{ needs.plan.outputs.branch }}
       COMMIT: ${{ needs.plan.outputs.commit }}
       DRY_RUN: ${{ inputs.dry-run || false }}
+      CI_RESULT: ${{ needs.checks.result }}
+      SCAN_RESULT: ${{ needs.image.result }}
       PASSED: ${{ needs.checks.result == 'success' && needs.image.result == 'success' }}
     steps:
       - uses: actions/checkout@v4

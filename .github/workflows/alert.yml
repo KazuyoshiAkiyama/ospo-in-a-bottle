@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+name: Alert
+
+# GitHub sends nobody an email about a failed run that another workflow started.
+on:
+  workflow_run:
+    workflows: [Dependency update, Patch release, Release, Deploy documentation]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  alert:
+    if: >-
+      github.repository == 'KazuyoshiAkiyama/ospo-in-a-bottle'
+      && !contains(fromJSON('["success", "skipped", "cancelled"]'), github.event.workflow_run.conclusion)
+      && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.triggering_actor.login == 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tell the owner which jobs failed
+        run: scripts/alert-owner.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}

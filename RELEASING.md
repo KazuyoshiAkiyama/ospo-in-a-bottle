@@ -34,7 +34,7 @@ Never move a published tag. If a release is wrong, publish a new version. If a s
 Two workflows run every day. GitHub stops scheduled workflows after 60 days without activity in the repository. Turn them on again under **Actions**.
 
 - `Deploy documentation` scans the latest published image again, and updates the SBOM pages.
-- `Dependency update` updates the npm packages within the ranges of `package.json`, the base image, and spdx3tohtml, which makes the SBOM pages. It uses npm packages that are at least 3 days old, unless a younger one fixes a vulnerability. It takes the spdx3tohtml that npm marks as `latest` at once, also a new major version. It opens a pull request, or renews the open one. When CI and the image scan pass, it merges without your approval. If `main` moved during the test, a new run tests the update again on the new `main`. Without an update, it scans `main`. When you start it by hand, it only tests the updates, unless you turn off **dry-run**.
+- `Dependency update` updates the npm packages within the ranges of `package.json`, the base image, and spdx3tohtml, which makes the SBOM pages. It uses npm packages that are at least 3 days old, unless a younger one fixes a vulnerability. It takes the spdx3tohtml that npm marks as `latest` at once, also a new major version. It opens a pull request, or renews the open one. When CI and the image scan pass, it merges without your approval. If `main` moved during the test, a new run tests the update again on the new `main`. Do not push to the branch of the update, because the next run replaces it. Without an update, it scans `main`. When you start it by hand, it only tests the updates, unless you turn off **dry-run**.
 
 Claude Haiku writes a draft for each vulnerability and for each new major version of the npm packages in `package.json`. The drafts are in the pull request and in the summary of the run.
 
@@ -42,7 +42,7 @@ These parts need you:
 
 | Task | Where |
 | --- | --- |
-| An update whose CI or scan failed | The open pull request |
+| An update whose CI or scan failed | The open pull request. Its title starts with "Action needed" |
 | A new major version of a package | Change `package.json` |
 | A new major version of Node.js. No workflow reports it | Change the `Dockerfile` |
 | The judgment that a vulnerability does not affect the app | The draft pull request from `triage/not-affected`. Set `approved` to `true` for each entry that you agree with, and merge. The judgment changes the SBOM. It does not let a release pass the scan |
@@ -70,7 +70,7 @@ The workflow makes no version in these cases:
 - A version that is not published has steps under **Before you update**, or `CHANGELOG.md` prepares another version number. The run fails, and you release that version yourself.
 - The image of `main` still has a high or critical vulnerability that has a fix. The run fails.
 
-GitHub may send you no email about these runs, because a workflow starts them. Look at **Actions** from time to time.
+When a run fails that GitHub or another workflow started, the `Alert` workflow mentions you in a comment. The comment is on the open update, or else on the commit. No workflow opens an issue.
 
 To try the steps, start `Patch release` by hand. **rehearsal** is on by default. The run then pushes only a tag such as `rehearsal-v0.1.1`, and `main` stays as it is. A `Release` run on such a tag waits for the approval, but it has no job that publishes. Afterwards, cancel the run and delete the tag: `git push origin :refs/tags/rehearsal-v0.1.1`.
 
@@ -79,4 +79,4 @@ To try the steps, start `Patch release` by hand. **rehearsal** is on by default.
 The `Dependency update` workflow needs two settings:
 
 1. In **Settings** > **Actions** > **General**, turn on **Allow GitHub Actions to create and approve pull requests**. Without it, the workflow leaves the update on a branch and fails.
-2. Create the environment `triage`, limit it to the `main` branch, and add the secret `ANTHROPIC_API_KEY`. Without it, updates still run, and there are no drafts.
+2. Create the environment `triage`, limit it to the `main` branch, and add the secret `ANTHROPIC_API_KEY`. Without it, updates still go in, but each run with something to draft fails.

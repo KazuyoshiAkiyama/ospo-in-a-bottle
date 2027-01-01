@@ -24,6 +24,6 @@ else
   git push --quiet origin "$branch"
 fi
 if [ "$(pulls open)" = 0 ]; then
-  gh pr create --draft --base main --head "$branch" --title "Draft: vulnerabilities that do not affect the app" \
-    --body "Claude Haiku wrote these drafts. Check each entry of \`$file\` against the code. To approve an entry, set \`approved\` to \`true\`. Keep the entries that you reject at \`false\`, so that nobody proposes them again. Then merge. The SBOM says \"not affected\" only for approved entries, and only for the version that they name."
+  gh pr create --draft --base main --head "$branch" --title "Your approval needed: vulnerabilities that do not affect the app" \
+    --body "@$GITHUB_REPOSITORY_OWNER Claude Haiku wrote these drafts. Check each entry of \`$file\` against the code. To approve an entry, set \`approved\` to \`true\`. Keep the entries that you reject at \`false\`, so that nobody proposes them again. Then merge. The SBOM says \"not affected\" only for approved entries, and only for the version that they name."
 fi
