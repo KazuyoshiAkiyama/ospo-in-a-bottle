@@ -6,6 +6,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { parse } from "yaml";
 
 const FILES = ["package.json", "package-lock.json", "Dockerfile", ".github/actions/sbom-tools/action.yml", "THIRD_PARTY_NOTICES.md", "src/generated/third-party-notices.json"];
 
@@ -76,7 +77,7 @@ esac
   git("push", "-q", "origin", "HEAD:main");
   const alert = (workflow: string) => {
     writeFileSync(log, "");
-    run("scripts/alert-owner.sh", [], { WORKFLOW: workflow, RUN_ID: "9", SHA: "abc" });
+    run("scripts/alert-owner.sh", [], { GITHUB_WORKFLOW: workflow, GITHUB_SHA: "abc" });
     return readFileSync(log, "utf8");
   };
   return { alert, git, main, push, merge, commitToMain, pulls: (...list: object[]) => writeFileSync(pulls, JSON.stringify(list)) };
@@ -189,6 +190,14 @@ test("the owner is mentioned on the open update, or on the commit when there is 
   pulls(ours(4, "update/dependencies-1-1"));
   assert.match(alert("Dependency update"), /pr comment 4 --body @o /);
   assert.match(alert("Patch release"), /commits\/abc\/comments/);
+});
+
+test("every workflow that can run without a person alerts the owner about each of its jobs", () => {
+  for (const file of ["dependency-update.yml", "pages.yml", "patch-release.yml", "release.yml"]) {
+    const { alert, ...jobs } = parse(readFileSync(`.github/workflows/${file}`, "utf8")).jobs;
+    assert.deepEqual([...alert.needs].sort(), Object.keys(jobs).sort(), file);
+    assert.match(alert.if, /^always\(\) && .*'failure'.*'cancelled'/, file);
+  }
 });
 
 test("no workflow opens an issue", () => {

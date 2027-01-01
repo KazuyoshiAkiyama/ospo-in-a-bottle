@@ -2,21 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Alert
 
-# GitHub sends nobody an email about a failed run that another workflow started.
+# A workflow_run trigger would not do, because it ignores the runs that another workflow started.
 on:
-  workflow_run:
-    workflows: [Dependency update, Patch release, Release, Deploy documentation]
-    types: [completed]
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
-  alert:
-    if: >-
-      github.repository == 'KazuyoshiAkiyama/ospo-in-a-bottle'
-      && !contains(fromJSON('["success", "skipped", "cancelled"]'), github.event.workflow_run.conclusion)
-      && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.triggering_actor.login == 'github-actions[bot]')
+  owner:
+    # GitHub itself sends an email to a person who started a run.
+    if: github.event_name == 'schedule' || github.triggering_actor == 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -29,6 +25,3 @@ jobs:
         run: scripts/alert-owner.sh
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-          WORKFLOW: ${{ github.event.workflow_run.name }}

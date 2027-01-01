@@ -144,3 +144,12 @@ jobs:
       - name: Prepare a patch version, when main fixes the published image
         if: always() && env.DRY_RUN != 'true'
         run: gh workflow run patch-release.yml --ref main -f rehearsal=false
+
+  alert:
+    needs: [plan, checks, image, triage, propose]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/alert.yml

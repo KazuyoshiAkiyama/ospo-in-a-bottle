@@ -44,8 +44,8 @@ if ! git merge-base --is-ancestor "$COMMIT" FETCH_HEAD; then
   if ! git push --force-with-lease="refs/heads/main:$BASE" origin "$COMMIT:refs/heads/main"; then
     [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$BASE" ] || exit 1
     echo "::warning title=main moved during the test::Nothing was merged. A new run tests the update on the new main"
-    gh pr edit "$BRANCH" --title "Testing again, because main moved: update the dependencies"
     gh workflow run dependency-update.yml --ref main -f dry-run=false
+    gh pr edit "$BRANCH" --title "Testing again, because main moved: update the dependencies"
     exit 0
   fi
 fi
