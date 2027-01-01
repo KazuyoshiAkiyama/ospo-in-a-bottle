@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parse } from "yaml";
-import { fixedBetween, nextPatch, withPatch } from "../scripts/patch-release.mjs";
+import { fixedBetween } from "../scripts/image-scan.mjs";
+import { nextPatch, withPatch } from "../scripts/patch-release.mjs";
 
 const finding = (id: string, name: string, version = "1.0.0") => ({ id, name, version, severity: "HIGH", fixed: "1.0.1" });
 const notVerified = "### Not verified\n\nNobody has signed in with a real account.";

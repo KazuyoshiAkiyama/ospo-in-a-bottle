@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { kindOf, overridesFor, viewerIn, viewerPart, whyHeld, withDigest, withViewer } from "../scripts/dependency-update.mjs";
 import { addScan, blockers, findingsOf, summaryOf } from "../scripts/image-scan.mjs";
 import { licensesOf, sourcePart } from "../scripts/image-sbom.mjs";
-import { answerOf, draftsOf, reportOf, requestOf } from "../scripts/vulnerability-triage.mjs";
+import { answerOf, draftsOf, openOf, reportOf, requestOf, stillThere, waitingOf } from "../scripts/vulnerability-triage.mjs";
 
 const row = (VulnerabilityID: string, PkgName: string, Severity: string, FixedVersion?: string) => ({
   VulnerabilityID, PkgName, Severity, FixedVersion, InstalledVersion: "1.0.0", PkgIdentifier: { PURL: `pkg:npm/${PkgName}@1.0.0` }, Title: "title",
@@ -91,13 +91,24 @@ test("ビューアーはメジャー更新もすぐ取り込み、版でない�
 test("Haiku の答えは下書きにとどまり、検出にないものと理由のないものは捨てる", () => {
   const findings = findingsOf(reports);
   const draft = { id: "CVE-1", name: "a", version: "1.0.0", reach: "not_reached", justification: "componentNotPresent", explanation: "why | <b>" };
-  const answer = { findings: [draft, { ...draft, id: "CVE-9" }, { ...draft, id: "CVE-3", justification: null }, { ...draft, id: "CVE-4", reach: "unknown" }], outside: [] };
+  const answer = { findings: [draft, { ...draft, id: "CVE-9" }, { ...draft, id: "CVE-3", justification: null }, { ...draft, id: "CVE-4", reach: "unknown" }] };
   assert.deepEqual(draftsOf(answer, findings, []).map((entry: { id: string }) => entry.id), ["CVE-1"]);
   assert.deepEqual(draftsOf(answer, findings, [draft]), []);
   assert.equal(draftsOf(answer, findings, [])[0].approved, false);
-  const plan = { updates: [], held: [], outside: [{ name: "next", from: "15.0.0", to: "16.0.0" }] };
-  assert.match(reportOf(plan, "scan", answer), /draft "not_reached"\. why +b/);
-  assert.equal(requestOf(findings, plan.outside, () => []).model, "claude-haiku-5-5");
+  assert.match(waitingOf(findings, answer), /CVE-1, a 1\.0\.0, fixed in 1\.0\.1: draft "not_reached"\. why +b/);
+  assert.match(waitingOf(findings, { unavailable: "401", findings: [] }), /no draft: 401\.[^]*CVE-2, b 1\.0\.0, fixed in no version/);
+  assert.equal(requestOf(findings, () => []).model, "claude-haiku-5-5");
+});
+
+test("待つのは、更新で直らず所有者も判断していない脆弱性だけ", () => {
+  const findings = findingsOf(reports);
+  const plan = { updates: [], held: [], outside: [{ name: "next", from: "15.0.0", to: "16.0.0" }], findings: [], fixed: [findings[0]] };
+  const ids = (list: { id: string }[]) => list.map(({ id }) => id);
+  assert.deepEqual(openOf(plan, { findings: [] }, []), []);
+  assert.deepEqual(ids(openOf({ ...plan, findings: [findings[0]] }, { findings: findings.slice(0, 2) }, [{ ...findings[1], approved: false }])), ["CVE-1"]);
+  assert.deepEqual(ids(stillThere(plan, { findings })), ["CVE-1"]);
+  assert.deepEqual(stillThere(plan, { findings: findings.slice(1) }), []);
+  assert.match(reportOf(plan, "scan"), /fixed in the lock file[^]*CVE-1, a 1\.0\.0[^]*next 15\.0\.0 to 16\.0\.0/);
 });
 
 test("Haiku が答えないときは、理由を残して下書きを作らない", () => {
@@ -106,13 +117,13 @@ test("Haiku が答えないときは、理由を残して下書きを作らな�
     [401, { error: { type: "authentication_error" } }, /401 authentication_error/],
     [200, { stop_reason: "refusal", content: [] }, /refusal/],
     [200, text("no"), /not JSON/],
-    [200, text("{}"), /schema/],
+    [200, text("{}"), /does not fit/],
   ] as const) {
     const answer = answerOf(status, body);
     assert.match(answer.unavailable!, why);
     assert.deepEqual(answer.findings, []);
   }
-  assert.equal(answerOf(200, text('{"findings":[],"outside":[]}')).unavailable, undefined);
+  assert.equal(answerOf(200, text('{"findings":[]}')).unavailable, undefined);
 });
 
 test("追跡ファイルはすべて、製品と同じ名前で製品の元になるソースに載せ、ライセンスが分からないか1つに決まらないファイルは不明と書く", () => {

@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findingsOf } from "./image-scan.mjs";
+import { findingsOf, fixedBetween } from "./image-scan.mjs";
 
 const LOCK = "package-lock.json";
 const MANIFEST = "package.json";
@@ -130,6 +130,7 @@ function updateLock(limit) {
   npmUpdate(undefined, limit);
   const names = new Set([...known.map(({ name }) => name), ...changesOf(first, readFileSync(LOCK, "utf8")).filter(({ from, to }) => from && to).map(({ name }) => name)]);
   writeFileSync(LOCK, first);
+  const found = known;
   const held = [];
   for (const name of names) {
     let reasons = [];
@@ -142,7 +143,7 @@ function updateLock(limit) {
     }
     if (reasons.length > 0) held.push({ name, reasons });
   }
-  return { updates: changesOf(first, readFileSync(LOCK, "utf8")), held, findings: known };
+  return { updates: changesOf(first, readFileSync(LOCK, "utf8")), held, findings: known, fixed: fixedBetween(found, known) };
 }
 
 function outsideRange(limit) {

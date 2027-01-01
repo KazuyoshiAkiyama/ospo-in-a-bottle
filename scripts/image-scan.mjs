@@ -16,6 +16,8 @@ export const blockers = (findings) => findings.filter(({ severity, fixed }) => f
 
 export const isSamePackage = (a) => (b) => a.id === b.id && a.name === b.name && a.version === b.version;
 
+export const fixedBetween = (before, after) => before.filter((old) => !after.some(({ id, name }) => id === old.id && name === old.name));
+
 export function summaryOf({ image, version, scanned, trivy, database, findings }) {
   const stops = blockers(findings).length;
   const rows = findings.map(({ severity, id, name, version: installed, fixed }) => `| ${severity} | ${id} | ${name} | ${installed} | ${fixed || "none"} |`).sort();

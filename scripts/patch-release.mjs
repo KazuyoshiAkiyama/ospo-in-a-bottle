@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { baseImageOf, changesOf } from "./dependency-update.mjs";
-import { summaryOf } from "./image-scan.mjs";
+import { fixedBetween, summaryOf } from "./image-scan.mjs";
 
 // Code font keeps a name such as @types/node from notifying a person on GitHub.
 const code = (text) => `\`${text.replaceAll("`", "'")}\``;
@@ -14,8 +14,6 @@ export function nextPatch(tag) {
   const [, start, patch] = /^v(\d+\.\d+\.)(\d+)$/.exec(tag);
   return `${start}${Number(patch) + 1}`;
 }
-
-export const fixedBetween = (published, main) => published.filter((old) => !main.some(({ id, name }) => id === old.id && name === old.name));
 
 function sectionsOf(changelog) {
   return changelog.split(/^(?=## )/m).slice(1).map((text) => {

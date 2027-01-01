@@ -208,3 +208,14 @@ test("no workflow opens an issue", () => {
     assert.doesNotMatch(readFileSync(file, "utf8"), /issues: *write|write-all|gh issue|\/issues\b|issues\.create/, file);
   }
 });
+
+test("only open vulnerabilities start Claude Haiku, and no merge waits for it", () => {
+  const { jobs } = parse(readFileSync(".github/workflows/dependency-update.yml", "utf8"));
+  const withKey = Object.keys(jobs).filter((name) => JSON.stringify(jobs[name]).includes("ANTHROPIC_API_KEY"));
+  assert.deepEqual(withKey, ["triage"]);
+  assert.match(jobs.triage.if, /needs\.propose\.outputs\.open > 0/);
+  const before = (name: string): string[] => [jobs[name].needs ?? []].flat().flatMap((need: string) => [need, ...before(need)]);
+  assert.ok(JSON.stringify(jobs.propose).includes("merge-update.sh"));
+  assert.ok(JSON.stringify(jobs.propose).includes("patch-release.yml"));
+  assert.ok(!before("propose").includes("triage"));
+});
