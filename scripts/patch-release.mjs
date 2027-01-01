@@ -7,7 +7,7 @@ import { baseImageOf, changesOf } from "./dependency-update.mjs";
 import { fixedBetween, summaryOf } from "./image-scan.mjs";
 
 // Code font keeps a name such as @types/node from notifying a person on GitHub.
-const code = (text) => `\`${text.replaceAll("`", "'")}\``;
+export const code = (text) => `\`${text.replaceAll("`", "'")}\``;
 const part = (title, lines) => (lines.length > 0 ? [`### ${title}`, "", ...lines, ""] : []);
 
 export function nextPatch(tag) {

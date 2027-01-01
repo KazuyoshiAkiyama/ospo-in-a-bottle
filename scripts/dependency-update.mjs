@@ -149,10 +149,10 @@ function updateLock(limit) {
 function outsideRange(limit) {
   const { dependencies, devDependencies } = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const locked = JSON.parse(readFileSync(LOCK, "utf8")).packages;
-  return Object.entries({ ...dependencies, ...devDependencies }).flatMap(([name, range]) => {
+  return Object.entries({ ...dependencies, ...devDependencies }).flatMap(([name]) => {
     const from = locked[`node_modules/${name}`].version;
     const to = run("npm", ["view", name, "version"]).trim();
-    return kindOf(from, to) === "major" && releasedAt(name, to) <= limit ? [{ name, range, from, to }] : [];
+    return kindOf(from, to) === "major" && releasedAt(name, to) <= limit ? [{ name, from, to }] : [];
   });
 }
 

@@ -213,7 +213,12 @@ test("only open vulnerabilities start Claude Haiku, and no merge waits for it", 
   const { jobs } = parse(readFileSync(".github/workflows/dependency-update.yml", "utf8"));
   const withKey = Object.keys(jobs).filter((name) => JSON.stringify(jobs[name]).includes("ANTHROPIC_API_KEY"));
   assert.deepEqual(withKey, ["triage"]);
-  assert.match(jobs.triage.if, /needs\.propose\.outputs\.open > 0/);
+  for (const name of ["triage", "waiting"]) assert.equal(jobs[name].if, "${{ !cancelled() && needs.propose.outputs.open > 0 }}");
+  assert.equal(jobs.propose.outputs.open, "${{ steps.check.outputs.open }}");
+  assert.equal(jobs.propose.if, "${{ !cancelled() && needs.plan.result == 'success' }}");
+  const merge = jobs.propose.steps.find(({ run }: { run?: string }) => run?.includes("merge-update.sh"));
+  assert.equal(merge.env.PASSED, "${{ needs.checks.result == 'success' && needs.image.result == 'success' && steps.check.outputs.unfixed == '0' }}");
+  assert.match(jobs.waiting.steps.at(-1).run, /^exit 1$/m);
   const before = (name: string): string[] => [jobs[name].needs ?? []].flat().flatMap((need: string) => [need, ...before(need)]);
   assert.ok(JSON.stringify(jobs.propose).includes("merge-update.sh"));
   assert.ok(JSON.stringify(jobs.propose).includes("patch-release.yml"));

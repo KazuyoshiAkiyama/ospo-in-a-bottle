@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { kindOf, overridesFor, viewerIn, viewerPart, whyHeld, withDigest, withViewer } from "../scripts/dependency-update.mjs";
 import { addScan, blockers, findingsOf, summaryOf } from "../scripts/image-scan.mjs";
@@ -95,8 +98,8 @@ test("Haiku の答えは下書きにとどまり、検出にないものと理�
   assert.deepEqual(draftsOf(answer, findings, []).map((entry: { id: string }) => entry.id), ["CVE-1"]);
   assert.deepEqual(draftsOf(answer, findings, [draft]), []);
   assert.equal(draftsOf(answer, findings, [])[0].approved, false);
-  assert.match(waitingOf(findings, answer), /CVE-1, a 1\.0\.0, fixed in 1\.0\.1: draft "not_reached"\. why +b/);
-  assert.match(waitingOf(findings, { unavailable: "401", findings: [] }), /no draft: 401\.[^]*CVE-2, b 1\.0\.0, fixed in no version/);
+  assert.match(waitingOf(findings, answer), /CVE-1, `a` 1\.0\.0, fixed in 1\.0\.1: draft "not_reached"\. why +b/);
+  assert.match(waitingOf(findings, { unavailable: "401", findings: [] }), /no draft: 401\.[^]*CVE-2, `b` 1\.0\.0, fixed in no version/);
   assert.equal(requestOf(findings, () => []).model, "claude-haiku-5-5");
 });
 
@@ -108,7 +111,20 @@ test("待つのは、更新で直らず所有者も判断していない脆弱�
   assert.deepEqual(ids(openOf({ ...plan, findings: [findings[0]] }, { findings: findings.slice(0, 2) }, [{ ...findings[1], approved: false }])), ["CVE-1"]);
   assert.deepEqual(ids(stillThere(plan, { findings })), ["CVE-1"]);
   assert.deepEqual(stillThere(plan, { findings: findings.slice(1) }), []);
-  assert.match(reportOf(plan, "scan"), /fixed in the lock file[^]*CVE-1, a 1\.0\.0[^]*next 15\.0\.0 to 16\.0\.0/);
+  assert.match(reportOf(plan, "scan"), /fixed in the lock file[^]*CVE-1, `a` 1\.0\.0[^]*`next` 15\.0\.0 to 16\.0\.0/);
+});
+
+test("検査結果がないときは、直ったと言わない", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "ospo-triage-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const check = () => execFileSync("node", ["scripts/vulnerability-triage.mjs", "check", dir], { encoding: "utf8" });
+  const fixed = findingsOf(reports).slice(0, 1);
+  writeFileSync(join(dir, "plan.json"), JSON.stringify({ findings: [], fixed }));
+  assert.equal(check(), "open=0\nunfixed=unknown\n");
+  writeFileSync(join(dir, "scan.json"), JSON.stringify({ findings: fixed }));
+  assert.equal(check(), "open=1\nunfixed=1\n");
+  writeFileSync(join(dir, "scan.json"), JSON.stringify({ findings: [] }));
+  assert.equal(check(), "open=0\nunfixed=0\n");
 });
 
 test("Haiku が答えないときは、理由を残して下書きを作らない", () => {
