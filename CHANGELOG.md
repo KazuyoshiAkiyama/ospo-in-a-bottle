@@ -5,7 +5,7 @@
 
 Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a change that needs action from you raises the second number, for example from 0.1.0 to 0.2.0. Every other change raises the third number.
 
-## Unreleased
+## 0.3.0 (not released)
 
 ### Before you update
 
@@ -26,6 +26,12 @@ Each version lists what you must do before you update, and then what changed. Th
 ### Changed
 
 - Everyone can export the requests that they can see. Before, only people with the permission `export.run` could. The Excel file has a sheet with all fields for each type of request.
+
+### Not verified
+
+Nobody has signed in with a real Google or Microsoft Entra ID account in this version. The tests use a stand-in for the identity provider. They cover a verified and an unverified email address, the claims `hd` and `xms_edov`, allowed and other domains, and the automatic registration. Try the sign-in with a test user before you open the app to your organization.
+
+These parts were also tried only with a replacement: the database copy to Amazon S3, with another S3-compatible server, and the delivery of email, with a local mail server.
 
 ## 0.2.0 (2027-01-01)
 
