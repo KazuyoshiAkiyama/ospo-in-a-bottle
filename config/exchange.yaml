@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
+# SPDX-License-Identifier: Apache-2.0
+# 支払いを記録するときの自国通貨と、為替レートの取得元です。
+# 自国通貨（ISO 4217 の3文字）。金額の一覧と合計はこの通貨です。
+homeCurrency: JPY
+# frankfurter: api.frankfurter.dev から1単位のレートを取ります。
+# ecb: 欧州中央銀行の表をダウンロードします。
+# table: 下の rateTableUrl にある自社の表をダウンロードします。
+# manual: 外部から取らず、担当者がレートを入力します。
+# どの取得元にも、支払いの金額は送りません。
+rateSource: frankfurter
+# CSV の表の URL。見出しは date,currency,rate で、rate は外貨1単位あたりの自国通貨の額です。
+rateTableUrl: ""

@@ -367,7 +367,7 @@ export async function registerProject(input: {
   const id = randomUUID();
   try {
     await withTransaction(async (tx) => {
-      const taken = await tx.query<{ repo_url: string }>("select repo_url from projects");
+      const taken = await tx.query<{ repo_url: string }>("select repo_url from projects union all select repo_url from project_repositories");
       if (taken.some((row) => repositoryKey(row.repo_url) === repositoryKey(repoUrl))) throw new AppError("同じリポジトリは登録済みです", 409, "conflict");
       await tx.query(
         `insert into projects (id, name, repo_url, tier, conditions, status, requested_by)
@@ -1051,7 +1051,7 @@ export async function seedDemoPrereview(): Promise<void> {
     type: "blanket_contribution",
     fiscalYear,
     submit: true,
-    data: { title: "queue-js への貢献の包括申請", repositoryUrl: "https://example.com/queue-js", scope: "文書と不具合の修正", purpose: "夜間バッチで使う修正を上流に保つためです。" },
+    data: { title: "queue-js への貢献の包括申請", projectName: "queue-js", projectRole: "contributor", repositoryUrl: ["https://example.com/queue-js"], scope: "文書と不具合の修正", purpose: "夜間バッチで使う修正を上流に保つためです。" },
   });
   const { getApplication, transitionApplication } = await import("./applications");
   for (const actor of [suzuki, sato]) {

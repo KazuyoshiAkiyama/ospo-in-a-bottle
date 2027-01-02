@@ -18,8 +18,8 @@ import { actorOf, approveAll, contribution, fiscalYearNow, grantBlanket, publica
 const REPO = "https://github.com/example/queue-js";
 const tanaka = () => actorOf("tanaka");
 const registration = (overrides = {}) => ({ title: "queue-js の登録", projectName: "queue-js", repositoryUrl: REPO, license: "MIT", purpose: "業務で使う", scope: "不具合の修正だけ", ...overrides });
-const blanket = (repositoryUrl = REPO) => ({ title: "包括申請", repositoryUrl, scope: "不具合の修正", purpose: "業務で使う" });
-const membership = (overrides = {}) => ({ title: "財団に入る", communityName: "Example Foundation", communityUrl: "https://example.org/join", purpose: "議決に加わる", feeJpy: 80000, startsOn: "2027-01-01", endsOn: "2027-12-31", companyAgreement: "no", takesOffice: false, sharesConfidential: false, ...overrides });
+const blanket = (repositoryUrl = REPO) => ({ title: "包括申請", projectName: "queue-js", projectRole: "contributor", repositoryUrl, scope: "不具合の修正", purpose: "業務で使う" });
+const membership = (overrides = {}) => ({ title: "財団に入る", communityName: "Example Foundation", communityUrl: "https://example.org/join", purpose: "議決に加わる", fee: 80000, feeCurrency: "JPY", startsOn: "2027-01-01", endsOn: "2027-12-31", companyAgreement: "no", takesOffice: false, sharesConfidential: false, ...overrides });
 const submit = async (type: AppType, data: unknown, actor = tanaka()) => (await createApplication({ actor, type, fiscalYear: await fiscalYearNow(), submit: true, data })).id;
 const open = (id: string) => getApplication(actorOf("yamada"), id);
 const contribute = async (repositoryUrl = REPO) => open(await submit("contribution", contribution({ repositoryUrl, withinScope: true })));
@@ -60,7 +60,7 @@ test("登録、包括申請、貢献の順に進むと、貢献だけが承認�
 test("3つの種類は、入力の途中でも提出の後でも必ず承認が要り、理由を示せる", async () => {
   await qualify();
   await approveAll(await submit("project_registration", registration()));
-  for (const [type, data] of [["project_registration", registration()], ["blanket_contribution", blanket()], ["community_membership", membership({ feeJpy: 0 })]] as const) {
+  for (const [type, data] of [["project_registration", registration()], ["blanket_contribution", blanket()], ["community_membership", membership({ fee: 0 })]] as const) {
     const shown = await previewRoute({ actor: tanaka(), type, data });
     assert.deepEqual([shown.type, shown.judgment.allowed, shown.blocked], [type, false, null]);
     assert.equal((await open(await submit(type, data))).status, "manager_review");
@@ -161,7 +161,7 @@ test("入会は、契約がないと答えたときだけ法務を省き、ど�
 test("支払いは完了した入会だけに、会計システムの番号を付けて記録する", async () => {
   const id = await submit("community_membership", membership());
   const pay = async (overrides = {}, who: Parameters<typeof actorOf>[0] = "sato") =>
-    createManualAmount(actorOf(who), { fiscalYear: await fiscalYearNow(), category: "membership", title: "年会費", amountJpy: 80000, occurredOn: "2027-01-05", referenceNo: "ACC-1", applicationId: id, ...overrides });
+    createManualAmount(actorOf(who), { fiscalYear: await fiscalYearNow(), category: "membership", title: "年会費", amount: 80000, occurredOn: "2027-01-05", referenceNo: "ACC-1", applicationId: id, ...overrides });
   await assert.rejects(pay(), refuses(/完了した入会/));
   await approveAll(id);
   await assert.rejects(pay({ referenceNo: "" }), refuses(/会計システムの番号/));
@@ -177,7 +177,7 @@ test("支払いは完了した入会だけに、会計システムの番号を�
   await assert.rejects(pay({ applicationId: other }), refuses(/完了した入会/));
   assert.equal((await listAmounts(actorOf("sato"), { category: "membership" })).items.length, 2);
   assert.equal((await listAmounts(actorOf("sato"), { category: "sponsor" })).items.length, 0);
-  assert.deepEqual(items.map((item) => [item.category, item.referenceNo, item.amountJpy, item.applicationId]), [["membership", "ACC-1", 80000, id]]);
+  assert.deepEqual(items.map((item) => [item.category, item.referenceNo, item.amount, item.applicationId]), [["membership", "ACC-1", 80000, id]]);
 });
 
 test("デモでも、登録と包括申請の承認の後にだけ届け出で成立し、期限が切れると都度承認に戻る", () => {
@@ -247,7 +247,7 @@ test("一覧と書き出しは、新しい種類で絞り込める", async () =>
   await submit("project_registration", registration());
   for (const type of ["community_membership", "project_registration"]) {
     assert.deepEqual((await listApplications(tanaka(), { type })).map((item) => item.type), [type]);
-    assert.deepEqual((await loadExportRecords({ type })).map((item) => item.typeLabel), [TYPE_LABEL[type]]);
+    assert.deepEqual((await loadExportRecords(null, { type })).map((item) => item.typeLabel), [TYPE_LABEL[type]]);
   }
 });
 
@@ -283,7 +283,7 @@ test("金額の登録の権限だけでも支払いを記録でき、同時に�
   await approveAll(id);
   const sato = actorOf("sato");
   const writer = { ...sato, capabilities: new Set([...sato.capabilities].filter((item) => item !== "amounts.read")) };
-  const pay = (referenceNo: string) => createManualAmount(writer, { fiscalYear: 2026, category: "membership", title: "会費", amountJpy: 80000, occurredOn: "2026-12-20", referenceNo, applicationId: id });
+  const pay = (referenceNo: string) => createManualAmount(writer, { fiscalYear: 2026, category: "membership", title: "会費", amount: 80000, occurredOn: "2026-12-20", referenceNo, applicationId: id });
   const results = await Promise.allSettled([pay("acc-1"), pay("ACC-1")]);
   assert.deepEqual(results.map((item) => item.status).sort(), ["fulfilled", "rejected"]);
 });
@@ -293,4 +293,21 @@ test("申請の画面は、見る権限のないプロジェクトを出さな�
   await registerProject({ actor: actorOf("sato"), name: "秘密の候補", repoUrl: REPO });
   assert.equal((await getApplication(tanaka(), id)).project, null);
   assert.equal((await open(id)).project?.name, "秘密の候補");
+});
+
+test("複数のURLの登録は、以前からの候補を含めてすべてのURLを承認済みにする", async () => {
+  const other = "https://github.com/example/queue-tools";
+  await registerProject({ actor: tanaka(), name: "queue-tools", repoUrl: other });
+  await approveAll(await submit("project_registration", registration({ repositoryUrl: [REPO, other] })));
+  for (const url of [REPO, other]) assert.equal((await lacking(url)).includes("project"), false, url);
+  await approveAll(await submit("project_registration", registration({ repositoryUrl: [REPO, other] })));
+  await assert.rejects(registerProject({ actor: tanaka(), name: "again", repoUrl: other }), refuses(/登録済み/));
+});
+
+test("別々のプロジェクトにまたがる包括申請は出せない", async () => {
+  await qualify();
+  const other = "https://github.com/example/other";
+  await approveAll(await submit("project_registration", registration()));
+  await approveAll(await submit("project_registration", registration({ repositoryUrl: other })));
+  await assert.rejects(submit("blanket_contribution", { ...blanket(), repositoryUrl: [REPO, other] }), refuses(/プロジェクトごとに/));
 });

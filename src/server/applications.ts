@@ -13,6 +13,8 @@ import { appendAudit } from "./audit";
 import { can, requireCapability } from "./authorize";
 import { loadForm, loadWorkflow, parseWorkflow, type WorkflowFile } from "./config";
 import { asIso, sql, withTransaction, type Queryable } from "./db";
+import { copiedValues, currentNames, urlsOf } from "../shared/form-values";
+import { addedFiles, checkedFiles, laterFields, takesFiles, type AddedFiles } from "./application-files";
 import { AppError } from "./errors";
 import { requireModule } from "./modules";
 import { currentFiscalYear, isFiscalYearLocked } from "./fiscal";
@@ -38,7 +40,7 @@ export function canCreate(actor: Actor): boolean {
   return can(actor, "application.create");
 }
 
-type AppRow = {
+export type AppRow = {
   id: string;
   type: AppType;
   title: string;
@@ -75,6 +77,8 @@ export type ApplicationListItem = {
 };
 
 export type ApplicationDetail = {
+  addedFiles: AddedFiles;
+  canAddFiles: boolean;
   project?: Awaited<ReturnType<typeof import("./permits").projectFor>>;
   id: string;
   type: AppType;
@@ -165,7 +169,7 @@ export async function planApplicationDraft(input: {
   assertYearOpen(input.fiscalYear, settings);
   const workflow = loadWorkflow(input.type);
   const form = loadForm(workflow.form);
-  const data = normalizeFormData(form, input.data);
+  const data = await checkedFiles({ query: sql }, { actor: input.actor, applicationId: null, form, data: normalizeFormData(form, input.data) });
   const policy: Policy = { ...policyFor(input.type, settings), ...(input.withoutNotice ? { notice: "withheld" } : {}) };
   const managerId = await managerToStore({ query: sql }, applicant, input.managerId, "application.approve.manager");
   const id = randomUUID();
@@ -270,7 +274,7 @@ export async function previewRoute(input: {
     if (usesProject(target.type)) await assertContributionAllowed(db, data);
     if (target.type === "project_registration") requireTypeCapability(actor, target.type);
     const typed = target.type === "community_membership" ? ["communityUrl", "startsOn", "endsOn"] : ["repositoryUrl"];
-    if (typed.every((key) => String(data[key] ?? "").trim())) await assertPermitPossible(db, { applicantId: actor.id, type: target.type, data });
+    if (typed.every((key) => urlsOf(data, key).length > 0)) await assertPermitPossible(db, { applicantId: actor.id, type: target.type, data });
     await assertTrainingAllowsSubmit(db, { userId: actor.id, applicationId: input.applicationId ?? "", type: target.type, renewedFrom: target.renewedFrom, settings });
     return null;
   })().catch((error: unknown) => {
@@ -341,7 +345,7 @@ export async function saveApplication(input: {
     assertYearOpen(Number(row.fiscal_year), settings);
     assertYearOpen(input.fiscalYear, settings);
     const form = parseJson<FormSnapshot>(row.form_snapshot);
-    const data = normalizeFormData(form, input.data);
+    const data = await checkedFiles(tx, { actor: input.actor, applicationId: row.id, form, data: normalizeFormData(form, input.data) });
     const managerId = await managerToStore(
       tx,
       { id: row.applicant_id, managerId: row.manager_id },
@@ -519,7 +523,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
       : null,
     managers: canEdit && policy.managerRequired ? await listManagers({ query: sql }, row.applicant_id, "application.approve.manager") : [],
     policy,
-    project: row.type === "project_registration" || row.type === "blanket_contribution" ? await (await import("./permits")).projectFor(actor, String(data.repositoryUrl ?? "")) : undefined,
+    project: row.type === "project_registration" || row.type === "blanket_contribution" ? await (await import("./permits")).projectFor(actor, urlsOf(data, "repositoryUrl")) : undefined,
     route: routeSummary(policy),
     steps: routeSteps(row.status, policy),
     form,
@@ -539,6 +543,8 @@ export async function getApplication(actor: Actor, id: string, version?: number)
     })),
     actions,
     canEdit,
+    addedFiles: (await addedFiles([id])).get(id) ?? [],
+    canAddFiles: takesFiles(actor, { applicantId: row.applicant_id, status: row.status, locked }) && laterFields(form).length > 0,
     history: history.map((item) => ({
       id: item.id,
       action: item.action,
@@ -574,11 +580,28 @@ export async function renewApplication(input: { actor: Actor; applicationId: str
     actor: input.actor,
     type: source.type,
     fiscalYear: source.policy.grant ? currentFiscalYear(new Date(), (await getSettings()).fiscalYearStartMonth) : source.fiscalYear,
-    data: source.data,
+    data: currentNames(source.data),
     submit: false,
     renewedFrom: source.id,
   });
   return created;
+}
+
+export async function copyApplication(input: { actor: Actor; applicationId: string }): Promise<{ id: string }> {
+  const source = await getApplication(input.actor, input.applicationId);
+  const settings = await getSettings();
+  const event = source.eventId
+    ? (await sql<{ id: string; fiscal_year: number }>("select id, fiscal_year from events where id = $1 and status = 'published'", [source.eventId]))[0]
+    : undefined;
+  const open = event && !isFiscalYearLocked(Number(event.fiscal_year), settings) ? event : undefined;
+  return createApplication({
+    actor: input.actor,
+    type: source.type,
+    fiscalYear: open ? Number(open.fiscal_year) : currentFiscalYear(new Date(), settings.fiscalYearStartMonth),
+    data: copiedValues(source.data),
+    submit: false,
+    eventId: open?.id ?? null,
+  });
 }
 
 async function transitionInTx(
@@ -672,7 +695,7 @@ async function transitionInTx(
     fromStatus: row.status,
     toStatus: transition.to,
     comment,
-    payload: { version: nextVersion, selfApproval: duty, ...(input.action === "send_back" && row.type === "contribution" ? { addresses: [data.repositoryUrl, data.pullRequestUrl].filter((url) => typeof url === "string") } : {}), ...(judgment?.offered ? { notice: { ...judgment, spotCheck: nextPolicy.spotCheck ?? false } } : {}) },
+    payload: { version: nextVersion, selfApproval: duty, ...(input.action === "send_back" && row.type === "contribution" ? { addresses: [...urlsOf(data, "repositoryUrl"), ...urlsOf(data, "pullRequestUrl")] } : {}), ...(judgment?.offered ? { notice: { ...judgment, spotCheck: nextPolicy.spotCheck ?? false } } : {}) },
   });
   return {
     status: transition.to as AppStatus,
@@ -735,7 +758,12 @@ function conflict(): never {
   throw new AppError("この申請はすでに更新されています。最新の内容を確認してください", 409, "conflict");
 }
 
-function canView(actor: Actor, row: AppRow): boolean {
+/** The requests that canView can allow. A caller filters the rows with canView. */
+export function viewClause(actor: Actor, params: unknown[]): string {
+  return `(${scopeClause(actor, params)} or ${reviewClause(actor, params)})`;
+}
+
+export function canView(actor: Actor, row: Pick<AppRow, "applicant_id" | "manager_id" | "status" | "policy" | "workflow_snapshot">): boolean {
   if (can(actor, "application.read.all")) return true;
   if (can(actor, "application.read.own") && actor.id === row.applicant_id) return true;
   if (can(actor, "application.read.team") && actor.id === row.manager_id) return true;
@@ -743,7 +771,7 @@ function canView(actor: Actor, row: AppRow): boolean {
   return canDecide(actor, row);
 }
 
-function canDecide(actor: Actor, row: AppRow): boolean {
+function canDecide(actor: Actor, row: Pick<AppRow, "applicant_id" | "manager_id" | "status" | "policy" | "workflow_snapshot">): boolean {
   if (!(REVIEW_STATUSES as readonly string[]).includes(row.status)) return false;
   const workflow = parseWorkflow(parseJson(row.workflow_snapshot));
   return availableTransitions(workflow, row.status, parseJson<Policy>(row.policy)).some((item) =>

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
+import type { FileRef } from "@/src/shared/form-values";
+import type { TicketRoom } from "@/src/shared/ticket-rooms";
 import type { AppType } from "@/src/shared/app-types";
 import type { NoticeCondition } from "@/src/shared/notice";
 import { initialTraining, type DemoCourse, type DemoSignup, type DemoTrainingRecord } from "./training";
@@ -23,6 +25,8 @@ export type DemoHistoryEntry = {
   comment?: string;
 };
 
+export type DemoValue = string | number | boolean | string[] | FileRef[];
+
 export type DemoApplication = {
   id: string;
   type: AppType;
@@ -36,7 +40,8 @@ export type DemoApplication = {
   policy: { managerRequired: boolean; legalRequired: boolean; closesByReport?: boolean; notice?: "filed"; grant?: { projectId: string; expiresOn: string } };
   conditions?: NoticeCondition[];
   sentBackUrls?: string[];
-  data: Record<string, string | number | boolean>;
+  data: Record<string, DemoValue>;
+  addedFiles?: { field: string; file: FileRef; addedAt: string; addedBy: string }[];
   history: DemoHistoryEntry[];
   eventId?: string;
 };
@@ -45,6 +50,7 @@ export type DemoProject = {
   id: string;
   name: string;
   repoUrl: string;
+  otherUrls?: string[];
   tier: "preapproved" | "conditional" | "individual" | "prohibited";
   effectiveStatus: "approved" | "rereview" | "excluded" | "candidate";
   expiresOn: string | null;
@@ -96,6 +102,8 @@ export type DemoTicket = {
   body: string;
   reply: string;
   updatedAt: string;
+  recipients?: { id: string; name: string; message: string; forwardedBy: string; forwardedAt: string }[];
+  messages?: { id: string; room: TicketRoom; authorName: string; body: string; createdAt: string }[];
 };
 
 export type DemoNote = {
@@ -116,6 +124,7 @@ export type DemoAmount = {
   title: string;
   counterparty: string;
   amountJpy: number;
+  original?: { amount: number; currency: string; rate: number; rateDate: string; rateSource: string };
   occurredOn: string;
   referenceNo: string;
   note: string;
@@ -297,7 +306,7 @@ export function createInitialDemoState(): DemoState {
         managerName: "Sho Suzuki",
         updatedAt: "2026-12-10T05:00:00Z",
         policy: { managerRequired: true, legalRequired: false, grant: { projectId: "proj-2", expiresOn: inDays(330) } },
-        data: { repositoryUrl: "https://github.com/example/queue-js", scope: "Documentation and bug fixes", purpose: "Keep the fixes for our batch jobs upstream." },
+        data: { projectName: "queue-js", projectRole: "contributor", repositoryUrl: ["https://github.com/example/queue-js"], scope: "Documentation and bug fixes", purpose: "Keep the fixes for our batch jobs upstream." },
         history: [
           { at: "2026-12-09T05:00:00Z", actorName: "Misaki Tanaka", action: "submit" },
           { at: "2026-12-09T08:00:00Z", actorName: "Sho Suzuki", action: "approve" },
@@ -332,7 +341,7 @@ export function createInitialDemoState(): DemoState {
         managerName: "Sho Suzuki",
         updatedAt: "2026-12-20T05:00:00Z",
         policy: { managerRequired: true, legalRequired: false },
-        data: { projectName: "example-labs (fictional)", repositoryUrl: "https://github.com/example-labs", license: "Apache-2.0", purpose: "We use two of its libraries.", scope: "Documentation and bug fixes" },
+        data: { projectName: "example-labs (fictional)", repositoryUrl: "https://github.com/example-labs", license: "Apache-2.0 OR MIT", purpose: "We use two of its libraries.", scope: "Documentation and bug fixes" },
         history: [
           { at: "2026-12-19T05:00:00Z", actorName: "Misaki Tanaka", action: "submit" },
           { at: "2026-12-20T05:00:00Z", actorName: "Sho Suzuki", action: "approve" },
@@ -349,7 +358,7 @@ export function createInitialDemoState(): DemoState {
         managerName: "Sho Suzuki",
         updatedAt: "2026-12-19T05:00:00Z",
         policy: { managerRequired: true, legalRequired: true },
-        data: { communityName: "Example Foundation (fictional)", communityUrl: "https://example.org/join", purpose: "Vote on the roadmap of queue-js.", feeJpy: 80000, startsOn: "2027-01-01", endsOn: "2027-12-31", companyAgreement: "yes", takesOffice: false, sharesConfidential: false },
+        data: { communityName: "Example Foundation (fictional)", communityUrl: "https://example.org/join", purpose: "Vote on the roadmap of queue-js.", fee: 500, feeCurrency: "USD", startsOn: "2027-01-01", endsOn: "2027-12-31", companyAgreement: "yes", takesOffice: false, sharesConfidential: false },
         history: [
           { at: "2026-12-18T05:00:00Z", actorName: "Misaki Tanaka", action: "submit" },
           { at: "2026-12-18T08:00:00Z", actorName: "Sho Suzuki", action: "approve" },
@@ -488,7 +497,7 @@ export function createInitialDemoState(): DemoState {
         managerName: "Sho Suzuki",
         updatedAt: "2026-12-19T02:00:00Z",
         policy: { managerRequired: true, legalRequired: false },
-        data: { eventName: "Sample Cloud Native Meetup (fictional)", talkTitle: "Tracing a small service", abstract: "A short tour of tracing basics." },
+        data: { eventName: "Sample Cloud Native Meetup (fictional)", talkTitle: "Tracing a small service", abstract: "A short tour of tracing basics.", materialsReview: [{ id: "file-1", name: "tracing-draft.pdf", size: 240000 }] },
         history: [{ at: "2026-12-19T02:00:00Z", actorName: "Misaki Tanaka", action: "submit" }],
         eventId: "evt-3",
       },
@@ -718,6 +727,12 @@ export function createInitialDemoState(): DemoState {
         body: "Can we invoke a GPL-3.0 CLI tool during CI without affecting our Apache-2.0 distribution?",
         reply: "",
         updatedAt: "2026-12-20T03:00:00Z",
+        recipients: [{ id: INITIAL_DEMO_USERS[1].id, name: "Sho Suzuki", message: "Does your build script ship the tool?", forwardedBy: "Ren Sato", forwardedAt: "2026-12-20T04:00:00Z" }],
+        messages: [
+          { id: "msg-1", room: "recipients", authorName: "Sho Suzuki", body: "No. Only the CI job calls it.", createdAt: "2026-12-20T05:00:00Z" },
+          { id: "msg-2", room: "with_legal", authorName: "Aoi Takahashi", body: "Calling it as a separate process is fine.", createdAt: "2026-12-20T06:00:00Z" },
+          { id: "msg-3", room: "ospo_only", authorName: "Ren Sato", body: "Add this case to the license guide.", createdAt: "2026-12-20T06:30:00Z" },
+        ],
       },
       {
         id: "tkt-2",

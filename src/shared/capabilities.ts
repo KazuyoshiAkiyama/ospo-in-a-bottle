@@ -38,6 +38,8 @@ export const CAPABILITIES = [
   { id: "ticket.read.own", area: "ticket", label: { ja: "自分の問い合わせを見る", en: "View own inquiries" } },
   { id: "ticket.read.all", area: "ticket", label: { ja: "すべての問い合わせを見る", en: "View all inquiries" } },
   { id: "ticket.manage", area: "ticket", label: { ja: "すべての問い合わせに対応する", en: "Handle all inquiries" } },
+  { id: "ticket.discuss.ospo", area: "ticket", label: { ja: "問い合わせについて、OSPO だけの議論を読み書きする", en: "Read and write the OSPO-only discussion of inquiries" } },
+  { id: "ticket.discuss.legal", area: "ticket", label: { ja: "問い合わせについて、OSPO と法務の議論を読み書きする", en: "Read and write the discussion of inquiries between the OSPO and Legal" } },
   { id: "events.read", area: "events", label: { ja: "イベントを見る", en: "View events" } },
   { id: "events.recommend", area: "events", label: { ja: "イベントの登録を申請する", en: "Request event registration" } },
   { id: "events.apply", area: "events", label: { ja: "イベントの参加・登壇・協賛を申請する", en: "Request attendance, talks, and sponsorship" } },

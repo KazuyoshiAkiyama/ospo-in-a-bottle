@@ -103,7 +103,7 @@ test("金額の登録は OSPO と管理者だけができる", async () => {
         fiscalYear: year,
         category: "sponsor",
         title: "勉強会",
-        amountJpy: 1000,
+        amount: 1000,
         occurredOn: `${year}-05-01`,
       }),
     (error: unknown) => error instanceof AppError && error.code === "forbidden",
@@ -112,7 +112,7 @@ test("金額の登録は OSPO と管理者だけができる", async () => {
     fiscalYear: year,
     category: "exhibit",
     title: "展示",
-    amountJpy: 2000,
+    amount: 2000,
     occurredOn: `${year}-05-02`,
   });
   assert.ok(created.id);
@@ -124,7 +124,7 @@ test("金額一覧は OSPO と管理者だけが読める", async () => {
     fiscalYear: year,
     category: "sponsor",
     title: "権限確認の協賛",
-    amountJpy: 1500,
+    amount: 1500,
     occurredOn: `${year}-05-03`,
   });
   for (const role of ["tanaka", "suzuki", "takahashi"] as const) {

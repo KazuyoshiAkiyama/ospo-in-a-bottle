@@ -251,6 +251,37 @@ Set one of these in `.env`. The app also starts without them. The replica is the
 
 When the archive target is `local-dir`, fiscal-year archives and audit digests are also stored in the database. The Litestream replica therefore includes them.
 
+## Set the currency and the exchange rates
+
+Set your home currency and the source of exchange rates. The defaults are Japanese yen and Frankfurter. To change them, create `org/config/exchange.yaml`.
+
+```yaml
+homeCurrency: JPY
+rateSource: frankfurter
+```
+
+| `rateSource` | Source of the rates | Connects to |
+| --- | --- | --- |
+| `frankfurter` | Rates that central banks publish | `api.frankfurter.dev` |
+| `ecb` | Reference rates of the European Central Bank | `www.ecb.europa.eu` |
+| `table` | Your own table | The URL in `rateTableUrl` |
+| `manual` | No automatic rates. People enter them by hand | None |
+
+The portal connects to the source only when someone records a payment in a foreign currency. It sends `frankfurter` only the two currencies and the date, and the answer is the rate for one unit. With `ecb` and `table`, it downloads the whole table. It never sends the amount of the payment.
+
+For `table`, prepare a CSV file with the columns `date`, `currency`, and `rate`. The rate is the amount of your home currency for one unit.
+
+```csv
+date,currency,rate
+2026-12-30,USD,156.20
+```
+
+If you change the home currency later, recorded amounts stay in their old currency, and the totals leave them out.
+
+## Limit the size of request files
+
+A file of a request can have up to 100 MB. To change the limit, set `OSPO_APPLICATION_MAX_FILE_MB` in `.env`, in MB. The files are stored with the training files and are copied in the same way.
+
 ## Configure external services
 
 Set these values in `.env` only if you use the service.

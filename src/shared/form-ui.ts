@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { currencyOptions } from "./currencies";
 import type { Locale } from "./locale";
 import { messages } from "./messages";
 import { textOf } from "./text";
@@ -14,6 +15,10 @@ export type LocalizedFormView = {
       placeholder?: string;
       help?: string;
       options?: { value: string; label: string }[];
+      initial?: string;
+      approvedOnly?: boolean;
+      later?: "only" | "also";
+      template?: string;
     }
   >;
 };
@@ -29,10 +34,15 @@ export function localizeFormUi(
         placeholder?: unknown;
         help?: unknown;
         options?: { value: string; label: unknown }[];
+        initial?: string;
+        approvedOnly?: boolean;
+        later?: "only" | "also";
+        template?: unknown;
       }
     >;
   },
   locale: Locale,
+  homeCurrency = "JPY",
 ): LocalizedFormView {
   const fields: LocalizedFormView["fields"] = {};
   for (const key of ui.order) {
@@ -43,7 +53,11 @@ export function localizeFormUi(
       widget: field.widget,
       placeholder: field.placeholder ? textOf(field.placeholder, locale) : undefined,
       help: field.help ? textOf(field.help, locale) : undefined,
-      options: field.options?.map((option) => ({ value: option.value, label: textOf(option.label, locale, option.value) })),
+      options: field.widget === "currency" ? currencyOptions(locale) : field.options?.map((option) => ({ value: option.value, label: textOf(option.label, locale, option.value) })),
+      initial: field.initial ?? (field.widget === "currency" ? homeCurrency : undefined),
+      approvedOnly: field.approvedOnly,
+      later: field.later,
+      template: field.template ? textOf(field.template, locale) : undefined,
     };
   }
   return { order: ui.order, fields };

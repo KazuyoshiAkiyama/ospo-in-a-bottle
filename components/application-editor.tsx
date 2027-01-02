@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { DynamicForm, toPayload, type FormView } from "@/components/dynamic-form";
+import { useRefresh } from "@/components/use-send";
+import { DynamicForm, savedValues, toPayload, withUpdate, type FormTools, type FormView } from "@/components/dynamic-form";
 import { useLocale, useMessages } from "@/components/locale";
 import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
 import { RouteCheck, RouteLine, useRoutePreview } from "@/components/route-check";
@@ -13,7 +13,8 @@ import { translateError, translateFieldErrors } from "@/src/shared/messages";
 export function ApplicationEditor({
   id,
   ui,
-  initial,
+  saved: savedData,
+  tools,
   fiscalYear,
   years,
   lockVersion,
@@ -23,7 +24,8 @@ export function ApplicationEditor({
 }: {
   id: string;
   ui: FormView;
-  initial: Record<string, string | boolean>;
+  saved: Record<string, unknown>;
+  tools: FormTools;
   fiscalYear: number;
   years: number[];
   lockVersion: number;
@@ -31,10 +33,10 @@ export function ApplicationEditor({
   managers?: ManagerChoice[];
   managerId?: string | null;
 }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const m = useMessages();
   const locale = useLocale();
-  const [values, setValues] = useState(initial);
+  const [values, setValues] = useState(() => savedValues(ui, savedData));
   const [year, setYear] = useState(fiscalYear);
   const [manager, setManager] = useState(() => initialManager(managers ?? [], managerId));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -63,7 +65,7 @@ export function ApplicationEditor({
     }
     if (!submit) {
       setPending(false);
-      router.refresh();
+      refresh();
       return;
     }
     const submitted = await fetch(`/api/applications/${id}/transition`, {
@@ -76,7 +78,7 @@ export function ApplicationEditor({
     if (!submitted.ok) {
       setErrors(translateFieldErrors(submittedBody.fields ?? {}, Object.fromEntries(ui.order.map((key) => [key, ui.fields[key]?.label ?? key])), locale));
       setMessage(translateError(submittedBody.error ?? m.errorTitle, locale));
-      router.refresh();
+      refresh();
       return;
     }
     // Next.js 15.5 sometimes fetches a refresh and does not show it.
@@ -105,7 +107,7 @@ export function ApplicationEditor({
         </select>
       </div>
       {asksManager ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
-      <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))} />
+      <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} tools={tools} onChange={(key, value) => setValues((current) => withUpdate(current, key, value))} />
         <RouteLine {...check} locale={locale} />
       </div>
       <RouteCheck {...check} locale={locale} />

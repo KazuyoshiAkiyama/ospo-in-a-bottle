@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { Actor } from "../src/server/types";
 import { createApplication, getApplication, transitionApplication } from "../src/server/applications";
 import { loadSettingsFile } from "../src/server/config";
@@ -7,6 +10,7 @@ import { readyDatabase, sql } from "../src/server/db";
 import { showEveryStage } from "../src/server/demo-seed";
 import { currentFiscalYear } from "../src/server/fiscal";
 import { syncRoles } from "../src/server/roles";
+import { receiveChunk, startUpload } from "../src/server/training-files";
 import { ensureDefaultSettings, getSettings, updateSettings } from "../src/server/settings";
 import { seedDemoTraining } from "../src/server/training";
 import { actorOf, DEMO_USERS, insertDemoUsers } from "../src/server/users";
@@ -30,6 +34,8 @@ export async function resetDb(): Promise<void> {
     "community_reactions",
     "community_thread_state",
     "community_posts",
+    "ticket_recipients",
+    "ticket_messages",
     "tickets",
     "blog_mail_deliveries",
     "blog_mailings",
@@ -37,11 +43,13 @@ export async function resetDb(): Promise<void> {
     "articles",
     "qualification_accounts",
     "qualifications",
+    "project_repositories",
     "projects",
     "domain_events",
     "training_records",
     "training_signups",
     "training_sessions",
+    "application_files",
     "training_uploads",
     "training_files",
     "training_course_versions",
@@ -132,8 +140,18 @@ export async function approveAll(applicationId: string): Promise<void> {
 }
 
 export async function grantBlanket(actor: Actor, repositoryUrl: string): Promise<string> {
-  const data = { title: "包括申請", repositoryUrl, scope: "不具合の修正", purpose: "業務で使うためです。" };
+  const data = { title: "包括申請", projectName: "queue-js", projectRole: "contributor", repositoryUrl, scope: "不具合の修正", purpose: "業務で使うためです。" };
   const { id } = await createApplication({ actor, type: "blanket_contribution", fiscalYear: await fiscalYearNow(), submit: true, data, managerId: DEMO_USERS.suzuki.id });
   await approveAll(id);
   return id;
+}
+
+const PDF = Buffer.from("%PDF-1.4\n%%EOF\n");
+
+export async function uploadPdf(actor: Actor, name = "slides.pdf") {
+  process.env.OSPO_TRAINING_DIR ??= mkdtempSync(path.join(tmpdir(), "ospo-files-"));
+  const { id } = await startUpload(actor, { name, size: PDF.length, purpose: "application" });
+  const { file } = await receiveChunk(actor, { id, offset: 0, declared: PDF.length, bytes: PDF });
+  if (!file) throw new Error("the upload did not finish");
+  return { id: file.id, name: file.name, size: file.size };
 }

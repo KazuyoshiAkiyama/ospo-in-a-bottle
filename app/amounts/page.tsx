@@ -7,8 +7,10 @@ import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
 import { getSettings } from "@/src/server/settings";
-import { formatDate, formatDateTime, formatYen } from "@/src/shared/format";
+import { formatDate, formatDateTime } from "@/src/shared/format";
+import { formatMoney } from "@/src/shared/currencies";
 import { categoryLabel, messages } from "@/src/shared/messages";
+import { originalText, requestMessages } from "@/src/shared/request-messages";
 
 type Search = { fiscalYear?: string; category?: string; q?: string };
 
@@ -17,6 +19,7 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
   return guardedPage(locale, async () => {
   const actor = await requireActor();
   const m = messages(locale);
+  const t = requestMessages(locale);
   if (!canViewAmounts(actor)) {
     return (
       <>
@@ -29,7 +32,7 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
   const settings = await getSettings();
   const years = yearChoices(settings, "search");
   const fiscalYear = query.fiscalYear ? Number(query.fiscalYear) : undefined;
-  const { items, totalJpy } = await listAmounts(actor, {
+  const { items, total, homeCurrency, otherCurrencies } = await listAmounts(actor, {
     fiscalYear: Number.isInteger(fiscalYear) ? fiscalYear : undefined,
     category: query.category,
     q: query.q,
@@ -39,7 +42,7 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
       <div className="page-head">
         <div>
           <h1>{m.pageAmounts}</h1>
-          <p className="muted">{m.fiscalYearLabel} · JPY</p>
+          <p className="muted">{m.fiscalYearLabel} · {homeCurrency}</p>
         </div>
         {canWriteAmounts(actor) ? (
           <div className="form-actions">
@@ -110,7 +113,8 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
                     <td data-label={m.title}>{item.applicationId ? <Link href={`/applications/${item.applicationId}`}>{item.title}</Link> : item.title}</td>
                     <td data-label={m.counterparty}>{item.counterparty || m.dash}</td>
                     <td className="num nowrap" data-label={m.amount}>
-                      {formatYen(item.amountJpy)}
+                      {formatMoney(item.amount, item.currency)}
+                      {item.original ? <p className="muted">{originalText(item.original, item.currency, locale)}</p> : null}
                     </td>
                     <td className="nowrap" data-label={m.occurredOn}>
                       {formatDate(item.occurredOn)}
@@ -127,8 +131,9 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
             </table>
           </div>
           <p className="sum">
-            {m.shownTotal} {formatYen(totalJpy)}
+            {m.shownTotal} {formatMoney(total, homeCurrency)}
           </p>
+          {otherCurrencies ? <p className="muted">{t.otherCurrencies}</p> : null}
         </div>
       ) : null}
     </>

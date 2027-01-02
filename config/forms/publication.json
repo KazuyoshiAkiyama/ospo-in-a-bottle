@@ -1,6 +1,6 @@
 {
   "id": "publication",
-  "version": 1,
+  "version": 2,
   "schema": {
     "type": "object",
     "additionalProperties": false,
@@ -28,18 +28,18 @@
         "maxLength": 120
       },
       "repositoryUrl": {
-        "type": "string",
-        "maxLength": 300
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "maxItems": 20
       },
       "license": {
         "type": "string",
-        "enum": [
-          "MIT",
-          "Apache-2.0",
-          "BSD-3-Clause",
-          "ISC",
-          "other"
-        ]
+        "minLength": 1,
+        "maxLength": 300
       },
       "description": {
         "type": "string",
@@ -74,6 +74,10 @@
       },
       "patentClear": {
         "type": "boolean"
+      },
+      "remarks": {
+        "type": "string",
+        "maxLength": 4000
       }
     }
   },
@@ -90,7 +94,8 @@
       "thirdPartyCode",
       "confidentialClear",
       "copyrightClear",
-      "patentClear"
+      "patentClear",
+      "remarks"
     ],
     "fields": {
       "title": {
@@ -124,7 +129,7 @@
           "ja": "リポジトリまたは成果物のURL",
           "en": "Repository or artifact URL"
         },
-        "widget": "text",
+        "widget": "urls",
         "placeholder": {
           "ja": "https://github.com/example/desk-cli",
           "en": "https://github.com/example/desk-cli"
@@ -139,47 +144,10 @@
           "ja": "ライセンス（SPDX）",
           "en": "License (SPDX)"
         },
-        "widget": "select",
-        "options": [
-          {
-            "value": "MIT",
-            "label": {
-              "ja": "MIT",
-              "en": "MIT"
-            }
-          },
-          {
-            "value": "Apache-2.0",
-            "label": {
-              "ja": "Apache-2.0",
-              "en": "Apache-2.0"
-            }
-          },
-          {
-            "value": "BSD-3-Clause",
-            "label": {
-              "ja": "BSD-3-Clause",
-              "en": "BSD-3-Clause"
-            }
-          },
-          {
-            "value": "ISC",
-            "label": {
-              "ja": "ISC",
-              "en": "ISC"
-            }
-          },
-          {
-            "value": "other",
-            "label": {
-              "ja": "その他（法務に相談）",
-              "en": "Other (ask legal)"
-            }
-          }
-        ],
+        "widget": "license",
         "help": {
-          "ja": "SPDXはライセンスの短い識別子です。例: Apache-2.0、MIT。",
-          "en": "SPDX is the short license id. Examples: Apache-2.0, MIT."
+          "ja": "一覧から選びます。複数のライセンスは AND、OR、WITH でつなげます。一覧にないものは、欄に直接書けます。",
+          "en": "Select from the list. Join licenses with AND, OR, or WITH. You can also type a license that is not in the list."
         }
       },
       "plannedDate": {
@@ -292,6 +260,13 @@
           "ja": "公開する内容に、出願前の発明が含まれていないかを確認します。",
           "en": "Confirm the publication does not include an invention that is not yet filed."
         }
+      },
+      "remarks": {
+        "label": {
+          "ja": "備考",
+          "en": "Remarks"
+        },
+        "widget": "textarea"
       }
     }
   }

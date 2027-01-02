@@ -34,7 +34,7 @@ test("正常なCSVは全行入り、1行でも不正なら1件も入らない", 
   const listed = await listAmounts(actorOf("sato"), {});
   assert.equal(listed.items.length, 2);
   assert.equal(listed.items.find((item) => item.referenceNo === "A-2")?.title, "カンファレンス, 春");
-  assert.equal(listed.totalJpy, 3000);
+  assert.equal(listed.total, 3000);
 
   const bad = csv([
     [String(year), "協賛", "正しい行", "Example", "1000", `${year}-05-01`, "B-1", ""],

@@ -5,6 +5,8 @@ import { AmountForm } from "@/components/amount-form";
 import { canWriteAmounts } from "@/src/server/amounts";
 import { getApplication } from "@/src/server/applications";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
+import { currentNames } from "@/src/shared/form-values";
+import { loadExchange } from "@/src/server/exchange";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
 import { guardedPage } from "@/src/server/page-load";
@@ -27,7 +29,7 @@ export default async function NewAmountPage({ searchParams }: { searchParams: Pr
   const { application } = await searchParams;
   const source = application ? await getApplication(actor, application) : null;
   const membership = source && source.type === "community_membership" && source.status === "completed"
-    ? { applicationId: source.id, title: source.title, counterparty: String(source.data.communityName ?? ""), amount: String(source.data.feeJpy ?? "") }
+    ? { applicationId: source.id, title: source.title, counterparty: String(source.data.communityName ?? ""), amount: String(currentNames(source.data).fee ?? ""), currency: String(currentNames(source.data).feeCurrency ?? "JPY") }
     : undefined;
   const settings = await getSettings();
   const years = yearChoices(settings, "edit");
@@ -39,7 +41,7 @@ export default async function NewAmountPage({ searchParams }: { searchParams: Pr
       </p>
       <h1>{m.manualEntry}</h1>
       <div style={{ maxWidth: 640, marginTop: 16 }}>
-        <AmountForm years={years} defaultYear={years.includes(current) ? current : years[0]} membership={membership} />
+        <AmountForm years={years} defaultYear={years.includes(current) ? current : years[0]} membership={membership} homeCurrency={loadExchange().homeCurrency} />
       </div>
     </>
   );

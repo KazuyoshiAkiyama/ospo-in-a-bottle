@@ -1,6 +1,6 @@
 {
   "id": "community_membership",
-  "version": 1,
+  "version": 2,
   "schema": {
     "type": "object",
     "additionalProperties": false,
@@ -9,7 +9,8 @@
       "communityName",
       "communityUrl",
       "purpose",
-      "feeJpy",
+      "fee",
+      "feeCurrency",
       "startsOn",
       "endsOn",
       "companyAgreement"
@@ -26,19 +27,19 @@
         "maxLength": 120
       },
       "communityUrl": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 300
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "minItems": 1,
+        "maxItems": 20
       },
       "purpose": {
         "type": "string",
         "minLength": 1,
         "maxLength": 4000
-      },
-      "feeJpy": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 1000000000
       },
       "startsOn": {
         "type": "string",
@@ -63,6 +64,20 @@
       },
       "sharesConfidential": {
         "type": "boolean"
+      },
+      "fee": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000000
+      },
+      "feeCurrency": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 3
+      },
+      "remarks": {
+        "type": "string",
+        "maxLength": 4000
       }
     }
   },
@@ -72,12 +87,14 @@
       "communityName",
       "communityUrl",
       "purpose",
-      "feeJpy",
+      "fee",
+      "feeCurrency",
       "startsOn",
       "endsOn",
       "companyAgreement",
       "takesOffice",
-      "sharesConfidential"
+      "sharesConfidential",
+      "remarks"
     ],
     "fields": {
       "title": {
@@ -103,7 +120,7 @@
           "ja": "コミュニティのURL",
           "en": "Community URL"
         },
-        "widget": "text",
+        "widget": "urls",
         "placeholder": {
           "ja": "https://",
           "en": "https://"
@@ -119,21 +136,6 @@
           "en": "Purpose"
         },
         "widget": "textarea"
-      },
-      "feeJpy": {
-        "label": {
-          "ja": "会費（円）",
-          "en": "Membership fee (JPY)"
-        },
-        "widget": "number",
-        "placeholder": {
-          "ja": "0",
-          "en": "0"
-        },
-        "help": {
-          "ja": "期間全体の金額です。無料なら0を入力してください。",
-          "en": "The total for the period. Enter 0 if it is free."
-        }
       },
       "startsOn": {
         "label": {
@@ -196,6 +198,39 @@
           "en": "Plan to share confidential information"
         },
         "widget": "checkbox"
+      },
+      "fee": {
+        "label": {
+          "ja": "会費",
+          "en": "Membership fee"
+        },
+        "widget": "number",
+        "placeholder": {
+          "ja": "0",
+          "en": "0"
+        },
+        "help": {
+          "ja": "期間全体の金額です。無料なら0を入力してください。",
+          "en": "The total for the period. Enter 0 if it is free."
+        }
+      },
+      "feeCurrency": {
+        "label": {
+          "ja": "会費の通貨",
+          "en": "Currency of the fee"
+        },
+        "widget": "currency",
+        "help": {
+          "ja": "支払いを記録するときに、支払日のレートで自国通貨に換算します。",
+          "en": "When the payment is recorded, it is converted to the home currency at the rate of the payment date."
+        }
+      },
+      "remarks": {
+        "label": {
+          "ja": "備考",
+          "en": "Remarks"
+        },
+        "widget": "textarea"
       }
     }
   }

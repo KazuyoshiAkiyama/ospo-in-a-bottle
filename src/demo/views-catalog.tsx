@@ -16,7 +16,10 @@ import { RoleTable } from "@/components/role-board";
 import { LicensesBoard, type NoticePackage } from "@/components/licenses-board";
 import notices from "@/src/generated/third-party-notices.json";
 import { DemoMcpSection } from "./mcp-demo";
+import { TicketTalkPanels } from "@/components/ticket-talk";
+import { currencyOptions, formatMoney, roundMoney } from "@/src/shared/currencies";
 import { formatDateTime, formatYen } from "@/src/shared/format";
+import { originalText, requestMessages } from "@/src/shared/request-messages";
 import {
   categoryLabel,
   messages,
@@ -29,7 +32,7 @@ import {
   warningText,
 } from "@/src/shared/messages";
 import type { DemoAmount, DemoQualification, DemoProject, DemoTicket } from "./seed";
-import { appHref, DEMO_ROLES, demoPermissions, demoQualified, ticketHref, useDemo, visibleTo } from "./store";
+import { appHref, DEMO_ROLES, demoPermissions, demoQualified, demoRooms, ticketHref, useDemo, visibleTo } from "./store";
 import { demoMustRetrain } from "./training";
 import { DemoBlogSubscription } from "./views-content";
 
@@ -351,8 +354,8 @@ export function QualificationDetailView({ id }: { id: string }) {
   );
 }
 
-export function TicketsView() {
-  const { state, actor, locale, createTicket } = useDemo();
+export function NewTicketView() {
+  const { locale, createTicket } = useDemo();
   const m = messages(locale);
   const router = useRouter();
   const [title, setTitle] = useState("");
@@ -370,10 +373,10 @@ export function TicketsView() {
 
   return (
     <>
-      <div className="heading-row">
-        <h1>{m.tickets}</h1>
-        <InfoTip text={m.ticketsLede} />
-      </div>
+      <p className="eyebrow">
+        <Link href="/tickets">{m.tickets}</Link>
+      </p>
+      <h1>{requestMessages(locale).newTicket}</h1>
       <form className="card stack" style={{ marginTop: 16, maxWidth: 640 }} onSubmit={onSubmit}>
         <div className="field">
           <label htmlFor="tkt-title">{m.title}</label>
@@ -398,8 +401,38 @@ export function TicketsView() {
           </button>
         </div>
       </form>
-      <section className="card" style={{ marginTop: 16 }}>
-        <h2>{m.list}</h2>
+    </>
+  );
+}
+
+export function TicketsView() {
+  const { state, actor, locale } = useDemo();
+  const m = messages(locale);
+  const t = requestMessages(locale);
+  const [status, setStatus] = useState("");
+  const [forwarded, setForwarded] = useState(false);
+  const tickets = visibleTo(actor, state).tickets.filter((ticket) => (!status || ticket.status === status) && (!forwarded || ticket.recipients?.some((person) => person.id === actor.id)));
+  return (
+    <>
+      <div className="page-head">
+        <h1>{t.ticketList}</h1>
+        {actor.capabilities.has("ticket.create") ? <Link className="btn primary" href="/tickets/new">{t.newTicket}</Link> : null}
+      </div>
+      <div className="filters card" style={{ margin: "16px 0" }}>
+        <div className="field">
+          <label htmlFor="tkt-filter">{m.status}</label>
+          <select id="tkt-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">{m.all}</option>
+            {["new", "in_progress", "resolved"].map((value) => <option key={value} value={value}>{ticketStatusLabel(value, locale)}</option>)}
+          </select>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={forwarded} onChange={(e) => setForwarded(e.target.checked)} />
+          {t.forwardedToMe}
+        </label>
+      </div>
+      {tickets.length === 0 ? <p className="muted">{m.noMatches}</p> : null}
+      <section className="card">
         <div className="table-wrap">
           <table>
             <thead>
@@ -411,7 +444,7 @@ export function TicketsView() {
               </tr>
             </thead>
             <tbody>
-              {visibleTo(actor, state).tickets.map((ticket) => (
+              {tickets.map((ticket) => (
                 <tr key={ticket.id}>
                   <td data-label={m.title}>
                     <Link href={ticketHref(ticket.id)}>{ticket.title}</Link>
@@ -432,7 +465,7 @@ export function TicketsView() {
 }
 
 export function TicketDetailView({ id }: { id?: string }) {
-  const { state, actor, locale, updateTicket } = useDemo();
+  const { state, actor, locale, updateTicket, changeTicket } = useDemo();
   const m = messages(locale);
   const search = useSearchParams();
   const resolvedId = id ?? search.get("id") ?? "";
@@ -451,6 +484,7 @@ export function TicketDetailView({ id }: { id?: string }) {
     );
   }
 
+  const rooms = demoRooms(actor, ticket);
   return (
     <>
       <p className="eyebrow">
@@ -497,6 +531,25 @@ export function TicketDetailView({ id }: { id?: string }) {
             </button>
           </div>
         </form>
+      ) : null}
+      {rooms.length > 0 ? (
+        <TicketTalkPanels
+          ticketId={ticket.id}
+          rooms={rooms.map((room) => ({ room, messages: (ticket.messages ?? []).filter((item) => item.room === room) }))}
+          recipients={ticket.recipients ?? []}
+          people={actor.capabilities.has("ticket.manage") ? state.users.filter((user) => user.id !== ticket.requesterId) : null}
+          run={async (body) => {
+            const now = new Date().toISOString();
+            changeTicket(ticket.id, (current) => {
+              if (body.action === "message") return { ...current, messages: [...(current.messages ?? []), { id: crypto.randomUUID(), room: body.room, authorName: actor.name, body: body.message.trim(), createdAt: now }] };
+              const others = (current.recipients ?? []).filter((person) => person.id !== body.userId);
+              if (body.action === "end_forwarding") return { ...current, recipients: others };
+              const person = state.users.find((user) => user.id === body.userId)!;
+              return { ...current, status: current.status === "new" ? "in_progress" : current.status, recipients: [...others, { id: person.id, name: person.name, message: body.message, forwardedBy: actor.name, forwardedAt: now }] };
+            });
+            return true;
+          }}
+        />
       ) : null}
     </>
   );
@@ -570,7 +623,10 @@ export function AmountsView() {
                   <td data-label={m.title}>
                     {item.title} ({categoryLabel(item.category, locale)})
                   </td>
-                  <td data-label={m.amounts}>{formatYen(item.amountJpy)}</td>
+                  <td data-label={m.amounts}>
+                    {formatYen(item.amountJpy)}
+                    {item.original ? <p className="muted">{originalText(item.original, "JPY", locale)}</p> : null}
+                  </td>
                   <td data-label={m.date}>{item.occurredOn}</td>
                 </tr>
               ))}
@@ -591,7 +647,12 @@ export function NewAmountView() {
   const router = useRouter();
   const [title, setTitle] = useState(source?.title ?? "");
   const [counterparty, setCounterparty] = useState(String(source?.data.communityName ?? ""));
-  const [amountJpy, setAmountJpy] = useState(String(source?.data.feeJpy ?? "50000"));
+  const [amountJpy, setAmountJpy] = useState(String(source?.data.fee ?? "50000"));
+  const [currency, setCurrency] = useState(String(source?.data.feeCurrency ?? "JPY"));
+  const t = requestMessages(locale);
+  // The demo calls no outside service, so the user enters the rate.
+  const [rate, setRate] = useState("");
+  const foreign = currency !== "JPY";
   const [category, setCategory] = useState<DemoAmount["category"]>(source ? "membership" : "sponsor");
 
   if (!actor.capabilities.has("amounts.manage")) {
@@ -620,7 +681,8 @@ export function NewAmountView() {
             category,
             title: title.trim(),
             counterparty: counterparty.trim() || "Partner",
-            amountJpy: Number(amountJpy) || 0,
+            amountJpy: foreign ? roundMoney(Number(amountJpy) * Number(rate), "JPY") : Number(amountJpy) || 0,
+            original: foreign ? { amount: Number(amountJpy), currency, rate: Number(rate), rateDate: new Date().toISOString().slice(0, 10), rateSource: "manual" } : undefined,
             occurredOn: new Date().toISOString().slice(0, 10),
             referenceNo,
             note: "",
@@ -646,9 +708,22 @@ export function NewAmountView() {
           <input id="ma-cp" value={counterparty} onChange={(e) => setCounterparty(e.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="ma-jpy">JPY</label>
-          <input id="ma-jpy" type="number" min={0} value={amountJpy} onChange={(e) => setAmountJpy(e.target.value)} />
+          <label htmlFor="ma-jpy">{m.amount}</label>
+          <input id="ma-jpy" type="number" min={0} step="any" value={amountJpy} onChange={(e) => setAmountJpy(e.target.value)} />
         </div>
+        <div className="field">
+          <label htmlFor="ma-currency">{t.currency}</label>
+          <select id="ma-currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            {currencyOptions(locale).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </div>
+        {foreign ? (
+          <div className="field">
+            <label htmlFor="ma-rate">{t.rate("JPY", currency)}</label>
+            <input id="ma-rate" type="number" min={0} step="any" required value={rate} onChange={(e) => setRate(e.target.value)} />
+            {Number(rate) > 0 ? <span className="help">{t.converted(formatMoney(roundMoney(Number(amountJpy) * Number(rate), "JPY"), "JPY"))}</span> : null}
+          </div>
+        ) : null}
         <div className="field">
           <label htmlFor="ma-ref">{m.referenceNo}</label>
           <input id="ma-ref" required={Boolean(source)} value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} />

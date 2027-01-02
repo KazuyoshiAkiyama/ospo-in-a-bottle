@@ -5,6 +5,28 @@
 
 Each version lists what you must do before you update, and then what changed. The version numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a change that needs action from you raises the second number, for example from 0.1.0 to 0.2.0. Every other change raises the third number.
 
+## Unreleased
+
+### Before you update
+
+1. Decide where exchange rates come from. When someone records a payment in a foreign currency, the portal now connects to `api.frankfurter.dev`. It sends the two currencies and the date, never the amount. To use another source or none, set `rateSource` in `org/config/exchange.yaml`. See [Set the currency and the exchange rates](docs/en/setup-guide.md#set-the-currency-and-the-exchange-rates).
+2. If your organization has its own copy of a request form in `org/config/forms`, compare it with the new form. Your copy keeps working, but it does not get the new fields.
+3. If a script or an MCP client submits requests, add the new required fields. A talk needs `materialsReview`. A blanket approval needs `projectName` and `projectRole`. A membership needs `fee` and `feeCurrency` in place of `feeJpy`. `POST /api/amounts` takes `amount` in place of `amountJpy`.
+
+### Added
+
+- Requests have remarks. Registrations, contributions, publications, and memberships take several URLs.
+- In a contribution or a blanket approval, you select the project from a list. You can request a contribution to a project whose registration is not approved yet.
+- You select licenses from the SPDX License List and join them with `AND`, `OR`, and `WITH`. Free text still works.
+- Membership fees can be in any currency. The portal converts a payment at the rate of the payment date.
+- Talk requests take files for approval, for the talk, and for after the talk. Sponsorship requests take a file about the exhibit, and a spreadsheet to fill in is available in Japanese and English.
+- You can copy a request to a new draft.
+- Inquiries have their own list. The OSPO can forward an inquiry, discuss it with Legal, and discuss it among themselves.
+
+### Changed
+
+- Everyone can export the requests that they can see. Before, only people with the permission `export.run` could. The Excel file has a sheet with all fields for each type of request.
+
 ## 0.2.0 (2027-01-01)
 
 ### Before you update

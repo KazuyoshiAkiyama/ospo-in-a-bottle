@@ -22,6 +22,7 @@ path = [
   "public/.gitkeep",
   "public/icon.svg",
   "public/favicon.ico",
+  "public/templates/*.xlsx",
   "public/apple-touch-icon.png",
 ]
 precedence = "aggregate"

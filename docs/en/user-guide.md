@@ -56,9 +56,9 @@ You can get approval for contributions in two ways.
 1. Open **Account** and apply for a contributor qualification. Skip this step if you have a valid one.
 2. Open **Projects** in the menu and check whether the project is approved.
 3. If the project is not in the list, press **Request a project registration** and submit the request. The OSPO checks that the project is suitable for contributions.
-4. In a new request, select **Blanket approval**. Enter the project URL, the scope of your contributions, and the purpose.
+4. In a new request, select **Blanket approval**. Enter the project, your role in the project, the scope of your contributions, and the purpose.
 
-A project registration and a blanket approval always need approval. On GitHub, Codeberg, and Bitbucket, the URL of an organization includes every repository under it. A blanket approval covers only the URL in its request. To get approval for the whole organization, enter the URL of the organization.
+A project registration and a blanket approval always need approval. On GitHub, Codeberg, and Bitbucket, the URL of an organization includes every repository under it. A blanket approval covers only the URLs of the project that you select. To get approval for a whole organization, select the project that is registered with the URL of the organization.
 
 ### Renew a blanket approval
 
@@ -100,6 +100,14 @@ If you already have a request for the same event that was not rejected, the exis
 You can follow the request on the event page under **Request progress** and in the request list.
 The current request flow has no withdrawal action.
 
+### Files for talks and exhibits
+
+A talk request needs the slides or documents for approval. After you submit the request, add the files that you present and the files from after the talk. Use **Files added after the request** on the request screen. You can add several files of each kind.
+
+In a sponsorship or exhibit request, you can add a file about the exhibit, the equipment, the items that you rent at the venue, and the staff shifts. The form has a spreadsheet for you to download and fill in. You can also add this file after you submit the request.
+
+People who can see the request can open its files.
+
 ### Report after approval
 
 After an attendance, talk, or sponsorship request is approved, the applicant reports the result to complete it.
@@ -122,11 +130,19 @@ The author of a draft that is not yet submitted receives a notice 7 days, 3 days
 
 ## Requests and inquiries
 
-Open **New request**. Under **Type**, select a contribution, a publication, a project registration, a blanket approval, a community membership, event attendance, a talk, or a sponsorship. Approvers can create their own requests too. Save the request as a draft or submit it. Send an inquiry from **Inquiries**.
+Open **New request**. Under **Type**, select a contribution, a publication, a project registration, a blanket approval, a community membership, event attendance, a talk, or a sponsorship. Approvers can create their own requests too. Save the request as a draft or submit it.
+
+### Enter projects, URLs, and licenses
+
+- **Project.** In a contribution or a blanket approval, select a registered project from the list. If the project is not there, select **Not in the list (request registration)**. The registration form opens in a new tab. After you submit it and return to the first tab, the list shows the project as **provisional: registration not approved yet**. You can request a contribution to a provisional project, but that request needs approval. In a blanket approval, you can select only approved projects.
+- **URLs.** Select **Add a URL** to enter several URLs. A contribution completes without approval only when every repository meets the conditions.
+- **License.** Select a license from the SPDX License List. Join the next one with `OR`, `AND`, or `WITH`, for example `MIT OR Apache-2.0`. If a license is not in the list, you can describe it in your own words.
+
+### When a contribution needs approval
 
 While you type, **Is approval needed?** shows whether the request needs approval, and why. A contribution request completes at once as a notice, without approval, when it meets all of these conditions:
 
-- The upstream repository is registered as a pre-approved or conditionally approved project.
+- Every upstream repository is registered as a pre-approved or conditionally approved project.
 - The change is within the approved scope.
 - You have a valid contributor qualification.
 - You have a valid blanket approval for the project.
@@ -137,9 +153,20 @@ If a condition is missing, you can still submit from the same form, and the requ
 
 You can fix and resubmit a request that was returned. A prohibited project shows the reason and blocks submission.
 
+### Copy and export requests
+
+- **Copy.** On a request, select **Create a new request from this one** to get a draft with the same contents. Files and confirmations are not copied.
+- **Export.** You can export from the request list and from a request, for example to Excel. You can export the requests that you can see. The Excel file has one sheet for each type of request.
+
+### Inquiries
+
+Open **Inquiries** to see the list, and select **Create an inquiry** to send one. You can filter the list by status, category, and keyword.
+
+The OSPO can forward another person's inquiry to you. The list then marks it as **Forwarded to me**. Open it and write under **Messages with recipients**. You can see only the inquiries that are forwarded to you. The OSPO and the recipients see these messages. The person who made the inquiry does not.
+
 ### Community membership
 
-To join a foundation or community as a member, request a community membership. Enter the fee, the membership period, and whether the company signs a contract. A free membership needs approval too. Unless you answer **No** for the contract, the legal team also reviews the request.
+To join a foundation or community as a member, request a community membership. Enter the fee and its currency, the membership period, and whether the company signs a contract. A free membership needs approval too. Unless you answer **No** for the contract, the legal team also reviews the request.
 
 Approval of a membership does not approve contributions. To contribute, you still need approval for each contribution or a blanket approval.
 

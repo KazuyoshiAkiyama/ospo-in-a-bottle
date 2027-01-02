@@ -39,7 +39,7 @@ test("OSPO が貢献申請へ変換すると依頼者の下書きになり、項
   assert.equal(draft.status, "draft");
   assert.equal(draft.applicant.id, DEMO_USERS.tanaka.id);
   assert.equal(draft.title, "公開してよいか");
-  assert.equal(draft.data.repositoryUrl, "https://example.com/desk-cli");
+  assert.deepEqual(draft.data.repositoryUrl, ["https://example.com/desk-cli"]);
   assert.equal(draft.data.description, "社内ツールの一部を切り出して公開したいです。");
   assert.equal(draft.sourceTicketId, ticket.id);
   const audit = await sql<{ actor_user_id: string }>(

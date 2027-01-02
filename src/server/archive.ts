@@ -64,7 +64,7 @@ function entry(filePath: string, bytes: Buffer): ManifestFile {
 
 export async function buildYearlyZip(fiscalYear: number): Promise<{ zip: Buffer; fileCount: number }> {
   assertYear(fiscalYear);
-  const records = await loadExportRecords({ fiscalYear }, true);
+  const records = await loadExportRecords(null, { fiscalYear }, true);
   const files: { path: string; body: Buffer }[] = [
     { path: "applications.xlsx", body: await recordsToXlsx(records) },
     { path: "applications.csv", body: Buffer.from(recordsToCsv(records), "utf8") },

@@ -29,7 +29,7 @@ export default async function GuideIndexPage() {
             ))}
         </div>
         <p style={{ marginTop: 24 }}>
-          <Link className="btn primary" href="/tickets">
+          <Link className="btn primary" href="/tickets/new">
             {m.taskAsk}
           </Link>
         </p>

@@ -164,7 +164,7 @@ test("起動時の同期は繰り返しても変わらず、変更したロー�
   await sql("insert into user_capabilities (user_id, capability_id) values ($1, 'gone.read')", [actorOf("tanaka").id]);
   await syncRoles();
 
-  assert.deepEqual((await held("legal")).sort(), ["application.approve.legal", "application.read.all"]);
+  assert.deepEqual((await held("legal")).sort(), ["application.approve.legal", "application.read.all", "ticket.discuss.legal"]);
   const ospo = await held("ospo");
   assert.equal(ospo.includes("export.run"), false);
   assert.equal(ospo.includes("archive.manage"), true);
@@ -444,7 +444,7 @@ test("法務はすべての申請を見られるが、ほかの管理の権限�
   assert.equal((await getApplication(legal, id)).id, id);
   await assert.rejects(() => getApplication({ ...actorOf("suzuki"), id: actorOf("sato").id }, id), forbidden);
   const extra = [...legal.capabilities].filter((item) => !loadRolesFile().baseline.includes(item)).sort();
-  assert.deepEqual(extra, ["application.approve.legal", "application.read.all"]);
+  assert.deepEqual(extra, ["application.approve.legal", "application.read.all", "ticket.discuss.legal"]);
 });
 
 test("受信箱は、自分の下書き、担当する段階、担当外も含む権限で分かれる", async () => {

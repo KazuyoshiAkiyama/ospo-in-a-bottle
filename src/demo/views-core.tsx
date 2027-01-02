@@ -18,7 +18,14 @@ import talkForm from "@/config/forms/event_talk.json";
 import type { FormSnapshot } from "@/src/server/types";
 import { localizeFormUi } from "@/src/shared/form-ui";
 import { noticeText } from "@/src/shared/notice";
-import { demoPreview, permitProblem, projectAt, today } from "./notice";
+import { formatMoney } from "@/src/shared/currencies";
+import { copiedValues, urlsOf } from "@/src/shared/form-values";
+import { originalText, requestMessages } from "@/src/shared/request-messages";
+import type { TrainingFile } from "@/src/shared/training";
+import { AddedFilesCard } from "@/components/added-files";
+import { FieldValueView } from "@/components/field-value";
+import { demoExport } from "./export";
+import { demoPreview, demoProjectChoices, permitProblem, projectAt, today } from "./notice";
 import { Badge } from "@/components/badge";
 import { ExternalLink } from "@/components/external-link";
 import { decisionLabels } from "@/components/decision-bar";
@@ -27,7 +34,7 @@ import { PersonName } from "@/components/person-name";
 import { HomeView } from "@/components/home-view";
 import { QueueSwitch } from "@/components/queue-switch";
 import { InfoTip } from "@/components/info-tip";
-import { formatDateTime, formatYen } from "@/src/shared/format";
+import { formatDateTime } from "@/src/shared/format";
 import { STATUS_LABEL, TYPE_LABEL } from "@/src/shared/labels";
 import {
   actionLabel,
@@ -138,6 +145,7 @@ export function ApplicationsView() {
       </div>
 
       {reviewer ? <QueueSwitch queue={queue} locale={locale} /> : null}
+      {items.length > 0 ? <button type="button" className="btn" onClick={() => void demoExport(items, null, locale)}>{m.exportExcel}</button> : null}
       <div className="filters card" style={{ margin: "16px 0" }}>
         <div className="field">
           <label htmlFor="demo-status">{m.status}</label>
@@ -212,11 +220,22 @@ export function ApplicationsView() {
   );
 }
 
+/** The demo has no server, so it records only the name of a file. */
+const demoUpload = async (file: File): Promise<{ file: TrainingFile }> => ({ file: { id: crypto.randomUUID(), name: file.name, mediaType: file.type, size: file.size, missing: false } });
+
 const FORMS = { contribution: contributionForm, publication: publicationForm, project_registration: registrationForm, blanket_contribution: blanketForm, community_membership: membershipForm, event_attendance: attendanceForm, event_talk: talkForm, sponsorship: sponsorshipForm };
+
+function demoForm(type: DemoApplication["type"], locale: Parameters<typeof localizeFormUi>[1]) {
+  const ui = localizeFormUi(FORMS[type].ui as FormSnapshot["ui"], locale);
+  // The pages of the demo have a base path.
+  for (const field of Object.values(ui.fields)) if (field.template) field.template = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${field.template}`;
+  return ui;
+}
 
 export function NewApplicationView() {
   const { state, actor, locale, createApplication } = useDemo();
   const search = useSearchParams();
+  const router = useRouter();
   const m = messages(locale);
   const types = Object.keys(FORMS) as DemoApplication["type"][];
   const events = state.events.filter((event) => event.status === "published").map(({ id, title, url, startsOn, fiscalYear }) => ({ id, title, url, startsOn, fiscalYear }));
@@ -232,8 +251,9 @@ export function NewApplicationView() {
       <h1>{m.newApplication}</h1>
       <div style={{ marginTop: 16 }}>
         <NewApplicationForm
-          key={locale}
-          kinds={types.map((type) => ({ type, label: typeLabel(type, locale), ui: localizeFormUi(FORMS[type].ui as FormSnapshot["ui"], locale), managerRequired: false }))}
+          key={`${locale}-${search.get("type")}`}
+          kinds={types.map((type) => ({ type, label: typeLabel(type, locale), ui: demoForm(type, locale), managerRequired: false }))}
+          tools={{ projects: demoProjectChoices(state, actor.id), upload: demoUpload, openRegistration: () => router.push("/applications/new?type=project_registration") }}
           initialType={types.find((type) => type === search.get("type")) ?? "contribution"}
           events={events}
           initialEventId={events.find((event) => event.id === search.get("eventId"))?.id ?? ""}
@@ -256,7 +276,7 @@ export function NewApplicationView() {
 }
 
 export function ApplicationDetailView({ id }: { id?: string }) {
-  const { state, actor, locale, transitionApplication, createApplication } = useDemo();
+  const { state, actor, locale, transitionApplication, createApplication, changeApplication } = useDemo();
   const router = useRouter();
   const m = messages(locale);
   const search = useSearchParams();
@@ -277,9 +297,16 @@ export function ApplicationDetailView({ id }: { id?: string }) {
   }
 
   const canSubmit = (detail.status === "draft" || detail.status === "returned") && (detail.applicantId === actor.id || actor.capabilities.has("application.transition.on_behalf"));
-  const fields = localizeFormUi(FORMS[detail.type].ui as FormSnapshot["ui"], locale).fields;
+  const t = requestMessages(locale);
+  const ui = demoForm(detail.type, locale);
+  const fields = ui.fields;
+  const canAddFiles = detail.applicantId === actor.id && detail.status !== "draft" && detail.status !== "rejected";
+  const later = ui.order.flatMap((key) => {
+    const files = (detail.addedFiles ?? []).filter((item) => item.field === key).map(({ file, addedAt, addedBy }) => ({ ...file, addedAt, addedBy }));
+    return fields[key]?.later && (canAddFiles || files.length > 0) ? [{ key, label: fields[key].label, help: fields[key].help, template: fields[key].template, files }] : [];
+  });
   const grantEnded = Boolean(detail.policy.grant && detail.policy.grant.expiresOn < today());
-  const project = projectAt(state, String(detail.data.repositoryUrl ?? ""));
+  const project = urlsOf(detail.data, "repositoryUrl").map((url) => projectAt(state, url)).find(Boolean);
   const payments = state.amounts.filter((item) => item.applicationId === detail.id);
   const decisions = decisionsFor(actor, detail);
   const reporting = decisions.includes("report");
@@ -337,13 +364,21 @@ export function ApplicationDetailView({ id }: { id?: string }) {
           </button>
         </p>
       ) : null}
+      <div className="form-actions">
+        <button type="button" className="btn" onClick={() => void demoExport([detail], ui, locale)}>{m.exportExcel}</button>
+        {actor.capabilities.has("application.create") ? (
+          <button type="button" className="btn" onClick={() => router.push(appHref(createApplication({ type: detail.type, title: detail.title, fiscalYear: 2026, submit: false, data: copiedValues(detail.data) as DemoApplication["data"], eventId: detail.eventId })))}>
+            {t.copy}
+          </button>
+        ) : null}
+      </div>
       {detail.status === "completed" && detail.type === "community_membership" && actor.capabilities.has("amounts.read") ? (
         <section className="card" style={{ marginTop: 16 }}>
           <h2>{m.paymentsTitle}</h2>
           {payments.length === 0 ? <p className="muted">{m.noPayment}</p> : null}
           {payments.map((item) => (
             <p key={item.id}>
-              {item.occurredOn} · {formatYen(item.amountJpy)} · {m.referenceNo} {item.referenceNo}
+              {item.occurredOn} · {formatMoney(item.amountJpy, "JPY")}{item.original ? ` (${originalText(item.original, "JPY", locale)})` : ""} · {m.referenceNo} {item.referenceNo}
             </p>
           ))}
           {actor.capabilities.has("amounts.manage") ? <Link className="btn" href={"/amounts/new?application=" + detail.id}>{m.recordPayment}</Link> : null}
@@ -361,14 +396,37 @@ export function ApplicationDetailView({ id }: { id?: string }) {
       <section className="card" style={{ marginTop: 16 }}>
         <h2>{m.contents}</h2>
         <dl className="facts">
-          {Object.entries(detail.data).map(([key, value]) => (
-            <div key={key} style={{ display: "contents" }}>
-              <dt>{fields[key]?.label ?? key}</dt>
-              <dd>{typeof value === "boolean" ? (value ? m.yesNo : m.noNo) : (fields[key]?.options?.find((item) => item.value === value)?.label ?? String(value))}</dd>
-            </div>
-          ))}
+          {[...ui.order.filter((key) => key in detail.data), ...Object.keys(detail.data).filter((key) => !ui.order.includes(key) && key !== "projectRef")].map((key) => {
+            const value = detail.data[key];
+            const shown = typeof value === "boolean" ? (value ? m.yesNo : m.noNo) : (fields[key]?.options?.find((item) => item.value === value)?.label ?? String(value));
+            return (
+              <div key={key} style={{ display: "contents" }}>
+                <dt>{fields[key]?.label ?? (key === "repositoryUrl" ? "URL" : key)}</dt>
+                <dd><FieldValueView field={key === "repositoryUrl" ? { widget: "urls" } : fields[key]} data={detail.data} name={key} shown={shown} locale={locale} /></dd>
+              </div>
+            );
+          })}
         </dl>
       </section>
+
+      {later.length > 0 ? (
+        <AddedFilesCard
+          id={detail.id}
+          fields={later}
+          canAdd={canAddFiles}
+          upload={demoUpload}
+          fileHref={null}
+          change={async ({ field, file, remove }) => {
+            const now = new Date().toISOString();
+            changeApplication(detail.id, (app) => ({
+              ...app,
+              addedFiles: remove ? app.addedFiles?.filter((item) => item.file.id !== file.id) : [...(app.addedFiles ?? []), { field, file: { id: file.id, name: file.name, size: file.size }, addedAt: now, addedBy: actor.name }],
+              history: [...app.history, { at: now, actorName: actor.name, action: remove ? "file_remove" : "file_add", comment: file.name }],
+            }));
+            return null;
+          }}
+        />
+      ) : null}
 
       {canSubmit ? (
         <section className="card" style={{ marginTop: 16 }}>

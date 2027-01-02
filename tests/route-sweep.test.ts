@@ -776,7 +776,7 @@ test("資格が複数ある既存DBへ上げても本番サーバーは 500 を�
       const created = await hit(base, jar, "/api/amounts", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fiscalYear: 2026, category: "sponsor", title: "権限", amountJpy: 1000, occurredOn: "2026-05-02" }),
+        body: JSON.stringify({ fiscalYear: 2026, category: "sponsor", title: "権限", amount: 1000, occurredOn: "2026-05-02" }),
       });
       await assertNoServerError(created, `${role} amounts create`);
       assert.equal(created.status, allowed ? 200 : 403);

@@ -9,6 +9,8 @@ import { sql } from "@/src/server/db";
 import { loadForm, loadWorkflow } from "@/src/server/config";
 import { listEvents } from "@/src/server/events";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
+import { loadExchange } from "@/src/server/exchange";
+import { projectChoices } from "@/src/server/permits";
 import { getLocale } from "@/src/server/locale";
 import { listManagers } from "@/src/server/managers";
 import { moduleEnabled } from "@/src/server/modules";
@@ -38,7 +40,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       return {
         type: value,
         label: textOf(workflow.label, locale, typeLabel(value, locale)),
-        ui: localizeFormUi(loadForm(workflow.form).ui, locale),
+        ui: localizeFormUi(loadForm(workflow.form).ui, locale, loadExchange().homeCurrency),
         managerRequired: policyFor(value, settings).managerRequired,
       };
     });
@@ -59,6 +61,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
             defaultYear={years.includes(current) ? current : years[years.length - 1]}
             managers={kinds.some((kind) => kind.managerRequired) ? await listManagers({ query: sql }, actor.id, "application.approve.manager") : []}
             managerId={actor.managerId}
+            tools={{ projects: await projectChoices(actor) }}
           />
         </div>
       </>

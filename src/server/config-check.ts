@@ -25,11 +25,13 @@ import { orgProblems, readMergedSettings, readOrgSettings, replaceableFile } fro
 import { noticeGaps } from "./notice-route";
 import { checkDependencies, loadModules } from "./modules";
 import { compileForm } from "./forms";
+import { loadExchange } from "./exchange";
 import { loadSite } from "./site";
 
 const READERS: [string, () => unknown][] = [
   ["settings.yaml", loadSettingsFile],
   ["site.yaml", loadSite],
+  ["exchange.yaml", loadExchange],
   ["auth.yaml", checkSignIn],
   ["plugins.yaml", refuseOldKeys],
   ["plugins.yaml", () => oldKeys().length > 0 || getNotifier()],

@@ -2,19 +2,15 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useReducer, useState, useTransition } from "react";
+import { useCallback, useEffect, useReducer, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useMessages } from "@/components/locale";
 import { translateError } from "@/src/shared/messages";
 
 type Result = { ok: boolean; text: string };
 
-export function useSend() {
+export function useRefresh(): () => void {
   const router = useRouter();
-  const m = useMessages();
-  const locale = useLocale();
-  const [result, setResult] = useState<Result | null>(null);
-  const [pending, setPending] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const [, renderAgain] = useReducer((count: number) => count + 1, 0);
 
@@ -24,6 +20,16 @@ export function useSend() {
     const timer = setInterval(renderAgain, 300);
     return () => clearInterval(timer);
   }, [refreshing]);
+
+  return useCallback(() => startRefresh(() => router.refresh()), [router]);
+}
+
+export function useSend() {
+  const refresh = useRefresh();
+  const m = useMessages();
+  const locale = useLocale();
+  const [result, setResult] = useState<Result | null>(null);
+  const [pending, setPending] = useState(false);
 
   /** Resolves with the answer of the server, or with null after an error. */
   async function send<T = unknown>(url: string, method: string, body: unknown, done: string): Promise<T | null> {
@@ -41,7 +47,7 @@ export function useSend() {
         return null;
       }
       setResult({ ok: true, text: done });
-      startRefresh(() => router.refresh());
+      refresh();
       return payload;
     } catch {
       setResult({ ok: false, text: m.saveFailed });

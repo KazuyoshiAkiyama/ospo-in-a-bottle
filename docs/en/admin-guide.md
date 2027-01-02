@@ -220,10 +220,29 @@ After you update the portal, people who used notices before need approval for ea
 After a community membership is completed, pay in your accounting system and record the result in the portal. The portal makes no payments.
 
 1. Open the completed membership request and press **Record the payment**.
-2. Enter the amount, the payment date, and the number from the accounting system.
-3. Press **Record**.
+2. Enter the amount, the currency, the payment date, and the number from the accounting system.
+3. If you paid in a foreign currency, press **Get the rate of the payment date**. Check the rate and the converted amount.
+4. Press **Record**.
+
+The portal converts the amount with the rate of the payment date. If that day is a holiday, it uses the last rate before the day, but never a rate more than 10 days old. The record keeps the original amount and currency, the rate, its date, and its source. If the portal cannot get a rate, it records nothing. Select **Enter the rate by hand**, and enter the rate and its basis, for example the bank statement.
 
 The payment appears under **Amounts** as **Membership fee**. With the standard roles, the OSPO and administrators can record payments.
+
+## Forward and discuss inquiries
+
+On an inquiry, you can forward it to the people you need for the answer, and discuss it internally. You need permission to handle inquiries. Choose a person under **Forward to**, and press **Forward**.
+
+| Section | Who can read and write |
+|---|---|
+| Messages with recipients | The OSPO, administrators, and the recipients |
+| Discussion between the OSPO and Legal | The OSPO and Legal |
+| OSPO discussion | The OSPO |
+
+The table shows the standard roles. The person who made the inquiry sees none of these sections. A recipient sees only the inquiry and **Messages with recipients**. When you press **Stop forwarding**, that person can no longer open the inquiry.
+
+Legal can open an inquiry after the OSPO writes the first message in the discussion with Legal. A person who has only the administrator role sees neither discussion. The text of the discussions is not in the audit log or in notifications. The database file and its backups do contain it.
+
+You can forward a community report only to people who can read reports.
 
 ## Manage training
 
@@ -244,7 +263,7 @@ Add and edit courses under **Manage training** on the training screen. You need 
 
 ## Backup and restore
 
-Litestream replicates the database for as long as it runs. Every 10 minutes, the `files` container copies the training files to `training` in the same destination. **Backup** on the settings screen shows the target. This command lists the replica's snapshots.
+Litestream replicates the database for as long as it runs. Every 10 minutes, the `files` container copies the training files and the files of requests to `training` in the same destination. **Backup** on the settings screen shows the target. This command lists the replica's snapshots.
 
 ```bash
 docker compose exec litestream sh /etc/litestream/run.sh snapshots
