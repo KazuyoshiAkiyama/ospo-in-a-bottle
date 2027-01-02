@@ -179,3 +179,23 @@ test("更新前の書式で作った申請は、1件のURLのまま提出と自�
   assert.equal((await previewRoute({ actor: actorOf("tanaka"), applicationId: id, data: before.data })).judgment.conditions.find((item) => item.key === "project")?.match, "not_listed");
   await transitionApplication({ actor: actorOf("tanaka"), applicationId: id, action: "submit", lockVersion: before.lockVersion + 1 });
 });
+
+test("仮のプロジェクトへの貢献は審査だけ進み、最後の承認は登録が承認された後にだけできる", async () => {
+  const urls = ["https://github.com/example/new-tool", "https://github.com/example/new-tool-docs"];
+  const id = await submit("contribution", contribution({ repositoryUrl: urls }));
+  const step = async (user: "suzuki" | "sato", action: "approve" | "send_back" = "approve") => transitionApplication({ actor: actorOf(user), applicationId: id, action, comment: "", lockVersion: (await getApplication(actorOf(user), id)).lockVersion });
+  assert.equal((await step("suzuki")).status, "ospo_review");
+  const waiting = await getApplication(actorOf("sato"), id);
+  await sql("update applications set workflow_snapshot = replace(workflow_snapshot, '\"to\":\"completed\"', '\"to\":\"approved\"') where id = $1", [id]);
+  assert.equal((await getApplication(actorOf("sato"), id)).actions.some((item) => item.action === "approve"), false);
+  await assert.rejects(step("sato"), refuses("provisional_project"));
+  await sql("update applications set workflow_snapshot = replace(workflow_snapshot, '\"to\":\"approved\"', '\"to\":\"completed\"') where id = $1", [id]);
+  assert.deepEqual([waiting.provisional, waiting.actions.map((item) => item.action)], [true, ["send_back", "reject"]]);
+  await assert.rejects(step("sato"), refuses("provisional_project"));
+  const register = async (repositoryUrl: string[]) => approveAll(await submit("project_registration", { title: "登録", projectName: "new-tool", repositoryUrl, license: "MIT", purpose: "業務で使う" }));
+  await register(urls.slice(0, 1));
+  await assert.rejects(step("sato"), refuses("provisional_project"));
+  await register(urls);
+  assert.equal((await getApplication(actorOf("sato"), id)).provisional, false);
+  assert.equal((await step("sato")).status, "completed");
+});

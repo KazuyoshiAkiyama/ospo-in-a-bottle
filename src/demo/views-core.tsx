@@ -25,7 +25,7 @@ import type { TrainingFile } from "@/src/shared/training";
 import { AddedFilesCard } from "@/components/added-files";
 import { FieldValueView } from "@/components/field-value";
 import { demoExport } from "./export";
-import { demoPreview, demoProjectChoices, permitProblem, projectAt, today } from "./notice";
+import { demoPreview, demoProjectChoices, isProvisional, permitProblem, projectAt, today } from "./notice";
 import { Badge } from "@/components/badge";
 import { ExternalLink } from "@/components/external-link";
 import { decisionLabels } from "@/components/decision-bar";
@@ -308,7 +308,7 @@ export function ApplicationDetailView({ id }: { id?: string }) {
   const grantEnded = Boolean(detail.policy.grant && detail.policy.grant.expiresOn < today());
   const project = urlsOf(detail.data, "repositoryUrl").map((url) => projectAt(state, url)).find(Boolean);
   const payments = state.amounts.filter((item) => item.applicationId === detail.id);
-  const decisions = decisionsFor(actor, detail);
+  const decisions = decisionsFor(state, actor, detail);
   const reporting = decisions.includes("report");
   const labels = decisionLabels(m);
 
@@ -354,6 +354,7 @@ export function ApplicationDetailView({ id }: { id?: string }) {
           {noticeText(locale).target}: {project ? <><Link href={"/projects/" + project.id}>{project.name}</Link> · {project.repoUrl} · {tierLabel(project.tier, locale)} · {projectStatusLabel(project.effectiveStatus, locale)}</> : noticeText(locale).notRegistered}
         </p>
       ) : null}
+      {isProvisional(state, detail) ? <p className="banner">{t.lastApprovalWaits} <Link href="/projects">{m.navProjects}</Link></p> : null}
       {detail.status === "completed" && detail.policy.grant ? (
         <p className={grantEnded ? "banner" : "muted"}>{grantEnded ? noticeText(locale).grantEnded(detail.policy.grant.expiresOn) : noticeText(locale).grantUntil(detail.policy.grant.expiresOn)}</p>
       ) : null}

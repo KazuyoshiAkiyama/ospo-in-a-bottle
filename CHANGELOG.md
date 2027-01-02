@@ -12,11 +12,12 @@ Each version lists what you must do before you update, and then what changed. Th
 1. Decide where exchange rates come from. When someone records a payment in a foreign currency, the portal now connects to `api.frankfurter.dev`. It sends the two currencies and the date, never the amount. To use another source or none, set `rateSource` in `org/config/exchange.yaml`. See [Set the currency and the exchange rates](docs/en/setup-guide.md#set-the-currency-and-the-exchange-rates).
 2. If your organization has its own copy of a request form in `org/config/forms`, compare it with the new form. Your copy keeps working, but it does not get the new fields.
 3. If a script or an MCP client submits requests, add the new required fields. A talk needs `materialsReview`. A blanket approval needs `projectName` and `projectRole`. A membership needs `fee` and `feeCurrency` in place of `feeJpy`. `POST /api/amounts` takes `amount` in place of `amountJpy`.
+4. Check the contribution requests that are under review. The last approval now needs an approved project registration. If a project is not registered, register it first. If the registration does not accept its URL, the OSPO adds the project on the project screen.
 
 ### Added
 
 - Requests have remarks. Registrations, contributions, publications, and memberships take several URLs.
-- In a contribution or a blanket approval, you select the project from a list. You can request a contribution to a project whose registration is not approved yet.
+- In a contribution or a blanket approval, you select the project from a list. You can request a contribution to a project whose registration is not approved yet. The last approval of that request waits for the registration.
 - You select licenses from the SPDX License List and join them with `AND`, `OR`, and `WITH`. Free text still works.
 - Membership fees can be in any currency. The portal converts a payment at the rate of the payment date.
 - Talk requests take files for approval, for the talk, and for after the talk. Sponsorship requests take a file about the exhibit, and a spreadsheet to fill in is available in Japanese and English.

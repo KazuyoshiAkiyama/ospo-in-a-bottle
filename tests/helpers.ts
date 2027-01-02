@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { decideProjectTier, registerProject } from "../src/server/prereview";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -137,6 +138,11 @@ export async function approveAll(applicationId: string): Promise<void> {
     if (!(status in approvers)) return;
     await transitionApplication({ actor: actorOf(approvers[status as keyof typeof approvers]), applicationId, action: "approve", lockVersion });
   }
+}
+
+export async function approveProject(repoUrl = contribution().repositoryUrl): Promise<void> {
+  const { id } = await registerProject({ actor: actorOf("sato"), name: "queue-js", repoUrl });
+  await decideProjectTier({ actor: actorOf("sato"), projectId: id, tier: "preapproved" });
 }
 
 export async function grantBlanket(actor: Actor, repositoryUrl: string): Promise<string> {

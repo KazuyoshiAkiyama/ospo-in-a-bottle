@@ -118,6 +118,12 @@ export async function approveRegistration(tx: Queryable, input: Request & { acto
   }
 }
 
+/** A contribution is provisional until every one of its projects has an approved registration. */
+export async function isProvisional(tx: Queryable, data: Record<string, unknown>): Promise<boolean> {
+  const all = await allProjects(tx);
+  return !urlsOf(data, "repositoryUrl").every((url) => projectsAt(all, url).some((row) => row.status === "approved" || row.status === "rereview"));
+}
+
 export async function blanketScopes(tx: Queryable, applicantId: string, url: string, today: string): Promise<string[]> {
   const rows = await tx.query<{ policy: Policy; data: Record<string, unknown> }>(
     `select a.policy, v.data from applications a join application_versions v on v.application_id = a.id and v.version_number = a.current_version

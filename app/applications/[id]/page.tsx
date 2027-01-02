@@ -30,7 +30,7 @@ import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
 import { formatDate, formatDateTime } from "@/src/shared/format";
 import { actionLabel, messages, ospoCheckText, projectStatusLabel, routeText, statusLabel, stepLabel, tierLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
 import { formatMoney } from "@/src/shared/currencies";
-import { originalText } from "@/src/shared/request-messages";
+import { originalText, requestMessages } from "@/src/shared/request-messages";
 import { nextReviewId, REVIEW_STATUSES } from "@/src/shared/navigation";
 import { noticeText } from "@/src/shared/notice";
 import { textOf } from "@/src/shared/text";
@@ -175,6 +175,11 @@ export default async function ApplicationPage({
                 <Link href={detail.training.courseHref}>{m.navTraining}</Link>
               </>
             ) : null}
+          </Callout>
+        ) : null}
+        {detail.provisional ? (
+          <Callout title={requestMessages(locale).lastApprovalWaits}>
+            <Link href="/projects">{m.navProjects}</Link>
           </Callout>
         ) : null}
         {detail.status === "legal_review" ? <Callout icon="shield" title={m.criticalLegal} /> : null}
