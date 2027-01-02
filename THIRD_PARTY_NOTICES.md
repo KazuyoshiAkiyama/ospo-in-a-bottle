@@ -250,7 +250,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | jose | 6.3.1 | MIT | Copyright (c) 2018 Filip Skokan | dev |
 | js-tokens | 4.0.0 | MIT | Copyright (c) 2014, 2015, 2016, 2017, 2018 Simon Lydell | app |
 | js-yaml | 4.3.3 | MIT | Copyright (C) 2011-2015 by Vitaly Puzrin | app |
-| json-schema-traverse | 1.0.0 | MIT | Copyright (c) 2017 Evgeny Poberezkin | app |
+| json-schema-traverse | 1.1.0 | MIT | Copyright (c) 2017 Evgeny Poberezkin | app |
 | jsonfile | 6.2.1 | MIT | Copyright (c) 2012-2015, JP Richardson <jprichardson@gmail.com> | app |
 | jszip | 3.10.2 | (MIT OR GPL-3.0-or-later) | Copyright (c) 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso; Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>; copyright on the Program, and are irrevocable provided the stated; copyright holder, and you cure the violation prior to 30 days after | app |
 | kleur | 4.1.5 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) | app |
@@ -381,7 +381,7 @@ Packages marked dev are development tools. Uninstalled optional packages for oth
 | tar-stream | 2.2.0 | MIT | Copyright (c) 2014 Mathias Buus | app |
 | tmp | 0.2.7 | MIT | Copyright (c) 2014 KARASZI István | app |
 | tslib | 2.9.1 | 0BSD | Copyright (c) Microsoft Corporation. | app |
-| tsx | 4.23.16 | MIT | Copyright (c) Hiroki Osame <hiroki.osame@gmail.com> | dev |
+| tsx | 4.23.18 | MIT | Copyright (c) Hiroki Osame <hiroki.osame@gmail.com> | dev |
 | typescript | 5.9.3 | Apache-2.0 | Microsoft Corp. | app |
 | undici-types | 6.21.0 | MIT | Copyright (c) Matteo Collina and Undici contributors | dev |
 | unidiff | 1.0.4 | MIT | Copyright (c) 2016, Matthew Voss | app |
@@ -10900,7 +10900,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## json-schema-traverse 1.0.0
+## json-schema-traverse 1.1.0
 
 License: MIT
 
@@ -16724,7 +16724,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## tsx 4.23.16
+## tsx 4.23.18
 
 License: MIT
 
