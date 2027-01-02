@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
+import { formatMoney } from "./currencies";
 import type { Locale } from "./locale";
 
 const ja = {
@@ -112,4 +113,8 @@ const en: Texts = {
 
 export function requestMessages(locale: Locale): Texts {
   return locale === "ja" ? ja : en;
+}
+
+export function originalText(original: { amount: number; currency: string; rate: number; rateDate: string; rateSource: string }, home: string, locale: Locale): string {
+  return `${formatMoney(original.amount, original.currency)} · ${requestMessages(locale).rateIs(original.currency, original.rate, home, original.rateDate, original.rateSource)}`;
 }

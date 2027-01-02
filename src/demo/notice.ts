@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isEventType } from "@/src/shared/app-types";
 import { urlsOf, type ProjectChoice } from "@/src/shared/form-values";
-import { agreementPolicy, nearestProjects, registrable, registrationBlocked, urlWithin, coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
+import { agreementPolicy, nearestProjects, registrable, registrationBlocked, urlWithin, hasLongAddress, judge, matchAll, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch, type RoutePreview } from "@/src/shared/notice";
 import type { DemoApplication, DemoProject, DemoState } from "./seed";
 import { appHref } from "./store";
 import { demoTrained } from "./training";
@@ -117,14 +117,6 @@ export function withPermit(state: DemoState, app: DemoApplication): DemoState {
   return { ...state, projects: [project, ...state.projects.filter((item) => item !== known)] };
 }
 
-function matchProject(state: DemoState, urls: string[], pullRequests: string[]): { project: ProjectMatch; reviewedScope: string } {
-  const matches = urls.map((url) => matchRepository(state, url));
-  const reviewedScope = [...new Set(matches.map((item) => item.reviewedScope).filter(Boolean))].join(" / ");
-  const failed = matches.find((item) => item.project !== "ok");
-  if (failed || matches.length === 0) return { project: failed?.project ?? "no_url", reviewedScope };
-  return { project: pullRequests.every((item) => urls.some((url) => coversUrl(url, item))) ? "ok" : "other_pull_request", reviewedScope };
-}
-
 function matchRepository(state: DemoState, url: string): { project: ProjectMatch; reviewedScope: string } {
   if (!repositoryKey(url)) return { project: "no_url", reviewedScope: "" };
   const found = projectAt(state, url);
@@ -143,7 +135,7 @@ export function demoJudgment(state: DemoState, actor: Applicant, app: Pick<DemoA
   const scopes = urls.map((url) => blanketScopes(state, app.applicantId, url));
   return judge({
     permitted: actor.id === app.applicantId && actor.capabilities.has("note.create"),
-    ...matchProject(state, urls, urlsOf(data, "pullRequestUrl")),
+    ...matchAll(urls, urlsOf(data, "pullRequestUrl"), (url) => matchRepository(state, url)),
     withinScope: data.withinScope === true,
     qualified: qualified(state, app.applicantId),
     blanket: scopes.length > 0 && scopes.every((list) => list !== null) ? [...new Set(scopes.flat() as string[])] : null,

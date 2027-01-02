@@ -133,7 +133,6 @@ export async function createManualAmount(actor: Actor, input: {
   counterparty?: string;
   amount: number;
   currency?: string;
-  /** Without it, the rate comes from the source in config/exchange.yaml. */
   manualRate?: { rate: number; basis: string };
   occurredOn: string;
   referenceNo?: string;

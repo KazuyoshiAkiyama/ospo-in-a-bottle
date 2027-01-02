@@ -49,7 +49,6 @@ export type ExportRecord = {
   summary: string;
   route: string;
   history: string;
-  /** One column for each field of the form. */
   values: { label: string; value: string | number }[];
 };
 
@@ -256,7 +255,6 @@ export async function recordsToXlsx(records: ExportRecord[]): Promise<Buffer> {
   return Buffer.from(out);
 }
 
-/** One sheet for each type of request, because the types have different fields. */
 function addTypeSheets(workbook: ExcelJS.Workbook, records: ExportRecord[]): void {
   for (const type of new Set(records.map((record) => record.typeLabel))) {
     const same = records.filter((record) => record.typeLabel === type);

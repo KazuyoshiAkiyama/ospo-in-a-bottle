@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Callout } from "@/components/callout";
-import { DynamicForm, fittingValues, toPayload, type FormTools, type FormValues, type FormView } from "@/components/dynamic-form";
+import { DynamicForm, fittingValues, toPayload, withUpdate, type FormTools, type FormValues, type FormView } from "@/components/dynamic-form";
 import { useLocale, useMessages } from "@/components/locale";
 import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
 import { RouteCheck, RouteLine, useRoutePreview, type LoadPreview } from "@/components/route-check";
@@ -154,7 +154,7 @@ export function NewApplicationForm({
           </>
         )}
         {asksManager ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
-        <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} tools={tools} onChange={(key, value) => setTyped((current) => ({ ...current, [key]: typeof value === "function" ? value(current[key]) : value }))} />
+        <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} tools={tools} onChange={(key, value) => setTyped((current) => withUpdate(current, key, value))} />
         <RouteLine {...check} locale={locale} />
       </div>
       <RouteCheck {...check} locale={locale} />

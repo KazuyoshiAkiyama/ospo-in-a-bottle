@@ -10,7 +10,7 @@ import { getSettings } from "@/src/server/settings";
 import { formatDate, formatDateTime } from "@/src/shared/format";
 import { formatMoney } from "@/src/shared/currencies";
 import { categoryLabel, messages } from "@/src/shared/messages";
-import { requestMessages } from "@/src/shared/request-messages";
+import { originalText, requestMessages } from "@/src/shared/request-messages";
 
 type Search = { fiscalYear?: string; category?: string; q?: string };
 
@@ -114,7 +114,7 @@ export default async function AmountsPage({ searchParams }: { searchParams: Prom
                     <td data-label={m.counterparty}>{item.counterparty || m.dash}</td>
                     <td className="num nowrap" data-label={m.amount}>
                       {formatMoney(item.amount, item.currency)}
-                      {item.original ? <p className="muted">{formatMoney(item.original.amount, item.original.currency)} · {t.rateIs(item.original.currency, item.original.rate, item.currency, item.original.rateDate, item.original.rateSource)}</p> : null}
+                      {item.original ? <p className="muted">{originalText(item.original, item.currency, locale)}</p> : null}
                     </td>
                     <td className="nowrap" data-label={m.occurredOn}>
                       {formatDate(item.occurredOn)}

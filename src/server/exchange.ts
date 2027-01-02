@@ -11,8 +11,8 @@ export type Rate = { rate: number; date: string; source: string; fetchedAt: stri
 type Quote = Pick<Rate, "rate" | "date">;
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
-/** Banks publish no rates on weekends and holidays, so the last rate before the day counts. */
-const OLDEST_DAYS = 10;
+/** Some sources publish no rate on holidays, and the longest holidays last about a week. */
+const MAX_RATE_AGE_DAYS = 10;
 const MAX_BYTES = 5_000_000;
 const ECB = "https://www.ecb.europa.eu/stats/eurofxref/";
 
@@ -42,7 +42,7 @@ export async function fetchRate(currency: string, day: string, fetchImpl: Fetch 
     return undefined;
   });
   const age = quote && typeof quote.date === "string" ? daysBetween(quote.date, day) : NaN;
-  if (!quote || !Number.isFinite(quote.rate) || quote.rate <= 0 || !(age >= 0 && age <= OLDEST_DAYS)) {
+  if (!quote || !Number.isFinite(quote.rate) || quote.rate <= 0 || !(age >= 0 && age <= MAX_RATE_AGE_DAYS)) {
     throw unavailable("為替レートを取得できませんでした。レートと根拠を入力してください");
   }
   return { rate: quote.rate, date: quote.date, source: rateSource, fetchedAt: new Date().toISOString() };

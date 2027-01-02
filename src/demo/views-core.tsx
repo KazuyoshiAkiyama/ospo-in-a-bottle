@@ -20,7 +20,7 @@ import { localizeFormUi } from "@/src/shared/form-ui";
 import { noticeText } from "@/src/shared/notice";
 import { formatMoney } from "@/src/shared/currencies";
 import { copiedValues, urlsOf } from "@/src/shared/form-values";
-import { requestMessages } from "@/src/shared/request-messages";
+import { originalText, requestMessages } from "@/src/shared/request-messages";
 import type { TrainingFile } from "@/src/shared/training";
 import { AddedFilesCard } from "@/components/added-files";
 import { FieldValueView } from "@/components/field-value";
@@ -378,7 +378,7 @@ export function ApplicationDetailView({ id }: { id?: string }) {
           {payments.length === 0 ? <p className="muted">{m.noPayment}</p> : null}
           {payments.map((item) => (
             <p key={item.id}>
-              {item.occurredOn} · {formatMoney(item.amountJpy, "JPY")}{item.original ? ` (${formatMoney(item.original.amount, item.original.currency)}; ${t.rateIs(item.original.currency, item.original.rate, "JPY", item.original.rateDate, item.original.rateSource)})` : ""} · {m.referenceNo} {item.referenceNo}
+              {item.occurredOn} · {formatMoney(item.amountJpy, "JPY")}{item.original ? ` (${originalText(item.original, "JPY", locale)})` : ""} · {m.referenceNo} {item.referenceNo}
             </p>
           ))}
           {actor.capabilities.has("amounts.manage") ? <Link className="btn" href={"/amounts/new?application=" + detail.id}>{m.recordPayment}</Link> : null}

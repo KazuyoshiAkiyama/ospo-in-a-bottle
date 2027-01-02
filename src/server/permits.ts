@@ -140,7 +140,6 @@ export async function projectFor(actor: Actor, urls: string[]) {
   return row ? { id: row.id, name: row.name, repoUrl: row.repo_url, tier: row.tier, status: effectiveProjectStatus(row.status, row.expires_at, today), conditions: row.conditions } : null;
 }
 
-/** The projects that the user can see, and the registrations that the user requested. Closed projects are left out. */
 export async function projectChoices(actor: Actor): Promise<ProjectChoice[]> {
   const today = tokyoToday();
   const choices = new Map<string, ProjectChoice>();

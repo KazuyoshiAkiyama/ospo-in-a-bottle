@@ -269,3 +269,12 @@ export function noticeText(locale: Locale) {
 export function hasLongAddress(data: Record<string, unknown>): boolean {
   return ["repositoryUrl", "pullRequestUrl", "communityUrl"].flatMap((key) => urlsOf(data, key)).some((url) => url.length > 2000);
 }
+
+/** A request passes only when every one of its repositories passes. */
+export function matchAll(urls: string[], pullRequests: string[], matchOne: (url: string) => { project: ProjectMatch; reviewedScope: string }): { project: ProjectMatch; reviewedScope: string } {
+  const matches = urls.map(matchOne);
+  const reviewedScope = [...new Set(matches.map((item) => item.reviewedScope).filter(Boolean))].join(" / ");
+  const failed = matches.find((item) => item.project !== "ok");
+  if (failed || matches.length === 0) return { project: failed?.project ?? "no_url", reviewedScope };
+  return { project: pullRequests.every((item) => urls.some((url) => coversUrl(url, item))) ? "ok" : "other_pull_request", reviewedScope };
+}

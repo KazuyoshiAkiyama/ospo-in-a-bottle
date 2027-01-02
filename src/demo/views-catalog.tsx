@@ -19,7 +19,7 @@ import { DemoMcpSection } from "./mcp-demo";
 import { TicketTalkPanels } from "@/components/ticket-talk";
 import { currencyOptions, formatMoney, roundMoney } from "@/src/shared/currencies";
 import { formatDateTime, formatYen } from "@/src/shared/format";
-import { requestMessages } from "@/src/shared/request-messages";
+import { originalText, requestMessages } from "@/src/shared/request-messages";
 import {
   categoryLabel,
   messages,
@@ -625,7 +625,7 @@ export function AmountsView() {
                   </td>
                   <td data-label={m.amounts}>
                     {formatYen(item.amountJpy)}
-                    {item.original ? <p className="muted">{formatMoney(item.original.amount, item.original.currency)} · {requestMessages(locale).rateIs(item.original.currency, item.original.rate, "JPY", item.original.rateDate, item.original.rateSource)}</p> : null}
+                    {item.original ? <p className="muted">{originalText(item.original, "JPY", locale)}</p> : null}
                   </td>
                   <td data-label={m.date}>{item.occurredOn}</td>
                 </tr>

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from "node:crypto";
 import { urlsOf } from "../shared/form-values";
-import { coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch } from "../shared/notice";
+import { hasLongAddress, judge, matchAll, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch } from "../shared/notice";
 import type { WorkflowFile } from "./config";
 import type { Queryable } from "./db";
 import { AppError } from "./errors";
@@ -49,7 +49,8 @@ export async function judgeNotice(
   if (!transition) return NOT_OFFERED;
   const today = tokyoToday();
   const urls = urlsOf(data, "repositoryUrl");
-  const project = matchProject(input.actor, await allProjects(tx), urls, urlsOf(data, "pullRequestUrl"), today);
+  const all = await allProjects(tx);
+  const project = matchAll(urls, urlsOf(data, "pullRequestUrl"), (url) => matchRepository(input.actor, all, url, today));
   const standing = (await requiredStanding(tx, [input.applicantId], today))?.get(input.applicantId);
   const scopes = await Promise.all(urls.map((url) => blanketScopes(tx, input.applicantId, url, today)));
   const blanket = scopes.every((list) => list.length > 0) ? [...new Set(scopes.flat())] : [];
@@ -96,15 +97,6 @@ async function openSendBack(tx: Queryable, input: { applicantId: string; applica
     return !isFiscalYearLocked(Number(row.fiscal_year), input.settings) && input.urls.some((url) => mentionsUrl(url, mentioned));
   });
   return open ? `/applications/${open.id}` : null;
-}
-
-/** Every repository must pass, and the first one that does not pass gives the reason. */
-function matchProject(actor: Actor, all: ProjectRow[], urls: string[], pullRequests: string[], today: string): { project: ProjectMatch; reviewedScope: string } {
-  const matches = urls.map((url) => matchRepository(actor, all, url, today));
-  const reviewedScope = [...new Set(matches.map((item) => item.reviewedScope).filter(Boolean))].join(" / ");
-  const failed = matches.find((item) => item.project !== "ok");
-  if (failed || matches.length === 0) return { project: failed?.project ?? "no_url", reviewedScope };
-  return { project: pullRequests.every((item) => urls.some((url) => coversUrl(url, item))) ? "ok" : "other_pull_request", reviewedScope };
 }
 
 function matchRepository(actor: Actor, all: ProjectRow[], url: string, today: string): { project: ProjectMatch; reviewedScope: string } {

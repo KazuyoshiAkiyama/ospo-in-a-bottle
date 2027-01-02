@@ -19,6 +19,13 @@ export type FormValues = Record<string, FieldValue>;
 /** The demo replaces the upload and the way to the registration. */
 export type FormTools = { projects: ProjectChoice[]; upload?: Upload; openRegistration?: () => void };
 
+/** A function, when the update depends on the value at the time that an upload ends. */
+type FieldUpdate = FieldValue | ((current: FieldValue | undefined) => FieldValue);
+
+export function withUpdate(values: FormValues, key: string, value: FieldUpdate): FormValues {
+  return { ...values, [key]: typeof value === "function" ? value(values[key]) : value };
+}
+
 type FieldProps = { id: string; label: string; value: FieldValue | undefined; disabled?: boolean; onChange: (value: FieldValue) => void };
 
 const REGISTER = "register";
@@ -191,8 +198,7 @@ export function DynamicForm({
   errors: Record<string, string>;
   disabled?: boolean;
   tools: FormTools;
-  /** An update that depends on the value before it is a function, because uploads finish later. */
-  onChange: (key: string, value: FieldValue | ((current: FieldValue | undefined) => FieldValue)) => void;
+  onChange: (key: string, value: FieldUpdate) => void;
 }) {
   return (
     <div className="stack">
@@ -309,7 +315,6 @@ function isSame(widget: string, value: FieldValue): boolean {
   return widget === "urls" || widget === "files" ? Array.isArray(value) : typeof value === "string";
 }
 
-/** The values that also fit another form. */
 export function fittingValues(ui: FormView, values: FormValues): FormValues {
   const fitted = defaultValues(ui);
   for (const key of shownKeys(ui)) {
@@ -320,7 +325,6 @@ export function fittingValues(ui: FormView, values: FormValues): FormValues {
   return fitted;
 }
 
-/** The values of a saved request, for its own form. */
 export function savedValues(ui: FormView, data: Record<string, unknown>): FormValues {
   const values = defaultValues(ui);
   for (const key of shownKeys(ui)) {

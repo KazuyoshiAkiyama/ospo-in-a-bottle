@@ -18,6 +18,7 @@ import { RenewButton } from "@/components/renew-button";
 import { canViewAmounts, canWriteAmounts, listAmounts } from "@/src/server/amounts";
 import { canCreate, getApplication, listInbox } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
+import { loadExchange } from "@/src/server/exchange";
 import { projectChoices } from "@/src/server/permits";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
@@ -29,7 +30,7 @@ import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
 import { formatDate, formatDateTime } from "@/src/shared/format";
 import { actionLabel, messages, ospoCheckText, projectStatusLabel, routeText, statusLabel, stepLabel, tierLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
 import { formatMoney } from "@/src/shared/currencies";
-import { requestMessages } from "@/src/shared/request-messages";
+import { originalText } from "@/src/shared/request-messages";
 import { nextReviewId, REVIEW_STATUSES } from "@/src/shared/navigation";
 import { noticeText } from "@/src/shared/notice";
 import { textOf } from "@/src/shared/text";
@@ -60,7 +61,7 @@ export default async function ApplicationPage({
     const canSubmit = detail.actions.some((item) => item.action === "submit");
     const returned = detail.versions.find((item) => item.number === detail.currentVersion && item.reason === "send_back");
     const canExport = detail.viewingVersion === detail.currentVersion;
-    const ui = localizeFormUi(detail.form.ui, locale);
+    const ui = localizeFormUi(detail.form.ui, locale, loadExchange().homeCurrency);
     const later = detail.form.ui.order.flatMap((key) => {
       const field = ui.fields[key];
       const files = detail.addedFiles.find((item) => item.field === key)?.files ?? [];
@@ -142,7 +143,7 @@ export default async function ApplicationPage({
             {payments.length === 0 ? <p className="muted">{m.noPayment}</p> : null}
             {payments.map((item) => (
               <p key={item.id}>
-                {formatDate(item.occurredOn)} · {formatMoney(item.amount, item.currency)}{item.original ? ` (${formatMoney(item.original.amount, item.original.currency)}; ${requestMessages(locale).rateIs(item.original.currency, item.original.rate, item.currency, item.original.rateDate, item.original.rateSource)})` : ""} · {m.referenceNo} {item.referenceNo}
+                {formatDate(item.occurredOn)} · {formatMoney(item.amount, item.currency)}{item.original ? ` (${originalText(item.original, item.currency, locale)})` : ""} · {m.referenceNo} {item.referenceNo}
               </p>
             ))}
             {canWriteAmounts(actor) ? <Link className="btn" href={`/amounts/new?application=${detail.id}`}>{m.recordPayment}</Link> : null}

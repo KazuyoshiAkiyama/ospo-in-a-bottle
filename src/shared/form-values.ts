@@ -6,7 +6,7 @@ export type FieldValue = string | boolean | string[] | FileRef[];
 
 export type ProjectChoice = { ref: string; name: string; urls: string[]; status: "approved" | "rereview" | "candidate" | "requested"; usable: boolean };
 
-/** A form that an organization wrote can still hold one address as text. */
+/** Older requests and the forms of an organization can hold one address as text. */
 export function urlsOf(data: Record<string, unknown>, key: string): string[] {
   const value = data[key];
   const list: unknown[] = Array.isArray(value) ? value : [value];
@@ -20,7 +20,6 @@ export function filesOfField(value: unknown): FileRef[] {
 /** The applicant confirms these again for each request. */
 const CONFIRMATIONS = ["claDcoConfirmed", "confidentialClear", "copyrightClear", "patentClear", "withinScope"];
 
-/** Files stay with their own request. */
 export function copiedValues(data: Record<string, unknown>): Record<string, unknown> {
   const kept = Object.entries(data).filter(([key, value]) => !CONFIRMATIONS.includes(key) && filesOfField(value).length === 0);
   return currentNames(Object.fromEntries(kept));

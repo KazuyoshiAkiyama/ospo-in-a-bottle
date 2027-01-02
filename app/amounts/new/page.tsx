@@ -5,6 +5,7 @@ import { AmountForm } from "@/components/amount-form";
 import { canWriteAmounts } from "@/src/server/amounts";
 import { getApplication } from "@/src/server/applications";
 import { fiscalWindow, yearChoices } from "@/src/server/fiscal";
+import { currentNames } from "@/src/shared/form-values";
 import { loadExchange } from "@/src/server/exchange";
 import { getLocale } from "@/src/server/locale";
 import { requireActor } from "@/src/server/page-actor";
@@ -28,7 +29,7 @@ export default async function NewAmountPage({ searchParams }: { searchParams: Pr
   const { application } = await searchParams;
   const source = application ? await getApplication(actor, application) : null;
   const membership = source && source.type === "community_membership" && source.status === "completed"
-    ? { applicationId: source.id, title: source.title, counterparty: String(source.data.communityName ?? ""), amount: String(source.data.fee ?? source.data.feeJpy ?? ""), currency: String(source.data.feeCurrency ?? "JPY") }
+    ? { applicationId: source.id, title: source.title, counterparty: String(source.data.communityName ?? ""), amount: String(currentNames(source.data).fee ?? ""), currency: String(currentNames(source.data).feeCurrency ?? "JPY") }
     : undefined;
   const settings = await getSettings();
   const years = yearChoices(settings, "edit");

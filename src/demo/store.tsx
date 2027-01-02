@@ -90,7 +90,6 @@ export function visibleTo(actor: DemoActor, state: DemoState): Pick<DemoState, "
   };
 }
 
-/** The same rules as roomsFor on the server. */
 export function demoRooms(actor: DemoActor, ticket: DemoTicket): TicketRoom[] {
   if (actor.id === ticket.requesterId) return [];
   const administrates = actor.capabilities.has("roles.manage");
