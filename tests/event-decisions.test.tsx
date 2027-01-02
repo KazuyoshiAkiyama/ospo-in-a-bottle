@@ -11,7 +11,7 @@ import { applyToEvent, recommendEvent } from "../src/server/events";
 import { createSession } from "../src/server/session";
 import { getSettings, updateSettings } from "../src/server/settings";
 import type { DemoUserKey } from "../src/server/users";
-import { actorOf, resetDb } from "./helpers";
+import { actorOf, resetDb, uploadPdf } from "./helpers";
 
 const TYPES = [
   ["event_attendance", { purpose: "社内の公開手順に活かします。" }],
@@ -63,7 +63,7 @@ async function buttons(user: DemoUserKey, id: string, locale: "ja" | "en"): Prom
 
 for (const [type, data] of TYPES) {
   test(`${type}: OSPO が法務へ回し、法務の承認のあと、申請者が事後報告をして完了する`, async () => {
-    const id = await submitted(type, data);
+    const id = await submitted(type, type === "event_talk" ? { ...data, materialsReview: [await uploadPdf(actorOf("tanaka"))] } : data);
     assert.equal((await press("suzuki", id, "approve")).body.status, "ospo_review");
     assert.deepEqual(await buttons("sato", id, "ja"), ["承認", "法務へ回す", "差戻し", "却下"]);
     assert.deepEqual(await press("sato", id, "to_legal"), { status: 200, body: { status: "legal_review", warning: null } });

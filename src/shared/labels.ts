@@ -42,6 +42,8 @@ export const ACTION_LABEL: Record<string, string> = {
   import: "CSV取込",
   manual_amount: "金額の手入力",
   settings: "設定変更",
+  file_add: "資料を追加",
+  file_remove: "資料を外す",
 };
 
 export const CATEGORY_LABEL: Record<string, string> = {

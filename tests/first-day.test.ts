@@ -35,7 +35,7 @@ test("初期設定では、上長も受講記録もない社員が申請を提�
   assert.equal((await getApplication(newcomer(), second.id)).status, "ospo_review");
   const approved = await transitionApplication({ actor: actorOf("sato"), applicationId: first.id, action: "approve", lockVersion: detail.lockVersion });
   assert.equal(approved.status, "completed");
-  assert.deepEqual((await loadExportRecords({}, false)).map((record) => record.managerName), ["", ""]);
+  assert.deepEqual((await loadExportRecords(null, {}, false)).map((record) => record.managerName), ["", ""]);
 
   const qualification = await applyQualification({ actor: newcomer(), scopes: ["business_contribution"], accounts });
   assert.equal(qualification.status, "ospo_review");

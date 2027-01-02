@@ -123,7 +123,7 @@ test("必須の研修がなければ研修を問わず、設定を切ると判�
 test("差し戻された申請は、条件をそろえても承認を飛ばさない", async () => {
   const sent = await submit(ready({ withinScope: false }));
   await transitionApplication({ actor: actorOf("suzuki"), applicationId: sent.id, action: "send_back", comment: "範囲を確認", lockVersion: sent.lockVersion });
-  await sql("update application_versions set data = $1::jsonb where application_id = $2 and version_number = 2", [JSON.stringify(ready()), sent.id]);
+  await sql("update application_versions set data = $1::jsonb where application_id = $2 and version_number = 2", [JSON.stringify(ready({ repositoryUrl: [REPO] })), sent.id]);
   const preview = await previewRoute({ actor: tanaka(), applicationId: sent.id, data: ready() });
   assert.deepEqual([preview.judgment.allowed, preview.judgment.sentBack], [false, true]);
   const back = await getApplication(tanaka(), sent.id);
@@ -150,7 +150,7 @@ test("以前の届け出を通常申請へ切り替えた下書きは、すぐ�
   const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   await sql("insert into contribution_notifications (id, developer_id, project_id, content, status, fiscal_year) values ($1, $2, $3, '届け出', 'notified', 2026)", [id, DEMO_USERS.tanaka.id, projectId]);
   const note = await convertContributionNote({ actor: actorOf("sato"), noteId: id, lockVersion: 1 });
-  await sql("update application_versions set data = $1::jsonb where application_id = $2", [JSON.stringify(ready()), note.fallbackApplicationId]);
+  await sql("update application_versions set data = $1::jsonb where application_id = $2", [JSON.stringify(ready({ repositoryUrl: [REPO] })), note.fallbackApplicationId]);
   await transitionApplication({ actor: tanaka(), applicationId: note.fallbackApplicationId!, action: "submit", lockVersion: 1 });
   assert.equal((await getApplication(tanaka(), note.fallbackApplicationId!)).status, "manager_review");
 });
@@ -395,7 +395,7 @@ test("長すぎるURLと入れ子の値は、確かめる前に断り、上限�
   assert.ok(performance.now() - start < 1000);
   const draft = ready({ repositoryUrl: `https://example.com/${"a".repeat(300)}` });
   const { id } = await createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), data: draft, submit: false });
-  assert.equal((await getApplication(tanaka(), id)).data.repositoryUrl, draft.repositoryUrl);
+  assert.deepEqual((await getApplication(tanaka(), id)).data.repositoryUrl, [draft.repositoryUrl]);
   await previewRoute({ actor: tanaka(), type: "contribution", data: draft });
 });
 
@@ -453,7 +453,7 @@ test("見られないプロジェクトの状態と条件は、判定結果に�
 test("届け出の絞り込みは、書き出しにも効く", async () => {
   const done = await submit();
   await createApplication({ actor: tanaka(), type: "contribution", fiscalYear: await fiscalYearNow(), submit: false, data: ready() });
-  assert.deepEqual((await loadExportRecords({ status: "notice" })).map((item) => item.id), [done.id]);
+  assert.deepEqual((await loadExportRecords(null, { status: "notice" })).map((item) => item.id), [done.id]);
 });
 
 test("組織のワークフローに届け出の遷移が足りないと、判定せずに警告する", (t) => {

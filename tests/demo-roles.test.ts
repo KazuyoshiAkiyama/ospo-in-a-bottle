@@ -26,9 +26,9 @@ test("デモでロールを替えると、見える行と承認できる申請�
   const [all, tickets] = [state.applications.length, state.tickets.length];
   assert.deepEqual(counts, {
     developer: [state.applications.filter((item) => item.applicantId === INITIAL_DEMO_USERS[0].id).length, false, tickets, 1],
-    manager: [all, true, 0, 0],
+    manager: [all, true, 1, 0],
     ospo: [all, true, tickets, 1],
-    legal: [all, true, 0, 0],
+    legal: [all, true, 1, 0],
     admin: [all, true, tickets, 1],
   });
 });

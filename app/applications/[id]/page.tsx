@@ -4,6 +4,8 @@ import Link from "next/link";
 import { PersonName } from "@/components/person-name";
 import { qualifiedUserIds } from "@/src/server/prereview";
 import { notFound } from "next/navigation";
+import { AddedFilesCard } from "@/components/added-files";
+import { FieldValueView } from "@/components/field-value";
 import { ApplicationEditor } from "@/components/application-editor";
 import { Callout } from "@/components/callout";
 import { Icon } from "@/components/icons";
@@ -14,9 +16,9 @@ import { ExportLinks } from "@/components/export-links";
 import { NoticeConditions } from "@/components/route-check";
 import { RenewButton } from "@/components/renew-button";
 import { canViewAmounts, canWriteAmounts, listAmounts } from "@/src/server/amounts";
-import { can } from "@/src/server/authorize";
-import { getApplication, listInbox } from "@/src/server/applications";
+import { canCreate, getApplication, listInbox } from "@/src/server/applications";
 import { AppError } from "@/src/server/errors";
+import { projectChoices } from "@/src/server/permits";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
 import { moduleEnabled } from "@/src/server/modules";
@@ -24,8 +26,10 @@ import { requireActor } from "@/src/server/page-actor";
 import { getSettings } from "@/src/server/settings";
 import { tokyoToday } from "@/src/server/training";
 import { localizeDisplayValue, localizeFormUi } from "@/src/shared/form-ui";
-import { formatDate, formatDateTime, formatYen } from "@/src/shared/format";
+import { formatDate, formatDateTime } from "@/src/shared/format";
 import { actionLabel, messages, ospoCheckText, projectStatusLabel, routeText, statusLabel, stepLabel, tierLabel, trainingLabel, typeLabel } from "@/src/shared/messages";
+import { formatMoney } from "@/src/shared/currencies";
+import { requestMessages } from "@/src/shared/request-messages";
 import { nextReviewId, REVIEW_STATUSES } from "@/src/shared/navigation";
 import { noticeText } from "@/src/shared/notice";
 import { textOf } from "@/src/shared/text";
@@ -55,12 +59,14 @@ export default async function ApplicationPage({
     const judging = (REVIEW_STATUSES as readonly string[]).includes(detail.status) && review.some((item) => item.action !== "report");
     const canSubmit = detail.actions.some((item) => item.action === "submit");
     const returned = detail.versions.find((item) => item.number === detail.currentVersion && item.reason === "send_back");
-    const initial: Record<string, string | boolean> = {};
-    for (const key of detail.form.ui.order) {
-      const widget = detail.form.ui.fields[key]?.widget;
-      const raw = detail.data[key];
-      initial[key] = widget === "checkbox" ? raw === true : raw == null ? "" : String(raw);
-    }
+    const canExport = detail.viewingVersion === detail.currentVersion;
+    const ui = localizeFormUi(detail.form.ui, locale);
+    const later = detail.form.ui.order.flatMap((key) => {
+      const field = ui.fields[key];
+      const files = detail.addedFiles.find((item) => item.field === key)?.files ?? [];
+      return field?.later && (detail.canAddFiles || files.length > 0) ? [{ key, label: field.label, help: field.help, template: field.template, files }] : [];
+    });
+    const fileHref = (file: string) => `/api/applications/${detail.id}/files/${file}`;
     return (
       <>
         <p className="eyebrow">
@@ -84,7 +90,7 @@ export default async function ApplicationPage({
           <span className="muted">{m.routeLabel}</span>
           <InfoTip text={routeText(detail.policy, locale)} />
         </div>
-        {can(actor, "export.run") ? (
+        {canExport ? (
           <ExportLinks
             links={[
               { href: `/api/applications/${detail.id}/export?format=docx`, label: m.exportWord },
@@ -129,13 +135,14 @@ export default async function ApplicationPage({
           <p className={grantEnded ? "banner" : "muted"}>{grantEnded ? t.grantEnded(detail.policy.grant.expiresOn) : t.grantUntil(detail.policy.grant.expiresOn)}</p>
         ) : null}
         {detail.status === "completed" && actor.id === detail.applicant.id ? <RenewButton id={detail.id} /> : null}
+        {canCreate(actor) ? <RenewButton id={detail.id} action="copy" /> : null}
         {detail.status === "completed" && detail.type === "community_membership" && canViewAmounts(actor) ? (
           <section className="card">
             <h2>{m.paymentsTitle}</h2>
             {payments.length === 0 ? <p className="muted">{m.noPayment}</p> : null}
             {payments.map((item) => (
               <p key={item.id}>
-                {formatDate(item.occurredOn)} · {formatYen(item.amountJpy)} · {m.referenceNo} {item.referenceNo}
+                {formatDate(item.occurredOn)} · {formatMoney(item.amount, item.currency)}{item.original ? ` (${formatMoney(item.original.amount, item.original.currency)}; ${requestMessages(locale).rateIs(item.original.currency, item.original.rate, item.currency, item.original.rateDate, item.original.rateSource)})` : ""} · {m.referenceNo} {item.referenceNo}
               </p>
             ))}
             {canWriteAmounts(actor) ? <Link className="btn" href={`/amounts/new?application=${detail.id}`}>{m.recordPayment}</Link> : null}
@@ -232,8 +239,9 @@ export default async function ApplicationPage({
           <ApplicationEditor
             key={`${detail.lockVersion}-${detail.viewingVersion}`}
             id={detail.id}
-            ui={localizeFormUi(detail.form.ui, locale)}
-            initial={initial}
+            ui={ui}
+            saved={detail.data}
+            tools={{ projects: await projectChoices(actor) }}
             fiscalYear={detail.fiscalYear}
             years={years}
             lockVersion={detail.lockVersion}
@@ -245,15 +253,16 @@ export default async function ApplicationPage({
           <section className="card">
             <h2>{m.contents}</h2>
             <dl className="facts">
-              {detail.fields.map((field) => (
+              {detail.fields.filter((field) => detail.form.ui.fields[field.key]?.later !== "only").map((field) => (
                 <div key={field.key} style={{ display: "contents" }}>
                   <dt>{textOf(detail.form.ui.fields[field.key]?.label, locale, field.key)}</dt>
-                  <dd>{localizeDisplayValue(detail.form.ui.fields[field.key], field.value, locale)}</dd>
+                  <dd><FieldValueView field={detail.form.ui.fields[field.key]} data={detail.data} name={field.key} shown={field.value} locale={locale} fileHref={fileHref} /></dd>
                 </div>
               ))}
             </dl>
           </section>
         )}
+        {later.length > 0 ? <AddedFilesCard id={detail.id} fields={later} canAdd={detail.canAddFiles} /> : null}
         <section className="card" style={{ marginTop: 16 }}>
           <h2>{m.history}</h2>
           <ol className="history">

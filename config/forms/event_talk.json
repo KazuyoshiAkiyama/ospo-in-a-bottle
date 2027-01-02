@@ -1,6 +1,6 @@
 {
   "id": "event_talk",
-  "version": 1,
+  "version": 2,
   "schema": {
     "type": "object",
     "additionalProperties": false,
@@ -8,7 +8,8 @@
       "title",
       "eventName",
       "talkTitle",
-      "abstract"
+      "abstract",
+      "materialsReview"
     ],
     "properties": {
       "title": {
@@ -46,6 +47,32 @@
           "JPY",
           "USD"
         ]
+      },
+      "materialsReview": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        },
+        "minItems": 1,
+        "maxItems": 20
+      },
+      "materialsTalk": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        },
+        "maxItems": 20
+      },
+      "materialsAfter": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        },
+        "maxItems": 20
+      },
+      "remarks": {
+        "type": "string",
+        "maxLength": 4000
       }
     }
   },
@@ -56,8 +83,12 @@
       "eventUrl",
       "talkTitle",
       "abstract",
+      "materialsReview",
+      "materialsTalk",
+      "materialsAfter",
       "estimatedCost",
-      "currency"
+      "currency",
+      "remarks"
     ],
     "fields": {
       "title": {
@@ -148,6 +179,48 @@
             }
           }
         ]
+      },
+      "materialsReview": {
+        "label": {
+          "ja": "承認時の資料",
+          "en": "Materials for approval"
+        },
+        "widget": "files",
+        "help": {
+          "ja": "審査に使う資料です。複数登録できます。",
+          "en": "The materials for the review. You can add more than one file."
+        }
+      },
+      "materialsTalk": {
+        "label": {
+          "ja": "発表時の資料",
+          "en": "Materials of the talk"
+        },
+        "widget": "files",
+        "help": {
+          "ja": "実際の発表で使った資料です。申請後に追加します。",
+          "en": "The materials that you used in the talk. Add them after you submit."
+        },
+        "later": "only"
+      },
+      "materialsAfter": {
+        "label": {
+          "ja": "発表後の資料",
+          "en": "Materials after the talk"
+        },
+        "widget": "files",
+        "help": {
+          "ja": "公開した版や記録です。申請後に追加します。",
+          "en": "The published version or a recording. Add them after you submit."
+        },
+        "later": "only"
+      },
+      "remarks": {
+        "label": {
+          "ja": "備考",
+          "en": "Remarks"
+        },
+        "widget": "textarea"
       }
     }
   }

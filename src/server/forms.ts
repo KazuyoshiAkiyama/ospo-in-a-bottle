@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import Ajv, { type ErrorObject } from "ajv";
+import { filesOfField, urlsOf } from "../shared/form-values";
 import { AppError } from "./errors";
 import { textOf } from "../shared/text";
 import type { FormSnapshot } from "./types";
@@ -30,6 +31,16 @@ export function normalizeFormData(form: FormSnapshot, input: unknown): Record<st
       continue;
     }
     if (raw === undefined || raw === null) continue;
+    if (hint.widget === "urls") {
+      const urls = urlsOf(source, key);
+      if (urls.length > 0) data[key] = urls;
+      continue;
+    }
+    if (hint.widget === "files") {
+      const files = filesOfField(raw);
+      if (files.length > 0 && hint.later !== "only") data[key] = files;
+      continue;
+    }
     if (typeof raw === "object") throw new AppError("入力内容が不正です", 400, "validation");
     if (hint.widget === "number") {
       if (raw === "") continue;
@@ -47,7 +58,16 @@ export function normalizeFormData(form: FormSnapshot, input: unknown): Record<st
     }
     data[key] = text;
   }
+  // The address of a project comes from the choice, so a form can leave the field out.
+  if (usesProjectChoice(form)) {
+    if (typeof source.projectRef === "string" && source.projectRef) data.projectRef = source.projectRef;
+    if (!form.ui.order.includes("repositoryUrl") && urlsOf(source, "repositoryUrl").length > 0) data.repositoryUrl = urlsOf(source, "repositoryUrl");
+  }
   return data;
+}
+
+export function usesProjectChoice(form: FormSnapshot): boolean {
+  return Object.values(form.ui.fields).some((field) => field.widget === "project");
 }
 
 export function compileForm(form: FormSnapshot): ReturnType<Ajv["compile"]> {
@@ -73,10 +93,12 @@ function fieldErrors(form: FormSnapshot, errors: ErrorObject[]): FieldErrors {
       fields[missing] = `${labelOf(form, missing)}を入力してください`;
       continue;
     }
-    const field = error.instancePath.replace(/^\//, "");
+    const field = error.instancePath.split("/")[1] ?? "";
     if (!field || fields[field]) continue;
     const label = labelOf(form, field);
-    if (error.keyword === "minLength") fields[field] = `${label}を入力してください`;
+    if (error.keyword === "minItems") fields[field] = `${label}を入力してください`;
+    else if (error.keyword === "maxItems") fields[field] = `${label}が多すぎます`;
+    else if (error.keyword === "minLength") fields[field] = `${label}を入力してください`;
     else if (error.keyword === "maxLength") fields[field] = `${label}が長すぎます`;
     else if (error.keyword === "enum") fields[field] = `${label}を選んでください`;
     else if (error.keyword === "type" || error.keyword === "minimum" || error.keyword === "maximum") {
@@ -95,6 +117,7 @@ export function displayValue(form: FormSnapshot, key: string, value: unknown, lo
   if (!hint) return value == null ? "" : String(value);
   if (hint.widget === "checkbox") return value === true ? (locale === "en" ? "Yes" : "はい") : locale === "en" ? "No" : "いいえ";
   if (value == null || value === "") return "—";
+  if (Array.isArray(value)) return value.map((item) => (typeof item === "string" ? item : String((item as { name?: unknown }).name ?? ""))).join("\n") || "—";
   const option = hint.options?.find((item) => item.value === value);
   if (option) return textOf(option.label, locale, option.value);
   return String(value);

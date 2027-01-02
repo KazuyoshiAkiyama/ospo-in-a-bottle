@@ -7,16 +7,18 @@ import ExcelJS from "exceljs";
 import PizZip from "pizzip";
 import { replaceableFile } from "./config-files";
 import { loadExportTemplate, type ExportColumn } from "./config";
-import { FILED } from "./applications";
+import { addedFiles } from "./application-files";
+import { canView, FILED, viewClause, type AppRow } from "./applications";
 import { sql } from "./db";
-import { requireCapability } from "./authorize";
+import { can } from "./authorize";
 import { AppError } from "./errors";
 import { displayValue } from "./forms";
+import { filesOfField } from "../shared/form-values";
 import { textOf } from "../shared/text";
 import { formatDateTime, fiscalYearLabel } from "../shared/format";
 import { isAppType } from "../shared/app-types";
 import { ACTION_LABEL, ROLE_LABEL, STATUS_LABEL, TYPE_LABEL } from "../shared/labels";
-import type { Actor, FormSnapshot, Policy } from "./types";
+import type { Actor, AppStatus, FormSnapshot, Policy } from "./types";
 import { chosenManager } from "./managers";
 import { routeSummary } from "./workflow";
 
@@ -47,16 +49,19 @@ export type ExportRecord = {
   summary: string;
   route: string;
   history: string;
+  /** One column for each field of the form. */
+  values: { label: string; value: string | number }[];
 };
 
 type ExportRow = {
   id: string;
   type: string;
   title: string;
-  status: string;
+  status: AppStatus;
+  workflow_snapshot: AppRow["workflow_snapshot"];
   fiscal_year: number;
   updated_at: unknown;
-  policy: unknown;
+  policy: string | Policy;
   form_snapshot: unknown;
   applicant_name: string;
   applicant_department: string;
@@ -68,10 +73,6 @@ type ExportRow = {
   manager_role: string;
   data: unknown;
 };
-
-export function assertCanExport(actor: Actor): void {
-  requireCapability(actor, "export.run", "申請を書き出す権限がありません");
-}
 
 function parseJson<T>(value: unknown): T {
   if (typeof value === "string") {
@@ -96,13 +97,25 @@ function summaryOf(form: FormSnapshot | null, data: Record<string, unknown>): st
     .join("\n");
 }
 
+function valuesOf(form: FormSnapshot | null, data: Record<string, unknown>): ExportRecord["values"] {
+  if (!form) return [];
+  return form.ui.order
+    .filter((key) => key !== "title")
+    .map((key) => {
+      const value = data[key];
+      return { label: textOf(form.ui.fields[key]?.label, "ja", key), value: typeof value === "number" ? value : value == null || value === "" ? "" : displayValue(form, key, value) };
+    });
+}
+
 function roleLabel(role: string): string {
   return ROLE_LABEL[role] ?? role;
 }
 
-export async function loadExportRecords(filters: ExportFilters, withHistory = false): Promise<ExportRecord[]> {
+/** Without a reader, all requests are included. Only the yearly archive does this. */
+export async function loadExportRecords(reader: Actor | null, filters: ExportFilters, withHistory = false): Promise<ExportRecord[]> {
   const params: unknown[] = [];
-  const where: string[] = ["true"];
+  const limited = reader && !can(reader, "export.run") ? reader : null;
+  const where: string[] = [limited ? viewClause(limited, params) : "true"];
   if (filters.id) {
     if (!UUID_RE.test(filters.id)) return [];
     params.push(filters.id);
@@ -131,8 +144,8 @@ export async function loadExportRecords(filters: ExportFilters, withHistory = fa
     const mark = `$${params.length}`;
     where.push(`(a.title ilike ${mark} escape '\\' or au.name ilike ${mark} escape '\\' or v.data::text ilike ${mark} escape '\\')`);
   }
-  const rows = await sql<ExportRow>(
-    `select a.id, a.type, a.title, a.status, a.fiscal_year, a.updated_at, a.policy, a.form_snapshot,
+  const found = await sql<ExportRow>(
+    `select a.id, a.type, a.title, a.status, a.fiscal_year, a.updated_at, a.policy, a.form_snapshot, a.workflow_snapshot,
             a.applicant_id, a.manager_id, au.name as applicant_name, au.department as applicant_department, au.role as applicant_role,
             mu.name as manager_name, mu.department as manager_department, mu.role as manager_role,
             v.data
@@ -145,10 +158,13 @@ export async function loadExportRecords(filters: ExportFilters, withHistory = fa
      limit 5000`,
     params,
   );
+  const rows = limited ? found.filter((row) => canView(limited, row)) : found;
+  const added = await addedFiles(rows.map((row) => row.id));
   const history = withHistory ? await historyByApplication(rows.map((row) => row.id)) : new Map<string, string>();
   return rows.map((row) => {
     const form = row.form_snapshot ? parseJson<FormSnapshot>(row.form_snapshot) : null;
-    const data = row.data ? parseJson<Record<string, unknown>>(row.data) : {};
+    const data = row.data ? { ...parseJson<Record<string, unknown>>(row.data) } : {};
+    for (const { field, files } of added.get(row.id) ?? []) data[field] = [...filesOfField(data[field]), ...files];
     const policy = row.policy ? parseJson<Policy>(row.policy) : { managerRequired: true, legalRequired: false };
     const manager = chosenManager(row.applicant_id, row.manager_id);
     return {
@@ -167,6 +183,7 @@ export async function loadExportRecords(filters: ExportFilters, withHistory = fa
       summary: summaryOf(form, data),
       route: routeSummary(policy),
       history: history.get(row.id) ?? "",
+      values: valuesOf(form, data),
     };
   });
 }
@@ -234,8 +251,27 @@ export async function recordsToXlsx(records: ExportRecord[]): Promise<Buffer> {
     const values = record as unknown as Record<string, string>;
     sheet.addRow(spec.columns.map((column) => values[column.key] ?? ""));
   }
+  addTypeSheets(workbook, records);
   const out = await workbook.xlsx.writeBuffer();
   return Buffer.from(out);
+}
+
+/** One sheet for each type of request, because the types have different fields. */
+function addTypeSheets(workbook: ExcelJS.Workbook, records: ExportRecord[]): void {
+  for (const type of new Set(records.map((record) => record.typeLabel))) {
+    const same = records.filter((record) => record.typeLabel === type);
+    const labels = [...new Set(same.flatMap((record) => record.values.map((item) => item.label)))];
+    const sheet = workbook.addWorksheet(type.replace(/[\\/?*[\]:]/g, " ").slice(0, 31), { views: [{ state: "frozen", xSplit: 1, ySplit: 1 }] });
+    sheet.addRow(["件名", "状態", "申請者", "年度", "更新日時", ...labels]).font = { bold: true };
+    for (const record of same) {
+      const byLabel = new Map(record.values.map((item) => [item.label, item.value]));
+      sheet.addRow([record.title, record.statusLabel, record.applicantName, record.fiscalYear, record.updatedAt, ...labels.map((label) => byLabel.get(label) ?? "")]);
+    }
+    sheet.columns.forEach((column, index) => {
+      column.width = index === 0 ? 32 : 22;
+      column.alignment = { vertical: "top", wrapText: true };
+    });
+  }
 }
 
 export function recordToDocx(record: ExportRecord): Buffer {

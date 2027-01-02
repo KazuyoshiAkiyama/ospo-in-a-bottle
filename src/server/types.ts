@@ -54,7 +54,7 @@ export type Policy = {
   grant?: { projectId: string; expiresOn: string };
 };
 
-export type FieldWidget = "text" | "textarea" | "number" | "select" | "date" | "checkbox";
+export type FieldWidget = "text" | "textarea" | "number" | "select" | "date" | "checkbox" | "urls" | "license" | "project" | "currency" | "files";
 
 export type FormSnapshot = {
   id: string;
@@ -63,7 +63,7 @@ export type FormSnapshot = {
     type: "object";
     additionalProperties?: boolean;
     required?: string[];
-    properties: Record<string, { type?: string; enum?: string[]; minimum?: number; maximum?: number; minLength?: number; maxLength?: number }>;
+    properties: Record<string, { type?: string; enum?: string[]; minimum?: number; maximum?: number; minLength?: number; maxLength?: number; minItems?: number; maxItems?: number; items?: unknown }>;
   };
   ui: {
     order: string[];
@@ -75,6 +75,11 @@ export type FormSnapshot = {
         placeholder?: string | { ja?: string; en?: string };
         help?: string | { ja?: string; en?: string };
         options?: { value: string; label: string | { ja?: string; en?: string } }[];
+        initial?: string;
+        approvedOnly?: boolean;
+        /** "only": the files are added after the request is submitted. "also": they can be added at both times. */
+        later?: "only" | "also";
+        template?: string | { ja?: string; en?: string };
       }
     >;
   };

@@ -6,6 +6,7 @@ import { createDraftFromTicket, recordTicketConverted } from "./application-faca
 import { appendAudit } from "./audit";
 import { asIso, sql, withTransaction } from "./db";
 import { AppError } from "./errors";
+import { ADDRESSED } from "./roles";
 import { loadModules, moduleEnabled, requireModule } from "./modules";
 import type { Actor } from "./types";
 import { actorOf } from "./users";
@@ -61,12 +62,13 @@ export type TicketView = {
   convertedToId: string | null;
   targetUrl: string | null;
   isReport: boolean;
+  forwarded: boolean;
   contentHidden: boolean;
   createdAt: string;
   updatedAt: string;
 };
 
-type TicketRow = {
+export type TicketRow = {
   id: string;
   title: string;
   body: string;
@@ -81,14 +83,23 @@ type TicketRow = {
   converted_to_type: string | null;
   converted_to_id: string | null;
   is_report: unknown;
+  forwarded: unknown;
+  legal_opened: unknown;
+  in_ospo: unknown;
+  in_legal: unknown;
   created_at: unknown;
   updated_at: unknown;
 };
 
+/** $1 is the user who reads. */
 const SELECT = `select t.id, t.title, t.body, t.category, t.requester_id, ru.name as requester_name,
   t.related_repo_url, t.assignee_id, au.name as assignee_name, t.status, t.answer,
   t.converted_to_type, t.converted_to_id, t.created_at, t.updated_at,
-  exists (select 1 from community_reports r where r.ticket_id = t.id) as is_report
+  exists (select 1 from community_reports r where r.ticket_id = t.id) as is_report,
+  exists (select 1 from ticket_recipients f where f.ticket_id = t.id and f.user_id = $1 and f.removed_at is null) as forwarded,
+  exists (select 1 from ticket_messages d where d.ticket_id = t.id and d.room = 'with_legal') as legal_opened,
+  exists (select 1 from (${ADDRESSED}) who where who.user_id = $1 and who.capability_id = 'ticket.discuss.ospo') as in_ospo,
+  exists (select 1 from (${ADDRESSED}) who where who.user_id = $1 and who.capability_id = 'ticket.discuss.legal') as in_legal
   from tickets t
   join users ru on ru.id = t.requester_id
   left join users au on au.id = t.assignee_id`;
@@ -111,6 +122,7 @@ function view(row: TicketRow): TicketView {
     convertedToId: row.converted_to_id,
     targetUrl: targetUrl(row.converted_to_type, row.converted_to_id),
     isReport: Boolean(row.is_report),
+    forwarded: Boolean(row.forwarded),
     contentHidden: false,
     createdAt: asIso(row.created_at),
     updatedAt: asIso(row.updated_at),
@@ -134,6 +146,7 @@ function readsReport(actor: Actor, row: TicketRow): boolean {
 function visible(actor: Actor, row: TicketRow): boolean {
   if (can(actor, "ticket.manage")) return true;
   if (row.is_report) return readsReport(actor, row);
+  if (row.forwarded || (row.legal_opened && row.in_legal)) return true;
   return can(actor, "ticket.read.all") || (can(actor, "ticket.read.own") && actor.id === row.requester_id);
 }
 
@@ -142,28 +155,23 @@ function viewFor(actor: Actor, row: TicketRow): TicketView {
   return { ...view(row), body: "", requesterId: "", requesterName: "", relatedRepoUrl: "", assigneeId: null, assigneeName: "", answer: "", contentHidden: true };
 }
 
-async function requireTicketHandler(actor: Actor, id: string): Promise<TicketRow> {
+export async function requireTicketHandler(actor: Actor, id: string): Promise<TicketRow> {
   requireCapability(actor, "ticket.manage", "問い合わせに対応する権限がありません");
   const row = await requireVisible(actor, id);
   if (row.is_report) requireCapability(actor, "community.reports.read", "コミュニティの報告に対応する権限がありません");
   return row;
 }
 
-async function requireVisible(actor: Actor, id: string): Promise<TicketRow> {
+export async function requireVisible(actor: Actor, id: string): Promise<TicketRow> {
   if (!UUID_RE.test(id)) throw new AppError("問い合わせが見つかりません", 404, "not_found");
-  const rows = await sql<TicketRow>(`${SELECT} where t.id = $1`, [id]);
+  const rows = await sql<TicketRow>(`${SELECT} where t.id = $2`, [actor.id, id]);
   if (!rows[0] || !visible(actor, rows[0])) throw new AppError("問い合わせが見つかりません", 404, "not_found");
   return rows[0];
 }
 
 export async function listTickets(actor: Actor, status?: string): Promise<TicketView[]> {
-  const params: unknown[] = [];
+  const params: unknown[] = [actor.id];
   const where: string[] = [];
-  if (!can(actor, "ticket.manage") && !can(actor, "ticket.read.all") && !can(actor, "community.reports.read")) {
-    if (!can(actor, "ticket.read.own")) return [];
-    params.push(actor.id);
-    where.push(`t.requester_id = $${params.length}`);
-  }
   if (status && status in STATUS_LABEL) {
     params.push(status);
     where.push(`t.status = $${params.length}`);
@@ -268,7 +276,7 @@ async function changeTicket(
       toStatus: status,
       comment: extra.answer ?? "",
     });
-    const rows = await tx.query<TicketRow>(`${SELECT} where t.id = $1`, [ticketId]);
+    const rows = await tx.query<TicketRow>(`${SELECT} where t.id = $2`, [actor.id, ticketId]);
     return view(rows[0]);
   });
 }

@@ -1,6 +1,6 @@
 {
   "id": "project_registration",
-  "version": 1,
+  "version": 2,
   "schema": {
     "type": "object",
     "additionalProperties": false,
@@ -23,14 +23,19 @@
         "maxLength": 120
       },
       "repositoryUrl": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 300
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "minItems": 1,
+        "maxItems": 20
       },
       "license": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 120
+        "maxLength": 300
       },
       "purpose": {
         "type": "string",
@@ -40,6 +45,10 @@
       "scope": {
         "type": "string",
         "maxLength": 1000
+      },
+      "remarks": {
+        "type": "string",
+        "maxLength": 4000
       }
     }
   },
@@ -50,7 +59,8 @@
       "repositoryUrl",
       "license",
       "purpose",
-      "scope"
+      "scope",
+      "remarks"
     ],
     "fields": {
       "title": {
@@ -76,7 +86,7 @@
           "ja": "リポジトリまたは組織のURL",
           "en": "Repository or organization URL"
         },
-        "widget": "text",
+        "widget": "urls",
         "placeholder": {
           "ja": "https://",
           "en": "https://"
@@ -91,10 +101,10 @@
           "ja": "ライセンス",
           "en": "License"
         },
-        "widget": "text",
+        "widget": "license",
         "help": {
-          "ja": "プロジェクトが使うライセンスです。例: Apache-2.0",
-          "en": "The license that the project uses. Example: Apache-2.0"
+          "ja": "一覧から選びます。複数のライセンスは AND、OR、WITH でつなげます。一覧にないものは、欄に直接書けます。",
+          "en": "Select from the list. Join licenses with AND, OR, or WITH. You can also type a license that is not in the list."
         }
       },
       "purpose": {
@@ -114,6 +124,13 @@
           "ja": "例: 文書と不具合の修正だけ。空欄なら範囲を限りません。",
           "en": "Example: only documentation and bug fixes. If you leave this empty, there is no limit."
         }
+      },
+      "remarks": {
+        "label": {
+          "ja": "備考",
+          "en": "Remarks"
+        },
+        "widget": "textarea"
       }
     }
   }

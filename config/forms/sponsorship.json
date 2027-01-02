@@ -1,6 +1,6 @@
 {
   "id": "sponsorship",
-  "version": 1,
+  "version": 2,
   "schema": {
     "type": "object",
     "additionalProperties": false,
@@ -48,6 +48,17 @@
           "JPY",
           "USD"
         ]
+      },
+      "boothMaterials": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        },
+        "maxItems": 20
+      },
+      "remarks": {
+        "type": "string",
+        "maxLength": 4000
       }
     }
   },
@@ -59,7 +70,9 @@
       "kind",
       "purpose",
       "estimatedCost",
-      "currency"
+      "currency",
+      "boothMaterials",
+      "remarks"
     ],
     "fields": {
       "title": {
@@ -158,6 +171,29 @@
             }
           }
         ]
+      },
+      "boothMaterials": {
+        "label": {
+          "ja": "展示の資料",
+          "en": "Booth materials"
+        },
+        "widget": "files",
+        "help": {
+          "ja": "展示内容、機材・什器、会場で借りるもの、体制とシフトを1つのスライドか表にまとめます。申請後にも追加できます。",
+          "en": "Put the exhibits, the equipment, the items to rent at the venue, and the staff shifts in one slide deck or spreadsheet. You can also add files after you submit."
+        },
+        "later": "also",
+        "template": {
+          "ja": "/templates/booth-plan-ja.xlsx",
+          "en": "/templates/booth-plan-en.xlsx"
+        }
+      },
+      "remarks": {
+        "label": {
+          "ja": "備考",
+          "en": "Remarks"
+        },
+        "widget": "textarea"
       }
     }
   }

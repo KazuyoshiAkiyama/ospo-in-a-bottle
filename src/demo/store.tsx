@@ -9,6 +9,7 @@ import { defaultCapabilities, permissionOrigins, type Capability, type HeldPermi
 import type { DecisionAction, WorkflowAction } from "@/src/shared/workflow-actions";
 import type { Locale } from "@/src/shared/locale";
 import { isEventType } from "@/src/shared/app-types";
+import { TICKET_ROOMS, type TicketRoom } from "@/src/shared/ticket-rooms";
 import { agreementPolicy } from "@/src/shared/notice";
 import {
   createInitialDemoState,
@@ -27,6 +28,7 @@ import {
   type DemoSettings,
   type DemoState,
   type DemoTicket,
+  type DemoValue,
   type DemoUser,
 } from "./seed";
 import { demoTrained } from "./training";
@@ -82,10 +84,22 @@ export function visibleTo(actor: DemoActor, state: DemoState): Pick<DemoState, "
   const seesQualifications = held.has("qualification.review.ospo") || held.has("qualification.review.manager");
   return {
     applications: state.applications.filter((item) => seesApplications || item.applicantId === actor.id || canDecide(actor, item)),
-    tickets: state.tickets.filter((item) => held.has("ticket.manage") || item.requesterId === actor.id),
+    tickets: state.tickets.filter((item) => held.has("ticket.manage") || item.requesterId === actor.id || item.recipients?.some((person) => person.id === actor.id) || (held.has("ticket.discuss.legal") && item.messages?.some((message) => message.room === "with_legal"))),
     notes: state.notes.filter((item) => held.has("note.manage") || item.authorName === actor.name),
     qualifications: state.qualifications.filter((item) => seesQualifications || item.userId === actor.id),
   };
+}
+
+/** The same rules as roomsFor on the server. */
+export function demoRooms(actor: DemoActor, ticket: DemoTicket): TicketRoom[] {
+  if (actor.id === ticket.requesterId) return [];
+  const administrates = actor.capabilities.has("roles.manage");
+  const open: Record<TicketRoom, boolean> = {
+    recipients: actor.capabilities.has("ticket.manage") || Boolean(ticket.recipients?.some((person) => person.id === actor.id)),
+    with_legal: !administrates && actor.capabilities.has("ticket.discuss.legal"),
+    ospo_only: !administrates && actor.capabilities.has("ticket.discuss.ospo"),
+  };
+  return TICKET_ROOMS.filter((room) => open[room]);
 }
 
 export function demoQualified(state: DemoState): ReadonlySet<string> {
@@ -163,7 +177,7 @@ type DemoContextValue = {
     title: string;
     fiscalYear: number;
     submit: boolean;
-    data: Record<string, string | number | boolean>;
+    data: Record<string, DemoValue>;
     eventId?: string;
   }) => string;
   transitionApplication: (id: string, action: WorkflowAction, comment?: string) => void;
@@ -177,9 +191,11 @@ type DemoContextValue = {
   publishEvent: (id: string) => void;
   createTicket: (input: { title: string; category: string; body: string }) => string;
   updateTicket: (id: string, status: DemoTicket["status"], reply: string) => void;
+  changeTicket: (id: string, change: (ticket: DemoTicket) => DemoTicket) => void;
+  changeApplication: (id: string, change: (app: DemoApplication) => DemoApplication) => void;
   createAmount: (input: Omit<DemoAmount, "id">) => void;
   updateSettings: (patch: Partial<DemoSettings>) => void;
-  updateApplicationData: (id: string, patch: Record<string, string | number | boolean>) => void;
+  updateApplicationData: (id: string, patch: Record<string, DemoValue>) => void;
   updateEventCatalog: (id: string, patch: Partial<DemoEvent>) => void;
   saveCfpDraft: (eventId: string, patch: Partial<DemoCfpDraft>, bioAsDefault?: boolean) => string;
   shareCfpDraft: (id: string, userId: string, remove: boolean) => void;
@@ -188,7 +204,7 @@ type DemoContextValue = {
   createEventApplication: (input: {
     eventId: string;
     type: "event_attendance" | "event_talk";
-    data: Record<string, string | number | boolean>;
+    data: Record<string, DemoValue>;
   }) => string;
   community: DemoCommunityState;
   updateCommunity: (fn: (community: DemoCommunityState) => DemoCommunityState) => void;
@@ -429,6 +445,14 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const changeTicket = useCallback<DemoContextValue["changeTicket"]>((id, change) => {
+    setState((prev) => ({ ...prev, tickets: prev.tickets.map((ticket) => (ticket.id === id ? { ...change(ticket), updatedAt: new Date().toISOString() } : ticket)) }));
+  }, []);
+
+  const changeApplication = useCallback<DemoContextValue["changeApplication"]>((id, change) => {
+    setState((prev) => ({ ...prev, applications: prev.applications.map((app) => (app.id === id ? change(app) : app)) }));
+  }, []);
+
   const createAmount = useCallback<DemoContextValue["createAmount"]>((input) => {
     const next: DemoAmount = { ...input, id: "amt-" + Date.now() };
     setState((prev) => ({ ...prev, amounts: [next, ...prev.amounts] }));
@@ -578,6 +602,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       publishEvent,
       createTicket,
       updateTicket,
+      changeTicket,
+      changeApplication,
       createAmount,
       updateSettings,
       updateApplicationData,
@@ -608,6 +634,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       publishEvent,
       createTicket,
       updateTicket,
+      changeTicket,
+      changeApplication,
       createAmount,
       updateSettings,
       updateApplicationData,

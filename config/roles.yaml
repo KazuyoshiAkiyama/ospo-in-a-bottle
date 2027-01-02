@@ -60,6 +60,8 @@ roles:
       - note.manage
       - ticket.read.all
       - ticket.manage
+      - ticket.discuss.ospo
+      - ticket.discuss.legal
       - events.manage
       - events.organizer.read
       - cfp.review
@@ -81,6 +83,7 @@ roles:
     capabilities:
       - application.read.all
       - application.approve.legal
+      - ticket.discuss.legal
   - id: admin
     label:
       ja: 管理者
@@ -114,6 +117,8 @@ roles:
       - ticket.read.own
       - ticket.read.all
       - ticket.manage
+      - ticket.discuss.ospo
+      - ticket.discuss.legal
       - events.read
       - events.recommend
       - events.apply

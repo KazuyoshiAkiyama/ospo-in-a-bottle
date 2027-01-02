@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import type { AppType } from "./app-types";
+import { urlsOf } from "./form-values";
 import type { Locale } from "./locale";
 
 export type ProjectMatch = "ok" | "no_url" | "not_listed" | "rereview" | "not_reviewed" | "individual" | "other_pull_request";
@@ -266,5 +267,5 @@ export function noticeText(locale: Locale) {
 }
 
 export function hasLongAddress(data: Record<string, unknown>): boolean {
-  return [data.repositoryUrl, data.pullRequestUrl, data.communityUrl].some((url) => String(url ?? "").length > 2000);
+  return ["repositoryUrl", "pullRequestUrl", "communityUrl"].flatMap((key) => urlsOf(data, key)).some((url) => url.length > 2000);
 }

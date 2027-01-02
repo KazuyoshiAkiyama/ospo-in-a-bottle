@@ -4,7 +4,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/badge";
 import { ExportLinks } from "@/components/export-links";
-import { can } from "@/src/server/authorize";
 import { canCreate, listApplications } from "@/src/server/applications";
 import { yearChoices } from "@/src/server/fiscal";
 import { getLocale } from "@/src/server/locale";
@@ -46,7 +45,6 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   });
   const earlier = (await listNotes(actor)).length > 0;
   const qualified = await qualifiedUserIds();
-  const canExport = can(actor, "export.run");
   const exportQuery = (format: string) => {
     const params = new URLSearchParams({ format });
     if (query.status) params.set("status", query.status);
@@ -68,7 +66,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         ) : null}
       </div>
       {reviewer ? <QueueSwitch queue={queue} locale={locale} /> : null}
-      {canExport && !queue ? (
+      {!queue ? (
         <>
           <p className="muted">{m.exportNote}</p>
           <ExportLinks

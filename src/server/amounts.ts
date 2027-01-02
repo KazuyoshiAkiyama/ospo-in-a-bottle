@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
+import { isCurrency, isMoney, roundMoney } from "../shared/currencies";
 import { appendAudit } from "./audit";
 import { loadImportProfile } from "./config";
 import { parseAmountCsv, sha256, type CsvError } from "./csv";
 import { asIso, asNumber, asText, sql, withTransaction } from "./db";
 import { AppError, DuplicateImportError } from "./errors";
 import { isFiscalYearLocked } from "./fiscal";
+import { fetchRate, loadExchange, type Rate } from "./exchange";
 import { getSettings } from "./settings";
 import type { Actor } from "./types";
 import { can } from "./authorize";
@@ -25,7 +27,10 @@ export type AmountItem = {
   applicationId: string | null;
   title: string;
   counterparty: string;
-  amountJpy: number;
+  /** In the home currency of the time when the amount was recorded. */
+  amount: number;
+  currency: string;
+  original: { amount: number; currency: string; rate: number; rateDate: string; rateSource: string } | null;
   occurredOn: string;
   referenceNo: string;
   note: string;
@@ -64,7 +69,7 @@ function assertAmountsAccess(actor: Actor): void {
 export async function listAmounts(
   actor: Actor,
   filters: { fiscalYear?: number; category?: string; q?: string; applicationId?: string },
-): Promise<{ items: AmountItem[]; totalJpy: number }> {
+): Promise<{ items: AmountItem[]; total: number; homeCurrency: string; otherCurrencies: boolean }> {
   assertAmountsAccess(actor);
   const params: unknown[] = [];
   const where = ["replaced_at is null"];
@@ -88,7 +93,8 @@ export async function listAmounts(
   }
   const rows = await sql<Record<string, unknown>>(
     `select id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on::text as occurred_on,
-            reference_no, note, source_kind, source_label, imported_at, application_id
+            reference_no, note, source_kind, source_label, imported_at, application_id,
+            currency, original_amount, original_currency, rate, rate_date, rate_source
      from amounts
      where ${where.join(" and ")}
      order by occurred_on desc, created_at desc
@@ -96,7 +102,9 @@ export async function listAmounts(
     params,
   );
   const items = rows.map(mapAmount);
-  return { items, totalJpy: items.reduce((sum, item) => sum + item.amountJpy, 0) };
+  const { homeCurrency } = loadExchange();
+  const counted = items.filter((item) => item.currency === homeCurrency);
+  return { items, total: roundMoney(counted.reduce((sum, item) => sum + item.amount, 0), homeCurrency), homeCurrency, otherCurrencies: counted.length < items.length };
 }
 
 export async function listImports(actor: Actor): Promise<ImportBatch[]> {
@@ -123,7 +131,10 @@ export async function createManualAmount(actor: Actor, input: {
   category: string;
   title: string;
   counterparty?: string;
-  amountJpy: number;
+  amount: number;
+  currency?: string;
+  /** Without it, the rate comes from the source in config/exchange.yaml. */
+  manualRate?: { rate: number; basis: string };
   occurredOn: string;
   referenceNo?: string;
   note?: string;
@@ -140,6 +151,9 @@ export async function createManualAmount(actor: Actor, input: {
     if (source.type !== "community_membership" || source.status !== "completed") throw new AppError("完了した入会の申請だけ、支払いを記録できます", 409, "validation");
     if (!row.referenceNo) throw new AppError("会計システムの番号を入力してください", 400, "validation");
   }
+  const { homeCurrency } = loadExchange();
+  const converted = row.currency === homeCurrency ? null : await rateFor(row.currency, row.occurredOn, input.manualRate);
+  const amount = converted ? roundMoney(row.amount * converted.rate, homeCurrency) : row.amount;
   const id = randomUUID();
   const importedAt = new Date().toISOString();
   await withTransaction(async (tx) => {
@@ -150,19 +164,29 @@ export async function createManualAmount(actor: Actor, input: {
     await tx.query(
       `insert into amounts (
         id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on, reference_no, note,
-        source_kind, source_label, imported_at, created_by, application_id
-      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'manual','手入力',$10,$11,$12)`,
-      [id, row.fiscalYear, row.category, row.title, row.counterparty, row.amountJpy, row.occurredOn, row.referenceNo, row.note, importedAt, actor.id, applicationId],
+        source_kind, source_label, imported_at, created_by, application_id,
+        currency, original_amount, original_currency, rate, rate_date, rate_source, rate_fetched_at
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'manual','手入力',$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+      [id, row.fiscalYear, row.category, row.title, row.counterparty, amount, row.occurredOn, row.referenceNo, row.note, importedAt, actor.id, applicationId,
+        homeCurrency, converted ? row.amount : null, converted ? row.currency : null, converted?.rate ?? null, converted?.date ?? null, converted?.source ?? null, converted?.fetchedAt ?? null],
     );
     await appendAudit(tx, {
       entityType: "amount",
       entityId: id,
       actorUserId: actor.id,
       action: "manual_amount",
-      payload: { fiscalYear: row.fiscalYear, amountJpy: row.amountJpy, title: row.title, ...(applicationId ? { applicationId, referenceNo: row.referenceNo } : {}) },
+      payload: { fiscalYear: row.fiscalYear, amount, currency: homeCurrency, ...(converted ? { original: { amount: row.amount, currency: row.currency, ...converted } } : {}), title: row.title, ...(applicationId ? { applicationId, referenceNo: row.referenceNo } : {}) },
     });
   });
   return { id };
+}
+
+async function rateFor(currency: string, day: string, manual: { rate: number; basis: string } | undefined): Promise<Omit<Rate, "fetchedAt"> & { fetchedAt: string | null }> {
+  if (!manual) return fetchRate(currency, day);
+  const basis = manual.basis.trim();
+  if (!Number.isFinite(manual.rate) || manual.rate <= 0 || manual.rate > 1e9) throw new AppError("レートが不正です", 400, "validation");
+  if (!basis || basis.length > 200) throw new AppError("レートの根拠を入力してください", 400, "validation");
+  return { rate: manual.rate, date: day, source: `manual: ${basis}`, fetchedAt: null };
 }
 
 export async function importAmounts(input: {
@@ -193,6 +217,7 @@ export async function importAmounts(input: {
   }
   if (parsed.rows.length === 0) throw new AppError("データ行がありません", 400, "csv_empty");
   if (parsed.rows.length > MAX_ROWS) throw new AppError(`行数が多すぎます（${MAX_ROWS}行まで）`, 400, "file_too_large");
+  const { homeCurrency } = loadExchange();
   const hash = sha256(input.bytes);
   const filename = safeFilename(input.filename);
   const reason = input.reason.trim();
@@ -234,8 +259,8 @@ export async function importAmounts(input: {
       await tx.query(
         `insert into amounts (
           id, fiscal_year, category, title, counterparty, amount_jpy, occurred_on, reference_no, note,
-          source_kind, source_label, import_id, imported_at, created_by
-        ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'csv',$10,$11,$12,$13)`,
+          source_kind, source_label, import_id, imported_at, created_by, currency
+        ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'csv',$10,$11,$12,$13,$14)`,
         [
           randomUUID(),
           row.fiscalYear,
@@ -250,6 +275,7 @@ export async function importAmounts(input: {
           importId,
           importedAt,
           input.actor.id,
+          homeCurrency,
         ],
       );
     }
@@ -271,7 +297,8 @@ function normalizeManual(
     category: string;
     title: string;
     counterparty?: string;
-    amountJpy: number;
+    amount: number;
+    currency?: string;
     occurredOn: string;
     referenceNo?: string;
     note?: string;
@@ -287,7 +314,9 @@ function normalizeManual(
   if (!isAmountCategory(input.category)) throw new AppError("区分を選んでください", 400, "validation");
   const title = input.title.trim();
   if (!title || title.length > 200) throw new AppError("件名を入力してください", 400, "validation");
-  if (!Number.isSafeInteger(input.amountJpy) || input.amountJpy < 0) throw new AppError("金額が不正です", 400, "validation");
+  const currency = input.currency || loadExchange().homeCurrency;
+  if (!isCurrency(currency)) throw new AppError("通貨が不正です", 400, "validation");
+  if (!isMoney(input.amount, currency)) throw new AppError("金額が不正です", 400, "validation");
   const occurredOn = input.occurredOn.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(occurredOn)) throw new AppError("発生日が不正です", 400, "validation");
   return {
@@ -295,7 +324,8 @@ function normalizeManual(
     category: input.category,
     title,
     counterparty: (input.counterparty ?? "").trim().slice(0, 200),
-    amountJpy: input.amountJpy,
+    amount: input.amount,
+    currency,
     occurredOn,
     referenceNo: (input.referenceNo ?? "").trim().slice(0, 80),
     note: (input.note ?? "").trim().slice(0, 500),
@@ -310,7 +340,11 @@ function mapAmount(row: Record<string, unknown>): AmountItem {
     applicationId: row.application_id == null ? null : String(row.application_id),
     title: String(row.title),
     counterparty: String(row.counterparty ?? ""),
-    amountJpy: asNumber(row.amount_jpy),
+    amount: asNumber(row.amount_jpy),
+    currency: String(row.currency),
+    original: row.original_currency == null
+      ? null
+      : { amount: Number(row.original_amount), currency: String(row.original_currency), rate: Number(row.rate), rateDate: String(row.rate_date), rateSource: String(row.rate_source) },
     occurredOn: asText(row.occurred_on),
     referenceNo: String(row.reference_no ?? ""),
     note: String(row.note ?? ""),

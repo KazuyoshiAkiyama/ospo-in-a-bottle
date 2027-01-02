@@ -15,7 +15,9 @@ export async function POST(request: Request) {
       category?: string;
       title?: string;
       counterparty?: string;
-      amountJpy?: number;
+      amount?: number;
+      currency?: string;
+      manualRate?: { rate?: number; basis?: string };
       occurredOn?: string;
       referenceNo?: string;
       note?: string;
@@ -26,7 +28,9 @@ export async function POST(request: Request) {
       category: String(body?.category ?? ""),
       title: String(body?.title ?? ""),
       counterparty: body?.counterparty,
-      amountJpy: Number(body?.amountJpy),
+      amount: Number(body?.amount),
+      currency: body?.currency,
+      manualRate: body?.manualRate ? { rate: Number(body.manualRate.rate), basis: String(body.manualRate.basis ?? "") } : undefined,
       occurredOn: String(body?.occurredOn ?? ""),
       referenceNo: body?.referenceNo,
       note: body?.note,

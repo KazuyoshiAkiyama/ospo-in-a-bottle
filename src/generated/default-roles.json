@@ -66,6 +66,8 @@
         "note.manage",
         "ticket.read.all",
         "ticket.manage",
+        "ticket.discuss.ospo",
+        "ticket.discuss.legal",
         "events.manage",
         "events.organizer.read",
         "cfp.review",
@@ -90,7 +92,8 @@
       },
       "capabilities": [
         "application.read.all",
-        "application.approve.legal"
+        "application.approve.legal",
+        "ticket.discuss.legal"
       ]
     },
     {
@@ -128,6 +131,8 @@
         "ticket.read.own",
         "ticket.read.all",
         "ticket.manage",
+        "ticket.discuss.ospo",
+        "ticket.discuss.legal",
         "events.read",
         "events.recommend",
         "events.apply",

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { useLocale } from "@/components/locale";
 import { MarkdownEditor, type MarkdownEditorHandle } from "@/components/markdown-editor";
+import { uploadFile } from "@/components/upload-file";
 import { translateError } from "@/src/shared/messages";
 import { COURSE_KINDS, COURSE_STATUSES, FILE_TYPES, type CourseInput, type CourseKind, type CourseStatus, type CourseView, type TrainingFile } from "@/src/shared/training";
 import { trainingMessages } from "@/src/shared/training-messages";
@@ -27,24 +28,7 @@ const apiTransport: CourseTransport = {
     }).catch(() => null);
     return ((await response?.json().catch(() => null)) as Reply | null) ?? { error: "" };
   },
-  async upload(file, onProgress) {
-    const send = async (url: string, init: RequestInit) => {
-      const response = await fetch(url, init);
-      return (await response.json()) as { id: string; chunk: number; file?: TrainingFile | null; error?: string };
-    };
-    try {
-      const started = await send("/api/training/upload", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size }) });
-      if (started.error) return { error: started.error };
-      for (let offset = 0; ; offset += started.chunk) {
-        const sent = await send(`/api/training/upload?id=${started.id}&offset=${offset}`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: file.slice(offset, offset + started.chunk) });
-        if (sent.error) return { error: sent.error };
-        if (sent.file) return { file: sent.file };
-        onProgress(Math.floor(((offset + started.chunk) / file.size) * 100));
-      }
-    } catch {
-      return { error: "" };
-    }
-  },
+  upload: (file, onProgress) => uploadFile(file, "training", onProgress),
 };
 
 function playable(file: File): Promise<boolean> {

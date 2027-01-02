@@ -41,7 +41,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
               {next.label(m)}
             </Link>
           ) : null}
-          <Link className={next ? "btn" : "btn primary"} href="/tickets">
+          <Link className={next ? "btn" : "btn primary"} href="/tickets/new">
             {m.taskAsk}
           </Link>
         </div>

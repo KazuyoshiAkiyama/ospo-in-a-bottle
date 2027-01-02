@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from "node:crypto";
+import { urlsOf } from "../shared/form-values";
 import { coversUrl, hasLongAddress, judge, mentionsUrl, NOT_OFFERED, reachesUrl, repositoryKey, type NoticeJudgment, type ProjectMatch } from "../shared/notice";
 import type { WorkflowFile } from "./config";
 import type { Queryable } from "./db";
@@ -47,9 +48,11 @@ export async function judgeNotice(
   const transition = workflow.transitions.find((item) => item.from === input.status && item.guard === "noticeAllowed");
   if (!transition) return NOT_OFFERED;
   const today = tokyoToday();
-  const project = matchProject(input.actor, await allProjects(tx), textAt(data, "repositoryUrl"), textAt(data, "pullRequestUrl"), today);
+  const urls = urlsOf(data, "repositoryUrl");
+  const project = matchProject(input.actor, await allProjects(tx), urls, urlsOf(data, "pullRequestUrl"), today);
   const standing = (await requiredStanding(tx, [input.applicantId], today))?.get(input.applicantId);
-  const blanket = await blanketScopes(tx, input.applicantId, textAt(data, "repositoryUrl"), today);
+  const scopes = await Promise.all(urls.map((url) => blanketScopes(tx, input.applicantId, url, today)));
+  const blanket = scopes.every((list) => list.length > 0) ? [...new Set(scopes.flat())] : [];
   return judge({
     permitted: input.actor.id === input.applicantId && actorAllows(input.actor, { applicantId: input.applicantId, managerId: input.managerId }, transition),
     ...project,
@@ -59,7 +62,7 @@ export async function judgeNotice(
     training: standing ? { completed: standing.state === "satisfied", href: standing.lacking.length === 1 ? `/training/${standing.lacking[0].id}` : "/training" } : null,
     cla: data.claDcoConfirmed === true,
     confidential: data.confidentialClear === true,
-    sentBackHref: await openSendBack(tx, { applicantId: input.applicantId, applicationId: input.applicationId, url: textAt(data, "repositoryUrl"), settings: input.settings }),
+    sentBackHref: await openSendBack(tx, { applicantId: input.applicantId, applicationId: input.applicationId, urls, settings: input.settings }),
   });
 }
 
@@ -78,9 +81,9 @@ async function renewsWithheld(tx: Queryable, source: string | null): Promise<boo
 const UNDER_REVIEW = "('returned', 'manager_review', 'ospo_review', 'legal_review')";
 
 // Audit log, not version reason: a workflow may send back without a new version.
-async function openSendBack(tx: Queryable, input: { applicantId: string; applicationId: string; url: string; settings: StoredSettings }): Promise<string | null> {
-  const rows = await tx.query<{ id: string; fiscal_year: number; repository: unknown; pull_request: unknown; sent: unknown[] }>(
-    `select a.id, a.fiscal_year, json_extract(v.data, '$.repositoryUrl') as repository, json_extract(v.data, '$.pullRequestUrl') as pull_request,
+async function openSendBack(tx: Queryable, input: { applicantId: string; applicationId: string; urls: string[]; settings: StoredSettings }): Promise<string | null> {
+  const rows = await tx.query<{ id: string; fiscal_year: number; data: Record<string, unknown>; sent: unknown[] }>(
+    `select a.id, a.fiscal_year, v.data,
        (select json_group_array(sent.value) from audit_events e, json_each(e.payload, '$.addresses') sent where e.entity_type = 'application' and e.entity_id = a.id and e.action = 'send_back') as sent
      from applications a join application_versions v on v.application_id = a.id
      where a.applicant_id = $1 and a.id <> $2 and a.type = 'contribution' and a.status in ${UNDER_REVIEW}
@@ -88,13 +91,23 @@ async function openSendBack(tx: Queryable, input: { applicantId: string; applica
      order by a.updated_at desc`,
     [input.applicantId, input.applicationId],
   );
-  const open = rows.find(
-    (row) => !isFiscalYearLocked(Number(row.fiscal_year), input.settings) && mentionsUrl(input.url, [row.repository, row.pull_request, ...row.sent]),
-  );
+  const open = rows.find((row) => {
+    const mentioned = [...urlsOf(row.data, "repositoryUrl"), ...urlsOf(row.data, "pullRequestUrl"), ...row.sent];
+    return !isFiscalYearLocked(Number(row.fiscal_year), input.settings) && input.urls.some((url) => mentionsUrl(url, mentioned));
+  });
   return open ? `/applications/${open.id}` : null;
 }
 
-function matchProject(actor: Actor, all: ProjectRow[], url: string, pullRequest: string, today: string): { project: ProjectMatch; reviewedScope: string } {
+/** Every repository must pass, and the first one that does not pass gives the reason. */
+function matchProject(actor: Actor, all: ProjectRow[], urls: string[], pullRequests: string[], today: string): { project: ProjectMatch; reviewedScope: string } {
+  const matches = urls.map((url) => matchRepository(actor, all, url, today));
+  const reviewedScope = [...new Set(matches.map((item) => item.reviewedScope).filter(Boolean))].join(" / ");
+  const failed = matches.find((item) => item.project !== "ok");
+  if (failed || matches.length === 0) return { project: failed?.project ?? "no_url", reviewedScope };
+  return { project: pullRequests.every((item) => urls.some((url) => coversUrl(url, item))) ? "ok" : "other_pull_request", reviewedScope };
+}
+
+function matchRepository(actor: Actor, all: ProjectRow[], url: string, today: string): { project: ProjectMatch; reviewedScope: string } {
   const key = repositoryKey(url);
   const found = projectsAt(all, url);
   const visible = found.filter((row) => canSeeProject(actor, row, effectiveProjectStatus(row.status, row.expires_at, today)));
@@ -106,7 +119,7 @@ function matchProject(actor: Actor, all: ProjectRow[], url: string, pullRequest:
     if (states.includes("rereview")) return "rereview";
     if (states.some((state) => state !== "approved") || found.some((row) => row.tier === "unset")) return "not_reviewed";
     if (found.some((row) => row.tier !== "preapproved" && row.tier !== "conditional")) return "individual";
-    return !pullRequest || coversUrl(url, pullRequest) ? "ok" : "other_pull_request";
+    return "ok";
   };
   const project = verdict();
   return { project: project !== "ok" && project !== "no_url" && visible.length === 0 ? "not_listed" : project, reviewedScope };
@@ -114,14 +127,10 @@ function matchProject(actor: Actor, all: ProjectRow[], url: string, pullRequest:
 
 export async function assertContributionAllowed(tx: Queryable, data: Record<string, unknown>): Promise<void> {
   assertAddressLength(data);
-  const urls = [textAt(data, "repositoryUrl"), textAt(data, "pullRequestUrl")].filter(Boolean);
+  const urls = [...urlsOf(data, "repositoryUrl"), ...urlsOf(data, "pullRequestUrl")];
   if (urls.length === 0) return;
   const closed = (await allProjects(tx)).find((row) => row.tier === "prohibited" && urls.some((url) => reachesUrl(row.repo_url, url)));
   if (closed) throw new AppError((closed.status === "excluded" ? "" : closed.prohibition_reason.trim()) || "このプロジェクトへの貢献は禁止されています。", 400, "contribution_prohibited");
-}
-
-function textAt(data: Record<string, unknown>, key: string): string {
-  return typeof data[key] === "string" ? data[key].trim() : "";
 }
 
 export function spotCheckTarget(id: string, rate: number): boolean {

@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Callout } from "@/components/callout";
-import { DynamicForm, defaultValues, toPayload, type FormView } from "@/components/dynamic-form";
+import { DynamicForm, fittingValues, toPayload, type FormTools, type FormValues, type FormView } from "@/components/dynamic-form";
 import { useLocale, useMessages } from "@/components/locale";
 import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
 import { RouteCheck, RouteLine, useRoutePreview, type LoadPreview } from "@/components/route-check";
@@ -15,7 +15,6 @@ import { noticeText } from "@/src/shared/notice";
 
 type RequestKind = { type: AppType; label: string; ui: FormView; managerRequired: boolean };
 type EventChoice = { id: string; title: string; url: string; startsOn: string; fiscalYear: number };
-type Values = Record<string, string | boolean>;
 
 type RequestBody = { type: AppType; fiscalYear: number; data: Record<string, unknown>; submit: boolean; eventId?: string; managerId?: string };
 type SendResult = { id?: string; error?: string; fields?: Record<string, string> };
@@ -25,16 +24,7 @@ async function postRequest(body: RequestBody): Promise<SendResult> {
   return ((await response?.json().catch(() => null)) ?? {}) as SendResult;
 }
 
-function keepMatchingValues(ui: FormView, values: Values): Values {
-  const fitted = defaultValues(ui);
-  for (const key of ui.order) {
-    const options = ui.fields[key]?.options;
-    if (key in values && (!options || options.some((option) => option.value === values[key]))) fitted[key] = values[key];
-  }
-  return fitted;
-}
-
-function eventValues(event: EventChoice | undefined): Values {
+function eventValues(event: EventChoice | undefined): FormValues {
   return event ? { title: event.title, eventName: event.title, eventUrl: event.url, startsOn: event.startsOn, talkTitle: event.title } : {};
 }
 
@@ -47,6 +37,7 @@ export function NewApplicationForm({
   defaultYear,
   managers,
   managerId = null,
+  tools,
   sendRequest = postRequest,
   loadPreview,
   hrefFor = (id) => `/applications/${id}`,
@@ -59,6 +50,7 @@ export function NewApplicationForm({
   defaultYear: number;
   managers: ManagerChoice[];
   managerId?: string | null;
+  tools: FormTools;
   sendRequest?: (body: RequestBody) => Promise<SendResult>;
   loadPreview?: LoadPreview;
   hrefFor?: (id: string) => string;
@@ -69,7 +61,7 @@ export function NewApplicationForm({
   const t = noticeText(locale);
   const [type, setType] = useState(initialType);
   const [eventId, setEventId] = useState(initialEventId);
-  const [typed, setTyped] = useState<Values>(() => eventValues(events.find((item) => item.id === initialEventId)));
+  const [typed, setTyped] = useState<FormValues>(() => eventValues(events.find((item) => item.id === initialEventId)));
   const [fiscalYear, setFiscalYear] = useState(defaultYear);
   const [manager, setManager] = useState(() => initialManager(managers, managerId));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -79,7 +71,7 @@ export function NewApplicationForm({
   const { ui, managerRequired } = kinds.find((kind) => kind.type === type) ?? kinds[0];
   const forEvent = isEventType(type);
   const event = forEvent ? events.find((item) => item.id === eventId) : undefined;
-  const values = keepMatchingValues(ui, typed);
+  const values = fittingValues(ui, typed);
   const data = toPayload(ui, values);
   const check = useRoutePreview(JSON.stringify({ type, data }), loadPreview);
   const asksManager = managerRequired && !check.preview?.judgment.allowed;
@@ -162,7 +154,7 @@ export function NewApplicationForm({
           </>
         )}
         {asksManager ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
-        <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} onChange={(key, value) => setTyped((current) => ({ ...current, [key]: value }))} />
+        <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} tools={tools} onChange={(key, value) => setTyped((current) => ({ ...current, [key]: typeof value === "function" ? value(current[key]) : value }))} />
         <RouteLine {...check} locale={locale} />
       </div>
       <RouteCheck {...check} locale={locale} />

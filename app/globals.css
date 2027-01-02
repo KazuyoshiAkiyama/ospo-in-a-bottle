@@ -551,6 +551,8 @@ a:has(> .callout) { color: inherit; text-decoration: none; }
   padding: 10px 12px;
   color: var(--label);
 }
+.input-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.input-row > input, .input-row > select, .input-row > span { flex: 1 1 200px; min-width: 0; }
 .field textarea { min-height: 110px; resize: vertical; }
 .field .help { color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--leading-relaxed); }
 .check { display: flex; gap: 8px; align-items: center; min-height: 44px; }
@@ -583,6 +585,8 @@ td a.rowlink { text-decoration: none; font-weight: 650; }
 .facts { display: grid; grid-template-columns: 160px 1fr; gap: 8px 16px; margin: 0; }
 .facts dt { padding-top: 2px; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
+.pre-line { white-space: pre-line; }
+.plain { list-style: none; margin: 0; padding: 0; }
 .wrap-anywhere { overflow-wrap: anywhere; }
 .diff-row { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 8px; padding: 8px 0; border-top: 0.5px solid var(--separator); }
 .diff-row s { color: var(--label-secondary); }

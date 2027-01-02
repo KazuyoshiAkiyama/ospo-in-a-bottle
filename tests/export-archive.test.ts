@@ -22,7 +22,7 @@ import { verifyAuditChain } from "../src/server/audit";
 import { loadExportTemplate, loadPluginsFile } from "../src/server/config";
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
-import { assertCanExport, loadExportRecords, renderExport } from "../src/server/export";
+import { loadExportRecords, renderExport } from "../src/server/export";
 import { claimNextJob, enqueueJob, runDueJobs } from "../src/server/jobs";
 import { getSettings } from "../src/server/settings";
 import { actorOf, fiscalYearNow, publication, resetDb } from "./helpers";
@@ -73,8 +73,7 @@ test("Excel テンプレートの見出しは export.yaml と一致する", asyn
 
 test("OSPO は一覧を Excel と CSV と JSON で書き出し、メールは出さない", async () => {
   const created = await oneApplication();
-  assertCanExport(actorOf("sato"));
-  const records = await loadExportRecords({ q: "社内CLI" });
+  const records = await loadExportRecords(actorOf("sato"), { q: "社内CLI" });
   assert.equal(records.length, 1);
   assert.equal(records[0]?.id, created.id);
   assert.equal(records[0]?.applicantName, "Misaki Tanaka");
@@ -95,7 +94,7 @@ test("OSPO は一覧を Excel と CSV と JSON で書き出し、メールは出
 
 test("1件の申請はテンプレートの Word になる", async () => {
   const created = await oneApplication();
-  const records = await loadExportRecords({ id: created.id }, true);
+  const records = await loadExportRecords(actorOf("tanaka"), { id: created.id }, true);
   const docx = await renderExport(records, "docx");
   const text = zipText(docx.body);
   assert.match(text, /社内CLIの公開/);
@@ -105,15 +104,16 @@ test("1件の申請はテンプレートの Word になる", async () => {
   assert.equal(text.includes("@example.com"), false);
 });
 
-test("申請者と法務は書き出せず、管理者以外は年度の写しを作れない", async () => {
-  await assert.rejects(
-    async () => assertCanExport(actorOf("tanaka")),
-    (error: unknown) => error instanceof AppError && error.status === 403,
-  );
-  await assert.rejects(
-    async () => assertCanExport(actorOf("takahashi")),
-    (error: unknown) => error instanceof AppError && error.status === 403,
-  );
+test("書き出せる申請は、読める申請と同じである", async () => {
+  const mine = await oneApplication("自分の申請");
+  const other = await createApplication({ actor: actorOf("suzuki"), type: "publication", fiscalYear: mine.year, submit: false, data: publication({ title: "他人の下書き" }) });
+  const ids = async (user: Parameters<typeof actorOf>[0], id?: string) => (await loadExportRecords(actorOf(user), id ? { id } : {})).map((record) => record.id);
+  assert.deepEqual(await ids("tanaka"), [mine.id]);
+  assert.deepEqual(await ids("tanaka", other.id), []);
+  assert.equal((await ids("sato")).length, 2);
+});
+
+test("管理者以外は年度の写しを作れない", async () => {
   const year = await fiscalYearNow();
   await assert.rejects(
     () => requestYearlyArchive({ actor: actorOf("sato"), fiscalYear: year }),

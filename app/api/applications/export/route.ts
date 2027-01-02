@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
-import { assertCanExport, loadExportRecords, renderExport, type ExportFilters } from "@/src/server/export";
+import { loadExportRecords, renderExport, type ExportFilters } from "@/src/server/export";
 import { download, withActor } from "@/src/server/http";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +19,9 @@ function filtersFrom(url: URL): ExportFilters {
 
 export async function GET(request: Request) {
   return withActor(request, async (actor) => {
-    assertCanExport(actor);
     const url = new URL(request.url);
     const format = url.searchParams.get("format") ?? "";
-    const records = await loadExportRecords(filtersFrom(url), format === "docx");
+    const records = await loadExportRecords(actor, filtersFrom(url), format === "docx");
     const file = await renderExport(records, format);
     return download(file.body, file.contentType, file.filename);
   });

@@ -10,8 +10,8 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   return withActor(request, async (actor) => {
-    const body = ((await request.json().catch(() => null)) ?? {}) as { name?: unknown; size?: unknown };
-    return json(await startUpload(actor, { name: String(body.name ?? ""), size: Number(body.size) }));
+    const body = ((await request.json().catch(() => null)) ?? {}) as { name?: unknown; size?: unknown; purpose?: unknown };
+    return json(await startUpload(actor, { name: String(body.name ?? ""), size: Number(body.size), purpose: body.purpose === "application" ? "application" : "training" }));
   });
 }
 

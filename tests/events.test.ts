@@ -12,7 +12,7 @@ import { getSettings, updateSettings } from "../src/server/settings";
 import { convertTicket, createTicket } from "../src/server/tickets";
 import { DEMO_USERS } from "../src/server/users";
 import type { Actor, WorkflowAction } from "../src/server/types";
-import { actorOf, fiscalYearNow, resetDb } from "./helpers";
+import { actorOf, fiscalYearNow, resetDb, uploadPdf } from "./helpers";
 
 beforeEach(async () => {
   await resetDb();
@@ -84,7 +84,7 @@ test("登壇は OSPO の承認だけで承認済みになる", async () => {
     eventId,
     type: "event_talk",
     submit: true,
-    data: { talkTitle: "窓口の作り方", abstract: "設定ファイルだけで経路を変える話です。" },
+    data: { materialsReview: [await uploadPdf(actorOf("tanaka"))], talkTitle: "窓口の作り方", abstract: "設定ファイルだけで経路を変える話です。" },
   });
   await act(actorOf("suzuki"), created.id, "approve");
   const approved = await act(actorOf("sato"), created.id, "approve");
@@ -100,7 +100,7 @@ test("法務へ回すと法務審査になり、法務の承認で承認済み�
     eventId,
     type: "event_talk",
     submit: true,
-    data: { talkTitle: "窓口の作り方", abstract: "法務確認が必要な発表です。" },
+    data: { materialsReview: [await uploadPdf(actorOf("tanaka"))], talkTitle: "窓口の作り方", abstract: "法務確認が必要な発表です。" },
   });
   await act(actorOf("suzuki"), created.id, "approve");
   const sent = await act(actorOf("sato"), created.id, "to_legal");

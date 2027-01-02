@@ -1,6 +1,6 @@
 {
   "id": "event_attendance",
-  "version": 1,
+  "version": 2,
   "schema": {
     "type": "object",
     "additionalProperties": false,
@@ -44,6 +44,10 @@
           "JPY",
           "USD"
         ]
+      },
+      "remarks": {
+        "type": "string",
+        "maxLength": 4000
       }
     }
   },
@@ -55,7 +59,8 @@
       "startsOn",
       "purpose",
       "estimatedCost",
-      "currency"
+      "currency",
+      "remarks"
     ],
     "fields": {
       "title": {
@@ -138,6 +143,13 @@
             }
           }
         ]
+      },
+      "remarks": {
+        "label": {
+          "ja": "備考",
+          "en": "Remarks"
+        },
+        "widget": "textarea"
       }
     }
   }

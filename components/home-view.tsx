@@ -120,7 +120,7 @@ export function HomeView({
               <strong>{m.taskEvent}</strong>
             </Link>
           ) : null}
-          <Link className="choice" href="/tickets">
+          <Link className="choice" href="/tickets/new">
             <Icon name="inbox" />
             <strong>{m.taskAsk}</strong>
           </Link>

@@ -1051,7 +1051,7 @@ export async function seedDemoPrereview(): Promise<void> {
     type: "blanket_contribution",
     fiscalYear,
     submit: true,
-    data: { title: "queue-js への貢献の包括申請", repositoryUrl: "https://example.com/queue-js", scope: "文書と不具合の修正", purpose: "夜間バッチで使う修正を上流に保つためです。" },
+    data: { title: "queue-js への貢献の包括申請", projectName: "queue-js", projectRole: "contributor", repositoryUrl: ["https://example.com/queue-js"], scope: "文書と不具合の修正", purpose: "夜間バッチで使う修正を上流に保つためです。" },
   });
   const { getApplication, transitionApplication } = await import("./applications");
   for (const actor of [suzuki, sato]) {

@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { DynamicForm, toPayload, type FormView } from "@/components/dynamic-form";
+import { DynamicForm, savedValues, toPayload, type FormTools, type FormView } from "@/components/dynamic-form";
 import { useLocale, useMessages } from "@/components/locale";
 import { ManagerField, initialManager, type ManagerChoice } from "@/components/manager-field";
 import { RouteCheck, RouteLine, useRoutePreview } from "@/components/route-check";
@@ -13,7 +13,8 @@ import { translateError, translateFieldErrors } from "@/src/shared/messages";
 export function ApplicationEditor({
   id,
   ui,
-  initial,
+  saved: savedData,
+  tools,
   fiscalYear,
   years,
   lockVersion,
@@ -23,7 +24,9 @@ export function ApplicationEditor({
 }: {
   id: string;
   ui: FormView;
-  initial: Record<string, string | boolean>;
+  /** The data of the saved version. */
+  saved: Record<string, unknown>;
+  tools: FormTools;
   fiscalYear: number;
   years: number[];
   lockVersion: number;
@@ -34,7 +37,7 @@ export function ApplicationEditor({
   const router = useRouter();
   const m = useMessages();
   const locale = useLocale();
-  const [values, setValues] = useState(initial);
+  const [values, setValues] = useState(() => savedValues(ui, savedData));
   const [year, setYear] = useState(fiscalYear);
   const [manager, setManager] = useState(() => initialManager(managers ?? [], managerId));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -105,7 +108,7 @@ export function ApplicationEditor({
         </select>
       </div>
       {asksManager ? <ManagerField managers={managers} value={manager} disabled={pending} onChange={setManager} /> : null}
-      <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))} />
+      <DynamicForm ui={ui} values={values} errors={errors} disabled={pending} tools={tools} onChange={(key, value) => setValues((current) => ({ ...current, [key]: typeof value === "function" ? value(current[key]) : value }))} />
         <RouteLine {...check} locale={locale} />
       </div>
       <RouteCheck {...check} locale={locale} />

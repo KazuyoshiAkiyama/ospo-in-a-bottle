@@ -4,6 +4,9 @@ import Link from "next/link";
 import { PersonName } from "@/components/person-name";
 import { qualifiedUserIds } from "@/src/server/prereview";
 import { notFound } from "next/navigation";
+import { TicketTalkPanels } from "@/components/ticket-talk";
+import { listActiveUsers } from "@/src/server/users";
+import { ticketTalk } from "@/src/server/ticket-talk";
 import { TicketActions } from "@/components/ticket-forms";
 import { can } from "@/src/server/authorize";
 import { loadInquiryCategories, loadTicketConversion } from "@/src/server/config";
@@ -21,6 +24,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   try {
     const ticket = await getTicket(actor, id);
+    const talk = await ticketTalk(actor, id);
+    const handles = can(actor, "ticket.manage") && (!ticket.isReport || can(actor, "community.reports.read"));
+    const people = handles ? (await listActiveUsers()).filter((person) => person.id !== ticket.requesterId).map(({ id: userId, name }) => ({ id: userId, name })) : null;
     const file = loadTicketConversion();
     const targets = openTicketTargets().map((targetId) => ({
       id: targetId,
@@ -58,11 +64,12 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             </p>
           ) : null}
         </section>
-        {can(actor, "ticket.manage") && (!ticket.isReport || can(actor, "community.reports.read")) ? (
+        {handles ? (
           <div style={{ marginTop: 16 }}>
             <TicketActions ticketId={ticket.id} status={ticket.status} targets={can(actor, "application.create.on_behalf") && !ticket.isReport ? targets : []} />
           </div>
         ) : null}
+        {talk.rooms.length > 0 ? <TicketTalkPanels ticketId={ticket.id} rooms={talk.rooms} recipients={talk.recipients} people={people} /> : null}
       </>
     );
   } catch (error) {
