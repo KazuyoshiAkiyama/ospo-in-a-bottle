@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { FilePicker } from "@/components/dynamic-form";
 import { useLocale } from "@/components/locale";
 import type { Upload } from "@/components/upload-file";
+import { SendResult, useSend } from "@/components/use-send";
 import { formatDateTime } from "@/src/shared/format";
 import type { FileRef } from "@/src/shared/form-values";
 import { translateError } from "@/src/shared/messages";
@@ -18,13 +18,11 @@ type Change = (input: { field: string; file: FileRef; remove: boolean }) => Prom
 export function AddedFilesCard({ id, fields, canAdd, change, upload, fileHref = (file) => `/api/applications/${id}/files/${file}` }: { id: string; fields: LaterField[]; canAdd: boolean; change?: Change; upload?: Upload; fileHref?: ((file: string) => string) | null }) {
   const locale = useLocale();
   const t = requestMessages(locale);
-  const router = useRouter();
   const [error, setError] = useState("");
+  const server = useSend();
   const send: Change = change ?? (async ({ field, file, remove }) => {
-    const response = await fetch(`/api/applications/${id}/files/${file.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ field, remove }) }).catch(() => null);
-    const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-    if (response?.ok) router.refresh();
-    return response?.ok ? null : (body?.error ?? t.uploadFailed);
+    await server.send(`/api/applications/${id}/files/${file.id}`, "POST", { field, remove }, "");
+    return null;
   });
   async function run(input: Parameters<Change>[0]) {
     const problem = await send(input);
@@ -59,6 +57,7 @@ export function AddedFilesCard({ id, fields, canAdd, change, upload, fileHref = 
           ) : null}
         </div>
       ))}
+      {server.result?.ok === false ? <SendResult result={server.result} /> : null}
       {error ? <p className="error" role="alert">{error}</p> : null}
     </section>
   );

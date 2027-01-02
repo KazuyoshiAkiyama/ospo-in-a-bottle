@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
 import { safeNotify } from "../plugins";
+import type { Capability } from "../shared/capabilities";
 import type { TicketRoom } from "../shared/ticket-rooms";
 import { appendAudit } from "./audit";
 import { can } from "./authorize";
 import { asIso, sql, withTransaction } from "./db";
 import { AppError } from "./errors";
+import { ADDRESSED } from "./roles";
 import { requireTicketHandler, requireVisible, type TicketRow } from "./tickets";
 import type { Actor } from "./types";
 import { actorFromRow, findUserById } from "./users";
@@ -98,12 +100,18 @@ export async function writeMessage(input: { actor: Actor; ticketId: string; room
     await appendAudit(tx, { entityType: "ticket", entityId: ticket.id, actorUserId: input.actor.id, action: "message", payload: { room } });
   });
   const notice = { title: "問い合わせに書き込みがありました", body: ticket.title, href: `/tickets/${ticket.id}` };
-  if (room === "with_legal") await safeNotify({ ...notice, capability: "ticket.discuss.legal" });
-  if (room === "ospo_only") await safeNotify({ ...notice, capability: ticket.is_report ? "community.reports.read" : "ticket.discuss.ospo" });
-  if (room === "recipients") {
-    const people = new Set((await ticketTalk(input.actor, ticket.id)).recipients.map((person) => person.id));
-    if (ticket.assignee_id) people.add(ticket.assignee_id);
-    people.delete(input.actor.id);
-    for (const userId of people) await safeNotify({ ...notice, userId });
-  }
+  const people = new Set(room === "recipients" ? (await ticketTalk(input.actor, ticket.id)).recipients.map((person) => person.id) : await readersOf(roomCapability(room, Boolean(ticket.is_report))));
+  if (room === "recipients" && ticket.assignee_id) people.add(ticket.assignee_id);
+  people.delete(input.actor.id);
+  people.delete(ticket.requester_id);
+  for (const userId of people) await safeNotify({ ...notice, userId });
+}
+
+function roomCapability(room: Exclude<TicketRoom, "recipients">, isReport: boolean): Capability {
+  if (room === "with_legal") return "ticket.discuss.legal";
+  return isReport ? "community.reports.read" : "ticket.discuss.ospo";
+}
+
+async function readersOf(capability: Capability): Promise<string[]> {
+  return (await sql<{ user_id: string }>(`select distinct user_id from (${ADDRESSED}) where capability_id = $1`, [capability])).map((row) => row.user_id);
 }

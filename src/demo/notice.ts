@@ -80,6 +80,7 @@ export function permitProblem(state: DemoState, type: DemoApplication["type"], a
     return decided ? { message: "このプロジェクトは、OSPOがすでに判断しています。変更は OSPO に相談してください", href: "/projects" } : null;
   }
   if (urls.length === 0 || !urls.every((url) => openForContributions(projectAt(state, url)))) return { message: "登録と承認が済んだプロジェクトだけ申請できます。先に参加プロジェクトの登録を申請してください", href: "/applications/new?type=project_registration" };
+  if (new Set(urls.map((url) => projectAt(state, url))).size > 1) return { message: "URLが複数のプロジェクトにまたがっています。包括申請はプロジェクトごとに出してください", href: "/projects" };
   return qualified(state, applicantId) ? null : { message: "包括申請には、有効な貢献者資格が必要です", href: "/account" };
 }
 

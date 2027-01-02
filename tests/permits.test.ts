@@ -294,3 +294,20 @@ test("申請の画面は、見る権限のないプロジェクトを出さな�
   assert.equal((await getApplication(tanaka(), id)).project, null);
   assert.equal((await open(id)).project?.name, "秘密の候補");
 });
+
+test("複数のURLの登録は、以前からの候補を含めてすべてのURLを承認済みにする", async () => {
+  const other = "https://github.com/example/queue-tools";
+  await registerProject({ actor: tanaka(), name: "queue-tools", repoUrl: other });
+  await approveAll(await submit("project_registration", registration({ repositoryUrl: [REPO, other] })));
+  for (const url of [REPO, other]) assert.equal((await lacking(url)).includes("project"), false, url);
+  await approveAll(await submit("project_registration", registration({ repositoryUrl: [REPO, other] })));
+  await assert.rejects(registerProject({ actor: tanaka(), name: "again", repoUrl: other }), refuses(/登録済み/));
+});
+
+test("別々のプロジェクトにまたがる包括申請は出せない", async () => {
+  await qualify();
+  const other = "https://github.com/example/other";
+  await approveAll(await submit("project_registration", registration()));
+  await approveAll(await submit("project_registration", registration({ repositoryUrl: other })));
+  await assert.rejects(submit("blanket_contribution", { ...blanket(), repositoryUrl: [REPO, other] }), refuses(/プロジェクトごとに/));
+});

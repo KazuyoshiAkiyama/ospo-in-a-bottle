@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { InfoTip } from "@/components/info-tip";
+import { useRefresh } from "@/components/use-send";
 import { useLocale } from "@/components/locale";
 import { uploadRequestFile, type Upload } from "@/components/upload-file";
 import { filesOfField, urlsOf, type FieldValue, type ProjectChoice } from "@/src/shared/form-values";
@@ -100,14 +100,13 @@ function LicenseField({ id, value, disabled, onChange }: FieldProps) {
 
 function ProjectField({ id, name, projectRef, approvedOnly, tools, disabled, onPick }: { id: string; name: string; projectRef: string; approvedOnly?: boolean; tools: FormTools; disabled?: boolean; onPick: (choice: ProjectChoice | null) => void }) {
   const t = requestMessages(useLocale());
-  const router = useRouter();
+  const refresh = useRefresh();
   // A project that the user registers in another tab appears when the user comes back.
   useEffect(() => {
     if (tools.openRegistration) return;
-    const refresh = () => router.refresh();
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, [router, tools.openRegistration]);
+  }, [refresh, tools.openRegistration]);
   const choices = tools.projects.filter((item) => !approvedOnly || item.usable);
   const chosen = choices.find((item) => item.ref === projectRef);
   const unlisted = !chosen && name;

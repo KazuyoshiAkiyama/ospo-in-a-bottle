@@ -6,6 +6,7 @@ import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
 import { endForwarding, forwardTicket, ticketTalk, writeMessage } from "../src/server/ticket-talk";
 import { createTicket, getTicket, listTickets } from "../src/server/tickets";
+import { actorFromRow, findUserById } from "../src/server/users";
 import { actorOf, resetDb } from "./helpers";
 
 beforeEach(resetDb);
@@ -66,4 +67,13 @@ test("回送できるのは対応する人だけで、依頼者本人には回�
   await assert.rejects(forward("sato", "tanaka"), refuses("validation"));
   await forward("sato", "suzuki");
   await assert.rejects(forward("suzuki", "takahashi"), refuses("forbidden"));
+});
+
+test("OSPOの人が依頼者のときも、内部議論の書き込みは本人に知らせない", async () => {
+  const { id } = await createTicket({ actor: actorOf("sato"), title: "satoの質問", body: "本文", relatedRepoUrl: "" });
+  await sql("insert into user_role_assignments (user_id, role_id) values ($1, 'ospo') on conflict do nothing", [actorOf("suzuki").id]);
+  const colleague = await actorFromRow((await findUserById(actorOf("suzuki").id))!, { authMode: "dev" });
+  await writeMessage({ actor: colleague, ticketId: id, room: "with_legal", body: "相談" });
+  const told = async (user: User) => (await sql("select id from notifications where title = '問い合わせに書き込みがありました' and (user_id = $1 or user_id is null)", [actorOf(user).id])).length;
+  assert.deepEqual([await told("sato"), await told("takahashi")], [0, 1]);
 });

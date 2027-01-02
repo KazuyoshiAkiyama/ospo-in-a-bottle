@@ -81,7 +81,9 @@ async function blanketProject(tx: Queryable, applicantId: string, urls: string[]
   const found = at.flat();
   if (found.length === 0 || at.some((rows) => rows.length === 0) || !found.every((row) => openForContributions(row, today))) throw unavailable("登録と承認が済んだプロジェクトだけ申請できます。先に参加プロジェクトの登録を申請してください", "/applications/new?type=project_registration");
   if (!(await validQualification(tx, applicantId, today))) throw unavailable("包括申請には、有効な貢献者資格が必要です", "/account");
-  return found[0];
+  const shared = at[0].find((row) => at.every((rows) => rows.some((other) => other.id === row.id)));
+  if (!shared) throw unavailable("URLが複数のプロジェクトにまたがっています。包括申請はプロジェクトごとに出してください", "/projects");
+  return shared;
 }
 
 export async function grantBlanket(tx: Queryable, input: Pick<Request, "applicantId" | "data">): Promise<NonNullable<Policy["grant"]>> {
@@ -108,7 +110,7 @@ export async function approveRegistration(tx: Queryable, input: Request & { acto
     );
     await appendAudit(tx, { entityType: "project", entityId: id, actorUserId: input.actorId, action: "decide", toStatus: "approved", payload: { applicationId: input.applicationId, repoUrls: urls, conditions } });
   }
-  const taken = new Set((await allProjects(tx)).map((row) => repositoryKey(row.repo_url)));
+  const taken = new Set((await allProjects(tx)).filter((row) => row.status !== "candidate").map((row) => repositoryKey(row.repo_url)));
   for (const url of urls) {
     if (taken.has(repositoryKey(url))) continue;
     taken.add(repositoryKey(url));

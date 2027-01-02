@@ -367,7 +367,7 @@ export async function registerProject(input: {
   const id = randomUUID();
   try {
     await withTransaction(async (tx) => {
-      const taken = await tx.query<{ repo_url: string }>("select repo_url from projects");
+      const taken = await tx.query<{ repo_url: string }>("select repo_url from projects union all select repo_url from project_repositories");
       if (taken.some((row) => repositoryKey(row.repo_url) === repositoryKey(repoUrl))) throw new AppError("同じリポジトリは登録済みです", 409, "conflict");
       await tx.query(
         `insert into projects (id, name, repo_url, tier, conditions, status, requested_by)

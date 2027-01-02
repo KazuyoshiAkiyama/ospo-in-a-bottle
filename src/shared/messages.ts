@@ -1731,6 +1731,8 @@ const ERROR_EN: Record<string, string> = {
   "レートの根拠を入力してください": "Enter the basis of the rate",
   "通貨と支払日を確認してください": "Check the currency and the payment date",
   "為替レートを取得できませんでした。レートと根拠を入力してください": "The exchange rate could not be loaded. Enter the rate and its basis",
+  "支払日がまだ来ていないため、レートを取得できません。支払った後に記録するか、レートと根拠を入力してください": "The payment date has not come yet, so there is no rate. Record the payment after you pay, or enter the rate and its basis",
+  "URLが複数のプロジェクトにまたがっています。包括申請はプロジェクトごとに出してください": "The URLs belong to different projects. Submit one blanket approval request for each project",
   "レートの自動取得は設定で止めてあります。レートと根拠を入力してください": "Automatic rates are turned off in the settings. Enter the rate and its basis",
   "この申請に資料を追加できません": "You cannot add files to this request",
   "ファイルが見つかりません。もう一度登録してください": "The file was not found. Add it again",

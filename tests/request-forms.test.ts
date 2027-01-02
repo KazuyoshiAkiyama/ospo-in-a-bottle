@@ -8,6 +8,7 @@ import { changeAddedFile, serveApplicationFile } from "../src/server/application
 import { copyApplication, createApplication, getApplication, previewRoute, saveApplication, transitionApplication } from "../src/server/applications";
 import { sql } from "../src/server/db";
 import { AppError } from "../src/server/errors";
+import { addMonths, tokyoToday } from "../src/server/training";
 import { ecbQuote, fetchRate, tableQuote } from "../src/server/exchange";
 import { loadExportRecords, renderExport } from "../src/server/export";
 import { projectChoices } from "../src/server/permits";
@@ -125,6 +126,9 @@ test("為替レートの問い合わせは通貨と日付だけを送り、失�
   for (const bad of [answer([]), answer(good, 500), answer({ ...good, date: "2026-11-01" }), answer({ ...good, rate: 0 }), async () => { throw new Error("offline"); }]) {
     await assert.rejects(fetchRate("USD", "2027-01-01", bad), refuses("rate_unavailable"));
   }
+  const asked = sent.length;
+  await assert.rejects(fetchRate("USD", addMonths(tokyoToday(), 1), answer(good)), refuses("rate_unavailable"));
+  assert.equal(sent.length, asked);
 });
 
 test("ECBと自社の表は、支払日以前の最新のレートを使う", () => {
@@ -134,6 +138,7 @@ test("ECBと自社の表は、支払日以前の最新のレートを使う", ()
   const csv = "date,currency,rate\n2026-12-01,USD,150\n2026-12-20,USD,155\n2027-01-05,USD,170\n2026-12-20,EUR,180";
   assert.deepEqual(tableQuote(csv, "USD", "2027-01-01"), { date: "2026-12-20", rate: 155 });
   assert.equal(tableQuote(csv, "GBP", "2027-01-01"), undefined);
+  assert.equal(tableQuote('date,currency,rate\n2026-12-25,USD,"1,380.50"', "USD", "2027-01-01")?.rate, NaN);
 });
 
 test("外貨の会費は、レートと根拠を残して自国通貨で記録する", async () => {

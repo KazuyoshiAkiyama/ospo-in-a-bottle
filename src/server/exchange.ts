@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isCurrency } from "../shared/currencies";
 import { readMergedSettings } from "./config-files";
+import { parseCsv } from "./csv";
 import { AppError } from "./errors";
+import { tokyoToday } from "./training";
 
 const SOURCES = ["frankfurter", "ecb", "table", "manual"] as const;
 type Source = (typeof SOURCES)[number];
@@ -31,10 +33,11 @@ export function loadExchange(): ExchangeConfig {
 export async function fetchRate(currency: string, day: string, fetchImpl: Fetch = fetch): Promise<Rate> {
   const { homeCurrency, rateSource, rateTableUrl } = loadExchange();
   if (!isCurrency(currency) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new AppError("通貨と支払日を確認してください", 400, "validation");
+  if (day > tokyoToday()) throw unavailable("支払日がまだ来ていないため、レートを取得できません。支払った後に記録するか、レートと根拠を入力してください");
   if (rateSource === "manual") throw unavailable("レートの自動取得は設定で止めてあります。レートと根拠を入力してください");
   const readers: Record<Exclude<Source, "manual">, () => Promise<Quote | undefined>> = {
     frankfurter: async () => JSON.parse(await download(fetchImpl, `https://api.frankfurter.dev/v2/rate/${currency}/${homeCurrency}?date=${day}`)) as Quote,
-    ecb: async () => ecbQuote(await download(fetchImpl, `${ECB}${daysBetween(day, today()) < 80 ? "eurofxref-hist-90d.xml" : "eurofxref-hist.xml"}`, 20_000_000), currency, homeCurrency, day),
+    ecb: async () => ecbQuote(await download(fetchImpl, `${ECB}${daysBetween(day, tokyoToday()) < 80 ? "eurofxref-hist-90d.xml" : "eurofxref-hist.xml"}`, 20_000_000), currency, homeCurrency, day),
     table: async () => tableQuote(await download(fetchImpl, rateTableUrl), currency, day),
   };
   const quote = await readers[rateSource]().catch((error: unknown) => {
@@ -69,16 +72,12 @@ export function ecbQuote(xml: string, currency: string, home: string, day: strin
 }
 
 export function tableQuote(csv: string, currency: string, day: string): Quote | undefined {
-  const [header, ...lines] = csv.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.split(",").map((cell) => cell.trim().replace(/^"|"$/g, "")));
+  const [header, ...lines] = parseCsv(csv).map((row) => row.cells.map((cell) => cell.trim()));
   const [dateAt, currencyAt, rateAt] = ["date", "currency", "rate"].map((name) => header.findIndex((cell) => cell.toLowerCase() === name));
   if (dateAt < 0 || currencyAt < 0 || rateAt < 0) throw new Error("the table needs the columns date, currency, and rate");
   const rows = lines.filter((line) => line[currencyAt] === currency && /^\d{4}-\d{2}-\d{2}$/.test(line[dateAt] ?? "") && line[dateAt] <= day);
   const last = rows.sort((a, b) => (a[dateAt] < b[dateAt] ? 1 : -1))[0];
   return last && { date: last[dateAt], rate: Number(last[rateAt]) };
-}
-
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 function daysBetween(from: string, to: string): number {
