@@ -79,6 +79,7 @@ export type ApplicationListItem = {
 export type ApplicationDetail = {
   addedFiles: AddedFiles;
   canAddFiles: boolean;
+  provisional: boolean;
   project?: Awaited<ReturnType<typeof import("./permits").projectFor>>;
   id: string;
   type: AppType;
@@ -489,11 +490,13 @@ export async function getApplication(actor: Actor, id: string, version?: number)
   const locked = isFiscalYearLocked(Number(row.fiscal_year), settings);
   const onCurrent = viewing === Number(row.current_version);
   const canEdit = onCurrent && !locked && row.applicant_id === actor.id && (row.status === "draft" || row.status === "returned");
+  const provisional = onCurrent && row.type === "contribution" && IN_REVIEW.includes(row.status) && (await (await import("./permits")).isProvisional({ query: sql }, data));
   const actions = !onCurrent || (locked && !givesGrant(row))
     ? []
     : availableTransitions(workflow, row.status, policy)
         .filter((item) => actorAllows(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item))
         .filter((item) => selfApproval(actor, { applicantId: row.applicant_id, managerId: row.manager_id }, item.action, settings.demoMode) !== "block")
+        .filter((item) => !(provisional && completesReview(item)))
         .map((item) => ({ action: item.action, comment: item.comment }));
   const history = await sql<{ id: string; action: string; comment: string; payload: unknown; actor_name: string | null; created_at: unknown }>(
     `select e.id, e.action, e.comment, e.payload, u.name as actor_name, e.created_at
@@ -523,6 +526,7 @@ export async function getApplication(actor: Actor, id: string, version?: number)
       : null,
     managers: canEdit && policy.managerRequired ? await listManagers({ query: sql }, row.applicant_id, "application.approve.manager") : [],
     policy,
+    provisional,
     project: row.type === "project_registration" || row.type === "blanket_contribution" ? await (await import("./permits")).projectFor(actor, urlsOf(data, "repositoryUrl")) : undefined,
     route: routeSummary(policy),
     steps: routeSteps(row.status, policy),
@@ -604,6 +608,12 @@ export async function copyApplication(input: { actor: Actor; applicationId: stri
   });
 }
 
+const IN_REVIEW: AppStatus[] = ["manager_review", "ospo_review", "legal_review"];
+
+function completesReview(transition: { action: string; to: string }): boolean {
+  return transition.action === "approve" && !IN_REVIEW.includes(transition.to as AppStatus);
+}
+
 async function transitionInTx(
   tx: Queryable,
   input: {
@@ -624,7 +634,7 @@ async function transitionInTx(
   const saved = parseJson<Policy>(row.policy);
   const stored = input.action === "submit" ? agreementPolicy(row.type, saved, data) : saved;
   const { assertContributionAllowed, judgeNotice, spotCheckTarget } = await import("./notice-route");
-  const { approveRegistration, assertPermitPossible, grantBlanket } = await import("./permits");
+  const { approveRegistration, assertPermitPossible, grantBlanket, isProvisional } = await import("./permits");
   const judgment = input.action === "submit"
     ? await judgeNotice(tx, { actor: input.actor, applicantId: row.applicant_id, managerId: row.manager_id, status: row.status, applicationId: row.id, renewedFrom: row.renewed_from, workflow, form, policy: stored, data, settings: input.settings })
     : null;
@@ -654,6 +664,9 @@ async function transitionInTx(
     });
     if (usesProject(row.type)) await assertContributionAllowed(tx, data);
     await assertPermitPossible(tx, { applicantId: row.applicant_id, type: row.type, data });
+  }
+  if (row.type === "contribution" && completesReview(transition) && (await isProvisional(tx, data))) {
+    throw new AppError("プロジェクトの登録が承認されるまで、最後の承認はできません", 409, "provisional_project", { href: "/projects" });
   }
   let nextVersion = Number(row.current_version);
   if (transition.newVersion) {

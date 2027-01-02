@@ -9,7 +9,7 @@ import { AppError } from "../src/server/errors";
 import { getSettings, updateSettings } from "../src/server/settings";
 import { addMonths, recordTraining, tokyoToday } from "../src/server/training";
 import { DEMO_USERS } from "../src/server/users";
-import { actorOf, contribution, fiscalYearNow, publication, resetDb } from "./helpers";
+import { actorOf, approveProject, contribution, fiscalYearNow, publication, resetDb } from "./helpers";
 
 beforeEach(async () => {
   await resetDb();
@@ -56,6 +56,7 @@ test("有効な受講記録があれば公開申請を提出できる", async ()
 });
 
 test("初回の貢献申請は受講記録が必要で、完了済みがあれば次は不要", async () => {
+  await approveProject();
   await clearTraining(DEMO_USERS.tanaka.id);
   const year = await fiscalYearNow();
   await assert.rejects(

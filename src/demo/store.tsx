@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>
 // SPDX-License-Identifier: Apache-2.0
 
-import { demoJudgment, demoPolicy, repositoryUrls, withPermit } from "./notice";
+import { demoJudgment, demoPolicy, isProvisional, repositoryUrls, withPermit } from "./notice";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import defaultRoles from "@/src/generated/default-roles.json";
 import { defaultCapabilities, permissionOrigins, type Capability, type HeldPermission, type RoleDefaults } from "@/src/shared/capabilities";
@@ -148,8 +148,10 @@ export function transitioned(state: DemoState, actor: DemoActor, item: DemoAppli
   };
 }
 
-export function decisionsFor(actor: DemoActor, app: DemoApplication): DecisionAction[] {
+export function decisionsFor(state: DemoState, actor: DemoActor, app: DemoApplication): DecisionAction[] {
   const event = isEventType(app.type);
+  const last = app.status === "legal_review" || (app.status === "ospo_review" && !app.policy.legalRequired);
+  if (canDecide(actor, app) && last && isProvisional(state, app)) return ["send_back", "reject"];
   if (canDecide(actor, app)) return ["approve", ...(event && app.status === "ospo_review" ? (["to_legal"] as const) : []), "send_back", "reject"];
   const reports = (app.applicantId === actor.id && actor.capabilities.has("application.report")) || actor.capabilities.has("application.transition.on_behalf");
   if (app.type === "blanket_contribution" && app.status === "completed" && actor.capabilities.has("application.approve.ospo")) return ["send_back"];

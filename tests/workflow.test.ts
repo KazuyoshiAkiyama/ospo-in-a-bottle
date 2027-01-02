@@ -12,7 +12,7 @@ import {
 import { AppError } from "../src/server/errors";
 import { sql } from "../src/server/db";
 import { getSettings, updateSettings } from "../src/server/settings";
-import { actorOf, contribution, fiscalYearNow, publication, resetDb } from "./helpers";
+import { actorOf, approveProject, contribution, fiscalYearNow, publication, resetDb } from "./helpers";
 
 beforeEach(async () => {
   await resetDb();
@@ -44,6 +44,7 @@ test("公開申請は上長、OSPO、法務の順で完了する", async () => {
 });
 
 test("貢献申請の標準経路は法務を通らず OSPO で完了する", async () => {
+  await approveProject();
   const year = await fiscalYearNow();
   const { id } = await createApplication({
     actor: actorOf("tanaka"),

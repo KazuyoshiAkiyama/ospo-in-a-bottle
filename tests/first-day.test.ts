@@ -10,7 +10,7 @@ import { loadExportRecords } from "../src/server/export";
 import { listManagers } from "../src/server/managers";
 import { applyQualification, getQualificationRecord, renewQualification } from "../src/server/prereview";
 import { updateSettings } from "../src/server/settings";
-import { actorOf, contribution, fiscalYearNow, publication, resetDb } from "./helpers";
+import { actorOf, approveProject, contribution, fiscalYearNow, publication, resetDb } from "./helpers";
 
 const stage = "application.approve.manager";
 const needsManager = (error: unknown) => error instanceof AppError && error.code === "manager_required" && error.status === 400;
@@ -26,6 +26,7 @@ beforeEach(async () => {
 test("初期設定では、上長も受講記録もない社員が申請を提出でき、OSPO の確認だけで進む", async () => {
   await updateSettings(loadSettingsFile());
   await sql("delete from user_role_assignments where role_id = 'manager'");
+  await approveProject();
   const fiscalYear = await fiscalYearNow();
   const first = await createApplication({ actor: newcomer(), type: "contribution", fiscalYear, submit: true, data: contribution() });
   const second = await createApplication({ actor: newcomer(), type: "publication", fiscalYear, submit: true, data: publication() });

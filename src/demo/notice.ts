@@ -118,6 +118,11 @@ export function withPermit(state: DemoState, app: DemoApplication): DemoState {
   return { ...state, projects: [project, ...state.projects.filter((item) => item !== known)] };
 }
 
+export function isProvisional(state: DemoState, app: Pick<DemoApplication, "type" | "status" | "data">): boolean {
+  if (app.type !== "contribution" || !["manager_review", "ospo_review", "legal_review"].includes(app.status)) return false;
+  return !urlsOf(app.data, "repositoryUrl").every((url) => ["approved", "rereview"].includes(projectAt(state, url)?.effectiveStatus ?? ""));
+}
+
 function matchRepository(state: DemoState, url: string): { project: ProjectMatch; reviewedScope: string } {
   if (!repositoryKey(url)) return { project: "no_url", reviewedScope: "" };
   const found = projectAt(state, url);

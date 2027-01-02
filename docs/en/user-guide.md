@@ -134,7 +134,7 @@ Open **New request**. Under **Type**, select a contribution, a publication, a pr
 
 ### Enter projects, URLs, and licenses
 
-- **Project.** In a contribution or a blanket approval, select a registered project from the list. If the project is not there, select **Not in the list (request registration)**. The registration form opens in a new tab. After you submit it and return to the first tab, the list shows the project as **provisional: registration not approved yet**. You can request a contribution to a provisional project, but that request needs approval. In a blanket approval, you can select only approved projects.
+- **Project.** In a contribution or a blanket approval, select a registered project from the list. If the project is not there, select **Not in the list (request registration)**. The registration form opens in a new tab. After you submit it and return to the first tab, the list shows the project as **provisional: registration not approved yet**. You can request a contribution to a provisional project, but that request needs approval. The review can go on, but the last approval is possible only after the project registration is approved. In a blanket approval, you can select only approved projects.
 - **URLs.** Select **Add a URL** to enter several URLs. A contribution completes without approval only when every repository meets the conditions.
 - **License.** Select a license from the SPDX License List. Join the next one with `OR`, `AND`, or `WITH`, for example `MIT OR Apache-2.0`. If a license is not in the list, you can describe it in your own words.
 

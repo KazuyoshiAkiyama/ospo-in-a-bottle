@@ -378,7 +378,7 @@ export function createInitialDemoState(): DemoState {
         policy: { managerRequired: true, legalRequired: false },
         data: {
           projectName: "queue-js",
-          repositoryUrl: "https://example.com/queue-js",
+          repositoryUrl: "https://github.com/example/queue-js",
           contributionType: "bugfix",
           description: "Add short exponential retry on transient socket disconnects.",
           purpose: "Reduce nightly batch job failures.",
