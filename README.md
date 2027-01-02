@@ -3,6 +3,12 @@
 
 # <img src="public/icon.svg" alt="" width="48" height="48" align="top"> OSPO in a Bottle
 
+[![CI](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/actions/workflows/ci.yml?query=branch%3Amain)
+[![GitHub Pages](https://img.shields.io/github/actions/workflow/status/KazuyoshiAkiyama/ospo-in-a-bottle/pages.yml?branch=main&label=GitHub%20Pages)](https://kazuyoshiakiyama.github.io/ospo-in-a-bottle/)
+[![Latest release](https://img.shields.io/github/v/release/KazuyoshiAkiyama/ospo-in-a-bottle)](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/releases/latest)
+[![Container image on GHCR](https://img.shields.io/badge/ghcr.io-ospo--in--a--bottle-blue)](https://github.com/KazuyoshiAkiyama/ospo-in-a-bottle/pkgs/container/ospo-in-a-bottle)
+[![License: Apache-2.0](https://img.shields.io/github/license/KazuyoshiAkiyama/ospo-in-a-bottle)](LICENSE)
+
 OSPO in a Bottle holds what a company needs to start an open source program office (OSPO), in one container on one server. Employees read the guide of the company, ask questions, and request approval to contribute or to publish code. At first, only the OSPO reviews a request. An organization can also turn on approval by the manager and required training. Requests with a high risk go to legal review.
 
 Every part is a module that you can turn off: requests with projects and qualifications, events with CFP drafts, a blog and article library, a community timeline, sponsor amounts, and an MCP server. The app does not manage budgets.
